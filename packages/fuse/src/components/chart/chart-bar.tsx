@@ -9,6 +9,7 @@ import { seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-pai
 import { barForm, drawnBarVariant } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
 import type { SeriesModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import {
+  assertBarAxis,
   ChartCompositionError,
   isChartDevelopment,
 } from "@elmeragroup/fuse-core/components/chart/layout/errors";
@@ -103,7 +104,9 @@ function emphasisSlots(
  * bar is its own SVG element that moves to its new geometry on a data update. Above 100 the series
  * draws one SVG path per color step, which snaps to new data until the path tween lands. A chart
  * draws each series with one Bar, and a second Bar on the same `dataKey` throws
- * `series-drawn-twice` once it mounts, in either form.
+ * `series-drawn-twice` once it mounts, in either form. A Bar under `xScale="linear"` throws
+ * `bar-on-linear-axis`, because a linear axis gives a row no band to fill. Draw bars on a band axis,
+ * or a `Chart.Line` or a `Chart.Area` on the linear axis.
  *
  * @beta
  */
@@ -125,13 +128,7 @@ export function ChartBar({
       'draws in a layout with yBaseline="none", but a bar encodes length from 0. Keep the zero baseline, or draw a Chart.Line.'
     );
   }
-  if (context.xScale === "point") {
-    throw new ChartCompositionError(
-      "Chart.Bar",
-      "bar-needs-band",
-      'draws under xScale="point", where slots have no width. Use the default xScale="band".'
-    );
-  }
+  assertBarAxis(context.xScale);
   if (group !== null && !group.index.has(dataKey)) {
     throw new ChartCompositionError(
       "Chart.Bar",

@@ -31,7 +31,6 @@ import type {
   PlotRect,
   SubBand,
 } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
-import { linearSlots } from "@elmeragroup/fuse-core/components/chart/layout/slot-scale";
 import { columnsDrawing, layoutColumns } from "@elmeragroup/fuse-core/dom/chart/chart-bar-columns";
 
 import year from "../../../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
@@ -901,34 +900,5 @@ describe("two stacks and a missing reading", () => {
     expect(slots(q)).toEqual([0, 5, ...firsts]);
     // r's own stack s2 tops at slot 2 with 6 + 1, where s1's totals would pick slot 0.
     expect(slots(r)).toEqual([2, 5, ...firsts]);
-  });
-});
-
-// Unit under test: a decimated path form under a linear x axis. Oracle: the rows' pixel span,
-// worked by hand from their x over the x domain, where the axis and the pointer place them.
-describe("decimated columns on a linear x axis", () => {
-  it("draws each bucket in the pixel columns its rows' x project to", () => {
-    // 2,001 rows from x = 10 to 20 over an x domain of 0 to 100 on a 400 px plot, so the rows
-    // project to 40 to 80 px. Buckets split the plot into 500 columns of 0.8 px, and the last
-    // row's bucket, at x = 20, runs from 80 to 80.8 px.
-    const rows = Array.from({ length: 2001 }, (_, index) => ({ x: 10 + index / 200, v: 1 }));
-    const chart = buildCartesianModel({
-      rows,
-      series: [["v", {}]],
-      xKey: "x",
-      linear: { include: [0, 100] },
-      stackOffset: "diverging",
-      baseline: "zero",
-      include: [],
-    });
-    const series = chart.series[0];
-    if (series === undefined || chart.x === null) throw new Error("no series");
-    expect(chart.x.domain).toEqual([0, 100]);
-    const slots = linearSlots(chart.domain.kind === "linear" ? chart.domain.values : [], chart.x);
-    const { rects } = pathForm(chart, series, plotFrame(box(400, 100), "vertical", 2001, [0, 1], slots));
-    expect(Math.min(...rects.map(({ x }) => x))).toBe(40);
-    const right = Math.max(...rects.map(({ x, width }) => x + width));
-    expect(right).toBeGreaterThanOrEqual(80);
-    expect(right).toBeLessThanOrEqual(81);
   });
 });

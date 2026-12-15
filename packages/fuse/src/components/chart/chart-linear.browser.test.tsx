@@ -1,5 +1,5 @@
 // The linear x axis of issue #515 in Chromium. Unit under test: `xScale="linear"` on Chart.Root,
-// from its rows to the drawn vertices, bars, ticks, options, tooltip and table. Oracle: the stated
+// from its rows to the drawn vertices, ticks, options, tooltip and table. Oracle: the stated
 // x domain, worked out by hand with d3's nice rule for 10 ticks, mapped onto the plot surface's
 // measured client box, and the nb-NO words written by hand, never read from Fuse.
 import type { ReactNode } from "react";
@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
-import { bars, label, linePath, pointerAt, surfaceBox } from "../../../test/chart/marks";
+import { label, linePath, pointerAt, surfaceBox } from "../../../test/chart/marks";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
@@ -206,43 +206,6 @@ describe('xScale="linear"', () => {
       "50\u00a0prosent",
       "100\u00a0prosent",
     ]);
-  });
-
-  it("centers each bar on its x and gives every bar the closest pair's pitch less the band gap", async () => {
-    const rows = [
-      { kw: 10, price: 1 },
-      { kw: 20, price: 2 },
-      { kw: 40, price: 3 },
-      { kw: 50, price: 4 },
-    ];
-    const { host } = renderThemed(
-      <LocaleProvider locale="nb-NO">
-        <div style={{ width: 640 }}>
-          <Chart.Root
-            data={rows}
-            config={{ price: { label: "Pris", color: "chart-1" } }}
-            xKey="kw"
-            xScale="linear"
-            xInclude={[0, 60]}
-            data-intro="none"
-            style={{ "--chart-plot-height": "200px", "--chart-band-gap": "20%" }}
-            aria-label="Pris per trinn">
-            <Chart.Bar dataKey="price" />
-          </Chart.Root>
-        </div>
-      </LocaleProvider>
-    );
-    await expect.poll(() => bars(host).length).toBe(4);
-    const box = surfaceBox(host);
-    // The domain runs from 0 to 60. The closest x values lie 10 apart, a sixth of the plot, and a
-    // bar fills 80 % of that, so every bar is 8/60 of the plot wide and centered on its x.
-    const width = (box.width * 10 * 0.8) / 60;
-    for (const [index, bar] of bars(host).entries()) {
-      const rect = bar.getBoundingClientRect();
-      const center = clientX(box, (rows[index]?.kw ?? 0) / 60);
-      expect(Math.abs(rect.left + rect.width / 2 - center)).toBeLessThanOrEqual(1);
-      expect(Math.abs(rect.width - width)).toBeLessThanOrEqual(1);
-    }
   });
 
   it("holds each step from its x to the next under step-after, the last to the plot's end", async () => {

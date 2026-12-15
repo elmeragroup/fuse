@@ -411,7 +411,7 @@
           "type": "\"band\" | \"linear\" | \"point\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"band\"",
-          "description": "The x scale. \"band\" gives each slot a band of its own, which bars fill. \"point\" places each slot at a point, which line and area charts usually pass. \"linear\" places each row at its x number over a nice x domain from the lowest number to the highest, and needs a number column. Pass it for unevenly spaced numbers. Its rows may arrive in any order, and a repeated number keeps its first row. Evenly spaced numbers also work as categories under \"point\" once converted to strings, since a number column on a band or point scale is a time axis that needs `interval`.",
+          "description": "The x scale. \"band\" gives each slot a band of its own, which bars fill. \"point\" places each slot at a point, which line and area charts usually pass. \"linear\" places each row at its x number over a nice x domain from the lowest number to the highest, and needs a number column. Pass it for unevenly spaced numbers. Its rows may arrive in any order, and a repeated number keeps its first row. Evenly spaced numbers also work as categories under \"point\" once converted to strings, since a number column on a band or point scale is a time axis that needs `interval`. \"linear\" takes a `Chart.Line` or a `Chart.Area`. It gives a row no band, so a `Chart.Bar` under it throws `bar-on-linear-axis`.",
           "required": false,
           "values": [
             "band",

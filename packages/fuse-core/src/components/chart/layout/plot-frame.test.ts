@@ -122,7 +122,7 @@ describe("slot bands and centers", () => {
 // x domain of 0 to 100 on a 400 px plot, so a number n lands at 4n px, worked by hand.
 describe("linear slots", () => {
   const xs = [0, 5, 20, 50, 100];
-  const slots = linearSlots(xs, { domain: [0, 100], ticks: [0, 50, 100] });
+  const slots = linearSlots(xs, [0, 100]);
   const frame = plotFrame(box(400, 100), "vertical", xs.length, [0, 1], slots);
 
   it("centers each slot at its number's share of the x domain", () => {
@@ -142,29 +142,13 @@ describe("linear slots", () => {
     expect(slotBandAt(frame, 141)).toEqual([140, 300]);
   });
 
-  it("gives every bar the closest pair's pitch less the band gap, centered and clipped to the plot", () => {
-    // The closest numbers, 0 and 5, lie 20 px apart, so a band gap of a half leaves 10 px bars.
-    const metrics = { bandGap: 0.5, barGap: 0, seam: 0 };
-    expect(xs.map((_, position) => barSpan(frame, position, metrics, WHOLE_BAND))).toEqual([
-      [0, 5],
-      [15, 25],
-      [75, 85],
-      [195, 205],
-      [395, 400],
-    ]);
-    // A BarGroup of two splits the 10 px band at 50 into two 4 px bars 2 px apart.
-    const grouped = { bandGap: 0.5, barGap: 2, seam: 0 };
-    expect([0, 1].map((index) => barSpan(frame, 3, grouped, { index, count: 2 }))).toEqual([
-      [195, 199],
-      [201, 205],
-    ]);
-  });
-
-  it("gives a lone slot one tick step of the x domain", () => {
-    const lone = linearSlots([50], { domain: [0, 100], ticks: [0, 20, 40, 60, 80, 100] });
-    const single = plotFrame(box(400, 100), "vertical", 1, [0, 1], lone);
-    // One tick step, 20 of 100, is 80 px, and no band gap leaves the whole step.
-    expect(barSpan(single, 0, { bandGap: 0, barGap: 0, seam: 0 }, WHOLE_BAND)).toEqual([160, 240]);
+  it("centers a lone slot at its number and gives it the whole plot", () => {
+    const single = plotFrame(box(400, 100), "vertical", 1, [0, 1], linearSlots([25], [0, 100]));
+    // 25 of 100 lands at 100 px, off the plot's middle, where a band or point slot would sit. With
+    // no neighbor the slot's cell runs from edge to edge.
+    expect(centerOf(single, 0)).toBe(100);
+    expect(optionBand(single, 0)).toEqual([0, 400]);
+    expect(slotBandAt(single, 10)).toEqual([0, 400]);
   });
 });
 

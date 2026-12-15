@@ -33,6 +33,8 @@ const Case = Schema.Literals([
   "outside",
   "split-stack",
   "two-panels",
+  "linear-bar",
+  "point-bar",
   "linear-in-zone",
   "root-panel",
 ]);
@@ -96,6 +98,27 @@ const RuleFixture = Html.component({
           },
           view: (chart) => chart.root(h.figure),
         });
+      case "linear-bar":
+        return BarChart(h, {
+          label: "Linear bar",
+          props: {
+            data: [
+              { x: 1, a: 1 },
+              { x: 2, a: 2 },
+            ],
+            config: { a: CONFIG.a },
+            xKey: "x",
+            xScale: "linear",
+            selectedKey: null,
+          },
+          view: (chart) => chart.root(h.figure, chart.bar({ dataKey: "a" })),
+        });
+      case "point-bar":
+        return BarChart(h, {
+          label: "Point bar",
+          props: { data: DATA, config: CONFIG, xKey: "name", xScale: "point", selectedKey: null },
+          view: (chart) => chart.root(h.figure, chart.bar({ dataKey: "a" })),
+        });
       case "linear-in-zone":
         // A provider's zone is for the time axes under it, so a linear chart that names none passes.
         return LocaleProvider(h, {
@@ -155,6 +178,8 @@ describe("the chart's composition rules in production", () => {
     ["outside", "part-outside-panel"],
     ["split-stack", "stack-across-panels"],
     ["two-panels", "series-in-two-panels"],
+    ["linear-bar", "bar-on-linear-axis"],
+    ["point-bar", "bar-needs-band"],
   ] as const)("fail the %s chart with %s", async (rule, code) => {
     vi.stubEnv("NODE_ENV", "production");
     expect(isChartDevelopment()).toBe(false);

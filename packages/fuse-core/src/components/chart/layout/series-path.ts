@@ -14,7 +14,7 @@ import { DECIMATE_ABOVE, m4Indexes } from "./decimate";
 import type { PathSlots } from "./path-motion";
 import type { ReadingQuality } from "./readings";
 import { slotId, slotIds } from "./slot-keys";
-import { windowSplit } from "./slot-scale";
+import { windowEdges } from "./slot-scale";
 import type { XDomain } from "./x-domain";
 
 /** What a vertex's slot holds for the series: a reading, a missing reading or one still to come. */
@@ -219,7 +219,7 @@ const QUALITY_LOOK = { measured: 0, estimated: 1, corrected: 2 } as const;
  * each pixel column's M4 slots of both ends its vertices draw, which are the stack's cumulative
  * boundaries, and the slots on both sides of every change in what a vertex draws as, so a gap, a
  * dash, a projected tail and a sign change keep their edges. The buckets split the series' own
- * entries as `windowSplit` gives them, by entry index, or by pixel column on a linear axis.
+ * entries as `windowEdges` gives them, by entry index, or by pixel column on a linear axis.
  */
 function drawnSlots(
   model: CartesianModel,
@@ -250,7 +250,7 @@ function drawnSlots(
     window === null || series.coarse === undefined
       ? undefined
       : all.map((slot) => ownCenter(series, window, slot));
-  const { edges } = windowSplit(model, places, columns);
+  const edges = windowEdges(model, places, columns);
   for (const member of members) {
     // One pass computes both ends that `endsOf` gives each slot, null where the slot holds no
     // reading, and each vertex's look. A look is one number for the state, the quality, the side,

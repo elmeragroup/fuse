@@ -111,7 +111,7 @@ export type Query = {
     /**
      * The section, as `href#id`, that documents the part a re-export repeats, when the identifier
      * is a re-export and the query's only word. Stop words and the words that ask for the API do
-     * not count as words. With other words, as in `BarChart.Marker heat pump output`, the
+     * not count as words. With other words, as in `AreaChart.Marker stacked`, the
      * re-exporting page's own section can hold them all, and the part's cannot.
      */
     readonly reexport: string | undefined;

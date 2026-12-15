@@ -1,10 +1,10 @@
 "use client";
 
-import { BarChart } from "@elmeragroup/fuse/chart";
+import { LineChart } from "@elmeragroup/fuse/chart";
 import type { ChartConfig } from "@elmeragroup/fuse/chart";
 
 // An air-to-water heat pump's heating output at the outdoor temperatures it is rated at, which lie
-// unevenly apart.
+// unevenly apart. A dot marks each rated temperature.
 const data = [
   { outdoor: -15, output: 4.1 },
   { outdoor: -7, output: 5.2 },
@@ -21,9 +21,9 @@ const config = {
   },
 } as const satisfies ChartConfig;
 
-export function BarChartHeatPumpOutput() {
+export function LineChartHeatPumpOutput() {
   return (
-    <BarChart.Root
+    <LineChart.Root
       data={data}
       config={config}
       xKey="outdoor"
@@ -31,12 +31,15 @@ export function BarChartHeatPumpOutput() {
       xFormat={{ style: "unit", unit: "celsius" }}
       xLabel="Outdoor temperature"
       aria-label="Heat pump output by outdoor temperature">
-      <BarChart.Grid variant="dashed" />
-      <BarChart.YAxis />
-      <BarChart.XAxis label="Outdoor temperature" />
-      <BarChart.Bar dataKey="output" />
-      <BarChart.Tooltip />
-      <BarChart.Table />
-    </BarChart.Root>
+      <LineChart.Grid orientation="both" />
+      <LineChart.YAxis />
+      <LineChart.XAxis label="Outdoor temperature" />
+      <LineChart.Line dataKey="output" />
+      <LineChart.Dots dataKey="output" />
+      <LineChart.Crosshair />
+      <LineChart.ActiveDot dataKey="output" />
+      <LineChart.Tooltip />
+      <LineChart.Table />
+    </LineChart.Root>
   );
 }

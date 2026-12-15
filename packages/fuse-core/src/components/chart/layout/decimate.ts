@@ -38,7 +38,7 @@ export function bucketEdges(count: number, buckets: number = BUCKETS): number[] 
  * @returns The first slot of each bucket, followed by the slot count, as `bucketEdges` gives them. An
  *   empty bucket starts where the next one does.
  */
-function shareEdges(shares: readonly number[], buckets: number): number[] {
+export function shareEdges(shares: readonly number[], buckets: number): number[] {
   const edges = Array.from({ length: buckets + 1 }, () => shares.length);
   let bucket = 0;
   shares.forEach((share, index) => {
@@ -46,40 +46,6 @@ function shareEdges(shares: readonly number[], buckets: number): number[] {
     for (; bucket <= own; bucket += 1) edges[bucket] = index;
   });
   return edges;
-}
-
-/** Where a decimated window's buckets split, as `bucketEdges` or `shareEdges` lays them out. */
-export type BucketSplit = {
-  /** The first slot of each bucket, followed by the slot count. */
-  readonly edges: readonly number[];
-  /** Each bucket's start along the slot axis as a share of the plot's length, followed by 1. */
-  readonly starts: readonly number[];
-};
-
-/**
- * Buckets that split a window by slot index, as a band, point or time axis spaces its slots evenly.
- *
- * @param count - The window's slot count.
- * @param buckets - How many buckets the window splits into.
- * @returns The split.
- */
-export function slotSplit(count: number, buckets: number): BucketSplit {
-  const edges = bucketEdges(count, buckets);
-  return { edges, starts: edges.map((edge) => (count === 0 ? 0 : edge / count)) };
-}
-
-/**
- * Buckets that split a window by pixel column, as a linear axis places its slots at their values.
- *
- * @param shares - Each slot's center as a share of the plot's length, ascending.
- * @param buckets - How many buckets the plot splits into.
- * @returns The split.
- */
-export function shareSplit(shares: readonly number[], buckets: number): BucketSplit {
-  return {
-    edges: shareEdges(shares, buckets),
-    starts: Array.from({ length: buckets + 1 }, (_, bucket) => bucket / buckets),
-  };
 }
 
 /**

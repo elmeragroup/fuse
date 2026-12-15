@@ -13,6 +13,7 @@ import type { ChartConfig } from "../chart-types";
 import type { ModelIssue } from "./cartesian-model";
 import type { LiveDataRule, LivePropIssue } from "./live-window";
 import type { ScatterDataRule, ScatterIssue } from "./scatter-model";
+import type { SlotScale } from "./slot-scale";
 
 /** The composition rules this layer reaches. */
 export type ChartCompositionRule =
@@ -40,7 +41,8 @@ export type ChartCompositionRule =
   | "invalid-gauge-domain"
   | "invalid-sweep"
   | "slot-limit"
-  | "horizontal-linear-axis";
+  | "horizontal-linear-axis"
+  | "bar-on-linear-axis";
 
 /** The data rules, each with a production fallback. */
 export type ChartDataRule =
@@ -165,6 +167,30 @@ export function assertKnownKey(part: string, config: ChartConfig, key: string): 
     part,
     "unknown-key",
     `received dataKey ${JSON.stringify(key)}, which names no config key. Use one of ${keys}.`
+  );
+}
+
+/**
+ * Checks that a Bar draws on a band axis, the one x scale that gives each slot a width for a bar to
+ * fill. A point axis gives its slots no width, and a linear axis places each row at a number.
+ *
+ * @param scale - Root's x scale.
+ * @throws {ChartCompositionError} `bar-needs-band` under a point x scale, and `bar-on-linear-axis`
+ *   under a linear one.
+ */
+export function assertBarAxis(scale: SlotScale): void {
+  if (scale === "band") return;
+  if (scale === "point") {
+    throw new ChartCompositionError(
+      "Chart.Bar",
+      "bar-needs-band",
+      'draws under xScale="point", where slots have no width. Use the default xScale="band".'
+    );
+  }
+  throw new ChartCompositionError(
+    "Chart.Bar",
+    "bar-on-linear-axis",
+    'requires a band, which xScale="linear" does not provide. Use xScale="band" with categories or time slots. For a numeric axis, draw a Chart.Line or a Chart.Area.'
   );
 }
 
