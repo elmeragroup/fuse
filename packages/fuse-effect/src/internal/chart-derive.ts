@@ -326,7 +326,7 @@ const build = (input: DeriveInput, configKey: string): Derived => {
     config,
     model,
     text,
-    xScale: linear ? (windowLinearSlots(model) ?? linearSlots([], EMPTY_DOMAIN)) : scaleName,
+    xScale: linear ? (windowLinearSlots(model) ?? linearSlots([], EMPTY_DOMAIN.domain)) : scaleName,
     xScaleName: scaleName,
     orientation,
     stackOffset,

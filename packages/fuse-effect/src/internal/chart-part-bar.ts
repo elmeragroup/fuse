@@ -8,7 +8,11 @@ import { BAR_GLOW, valueGlowWiring } from "@elmeragroup/fuse-core/components/cha
 import { seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 import type { ChartDatum } from "@elmeragroup/fuse-core/components/chart/chart-types";
 import { barForm, drawnBarVariant } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
-import { assertKnownKey, ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import {
+  assertBarAxis,
+  assertKnownKey,
+  ChartCompositionError,
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import { seriesOf } from "@elmeragroup/fuse-core/components/chart/layout/series-of";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
@@ -25,7 +29,10 @@ import type { TagBuilder } from "./styled";
 export type ChartBarOptions<Msg, R, K extends string> = {
   /** The element the series draws in, a `div`. */
   readonly element?: TagBuilder<Msg, R, "div"> | undefined;
-  /** The series the bars draw. A second Bar on the same key throws `series-drawn-twice`. */
+  /**
+   * The series the bars draw. A second Bar on the same key throws `series-drawn-twice`, and a Bar
+   * under `xScale: "linear"` throws `bar-on-linear-axis`.
+   */
   readonly dataKey: K;
   /** The slots to emphasize: `"now"`, `"max"`, `"min"` or x values. */
   readonly emphasis?: ChartDatum | undefined;
@@ -90,12 +97,7 @@ export const barPart =
         "baseline-required",
         'draws in a layout with yBaseline="none", but a bar encodes length from 0. Keep the zero baseline, or draw a Chart.Line.'
       );
-    if (derived.xScaleName === "point")
-      throw new ChartCompositionError(
-        "Chart.Bar",
-        "bar-needs-band",
-        'draws under xScale="point", where slots have no width. Use the default xScale="band".'
-      );
+    assertBarAxis(derived.xScale);
     if (group !== null && !group.index.has(dataKey))
       throw new ChartCompositionError(
         "Chart.Bar",

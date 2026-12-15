@@ -107,6 +107,8 @@ export type ChartSlotScaleProps<TX> = {
    * Pass it for unevenly spaced numbers. Its rows may arrive in any order, and a repeated number
    * keeps its first row. Evenly spaced numbers also work as categories under "point" once converted
    * to strings, since a number column on a band or point scale is a time axis that needs `interval`.
+   * "linear" takes a `Chart.Line` or a `Chart.Area`. It gives a row no band, so a `Chart.Bar` under
+   * it throws `bar-on-linear-axis`.
    */
   xScale?: "band" | "point";
   /**
@@ -152,8 +154,9 @@ export type ChartSlotScaleProps<TX> = {
  * numbers, such as capacity tariff thresholds in kW or an EV's charging power by state of charge,
  * keep their true distances. Each row is still one slot: one option for the keyboard, one tooltip
  * readout, one table row and one spoken item, in ascending x order. The time-axis props do not
- * apply, and neither does `orientation="horizontal"`. The props it shares with a slot axis are
- * documented on `ChartSlotScaleProps`. A wrapper uses this helper to type its props.
+ * apply, and neither does `orientation="horizontal"`. A linear axis takes a `Chart.Line` or a
+ * `Chart.Area`, and a `Chart.Bar` under it throws `bar-on-linear-axis`. The props it shares with a
+ * slot axis are documented on `ChartSlotScaleProps`. A wrapper uses this helper to type its props.
  *
  * @beta
  */

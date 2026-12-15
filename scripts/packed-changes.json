@@ -1,6 +1,7 @@
 {
-  "fuse css Tailwind": "c75876e1c4da2e1ff61dc8d5cabec6a5f8090ddceb2d56e2307da52ce6f2c550 -> be9ff4dd510796939d84ff8c9eee1db8b4c8a58d682cc510be2924ee8fc4d286",
-  "fuse css styles/fuse.css": "e19290468b0a9e60e07a9261917e5cbf406b1e9ddb9cc26c9567b2d6a4be9750 -> 935540ce51cbcd01769a8391201872705a6beeae22efeeaa934ad6637b5fbc27",
-  "fuse-effect css Tailwind": "8f19700741a32d34e52209b9188b07b35414daa9a038cff82421f0c73ee65102 -> 99a164e857699f357b4a2a3798d19018fca562ca041b69a86e9e4804233de72e",
-  "fuse-effect css styles/fuse.css": "e19290468b0a9e60e07a9261917e5cbf406b1e9ddb9cc26c9567b2d6a4be9750 -> 935540ce51cbcd01769a8391201872705a6beeae22efeeaa934ad6637b5fbc27"
+  "fuse types declaration core/components/chart/layout/errors.d.ts": "2220ecefdf15fe3511698c3df4b558e18ee03f203b6fcf87397d1591df19f7d9 -> d293a8216df7d8a83c484d011ab48641b73097ef059268d3878e21b7dc8a4905",
+  "fuse types declaration core/components/chart/layout/slot-scale.d.ts": "absent -> 407013be395f03481103de811c2d46ae0042f8f38403d05da314cb9a5c39229b",
+  "fuse-effect types declaration core/components/chart/layout/decimate.d.ts": "c3d6e552d9a89ed34852ccf615eb3297e5c6e96d0a3e32965e837333cbe28293 -> absent",
+  "fuse-effect types declaration core/components/chart/layout/errors.d.ts": "2220ecefdf15fe3511698c3df4b558e18ee03f203b6fcf87397d1591df19f7d9 -> d293a8216df7d8a83c484d011ab48641b73097ef059268d3878e21b7dc8a4905",
+  "fuse-effect types declaration core/components/chart/layout/slot-scale.d.ts": "861a1dbf09c955a6953c90d408832ebbad6c36286a9477ef4a0986656de885fd -> 407013be395f03481103de811c2d46ae0042f8f38403d05da314cb9a5c39229b"
 }

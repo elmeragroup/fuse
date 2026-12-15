@@ -45,7 +45,6 @@ import type {
 } from "../../components/chart/layout/plot-frame";
 import { windowSlots } from "../../components/chart/layout/series-path";
 import { slotId } from "../../components/chart/layout/slot-keys";
-import { isLinearScale } from "../../components/chart/layout/slot-scale";
 import type { PathKind } from "./chart-path-draw";
 
 /** The numbers of one column entry. */
@@ -203,17 +202,14 @@ export function layoutColumns(
   };
   const keyOf = (slot: number) => update.keys[slot] ?? slotId(model.domain, slot);
   const placeAt = floorPlaces(model, series);
-  const linear = isLinearScale(frame.scale);
   /** The entry of one own slot's column, its tick and its box, across every Root slot it covers. */
   const slotEntry = (slot: number): Entry => {
     const { position, span } = ownSpan(series, window, slot);
     // The column, its emphasis box and the active overlay over it draw the element form's bar span.
     const [x0, x1] = barSpan(frame, position, metrics, sub, span);
     // The missing tick spans the middle half of the slot's run along the grid, unsnapped, so slots
-    // narrower than a device pixel keep it inside their own. A linear slot has no run of its own, so
-    // its tick spans the middle half of its bar.
-    const tickAt = (share: number) =>
-      linear ? x0 + (x1 - x0) * share : slotAxisAt(frame, (position + share * span) / frame.count);
+    // narrower than a device pixel keep it inside their own.
+    const tickAt = (share: number) => slotAxisAt(frame, (position + share * span) / frame.count);
     const reading = series.readings[slot];
     const extent = series.extents[slot];
     const negative = extent !== null && extent !== undefined && extent[0] < 0 && extent[1] <= 0;

@@ -6,10 +6,10 @@ import type { ChartBarVariant } from "../chart-types";
  */
 import type { CartesianModel, SeriesModel } from "./cartesian-model";
 import { ownSlot, ownSpan } from "./coarse-slots";
+import { bucketEdges } from "./decimate";
 import { linearScale, scaleValue } from "./linear-scale";
 import { barSpan, floorBody, frameRect, valueAt } from "./plot-frame";
 import type { BarMetrics, PlotFrame, PlotRect, StackPlace, SubBand } from "./plot-frame";
-import { windowSplit } from "./slot-scale";
 import type { Extent } from "./stack";
 import { slotCount } from "./x-domain";
 
@@ -442,9 +442,8 @@ function sidesOf(model: CartesianModel, series: SeriesModel): StackSides {
 /**
  * The path form's decimated columns of one series, which `layoutColumns` draws above
  * `DECIMATE_ABOVE` slots, where every slot up to it draws its own entry. The window splits into M4
- * buckets as `windowSplit` gives them, by slot index, or by pixel column on a linear axis, so a
- * column stands where its slots' values place them. Each bucket splits into the BarGroup's
- * sub-bands. A loose series draws each bucket's
+ * buckets as `bucketEdges` gives them, by slot index, since a band axis spaces its slots evenly.
+ * Each bucket splits into the BarGroup's sub-bands. A loose series draws each bucket's
  * column from its lowest negative extent to its highest positive extent, and the column takes the
  * slot of its larger extreme, so its color step and quality are that reading's. A stacked series
  * draws the segment of the bucket's slot with the largest total magnitude on each side of zero.
@@ -466,14 +465,15 @@ export function bucketColumns(
   const scale = linearScale(y, [100, 0]);
   const count = window.last - window.first + 1;
   const columns: BucketColumn[] = [];
-  const { edges, starts } = windowSplit(model);
+  const edges = bucketEdges(count);
   const sides = series.stack === undefined ? null : sidesOf(model, series);
   for (let bucket = 0; bucket + 1 < edges.length; bucket += 1) {
     const from = edges[bucket] ?? count;
     const to = edges[bucket + 1] ?? count;
     if (to <= from) continue;
-    const start = starts[bucket] ?? 0;
-    const width = ((starts[bucket + 1] ?? 1) - start) / band.count;
+    // A bucket's share of the plot's length runs from its first slot to the next bucket's.
+    const start = from / count;
+    const width = (to / count - start) / band.count;
     const x0 = start + band.index * width;
     const push = (extent: Extent | undefined, slot: number, side: BucketColumn["side"]): void => {
       if (!extent || extent[0] === extent[1]) return;

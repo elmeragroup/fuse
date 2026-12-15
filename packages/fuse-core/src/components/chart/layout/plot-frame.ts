@@ -9,14 +9,14 @@
  * keeps a bar, its crosshair band and the focused option on one column. Each frame also holds one
  * slot grid, which places every slot band, slot center and bar, so every gap between bars draws
  * the same whole device pixels. A linear x scale places its slots at their values instead, so its
- * centers, cells and bars come from the scale's shares and the grid only spans the plot.
+ * centers and cells come from the scale's shares and the grid only spans the plot.
  */
 import { DECIMATE_ABOVE } from "./decimate";
 import type { FloorAxis } from "./floor-settle";
 import { linearScale, scaleValue } from "./linear-scale";
 import type { LinearScale } from "./linear-scale";
 import { centerShare, isLinearScale, linearCell, nearestLinear } from "./slot-scale";
-import type { LinearSlots, SlotScale } from "./slot-scale";
+import type { SlotScale } from "./slot-scale";
 import { valueFloor } from "./value-floor";
 
 /** The plot box as Root measured it. */
@@ -86,8 +86,8 @@ export type PlotFrame = {
   /** The slot bands every slot-axis lookup reads. */
   readonly grid: SlotGrid;
   /**
-   * Root's x scale, which every slot center, option band, hairline and bar span of the frame reads,
-   * so a linear slot places at its value. The frame is its one owner along the slot axis.
+   * Root's x scale, which every slot center, option band and hairline of the frame reads, so a
+   * linear slot places at its value. The frame is its one owner along the slot axis.
    */
   readonly scale: SlotScale;
 };
@@ -603,8 +603,7 @@ function lineStart(frame: PlotFrame, center: number, band: readonly [number, num
  * least one, and its remainder splits between both ends. A band too narrow for a device pixel per
  * bar, as a window denser than the device pixels draws, keeps the ideal shares and the pixel floor
  * instead, and gaps that would use up the band take half of it, so every bar still draws a device
- * pixel among its band's. Under a linear x scale every bar centers on its slot's value, and every
- * bar of the layout takes one width, `linearBarSpan`'s.
+ * pixel among its band's.
  *
  * @param frame - The layout's frame.
  * @param position - The slot's place in the window, from 0.
@@ -622,8 +621,7 @@ export function barSpan(
   span = 1
 ): readonly [number, number] {
   const { dpr } = frame.box;
-  const { grid, scale } = frame;
-  if (isLinearScale(scale)) return linearBarSpan(frame, scale, position, metrics, sub);
+  const { grid } = frame;
   // The run's own edges in device pixels, which the next run shares even where slots are narrower
   // than a device pixel and their floored bands overlap.
   const edge = (at: number) =>
@@ -657,43 +655,6 @@ export function barSpan(
     slotBand(frame, position)[0],
     slotBand(frame, position + span - 1)[1],
   ]);
-}
-
-/**
- * The band a linear slot's bars fill, centered on the slot's value. It is as wide as the bar pitch
- * less its band gap, and the pitch is the smallest distance between two neighboring slots. So the
- * closest two bars keep the gap a band bar keeps from its neighbor, and no two bars overlap. Every
- * bar of the layout takes the same width. The plot clips a band that would reach past its edge, as
- * a slot on the x domain's bound does. `bandGap` is the share of the pitch left empty between the
- * closest bars, and the band comes back unsnapped.
- */
-function linearBarBand(
-  frame: PlotFrame,
-  slots: LinearSlots,
-  position: number,
-  bandGap: number
-): readonly [number, number] {
-  const length = alongLength(frame);
-  const center = (slots.centers[position] ?? 0.5) * length;
-  const half = (slots.pitch * length * (1 - Math.min(1, Math.max(0, bandGap)))) / 2;
-  return [Math.max(0, center - half), Math.min(length, center + half)];
-}
-
-/**
- * The span a bar draws on a linear slot: its slot's `linearBarBand`, which a BarGroup splits into
- * sub-bands `barGap` apart, each snapped through `snapBarSpan`, so every bar of one width snaps to
- * the same whole device pixels.
- */
-function linearBarSpan(
-  frame: PlotFrame,
-  slots: LinearSlots,
-  position: number,
-  metrics: BarMetrics,
-  sub: SubBand
-): readonly [number, number] {
-  const [from, to] = linearBarBand(frame, slots, position, metrics.bandGap);
-  const [start, end] = subBandSpan(from, to - from, metrics.barGap, sub, frame.box.dpr);
-  return snapBarSpan(frame, start, end);
 }
 
 /**

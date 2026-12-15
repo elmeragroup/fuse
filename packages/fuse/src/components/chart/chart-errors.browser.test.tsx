@@ -141,6 +141,22 @@ describe("composition errors", () => {
       composition("bar-needs-band"),
     ],
     [
+      "a Bar on a linear axis",
+      <Chart.Root
+        key="root"
+        data={[
+          { kw: 2, kwh: 1 },
+          { kw: 5, kwh: 2 },
+        ]}
+        config={CONFIG}
+        xKey="kw"
+        xScale="linear"
+        aria-label="Forbruk">
+        <Chart.Bar dataKey="kwh" />
+      </Chart.Root>,
+      composition("bar-on-linear-axis"),
+    ],
+    [
       "an Area in a layout without the zero baseline",
       <Chart.Root
         key="root"

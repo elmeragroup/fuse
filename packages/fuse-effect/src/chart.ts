@@ -416,7 +416,10 @@ export type ChartAxisProps =
       readonly xFormat?: XFormat | undefined;
     }
   | {
-      /** A numeric x axis. */
+      /**
+       * A numeric x axis, which places each row at its x number. It takes a line or an area, and a
+       * bar under it throws `bar-on-linear-axis`.
+       */
       readonly xScale: "linear";
       /** A number format for the axis's labels. */
       readonly xFormat?: ValueFormat | undefined;

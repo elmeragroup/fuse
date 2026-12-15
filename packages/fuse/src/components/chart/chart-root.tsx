@@ -643,7 +643,7 @@ export function ChartRoot<
   // Where the window's slots sit along the slot axis. A linear axis's slots keep their identity
   // while they place alike, so a data update that keeps every x keeps every frame.
   const slotScale = useSteady<SlotScale>(
-    xScale === "linear" ? (windowLinearSlots(model) ?? linearSlots([], EMPTY_DOMAIN)) : xScale,
+    xScale === "linear" ? (windowLinearSlots(model) ?? linearSlots([], EMPTY_DOMAIN.domain)) : xScale,
     sameSlotScale
   );
   // What a selection reads when it happens, so `select` keeps one identity for the Root's life and

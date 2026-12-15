@@ -18,8 +18,6 @@ the number.
 - `XAxis` labels d3 nice numbers over the x domain, and `Grid` draws its x lines there.
 - `Line` and `Area` draw their vertices at their x numbers. `curve="step-after"` holds each reading
   from its x to the next one's, the last to the plot's end, and `"step-before"` from the x before.
-- `Bar` centers each bar on its x, every bar as wide as the closest two x values' distance less the
-  band gap, clipped to the plot.
 - The pointer picks the row whose x lies nearest, and `ReferenceLine` and `ReferenceArea` mark any x
   number at its true place.
 - A data update tweens or crossfades. A shifted window never slides, since its rows lie unevenly.

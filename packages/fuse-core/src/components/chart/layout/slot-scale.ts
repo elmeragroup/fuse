@@ -6,12 +6,10 @@
  * values over the x domain, so unevenly spaced numbers keep their true distances.
  */
 import type { CartesianModel } from "./cartesian-model";
-import { BUCKETS, shareSplit, slotSplit } from "./decimate";
-import type { BucketSplit } from "./decimate";
+import { BUCKETS, bucketEdges, shareEdges } from "./decimate";
 import { sameItems } from "./same-items";
 import { domainShare } from "./tick-fit";
 import { EMPTY_DOMAIN } from "./value-domain";
-import type { ValueDomain } from "./value-domain";
 
 /**
  * The slots of a linear x axis over the effective window, as shares of the plot's length along the
@@ -24,11 +22,6 @@ export type LinearSlots = {
    * bound, ascending, by the slot's place in the window.
    */
   readonly centers: readonly number[];
-  /**
-   * The share every bar is centered on and fills its bar share of: the smallest distance between two
-   * neighboring slots, or one tick step of the x domain for a window of one slot.
-   */
-  readonly pitch: number;
 };
 
 /** How a cartesian Root spaces its slots: Root's `xScale`, which a linear axis carries its slots in. */
@@ -45,25 +38,14 @@ export function isLinearScale(scale: SlotScale): scale is LinearSlots {
 }
 
 /**
- * The linear slots of a window: each slot's x as a share of the x domain, and the bar pitch.
+ * The linear slots of a window: each slot's x as a share of the x domain.
  *
  * @param values - Each window slot's x, ascending.
- * @param x - The x domain and its ticks.
+ * @param domain - The x domain, lower bound first.
  * @returns The slots.
  */
-export function linearSlots(values: readonly number[], x: ValueDomain): LinearSlots {
-  const [low, high] = x.domain;
-  const span = high - low;
-  const centers = values.map((value) => domainShare(x.domain, value));
-  let pitch = Number.POSITIVE_INFINITY;
-  for (let index = 1; index < centers.length; index += 1) {
-    pitch = Math.min(pitch, (centers[index] ?? 0) - (centers[index - 1] ?? 0));
-  }
-  if (!Number.isFinite(pitch)) {
-    const [first, second] = x.ticks;
-    pitch = first === undefined || second === undefined || span === 0 ? 1 : (second - first) / span;
-  }
-  return { kind: "linear", centers, pitch };
+export function linearSlots(values: readonly number[], domain: readonly [number, number]): LinearSlots {
+  return { kind: "linear", centers: values.map((value) => domainShare(domain, value)) };
 }
 
 /** What a model's linear slots read: its x domain, its window and the x domain's bounds. */
@@ -84,44 +66,47 @@ export function windowLinearSlots(model: LinearModel): LinearSlots | null {
   const known = modelSlots.get(model);
   if (known !== undefined) return known;
   const values = window === null ? [] : domain.values.slice(window.first, window.last + 1);
-  const slots = linearSlots(values, x ?? EMPTY_DOMAIN);
+  const slots = linearSlots(values, (x ?? EMPTY_DOMAIN).domain);
   modelSlots.set(model, slots);
   return slots;
 }
 
 /**
- * Where a model's decimated window splits into buckets: by pixel column on a linear axis, whose
- * slots sit at their values, so the entries one bucket draws are the entries one column of the plot
- * shows, and by entry index on any other axis, whose entries lie evenly.
+ * Where the decimated window of a Line or an Area splits into buckets: by pixel column on a linear
+ * axis, whose slots sit at their values, so the entries one bucket draws are the entries one column
+ * of the plot shows, and by entry index on any other axis, whose entries lie evenly.
  *
  * @param model - Root's model.
  * @param places - The window place of each entry the split buckets, ascending, as `ownCenter` gives
  *   a coarse series' slots, whose sequence holds one entry per coarse slot. Every window slot by
  *   default, as a series on Root's interval draws them.
  * @param buckets - How many buckets the window splits into, 500 by default.
- * @returns The split, over the entries' indexes.
+ * @returns The first entry of each bucket, followed by the entry count, as `bucketEdges` gives them.
  */
-export function windowSplit(
+export function windowEdges(
   model: LinearModel,
   places?: readonly number[],
   buckets: number = BUCKETS
-): BucketSplit {
+): readonly number[] {
   const linear = windowLinearSlots(model);
   if (linear === null) {
     const { window } = model;
-    return slotSplit(places?.length ?? (window === null ? 0 : window.last - window.first + 1), buckets);
+    return bucketEdges(places?.length ?? (window === null ? 0 : window.last - window.first + 1), buckets);
   }
   const { centers } = linear;
   const shares =
     places === undefined ? centers : places.map((place) => centerShare(linear, centers.length, place));
-  return shareSplit(shares, buckets);
+  return shareEdges(shares, buckets);
 }
 
-/** The step from one center to its neighbor at an end of the window, which a linear axis extends past it. */
+/**
+ * The step from one center to its neighbor at an end of the window, which a linear axis extends
+ * past it. A window of one slot has no neighbor, so its step is 0.
+ */
 function endStep(slots: LinearSlots, at: "first" | "last"): number {
   const { centers } = slots;
   const count = centers.length;
-  if (count < 2) return slots.pitch;
+  if (count < 2) return 0;
   return at === "first"
     ? (centers[1] ?? 0) - (centers[0] ?? 0)
     : (centers[count - 1] ?? 0) - (centers[count - 2] ?? 0);
@@ -131,6 +116,7 @@ function endStep(slots: LinearSlots, at: "first" | "last"): number {
  * A window position's center along the slot axis, as a share of the plot's length. A position
  * between two slots, as a tween frame draws, lies between their centers, and a position past
  * either end of the window steps on by the end's own step, as a vertex that slides in or out does.
+ * A linear window of one slot has no step, so a position past its slot stays at the slot's center.
  *
  * @param scale - Root's x scale.
  * @param count - The window's slot count, at least 1.
@@ -192,7 +178,7 @@ export function nearestLinear(slots: LinearSlots, share: number): number {
 
 /**
  * Whether two slot scales place every slot alike: the same name, or two linear scales with the same
- * centers and pitch, as a data update that keeps every x and the domain builds them.
+ * centers, as a data update that keeps every x and the domain builds them.
  *
  * @param a - One scale.
  * @param b - The other.
@@ -201,5 +187,5 @@ export function nearestLinear(slots: LinearSlots, share: number): number {
 export function sameSlotScale(a: SlotScale, b: SlotScale): boolean {
   if (a === b) return true;
   if (!isLinearScale(a) || !isLinearScale(b)) return false;
-  return a.pitch === b.pitch && sameItems(a.centers, b.centers);
+  return sameItems(a.centers, b.centers);
 }
