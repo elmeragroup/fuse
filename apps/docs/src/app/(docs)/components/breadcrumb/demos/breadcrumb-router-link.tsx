@@ -14,18 +14,18 @@ function RouterLink({ href = "#", children, ...props }: ComponentProps<"a">) {
 
 export function BreadcrumbRouterLink() {
   return (
-    <Breadcrumb.Root>
+    <Breadcrumb.Root label="Orders">
       <Breadcrumb.List>
         <Breadcrumb.Item>
           <Breadcrumb.Link render={<RouterLink href="/" />}>Home</Breadcrumb.Link>
         </Breadcrumb.Item>
         <Breadcrumb.Separator />
         <Breadcrumb.Item>
-          <Breadcrumb.Link render={<RouterLink href="/quick-start" />}>Quick start</Breadcrumb.Link>
+          <Breadcrumb.Link render={<RouterLink href="#orders" />}>Orders</Breadcrumb.Link>
         </Breadcrumb.Item>
         <Breadcrumb.Separator />
         <Breadcrumb.Item>
-          <Breadcrumb.Page>Breadcrumb</Breadcrumb.Page>
+          <Breadcrumb.Page>Order 1042</Breadcrumb.Page>
         </Breadcrumb.Item>
       </Breadcrumb.List>
     </Breadcrumb.Root>
