@@ -49,7 +49,7 @@ export function renderLlmsTxt(
     "",
     "> The Elmera Group design system: a themed React component library covering seven brands, two",
     "> segments and two identities. Every component page below has a plain-markdown twin containing",
-    "> its generated API reference and the verbatim source of every demo. Each other page whose row",
+    "> its generated API reference and the verbatim source of every example. Each other page whose row",
     "> names a Markdown link has a twin too.",
     "",
     ...section("Overview", [authoredRow(HOME_PAGE), ...staticPagesIn("overview").map(authoredRow)]),
