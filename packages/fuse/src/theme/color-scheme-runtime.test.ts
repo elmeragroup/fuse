@@ -213,6 +213,55 @@ describe("connect", () => {
     expect(memory.state.root).toBe("dark");
     expect(scheme(runtime)).toBe("dark/dark");
   });
+
+  describe.each<{ name: string; init: MemoryPlatformInit }>([
+    { name: "blocked storage", init: { root: "light", storage: "blocked" } },
+    {
+      name: "read-only storage that holds an older value",
+      init: { root: "light", stored: { [KEY]: "light" }, storage: "read-only" },
+    },
+  ])("with $name", ({ init }) => {
+    it("keeps a preference set before the first connect, and across a reconnect", () => {
+      const { memory, runtime } = setup(init, { defaultColorScheme: "light" });
+
+      runtime.getSnapshot().setColorScheme("dark");
+      const disconnect = runtime.connect();
+      expect(scheme(runtime)).toBe("dark/dark");
+
+      disconnect();
+      runtime.connect();
+
+      expect(scheme(runtime)).toBe("dark/dark");
+      expect(memory.state.rootWrites).toEqual([plain("dark")]);
+    });
+
+    it("keeps a preference set while connected across a reconnect", () => {
+      const { memory, runtime } = setup(init, { defaultColorScheme: "light" });
+      const disconnect = runtime.connect();
+
+      runtime.getSnapshot().setColorScheme("dark");
+      disconnect();
+      runtime.connect();
+
+      expect(scheme(runtime)).toBe("dark/dark");
+      expect(memory.state.rootWrites).toEqual([plain("dark")]);
+    });
+  });
+
+  it.each<{ name: string; arrange: (runtime: ColorSchemeRuntime) => void }>([
+    { name: "before the first connect", arrange: () => undefined },
+    { name: "while disconnected", arrange: (runtime) => runtime.connect()() },
+  ])("takes another document's write over an earlier stored preference $name", ({ arrange }) => {
+    const { memory, runtime } = setup({ root: "light" }, { defaultColorScheme: "light" });
+    runtime.getSnapshot().setColorScheme("dark");
+    arrange(runtime);
+
+    memory.control.remoteWrite(KEY, "light");
+    runtime.connect();
+
+    expect(scheme(runtime)).toBe("light/light");
+    expect(memory.state.root).toBe("light");
+  });
 });
 
 describe("setColorScheme", () => {
