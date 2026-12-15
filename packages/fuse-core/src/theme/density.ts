@@ -12,6 +12,7 @@ export const DENSITIES = ["dense", "comfortable"] as const satisfies readonly De
 
 /** The attribute that stamps a density on the document root. */
 export type DensityAttributes = {
+  /** The density of the document. */
   "data-density": Density;
 };
 

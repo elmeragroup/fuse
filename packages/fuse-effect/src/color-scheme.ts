@@ -30,7 +30,8 @@
  *   command.
  * - Runtime: one state machine in core, `createColorSchemeRuntime`, for both renderers. It reads the
  *   stored preference, follows the media query and other documents' `storage` changes, writes
- *   `data-theme`, and persists what `set` writes, as React Fuse's provider does.
+ *   `data-theme`, and stores what `set` writes when storage accepts it, as React Fuse's provider
+ *   does.
  * - Options: core's `ColorSchemeOptions`, the record the first-paint script takes, plus
  *   `disableTransitionOnChange` and `nonce`, as on React Fuse's `ThemeProvider`. Pass the layer the
  *   same options as `colorSchemeScriptSource`, so connecting writes nothing over the script's
@@ -39,7 +40,7 @@
  *   absent until the runtime has read the platform, as React Fuse's hook leaves it `undefined`.
  *   `initialState` is the value a server renders, the hook's server snapshot.
  * - Forced schemes: `forcedColorScheme` on `layer` holds the root, as on React Fuse's provider.
- *   `set` still writes and persists the preference meanwhile.
+ *   `set` still changes the preference meanwhile.
  *
  * **Decided differences from React Fuse**
  *
@@ -89,7 +90,10 @@ import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme"
 
 /** Options for `layer`: the first-paint script's options plus the runtime's own. */
 export type LayerOptions = ColorSchemeOptions & {
-  /** Whether the runtime suppresses CSS transitions for every `data-theme` write it makes. */
+  /**
+   * Whether the runtime suppresses CSS transitions for every `data-theme` write it makes. Defaults
+   * to `false`.
+   */
   readonly disableTransitionOnChange?: boolean | undefined;
   /** The CSP nonce for the transition-suppression style. */
   readonly nonce?: string | undefined;
@@ -107,7 +111,9 @@ export type LayerOptions = ColorSchemeOptions & {
  * on the server and in `initialState`.
  */
 export const State = Schema.Struct({
+  /** The preference: what the user chose, or the configured default. */
   colorScheme: Schema.Literals(COLOR_SCHEMES),
+  /** The scheme the root shows. It is absent until the runtime has read the platform. */
   resolvedColorScheme: Schema.optionalKey(Schema.Literals(["light", "dark"])),
 });
 
@@ -321,9 +327,10 @@ const SetColorScheme = Command.make(
 );
 
 /**
- * A command that sets the color-scheme preference: the runtime writes it to storage, then writes
- * the resolved scheme to the root. Run it from `update` with `$.run`. It sends no message of its
- * own; the new state reaches every reader through `onChange`. Without `layer` it does nothing.
+ * A command that sets the color-scheme preference: the runtime stores it when storage accepts the
+ * write, and the root changes to match unless a scheme is forced. Run it from `update` with
+ * `$.run`. It sends no message of its own; the new state reaches every reader through `onChange`.
+ * Without `layer` it does nothing.
  *
  * @param value - The preference to store.
  * @returns The command.

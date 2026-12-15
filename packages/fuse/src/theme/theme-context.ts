@@ -9,6 +9,11 @@ import type { THEME_AXES } from "@elmeragroup/fuse-core/theme/theme-input";
 import type { ThemeInput, ThemeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
 import { validateTheme } from "@elmeragroup/fuse-core/theme/validate-theme";
 
+/**
+ * A validated theme and its slug, which is what `useTheme` returns: the `identity`, `brand` and
+ * `segment` of `ThemeInput`, and `slug`, the theme's canonical name, such as
+ * `"branded-fkas-private"`.
+ */
 export type Theme = ThemeInput & { slug: ThemeSlug };
 
 export const ThemeContext = createContext<Theme | undefined>(undefined);

@@ -44,7 +44,10 @@ export type ThemeAxisName = ThemeAxis["name"];
 export type ThemeAxisValue<N extends ThemeAxisName> = Extract<ThemeAxis, { name: N }>["values"][number];
 
 /**
- * A theme: one identity, brand and segment. A pinned brand takes only its one segment.
+ * A theme: one identity, brand and segment. `identity` is the neutral system look or the brand's
+ * own look, `brand` is the brand code, and `segment` is the customer class the page serves. A
+ * pinned brand takes only its one segment: `"fkab"` takes `"company"` and `"fkse"` takes
+ * `"private"`.
  */
 export type ThemeInput =
   | { identity: ThemeIdentity; brand: "fkas" | "tkas" | "guen" | "elma" | "ngfi"; segment: ThemeSegment }
@@ -149,7 +152,10 @@ export function parseThemeAxes(read: (axis: ThemeAxis, index: number) => Untyped
   return parsed as ThemeAxes;
 }
 
-/** The `data-theme-*` attributes that stamp a theme on an element, one per theme axis. */
+/**
+ * The attributes that stamp a theme on an element, one per theme axis: `data-theme-identity`,
+ * `data-theme-brand` and `data-theme-segment`, each with the theme's value for that axis.
+ */
 export type ThemeAttributes = {
   readonly [A in ThemeAxis as A["attribute"]]: ThemeAxisValue<A["name"]>;
 };

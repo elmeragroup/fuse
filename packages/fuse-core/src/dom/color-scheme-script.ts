@@ -93,6 +93,21 @@ function applyClosedColorSchemeBootstrap(
   }
 }
 
+/**
+ * The source of the script that sets a document's color scheme before first paint, for a host that
+ * writes its own HTML. Inline it as a classic `script` in `<head>`, before any content that
+ * paints. The source escapes `<`, so no option value can close the `script` element.
+ *
+ * The script takes the preference from `forcedColorScheme`, then the value local storage holds
+ * under `storageKey`, then `defaultColorScheme`. It resolves the preference and writes
+ * `"light"` or `"dark"` to `data-theme` on `<html>`; see `ColorSchemeOptions` for the rule of each
+ * option. It catches every error, so blocked storage or a missing `matchMedia` cannot stop the
+ * page.
+ *
+ * @param options - The color scheme options. Pass the same ones to the runtime that follows the
+ *   color scheme after first paint.
+ * @returns The script source, one expression that calls itself.
+ */
 export function colorSchemeScriptSource(options: ColorSchemeOptions = {}): string {
   const { storageKey, defaultColorScheme, enableSystem, forcedColorScheme } =
     resolveColorSchemeOptions(options);

@@ -27,17 +27,33 @@ export type {
   ColorSchemeOptions,
 } from "@elmeragroup/fuse-core/theme/color-scheme";
 
+/**
+ * Props for the color scheme `script` element, a native `script`'s props without `type`, `src`,
+ * `children` and `dangerouslySetInnerHTML`. The script drops those four, because it is an inline
+ * classic script with its own source.
+ */
 export type ColorSchemeScriptElementProps = Omit<
   ScriptHTMLAttributes<HTMLScriptElement>,
   "type" | "src" | "children" | "dangerouslySetInnerHTML"
 > & {
+  /**
+   * Cloudflare Rocket Loader's opt-out attribute. Pass `"false"` when the host serves through
+   * Rocket Loader, which otherwise defers the script past first paint.
+   */
   "data-cfasync"?: string;
 };
 
+/** Props for `ColorSchemeScript`, the color scheme options and the `script` element's attributes. */
 export type ColorSchemeScriptProps = ColorSchemeOptions & {
+  /** The CSP nonce of the `script` element. It wins over `scriptProps.nonce`. */
   nonce?: string;
+  /** Extra attributes for the `script` element. */
   scriptProps?: ColorSchemeScriptElementProps;
 };
 
 // The runtime's snapshot, which core declares for every renderer.
+/**
+ * What `useColorScheme` returns: the user's preference, the color scheme the document shows and
+ * the function that sets a new preference.
+ */
 export type UseColorSchemeResult = ColorSchemeSnapshot;

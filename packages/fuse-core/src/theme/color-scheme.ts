@@ -21,10 +21,31 @@ declare global {
   var __ELMERA_COLOR_SCHEME_BOOTSTRAP__: ColorSchemeBootstrapManifest | undefined;
 }
 
+/**
+ * The color scheme options of one document. The first-paint script and the runtime that follows
+ * the color scheme after it each take them. Pass both the same values, so the runtime keeps the
+ * scheme the script wrote.
+ */
 export type ColorSchemeOptions = {
+  /**
+   * The local storage key that holds the user's preference. Defaults to `"elmera-color-scheme"`.
+   */
   storageKey?: string;
+  /**
+   * The preference to use while storage holds none, cannot be read or holds a value that is not a
+   * `ColorScheme`. Defaults to `"system"`. A `defaultColorScheme` that is not a `ColorScheme`
+   * also becomes `"system"`.
+   */
   defaultColorScheme?: ColorScheme;
+  /**
+   * Whether `"system"` follows the `(prefers-color-scheme: dark)` media query. Defaults to `true`.
+   * When `false`, `"system"` resolves to light, as a preference and as a forced value.
+   */
   enableSystem?: boolean;
+  /**
+   * A color scheme the document shows whatever the user's preference is. The first-paint script
+   * then skips the stored preference. A value that is not a `ColorScheme` forces nothing.
+   */
   forcedColorScheme?: ColorScheme;
 };
 

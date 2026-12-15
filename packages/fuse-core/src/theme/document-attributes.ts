@@ -18,8 +18,8 @@ export type DocumentAttributesInput = {
 
 /**
  * Validates a document's theme and density and returns the attributes to spread on `<html>`. It is
- * the one place a document gets both. `ThemeProvider` and `ThemeScope` stamp the theme and never
- * density, which stays a document axis.
+ * the one place a document gets both. Density stays a document axis, so nothing that stamps a
+ * theme on an element writes it.
  *
  * @param input - The document's theme and density.
  * @returns The `data-theme-*` attributes followed by `data-density`.

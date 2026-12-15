@@ -21,7 +21,10 @@ export type ColorSchemeSnapshot = {
   colorScheme: ColorScheme;
   /** The scheme the root shows, or `undefined` until the runtime has read the platform. */
   resolvedColorScheme: ResolvedColorScheme | undefined;
-  /** Writes a preference to storage, then to the root. */
+  /**
+   * Sets the preference and stores it when storage accepts the write. The root changes to match
+   * unless a scheme is forced.
+   */
   setColorScheme: (value: ColorScheme) => void;
 };
 
