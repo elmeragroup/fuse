@@ -46,8 +46,8 @@ let reportedMissing = false;
  * hooks, and the package's exports map reaches nothing deeper. A patch to Base UI would not reach
  * Fuse's consumers. A pane can only change scope without a remount by providing that context
  * itself, so this runs the provider as a hook, every render, so its state is the pane's own scope,
- * and takes the context from the element it renders. Issue #504 tracks asking Base UI to export
- * the context, which would let a pane mount the provider normally.
+ * and takes the context from the element it renders. If Base UI exported the context, a pane
+ * could mount the provider normally.
  *
  * It never throws. If a Base UI release renders its provider differently, it returns `null` and the
  * pane shares the Field's scope, as before panes had scopes of their own; development logs one
