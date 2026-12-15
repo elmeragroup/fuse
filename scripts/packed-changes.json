@@ -1,22 +1,4 @@
 {
-  "fuse manifest exports": "aa64d15982d5007d1c8dd8d19095a5fcf8754fc9faad6cc2d9f2bc5665d05b30 -> 3820ddc378deaf745b4a13c82c0a696c05e9517abe579c116df668869e9f88e1",
-  "fuse runtime ./theme-values": "absent -> 61f1debc0e323718e99d7846464645b248975eed650807eab5790dd2d0ced687",
-  "fuse types ./theme-values#ButtonValues": "absent -> baef55c5a917a226e7650af3ae913b07f6c5e4d61e9af724e4d5bad8e9c4ce8e",
-  "fuse types ./theme-values#ButtonValuesInput": "absent -> 3769b289b8465691ae5c81b941e1788820c0d2752bc0af681393722ed91efe53",
-  "fuse types ./theme-values#ColorRole": "absent -> e2689095372c91194dd79b25025f59e86022047fd82b407ba88d2ef76f1ef29e",
-  "fuse types ./theme-values#ColorValue": "absent -> 9a5cd54e298e305ada1e0244386a1326e8b591dbc99cb81c3eddd6debc643266",
-  "fuse types ./theme-values#Density": "absent -> e3297d024dc29a03de82c822342e24e0022d005b144c4659056f973fe8fb22d3",
-  "fuse types ./theme-values#DensityMetric": "absent -> f1cd814eed296690e3e0a0d4e7f789cd93dfefcff1ea86103b9d81e777d8d814",
-  "fuse types ./theme-values#DensityValues": "absent -> 1885732ba28a89bb2d8723452c096952045beb750c842b7d020f1f3780f62a91",
-  "fuse types ./theme-values#DimensionRole": "absent -> fa6ba87b7cd7b5ec513b33c47955378f8af4979f7048245abc5851b09f52af4f",
-  "fuse types ./theme-values#FontWeightRole": "absent -> 3f4f3e39c9f281a7ac64e3084d73cbc707acbd1b440352ced3bddd9a2ffe31c3",
-  "fuse types ./theme-values#ThemeInput": "absent -> db45bd1d57ad56262b6dd68c2eb5aab95521356404f99f6572b84d30d463e3e2",
-  "fuse types ./theme-values#ThemeSlug": "absent -> dee610f6a32e813df29ae007248b8e53094b4810df1a059013e4a29d78933391",
-  "fuse types ./theme-values#ThemeValues": "absent -> 598964570fef8d240c217821e59f713e431e6f3d1e486a65e7809c6804ee913f",
-  "fuse types ./theme-values#buttonValues": "absent -> 88f907b7455f7316c41cab213ccec881cc20104e518b679da4d3a53d5dd20c20",
-  "fuse types ./theme-values#densityValues": "absent -> 915a0b074c5062f2fe92800cc32b2f8e695457c90ffd1e59f470d3a1af78bc82",
-  "fuse types ./theme-values#themeValues": "absent -> ee56d9ac10424f16496bb19bc0fbf76cde6474902054bc73d89ae701c272769d",
-  "fuse types declaration theme-values.d.ts": "absent -> fca1801f874634286fb36e98fc16f6cfe2e09219f388c4d2e084234974d00104",
-  "fuse types declaration theme/light-theme-values.d.ts": "absent -> a2fab846f4e57815058fe36a853f769db287fa3feb65560992a9a91b6b3be5dc",
-  "fuse types declaration theme/theme-values.d.ts": "absent -> 1274c71d89ec9085b57a27602b185d478906580caa9b51bf315b9a1b9a4ecef5"
+  "fuse types declaration core/components/chart/chart-text.d.ts": "618561dadec5c65cfef2be8fa238cb394164b34cdfab63af4d7cdc88f10e0687 -> e8b4193a405bf5be0fb80b0132a5d1db30121a4a7b53123803e554e5aab03d36",
+  "fuse-effect types declaration core/components/chart/chart-text.d.ts": "618561dadec5c65cfef2be8fa238cb394164b34cdfab63af4d7cdc88f10e0687 -> e8b4193a405bf5be0fb80b0132a5d1db30121a4a7b53123803e554e5aab03d36"
 }

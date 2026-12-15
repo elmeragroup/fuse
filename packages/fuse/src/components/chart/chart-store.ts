@@ -13,6 +13,7 @@
  */
 import { useState, useSyncExternalStore } from "react";
 
+import * as Point from "@elmeragroup/fuse-core/components/chart/active-point";
 import type {
   ActiveSource,
   EmphasisEntry,
@@ -32,10 +33,8 @@ export type ChartSnapshot = {
   readonly active: number | null;
   readonly source: ActiveSource | null;
   /**
-   * Whether a default slot may still turn active. It holds while the store started with nothing
-   * active and no write has changed `source` since. A reader's pointer, key or dismissal changes
-   * `source`, and so does Root when it makes the default active. Root's own writes for new data
-   * leave it alone. The store derives it, so no write sets it, and `defaultApplies` reads it.
+   * Whether a default slot may still turn active. The first write that names `active` or changes
+   * `source` ends the wait.
    */
   readonly defaultPending: boolean;
   /** The key nearest the pointer, or the focused key of the series cycle, by config order. */
@@ -77,7 +76,7 @@ export type ChartStore = {
   /** The state the store started with, which the server and a hydrating part read. */
   readonly initial: ChartSnapshot;
   readonly get: () => ChartSnapshot;
-  readonly set: (patch: ChartPatch) => void;
+  readonly set: (patch: ChartPatch | null) => void;
   /**
    * How many writes have named `active`, counted whether or not they changed it. A Root compares
    * the count across a commit to tell an active slot written for the new model, as a focus from a
@@ -85,10 +84,10 @@ export type ChartStore = {
    */
   readonly activeWrites: () => number;
   /**
-   * The one dismissal transition: an outside press, a second tap on the pinned slot, Escape and
-   * Base UI's own dismissal all close the tooltip, unpin it and hide the crosshair at once.
+   * Closes the tooltip, unpins it and hides the crosshair. Returns whether there was a point
+   * or pin to dismiss, so an unused Escape can propagate.
    */
-  readonly dismiss: () => void;
+  readonly dismiss: () => boolean;
   readonly announce: (text: string) => void;
   readonly subscribe: (listener: () => void) => () => void;
   /**
@@ -148,32 +147,22 @@ export function createChartStore(defaultActive: number | null = null): ChartStor
     },
     get: () => state,
     set(patch) {
-      // A keyboard step or another slot reopens a dismissed tooltip.
-      const reopened =
-        patch.source === "keyboard" ||
-        (patch.active !== undefined && patch.active !== null && patch.active !== state.dismissed);
+      if (patch === null) return;
       if (patch.active !== undefined) activeWrites += 1;
-      const source = patch.source !== undefined ? patch.source : state.source;
       const next: ChartSnapshot = {
         ...state,
         ...patch,
-        defaultPending: state.defaultPending && source === state.source,
-        dismissed: patch.dismissed !== undefined ? patch.dismissed : reopened ? null : state.dismissed,
+        ...Point.derive(state, patch),
       };
       if (keys.every((key) => Object.is(next[key], state[key]))) return;
       state = next;
       for (const listener of listeners) listener();
     },
     dismiss() {
-      if (state.active === null && !state.pinned) return;
-      this.set({
-        active: null,
-        source: null,
-        near: null,
-        pinned: false,
-        frozen: false,
-        dismissed: state.active,
-      });
+      const patch = Point.dismiss(state);
+      if (patch === null) return false;
+      this.set({ ...patch, frozen: false });
+      return true;
     },
     announce(text) {
       this.set({ announcement: { text, count: state.announcement.count + 1 } });
@@ -195,30 +184,15 @@ export type PaintedStep = readonly [
 ];
 
 /**
- * Whether a Root's default slot should be the active one in a new model that holds it. The default
- * applies while it is pending, and with `follow`, also while it is active. A cartesian Root keeps
- * its active slot by x, so it needs no `follow`. A polar Root keeps its active option by index, and
- * `follow` keeps the default on its item when new data moves the item's index.
- *
- * A surface selects this boolean through `useChartStore` and finds the slot in its model after.
- * Selecting the slot would hide a reader's move from React: while the committed model lacks the
- * default, the slot reads null before and after the move, so a render held for a new model that
- * holds it would commit the stale default.
- *
- * @param snapshot - The Root's store state.
- * @param follow - Whether an active default follows its item into each new model.
- * @returns Whether the default applies.
- */
-export function defaultApplies(snapshot: ChartSnapshot, follow: "follow" | "pending"): boolean {
-  return snapshot.defaultPending || (follow === "follow" && snapshot.source === "default");
-}
-
-/**
  * Makes a Root's default slot active while `defaultApplies` holds and the model holds the slot.
  * Each Root finds the slot in its own model and calls this from its model effect. It records the step as painted before the
  * write notifies the store's subscribers. Root's subscriber then paints no reader step for it,
  * which would glide the followers as a pointer does, and Root paints the slot as part of the
  * commit right after.
+ *
+ * The surface selects the boolean from `defaultApplies` before looking up the slot. Selecting
+ * the slot would hide a reader's move while the committed model lacks the default. A pending
+ * render that brings the slot into the model could then commit the stale default.
  *
  * @param store - The Root's store.
  * @param painted - The Root's last painted step.
@@ -231,7 +205,7 @@ export function applyDefault(
   slot: number | null,
   follow: "follow" | "pending"
 ): void {
-  if (slot === null || !defaultApplies(store.get(), follow)) return;
+  if (slot === null || !Point.defaultApplies(store.get(), follow)) return;
   painted.current = [slot, store.get().near, "default"];
   store.set({ active: slot, source: "default" });
 }

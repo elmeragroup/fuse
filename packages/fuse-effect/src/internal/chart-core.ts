@@ -5,6 +5,7 @@
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
+import * as Point from "@elmeragroup/fuse-core/components/chart/active-point";
 import { optionName } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
@@ -119,7 +120,7 @@ const nearOf = (model: ChartCoreModel, derived: Derived): number | null => {
 
 /**
  * The active point: the model's, kept at its x in new data, or the `defaultActiveX` Root mounted
- * with until a pointer, a key or a press moves it, as React Fuse's store applies its default.
+ * with until a pointer, a key or a press moves it.
  *
  * @param model - The core's model.
  * @param derived - The chart.
@@ -134,7 +135,7 @@ export const activePoint = (model: ChartCoreModel, derived: Derived): ActivePoin
       near,
       source: model.source,
     };
-  const defaultSlot = model.defaultPending ? defaultSlotOf(model, derived) : null;
+  const defaultSlot = Point.defaultApplies(model, "pending") ? defaultSlotOf(model, derived) : null;
   if (defaultSlot !== null) return { slot: defaultSlot, near, source: "default" };
   return { slot: null, near, source: model.source };
 };
@@ -163,24 +164,8 @@ export const inViewGate = (model: ChartCoreModel, derived: Derived): "none" | "s
 export const tooltipPoint = (model: ChartCoreModel, derived: Derived): ActivePoint =>
   gatedPoint(model, activePoint(model, derived));
 
-/** What a change of the active point writes, as React Fuse's store patch. */
-type Patch = {
-  readonly active?: number | null;
-  readonly source?: ChartCoreModel["source"];
-  readonly near?: number | null;
-  readonly pinned?: boolean;
-  readonly dismissed?: number | null;
-};
-
-/**
- * Applies a patch as React Fuse's store does: a keyboard step or another slot reopens a dismissed
- * tooltip, and the default stops applying once another source moves the slot.
- */
-const patched = (model: ChartCoreModel, derived: Derived, patch: Patch): ChartCoreModel => {
-  const reopened =
-    patch.source === "keyboard" ||
-    (patch.active !== undefined && patch.active !== null && patch.active !== model.dismissed);
-  const source = patch.source !== undefined ? patch.source : model.source;
+const patched = (model: ChartCoreModel, derived: Derived, patch: Point.Patch | null): ChartCoreModel => {
+  if (patch === null) return model;
   const active =
     patch.active === undefined
       ? model.active
@@ -190,19 +175,10 @@ const patched = (model: ChartCoreModel, derived: Derived, patch: Patch): ChartCo
   return {
     ...model,
     active,
-    source,
+    ...Point.derive(model, patch),
     near: patch.near !== undefined ? patch.near : model.near,
     pinned: patch.pinned ?? model.pinned,
-    defaultPending: model.defaultPending && source === model.source && patch.active === undefined,
-    dismissed: patch.dismissed !== undefined ? patch.dismissed : reopened ? null : model.dismissed,
   };
-};
-
-/** Clears the active slot and remembers it as dismissed, as Escape does. */
-const dismissed = (model: ChartCoreModel, derived: Derived): ChartCoreModel => {
-  const { slot } = activePoint(model, derived);
-  if (slot === null && !model.pinned) return model;
-  return patched(model, derived, { active: null, source: null, near: null, pinned: false, dismissed: slot });
 };
 
 /** The current option, or the entry option a first focus takes. */
@@ -250,18 +226,18 @@ const select = (
   };
 };
 
-/** A press on the plot at a slot, as React Fuse's surface handles one. */
+/** A press on the plot selects a series under a LegendToggleGroup or changes the pin. */
 const pressed = (model: ChartCoreModel, props: ChartCoreProps, slot: number, shown: boolean): Stepped => {
   const { derived } = props;
-  if (shown) return { model: dismissed(model, derived), events: [] };
+  const { slot: active, near } = activePoint(model, derived);
+  const pin = { active, pinned: model.pinned };
+  if (shown) return { model: patched(model, derived, Point.dismiss(pin)), events: [] };
   if (model.parts.toggleGroups > 0) {
-    const { near } = activePoint(model, derived);
     const key = near === null ? null : (derived.model.series[near]?.key ?? null);
     return select(model, props, key === props.selectedKey ? null : key, "plot");
   }
-  const point = activePoint(model, derived);
-  if (model.pinned && point.slot === slot) return { model: dismissed(model, derived), events: [] };
-  return { model: patched(model, derived, { active: slot, source: "pointer", pinned: true }), events: [] };
+  const patch = Point.press(pin, slot, "plot");
+  return { model: patched(model, derived, patch), events: [] };
 };
 
 /** A key on an option, as React Fuse's surface handles one. */
@@ -277,11 +253,7 @@ const pressedKey = (model: ChartCoreModel, props: ChartCoreProps, key: string): 
     const option = stepped.options.at(-1) ?? current;
     const index = focusIndex(derived, option.focus);
     return {
-      model: patched(stepped, derived, {
-        active: optionSlot(derived, option),
-        source: "keyboard",
-        near: index === -1 ? null : index,
-      }),
+      model: patched(stepped, derived, Point.focus(optionSlot(derived, option), index)),
       events: [],
     };
   };
@@ -305,7 +277,7 @@ const pressedKey = (model: ChartCoreModel, props: ChartCoreProps, key: string): 
       return select(model, props, chosen === props.selectedKey ? null : chosen, "keyboard");
     }
     return {
-      model: patched(model, derived, { pinned: !model.pinned, active: slot, source: "keyboard" }),
+      model: patched(model, derived, Point.togglePin(model, slot)),
       events: [],
     };
   }
@@ -317,20 +289,17 @@ const focused = (model: ChartCoreModel, derived: Derived, within: boolean): Char
   if (within) return focusLanded(model);
   const current = currentOption(model, derived);
   const index = focusIndex(derived, current.focus);
-  return patched(model.options.length === 0 ? { ...model, options: [current] } : model, derived, {
-    active: optionSlot(derived, current),
-    source: "keyboard",
-    near: index === -1 ? null : index,
-  });
+  return patched(
+    model.options.length === 0 ? { ...model, options: [current] } : model,
+    derived,
+    Point.focus(optionSlot(derived, current), index)
+  );
 };
 
 /** Focus leaving the surface clears the keyboard's slot and hands entry to a new option. */
 const blurred = (model: ChartCoreModel, derived: Derived, tapped: boolean): ChartCoreModel => {
   const current = currentOption(model, derived);
-  let next = model;
-  if (!tapped && (model.source === "keyboard" || model.pinned))
-    next = patched(model, derived, { active: null, source: null, near: null, pinned: false });
-  else if (model.dismissed !== null) next = patched(model, derived, { dismissed: null });
+  const next = patched(model, derived, Point.blur(model, { tapped }));
   return reentered(next, (n) => ({ ...current, n, order: "slot-first", entry: true }));
 };
 
@@ -413,17 +382,11 @@ const stepOf = (model: ChartCoreModel, props: ChartCoreProps, message: ChartCore
           ? model.pointer
           : { speed: message.speed, type: message.type };
       const tracked = pointer === model.pointer ? model : { ...model, pointer };
-      if (model.pinned || model.dismissed === message.slot) return plain(tracked);
-      return plain(
-        patched(tracked, derived, { active: message.slot, source: "pointer", near: message.near })
-      );
+      return plain(patched(tracked, derived, Point.hover(model, message)));
     }
     case "PointerLeft": {
-      let next = model;
-      if (model.source === "pointer" && !model.pinned)
-        next = patched(next, derived, { active: null, source: null, near: null });
-      if (next.dismissed !== null) next = patched(next, derived, { dismissed: null });
-      return plain(next);
+      const next = patched(model, derived, Point.leave(model));
+      return plain(patched(next, derived, Point.reopen(next)));
     }
     case "Pressed":
       return pressed(model, props, message.slot, message.shown);
@@ -433,10 +396,12 @@ const stepOf = (model: ChartCoreModel, props: ChartCoreProps, message: ChartCore
       return plain(focused(model, derived, message.within));
     case "Blurred":
       return plain(blurred(model, derived, message.tapped));
-    case "Dismissed":
-      return plain(dismissed(model, derived));
+    case "Dismissed": {
+      const active = activePoint(model, derived).slot;
+      return plain(patched(model, derived, Point.dismiss({ active, pinned: model.pinned })));
+    }
     case "ClearedDismissal":
-      return plain(model.dismissed === null ? model : patched(model, derived, { dismissed: null }));
+      return plain(patched(model, derived, Point.reopen(model)));
     case "PressedToggle":
       return select(model, props, message.key === props.selectedKey ? null : message.key, "legend");
     case "ToggledTable":

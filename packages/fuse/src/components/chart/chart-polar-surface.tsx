@@ -11,6 +11,7 @@
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
+import * as Point from "@elmeragroup/fuse-core/components/chart/active-point";
 import { stepOf, stepped } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import type { OptionOrder } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import { sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
@@ -22,7 +23,7 @@ import { useDrawGateOpen } from "./chart-draw-gate";
 import { listboxProps, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
 import { PolarContext } from "./chart-polar-context";
 import { ChartSelectionContext } from "./chart-readout-port";
-import { defaultApplies, useChartStore } from "./chart-store";
+import { useChartStore } from "./chart-store";
 import { useTapLift } from "./chart-tap-lift";
 import { corridorOf } from "./chart-tooltip-corridor";
 
@@ -80,9 +81,7 @@ export function PolarSurface(): ReactElement | null {
     stayed();
     leaving.current = window.setTimeout(() => {
       leaving.current = null;
-      const snapshot = store.get();
-      if (snapshot.source === "pointer" && !snapshot.pinned)
-        store.set({ active: null, source: null, near: null });
+      store.set(Point.leave(store.get()));
     }, LEAVE_GRACE_MS);
   };
   useEffect(() => stayed, []);
@@ -103,7 +102,7 @@ export function PolarSurface(): ReactElement | null {
   // does. While the default is pending or active, the option names the default's index in the new
   // model, which Root's model effect makes active in the same commit, so a focus that lands in that
   // commit activates the default.
-  const applies = useChartStore(store, (snapshot) => defaultApplies(snapshot, "follow"));
+  const applies = useChartStore(store, (snapshot) => Point.defaultApplies(snapshot, "follow"));
   const defaultIndex = applies ? polar.defaultActive : null;
   const [seen, setSeen] = useState(model);
   if (seen !== model) {
@@ -134,9 +133,7 @@ export function PolarSurface(): ReactElement | null {
     const next: OptionState = { index: current.index, focus: current.focus, order: current.order, ...patch };
     handoff.step(next);
     store.set({
-      active: next.index,
-      source: "keyboard",
-      near: next.focus === -1 ? null : next.focus,
+      ...Point.focus(next.index, next.focus),
       keySteps: store.get().keySteps + 1,
     });
   };
@@ -150,9 +147,7 @@ export function PolarSurface(): ReactElement | null {
       kernel.select(key === selectedKey ? null : key, reason, event);
       return;
     }
-    const snapshot = store.get();
-    if (snapshot.pinned && snapshot.active === index) store.dismiss();
-    else store.set({ active: index, source: reason === "plot" ? "pointer" : "keyboard", pinned: true });
+    store.set(Point.press(store.get(), index, reason));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -172,9 +167,7 @@ export function PolarSurface(): ReactElement | null {
     } else if (event.key === "Enter" || event.key === " ") {
       press(current.index, current.focus, "keyboard", event.nativeEvent);
     } else if (event.key === "Escape") {
-      const snapshot = store.get();
-      if (snapshot.active === null && !snapshot.pinned) return;
-      store.dismiss();
+      if (!store.dismiss()) return;
       event.stopPropagation();
     } else {
       return;
@@ -188,23 +181,13 @@ export function PolarSurface(): ReactElement | null {
       return;
     }
     if (lift.tapFocus() || gesture.current !== null) return;
-    store.set({
-      active: current.index,
-      source: "keyboard",
-      near: current.focus === -1 ? null : current.focus,
-    });
+    store.set(Point.focus(current.index, current.focus));
   };
 
   const onBlur = (event: FocusEvent<HTMLDivElement>): void => {
     if (handoff.within(event) || handoff.kept(event)) return;
     const tapped = lift.tapFocus() || gesture.current !== null;
-    if (!tapped && (store.get().source === "keyboard" || store.get().pinned)) {
-      store.set({ active: null, source: null, near: null, pinned: false });
-    } else if (store.get().dismissed !== null) {
-      // Escape's dismissal lasts while the reader stays, so a pointer that comes to the same slot
-      // after focus leaves opens it.
-      store.set({ dismissed: null });
-    }
+    store.set(Point.blur(store.get(), { tapped }));
     handoff.reset({ index: current.index, focus: current.focus, order: "slot-first" });
   };
 
@@ -262,9 +245,7 @@ export function PolarSurface(): ReactElement | null {
       }
       if (heading({ x: event.clientX, y: event.clientY })) return;
       stop();
-      const snapshot = store.get();
-      if (snapshot.source === "pointer" && !snapshot.pinned)
-        store.set({ active: null, source: null, near: null });
+      store.set(Point.leave(store.get()));
     };
     const stop = (): void => {
       document.removeEventListener("pointermove", move, true);
@@ -278,21 +259,22 @@ export function PolarSurface(): ReactElement | null {
     crossing.current?.();
     stayed();
     store.track(event.clientX, event.clientY, event.pointerType, event.timeStamp);
-    const { pinned: isPinned, dismissed, active, source } = store.get();
-    if (isPinned) return;
+    const snapshot = store.get();
+    if (snapshot.pinned) return;
+    const { active, source } = snapshot;
     const point = { x: event.clientX, y: event.clientY };
     const found = pickAt(event);
     // A pointer heading for the open popup keeps the part it left, over the parts it crosses.
     if (active !== null && source === "pointer" && found?.slot !== active && heading(point)) return;
     if (found === null) {
       apex.current = null;
-      if (source === "pointer") store.set({ active: null, source: null, near: null });
+      store.set(Point.leave(snapshot));
       return;
     }
-    // A dismissed tooltip stays closed while the pointer stays on its option.
-    if (dismissed === found.slot) return;
+    const patch = Point.hover(snapshot, found);
+    if (patch === null) return;
     apex.current = point;
-    store.set({ active: found.slot, source: "pointer", near: found.near });
+    store.set(patch);
   };
 
   const naming = { id, name, labelledBy, locale };
@@ -315,7 +297,7 @@ export function PolarSurface(): ReactElement | null {
         if (event.pointerType === "mouse") return;
         const snapshot = store.get();
         gesture.current = { pinned: snapshot.pinned, index: pickAt(event)?.slot ?? null };
-        if (snapshot.dismissed !== null) store.set({ dismissed: null });
+        store.set(Point.reopen(snapshot));
         hover(event);
       }}
       onPointerUp={(event) => {
@@ -337,11 +319,11 @@ export function PolarSurface(): ReactElement | null {
         if (intoPopup || event.pointerType !== "mouse") return;
         const snapshot = store.get();
         // A pointer that leaves toward the popup keeps the part across the gap to it.
-        if (snapshot.source === "pointer" && !snapshot.pinned) {
+        if (Point.leave(snapshot) !== null) {
           if (heading({ x: event.clientX, y: event.clientY })) crossGap();
           else leaveSoon();
         }
-        if (snapshot.dismissed !== null) store.set({ dismissed: null });
+        store.set(Point.reopen(snapshot));
       }}
       onClick={(event) => {
         if (!lift.clickActs(event)) return;

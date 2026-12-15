@@ -6,6 +6,7 @@
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
+import * as Point from "@elmeragroup/fuse-core/components/chart/active-point";
 import { stepOf, stepped } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import type { PolarModel } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
@@ -82,10 +83,9 @@ export type PolarPoint = {
 };
 
 /**
- * The active option: the model's, kept on its index in new data while it exists and clamped to the
- * last otherwise, or the default's until a pointer, a key or a press moves it, as React Fuse's Root
- * clamps and applies its default in each commit. A keyboard focus on a series the new model lacks
- * falls back to every series.
+ * The active option in the current data. The default follows its item until a reader moves the
+ * point. A reader's option keeps its index or takes the last one if the index no longer exists.
+ * A keyboard focus on a series the new model lacks falls back to every series.
  *
  * @param model - The core's model.
  * @param polar - The family's model.
@@ -94,7 +94,7 @@ export type PolarPoint = {
 export const activePoint = (model: PolarCoreModel, polar: PolarModel): PolarPoint => {
   const near =
     model.source === "keyboard" && model.near !== null && model.near >= polar.series ? null : model.near;
-  if (model.defaultPending) {
+  if (Point.defaultApplies(model, "follow")) {
     const slot = defaultIndexOf(polar, model.defaultActive);
     if (slot !== null) return { slot, near, source: "default" };
   }
@@ -123,44 +123,19 @@ export const inViewGate = (model: PolarCoreModel, polar: PolarModel): "none" | "
 export const tooltipPoint = (model: PolarCoreModel, polar: PolarModel): PolarPoint =>
   gatedPoint(model, activePoint(model, polar));
 
-/** What a change of the active option writes, as React Fuse's store patch. */
-type Patch = {
-  readonly active?: number | null;
-  readonly source?: PolarCoreModel["source"];
-  readonly near?: number | null;
-  readonly pinned?: boolean;
-  readonly dismissed?: number | null;
-};
-
-/**
- * Applies a patch as React Fuse's store does: a keyboard step or another option reopens a dismissed
- * tooltip, and the default stops applying once another source moves the option.
- */
 /** How soon after the last hover step, in milliseconds, a step swaps the digits instead of rolling. */
 const FAST_STEP_MS = 150;
 
-const patched = (model: PolarCoreModel, polar: PolarModel, patch: Patch): PolarCoreModel => {
-  const reopened =
-    patch.source === "keyboard" ||
-    (patch.active !== undefined && patch.active !== null && patch.active !== model.dismissed);
-  const source = patch.source !== undefined ? patch.source : model.source;
+const patched = (model: PolarCoreModel, polar: PolarModel, patch: Point.Patch | null): PolarCoreModel => {
+  if (patch === null) return model;
   return {
     ...model,
     active: patch.active === undefined ? model.active : patch.active,
-    source,
+    ...Point.derive(model, patch),
     // A keyboard focus the new model dropped falls back to every series.
     near: patch.near !== undefined ? patch.near : activePoint(model, polar).near,
     pinned: patch.pinned ?? model.pinned,
-    defaultPending: model.defaultPending && source === model.source && patch.active === undefined,
-    dismissed: patch.dismissed !== undefined ? patch.dismissed : reopened ? null : model.dismissed,
   };
-};
-
-/** Clears the active option and remembers it as dismissed, as Escape does. */
-const dismissed = (model: PolarCoreModel, polar: PolarModel): PolarCoreModel => {
-  const { slot } = activePoint(model, polar);
-  if (slot === null && !model.pinned) return model;
-  return patched(model, polar, { active: null, source: null, near: null, pinned: false, dismissed: slot });
 };
 
 /**
@@ -228,16 +203,8 @@ const pressed = (
   // no config key, so a press on it toggles the pin as it would with no group drawn.
   if (model.toggles && (key !== null || (polar.series > 0 && focus === -1)))
     return select(model, props, key === props.selectedKey ? null : key, reason);
-  const point = activePoint(model, polar);
-  if (model.pinned && point.slot === slot) return { model: dismissed(model, polar), events: [] };
-  return {
-    model: patched(model, polar, {
-      active: slot,
-      source: reason === "plot" ? "pointer" : "keyboard",
-      pinned: true,
-    }),
-    events: [],
-  };
+  const patch = Point.press({ active: activePoint(model, polar).slot, pinned: model.pinned }, slot, reason);
+  return { model: patched(model, polar, patch), events: [] };
 };
 
 /** A key on an option, as React Fuse's polar surface handles one. */
@@ -249,11 +216,7 @@ const pressedKey = (model: PolarCoreModel, props: PolarCoreProps, key: string): 
     const moved = handedOff(model, current, (n): PolarOption => ({ ...current, ...change, n, entry: false }));
     const next = moved.options.at(-1) ?? current;
     return {
-      model: patched(moved, polar, {
-        active: next.index,
-        source: "keyboard",
-        near: next.focus === -1 ? null : next.focus,
-      }),
+      model: patched(moved, polar, Point.focus(next.index, next.focus)),
       events: [],
     };
   };
@@ -276,22 +239,17 @@ const pressedKey = (model: PolarCoreModel, props: PolarCoreProps, key: string): 
 const focused = (model: PolarCoreModel, polar: PolarModel, within: boolean): PolarCoreModel => {
   if (within) return focusLanded(model);
   const current = currentOption(model, polar);
-  return patched(model.options.length === 0 ? { ...model, options: [current] } : model, polar, {
-    active: current.index,
-    source: "keyboard",
-    near: current.focus === -1 ? null : current.focus,
-  });
+  return patched(
+    model.options.length === 0 ? { ...model, options: [current] } : model,
+    polar,
+    Point.focus(current.index, current.focus)
+  );
 };
 
 /** Focus leaving the surface clears the keyboard's option and hands entry to a new option. */
 const blurred = (model: PolarCoreModel, polar: PolarModel, tapped: boolean): PolarCoreModel => {
   const current = currentOption(model, polar);
-  let next = model;
-  if (!tapped && (model.source === "keyboard" || model.pinned))
-    next = patched(model, polar, { active: null, source: null, near: null, pinned: false });
-  // Escape's dismissal lasts while the reader stays, so a pointer that comes to the same option
-  // after focus leaves opens it.
-  else if (model.dismissed !== null) next = patched(model, polar, { dismissed: null });
+  const next = patched(model, polar, Point.blur(model, { tapped }));
   return reentered(next, (n) => ({ ...current, n, order: "slot-first", entry: true }));
 };
 
@@ -318,34 +276,22 @@ const stepOfMessage = (model: PolarCoreModel, props: PolarCoreProps, message: Po
           ? model.pointer
           : { speed: message.speed, type: message.type };
       const tracked = pointer === model.pointer ? model : { ...model, pointer };
-      if (model.pinned) return plain(tracked);
-      if (message.slot === null)
-        return plain(
-          model.source === "pointer"
-            ? patched(tracked, polar, { active: null, source: null, near: null })
-            : tracked
-        );
-      if (model.dismissed === message.slot) return plain(tracked);
-      if (message.slot === activePoint(model, polar).slot)
-        return plain(
-          patched(tracked, polar, { active: message.slot, source: "pointer", near: message.near })
-        );
+      const patch = Point.hover(model, message);
+      if (patch === null || message.slot === null || message.slot === activePoint(model, polar).slot)
+        return plain(patched(tracked, polar, patch));
       // A hover step that lands soon after the last one is a fast scrub, whose digits swap at once.
       const fast = model.hoverAt !== null && message.at - model.hoverAt < FAST_STEP_MS;
       return plain(
-        patched({ ...tracked, hoverAt: message.at, snaps: fast ? model.snaps + 1 : model.snaps }, polar, {
-          active: message.slot,
-          source: "pointer",
-          near: message.near,
-        })
+        patched(
+          { ...tracked, hoverAt: message.at, snaps: fast ? model.snaps + 1 : model.snaps },
+          polar,
+          patch
+        )
       );
     }
     case "PointerLeft": {
-      let next = model;
-      if (model.source === "pointer" && !model.pinned)
-        next = patched(next, polar, { active: null, source: null, near: null });
-      if (next.dismissed !== null) next = patched(next, polar, { dismissed: null });
-      return plain(next);
+      const next = patched(model, polar, Point.leave(model));
+      return plain(patched(next, polar, Point.reopen(next)));
     }
     case "Pressed":
       return pressed(model, props, message.slot, message.focus, message.reason);
@@ -360,10 +306,12 @@ const stepOfMessage = (model: PolarCoreModel, props: PolarCoreProps, message: Po
       return plain(focused(model, polar, message.within));
     case "Blurred":
       return plain(blurred(model, polar, message.tapped));
-    case "Dismissed":
-      return plain(dismissed(model, polar));
+    case "Dismissed": {
+      const active = activePoint(model, polar).slot;
+      return plain(patched(model, polar, Point.dismiss({ active, pinned: model.pinned })));
+    }
     case "ClearedDismissal":
-      return plain(model.dismissed === null ? model : patched(model, polar, { dismissed: null }));
+      return plain(patched(model, polar, Point.reopen(model)));
     case "PressedToggle":
       return select(model, props, message.key === props.selectedKey ? null : message.key, "legend");
     case "ToggledTable":

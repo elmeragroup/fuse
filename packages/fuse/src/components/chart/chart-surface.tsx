@@ -3,6 +3,7 @@
 import { use, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
+import * as Point from "@elmeragroup/fuse-core/components/chart/active-point";
 import { optionName } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import type { OptionOrder } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import { optionBand } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
@@ -23,7 +24,7 @@ import type { ChartRootContextValue } from "./chart-context";
 import { listboxProps, StatusRegion, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
 import { useRootFrame } from "./chart-plot";
 import { ChartSelectionContext } from "./chart-readout-port";
-import { defaultApplies, useChartStore } from "./chart-store";
+import { useChartStore } from "./chart-store";
 import { useTapLift } from "./chart-tap-lift";
 import type { ChartX } from "./chart-types";
 
@@ -97,7 +98,7 @@ export function ChartSurface({
   // leaves the config gives way to all series. While the default is pending, the option names the
   // default slot of the new model, which Root's model effect makes active in the same commit, so a
   // focus that lands in that commit activates the default.
-  const pending = useChartStore(store, (snapshot) => defaultApplies(snapshot, "pending"));
+  const pending = useChartStore(store, (snapshot) => Point.defaultApplies(snapshot, "pending"));
   const pendingSlot = pending ? context.defaultSlot : null;
   const [seen, setSeen] = useState(() => ({ model, keys: model.series.map(({ key }) => key) }));
   if (seen.model !== model) {
@@ -130,11 +131,7 @@ export function ChartSurface({
   const move = (patch: Partial<OptionState>): void => {
     const next: OptionState = { x: current.x, focus: current.focus, order: current.order, ...patch };
     handoff.step(next);
-    store.set({
-      active: slotOfOption(context, window, next),
-      source: "keyboard",
-      near: next.focus === -1 ? null : next.focus,
-    });
+    store.set(Point.focus(slotOfOption(context, window, next), next.focus));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -155,13 +152,10 @@ export function ChartSurface({
         const key = current.focus === -1 ? null : (model.series[current.focus]?.key ?? null);
         context.select(key === selectedKey ? null : key, "keyboard", event.nativeEvent);
       } else {
-        store.set({ pinned: !store.get().pinned, active: slot, source: "keyboard" });
+        store.set(Point.togglePin(store.get(), slot));
       }
     } else if (event.key === "Escape") {
-      const snapshot = store.get();
-      if (snapshot.active === null && !snapshot.pinned) return;
-      // Escape dismisses the tooltip, and a pointer that stays on the slot does not reopen it.
-      store.dismiss();
+      if (!store.dismiss()) return;
       event.stopPropagation();
     } else {
       return;
@@ -178,11 +172,7 @@ export function ChartSurface({
     // A tap focuses the option after its lift, at the point Chromium's touch adjustment moved it
     // to, which may be another slot's option. The slot the finger's own point picked stays active.
     if (lift.tapFocus() || gesture.current !== null) return;
-    store.set({
-      active: slotOfOption(context, window, current),
-      source: "keyboard",
-      near: current.focus === -1 ? null : current.focus,
-    });
+    store.set(Point.focus(slotOfOption(context, window, current), current.focus));
   };
 
   const onBlur = (event: FocusEvent<HTMLDivElement>): void => {
@@ -190,13 +180,7 @@ export function ChartSurface({
     // A tap on the plot moves focus off an option that an earlier tap focused, and the slot it
     // pinned stays.
     const tapped = lift.tapFocus() || gesture.current !== null;
-    if (!tapped && (store.get().source === "keyboard" || store.get().pinned)) {
-      store.set({ active: null, source: null, near: null, pinned: false });
-    } else if (store.get().dismissed !== null) {
-      // Escape's dismissal lasts while the reader stays, so a pointer that comes to the same slot
-      // after focus leaves opens it.
-      store.set({ dismissed: null });
-    }
+    store.set(Point.blur(store.get(), { tapped }));
     // The next entry meets a new option that carries the description again.
     handoff.reset({ x: current.x, focus: current.focus, order: "slot-first" });
   };
@@ -213,17 +197,13 @@ export function ChartSurface({
 
   const pick = (event: PointerEvent<HTMLDivElement>): void => {
     store.track(event.clientX, event.clientY, event.pointerType, event.timeStamp);
-    const { pinned: isPinned, dismissed } = store.get();
-    if (isPinned) return;
-    const { slot, near } = slotAt(event);
-    // A dismissed tooltip stays closed while the pointer stays on its slot.
-    if (dismissed === slot) return;
-    store.set({ active: slot, source: "pointer", near });
+    const snapshot = store.get();
+    if (!snapshot.pinned) store.set(Point.hover(snapshot, slotAt(event)));
   };
 
   /**
    * A tap or a click on the plot. It pins the slot under the pointer, and on the pinned slot it
-   * runs the store's `dismiss`. Under a LegendToggleGroup it selects the nearest series instead.
+   * dismisses the tooltip. Under a LegendToggleGroup it selects the nearest series instead.
    */
   const press = (
     event: PointerEvent<HTMLDivElement> | MouseEvent<HTMLDivElement>,
@@ -242,8 +222,7 @@ export function ChartSurface({
       context.select(key === selectedKey ? null : key, "plot", event.nativeEvent);
       return;
     }
-    if (snapshot.pinned && snapshot.active === slot) store.dismiss();
-    else store.set({ active: slot, source: "pointer", pinned: true });
+    store.set(Point.press(snapshot, slot, "plot"));
   };
 
   const naming = { id, name, labelledBy, locale };
@@ -276,7 +255,7 @@ export function ChartSurface({
           shown: context.hasToggles() && snapshot.source === "pointer" && snapshot.active === slot,
         };
         // A new tap ends a dismissal, so a third tap on the same slot opens the tooltip again.
-        if (snapshot.dismissed !== null) store.set({ dismissed: null });
+        store.set(Point.reopen(snapshot));
         pick(event);
       }}
       onPointerUp={(event) => {
@@ -298,18 +277,9 @@ export function ChartSurface({
         const intoPopup =
           event.relatedTarget instanceof Element &&
           event.relatedTarget.closest(partSelector("tooltip")) !== null;
-        if (
-          !intoPopup &&
-          event.pointerType === "mouse" &&
-          store.get().source === "pointer" &&
-          !store.get().pinned
-        ) {
-          store.set({ active: null, source: null, near: null });
-        }
-        // Leaving the plot ends a dismissal, so re-entering the same slot opens the popup again.
-        if (!intoPopup && event.pointerType === "mouse" && store.get().dismissed !== null) {
-          store.set({ dismissed: null });
-        }
+        if (intoPopup || event.pointerType !== "mouse") return;
+        store.set(Point.leave(store.get()));
+        store.set(Point.reopen(store.get()));
       }}
       onClick={(event) => {
         // A touch or pen press already acted on its lift, so only a mouse click and a keyboard
