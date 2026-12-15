@@ -92,6 +92,15 @@ function ColorSchemeScriptMarkup({
   );
 }
 
+/**
+ * The inline script that sets the document's color scheme before first paint. It writes `"light"`
+ * or `"dark"` to `data-theme` on `<html>` from `forcedColorScheme`, the stored preference or
+ * `defaultColorScheme`, in that order; see `ColorSchemeOptions` for the rule of each. Render it in
+ * `<head>`, before any content that paints, and pass it the same color scheme options as
+ * `ThemeProvider`. It must be in the HTML the server sends, because React does not run a script
+ * it creates on the client. A server component can render it. For a host that writes its own
+ * HTML, `colorSchemeScriptSource` returns the same script as a string.
+ */
 export const ColorSchemeScript: FunctionComponent<ColorSchemeScriptProps> = ({
   storageKey = DEFAULT_COLOR_SCHEME_STORAGE_KEY,
   defaultColorScheme = DEFAULT_COLOR_SCHEME,

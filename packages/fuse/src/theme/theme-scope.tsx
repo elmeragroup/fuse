@@ -12,10 +12,24 @@ import { ThemeContext, useResolvedTheme } from "./theme-context";
 import type { Theme } from "./theme-context";
 import { createThemeScopeContainerStore, ThemeScopeContainerContext } from "./theme-scope-container";
 
+/** Props for `ThemeScope`, a native `div`'s props without the `data-theme-*` attributes. */
 export type ThemeScopeProps = Omit<useRender.ComponentProps<"div">, ThemeAttributeName> & {
+  /**
+   * The subtree's theme. The scope validates it with `validateTheme`, which gives the rule for an
+   * invalid theme.
+   */
   theme: ThemeInput;
 };
 
+/**
+ * An element that re-themes its subtree. It renders a `div`, or the `render` element, with the
+ * theme's `data-theme-identity`, `data-theme-brand` and `data-theme-segment` attributes.
+ * `useTheme` below it returns this theme, unless a closer `ThemeScope` or document `ThemeProvider`
+ * encloses the caller. A Fuse overlay whose popup part renders inside the scope portals into the
+ * scope's element and takes the scope's theme, unless it names its own `container`. The scope
+ * changes neither the color scheme nor the density, which belong to the document. It works without
+ * a `ThemeProvider` above it.
+ */
 export function ThemeScope({ theme, render, ref, children, ...rest }: ThemeScopeProps) {
   const resolved = useResolvedTheme(theme);
   return (

@@ -42,6 +42,15 @@ function resolvePinnedSegment(brand: BrandCode, segment: ThemeSegment): ThemeSeg
   return brandAllowsSegment(brand, segment) ? segment : BRANDS[brand].segments[0];
 }
 
+/**
+ * Parses a theme from untrusted input, such as a CMS field or parsed JSON, without throwing or
+ * warning. A segment that a pinned brand does not span becomes the brand's pinned segment, so
+ * `"fkab"` with `"private"` comes back with `"company"`.
+ *
+ * @param input - The untrusted value.
+ * @returns A new object with the theme's `identity`, `brand` and `segment`, or `null` when `input`
+ *   is not an object or one of the three is unknown or missing.
+ */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- parses unknown input against the pin table, without the environment checks
 export function coerceTheme(input: unknown): ThemeInput | null {
   const parsed = parseThemeObject(input);
@@ -57,6 +66,20 @@ export function coerceTheme(input: unknown): ThemeInput | null {
   } as ThemeInput;
 }
 
+/**
+ * Validates a theme at runtime and returns it as a new object with its `identity`, `brand` and
+ * `segment`.
+ *
+ * Malformed input throws in every environment. A segment that a pinned brand does not span, such
+ * as `"fkab"` with `"private"`, depends on `process.env.NODE_ENV`. When it is not `"production"`,
+ * `validateTheme` throws. In production, it calls `console.warn` and returns the theme with the
+ * brand's pinned segment. Use `coerceTheme` to get that correction without a throw or a warning.
+ *
+ * @param input - The theme to validate.
+ * @returns The validated theme.
+ * @throws When `input` is not an object, or its `identity`, `brand` or `segment` is unknown or
+ *   missing. Outside production, also when a pinned brand does not span the segment.
+ */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the theme prop is typed, and this function still validates it at its runtime boundary
 export function validateTheme(input: unknown): ThemeInput {
   const parsed = parseThemeObject(input);
