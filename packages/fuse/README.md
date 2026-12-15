@@ -229,6 +229,8 @@ import {
 } from "@elmeragroup/fuse/theme";
 ```
 
+Render one top-level `ThemeProvider` per document. A second React root with its own provider keeps its own color-scheme state, so the roots can disagree after `setColorScheme`.
+
 Brand is a controlled host value: spread `documentAttributes({ theme, density })` on `<html>` and pass the same theme to `ThemeProvider`. It stamps the `data-theme-identity`, `data-theme-brand` and `data-theme-segment` attributes and `data-density` together. The density is required, `dense` or `comfortable`, because no identity implies one: a branded customer dashboard can be dense and a neutral page comfortable. Density is per document, so an app that needs both gives each its own root layout, as the Density page in [the docs](https://fuse.elmeragroup.no) shows. Color scheme uses a host-placed `ColorSchemeScript` or `colorSchemeScriptSource` **before** paintable content — the provider is not a first-paint adapter (`injectColorSchemeScript` defaults false). Each recipe, for Next App Router, Next Pages, TanStack Start, React Router 7 and Vite, has a production first-paint fixture in the Fuse repository. The Theming page in [the docs](https://fuse.elmeragroup.no) has the full recipes.
 
 Fuse's own apps import the same public subpaths. Do not deep-import the package's other files.

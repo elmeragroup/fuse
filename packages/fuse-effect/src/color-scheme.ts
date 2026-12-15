@@ -41,6 +41,10 @@
  *   `initialState` is the value a server renders, the hook's server snapshot.
  * - Forced schemes: `forcedColorScheme` on `layer` holds the root, as on React Fuse's provider.
  *   `set` still changes the preference meanwhile.
+ * - One runtime per document: a second `layer` on one document gets its own runtime, which shares
+ *   no state with the first, as a second React root's `ThemeProvider` does. In development, Fuse
+ *   warns once per document when two runtimes from the same copy of Fuse are connected at the same
+ *   time.
  *
  * **Decided differences from React Fuse**
  *
@@ -234,6 +238,12 @@ function follow(runtime: ColorSchemeRuntime): Follower & { readonly close: () =>
  * the media query, writes `data-theme` if the root differs, and listens for system changes and other
  * documents' `storage` changes. Closing its scope removes those listeners. It writes `data-theme`
  * whether or not a component reads the scheme.
+ *
+ * Provide one layer per document. Each layer has its own runtime with its own preference, so a
+ * `set` through one layer does not reach the readers of another, and the other layer's next write
+ * puts its own `data-theme` back. In development, Fuse warns once per document when two runtimes
+ * from the same copy of Fuse are connected at the same time. Separately bundled copies do not see
+ * each other.
  *
  * Provide it around `BrowserHost.mount` or `HtmlHydrate.hydrate` in the client entry, such as
  * `Layer.provide(BrowserHost.mount(App, {}, container), FuseColorScheme.layer())`. `Layer.merge`

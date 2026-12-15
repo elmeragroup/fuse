@@ -52,6 +52,13 @@ export type ThemeProviderProps = ColorSchemeOptions & {
  * its color scheme props, and `useTheme` below it returns the same theme as above it. Use
  * `ThemeScope` to re-theme a subtree.
  *
+ * A second React root with its own top-level `ThemeProvider` gets its own color-scheme state.
+ * `setColorScheme` in one root does not reach the other root's readers, and the other provider can
+ * write its own scheme back to `data-theme` when it next commits. Render a widget that needs the
+ * theme under the app's provider, and use a portal from that subtree if the widget belongs
+ * elsewhere in the DOM. In development, Fuse warns once per document when two such providers from
+ * the same copy of Fuse are mounted at the same time.
+ *
  * The provider sets no attributes on `<html>` in a server render. For the first paint, spread
  * `documentAttributes` on `<html>` and place `ColorSchemeScript` in `<head>`. On the client, the
  * provider writes the theme's `data-theme-*` attributes on `<html>`. It never writes

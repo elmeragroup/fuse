@@ -283,6 +283,8 @@ export function createMemoryColorSchemePlatform(init: MemoryPlatformInit = {}): 
         attributes["data-theme"] = value;
         rootWrites.push({ value, transition });
       },
+      // The port face reports nothing about several runtimes on one memory document.
+      registerRuntime: () => () => undefined,
     },
     storage: {
       read: (key) => (storageMode === "blocked" ? null : readLocal(key)),

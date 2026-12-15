@@ -1,5 +1,3 @@
 {
-  "fuse-effect types .#SliderParts": "d7e6fa5b9d8f7034c942f8d08e12e9186487aaaa539850c7e9180b6acfd2daef -> 736a96dca9149084ed33463cd770c5d7f40004d9fa697356209770871237b936",
-  "fuse-effect types ./slider#SliderParts": "d7e6fa5b9d8f7034c942f8d08e12e9186487aaaa539850c7e9180b6acfd2daef -> 736a96dca9149084ed33463cd770c5d7f40004d9fa697356209770871237b936",
-  "fuse-effect types declaration slider.d.ts": "1a2e2fa61c35938c1f2e228104d3d081fcf9a412f156792cd3c25967fa2b496e -> c9206c2902f29d0bdb5d10bc3ed8b5c82fec925a94a3f28a86b67b9704e2e73c"
+  "fuse types declaration core/theme/color-scheme-platform.d.ts": "3267f3f5bc752c19ac7bd5c12420219427244c8b4b295d879314d9bcf34feaef -> af5091c75a8342e7512d11fa9527cd2393b8a0e41e07fd4b1cbf0de95f2443ea"
 }

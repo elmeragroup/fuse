@@ -1,4 +1,5 @@
 import type { ColorSchemePlatform } from "../theme/color-scheme-platform";
+import { isThemeDevelopment } from "../theme/validate-theme";
 import { disableColorSchemeTransitions } from "./disable-transition";
 import type { TransitionHost } from "./disable-transition";
 
@@ -75,13 +76,54 @@ function once(release: () => void): () => void {
   };
 }
 
+const SEVERAL_RUNTIMES_MESSAGE =
+  "Fuse found two color-scheme runtimes on this document. Each can overwrite the other's `data-theme`. " +
+  "Use one top-level `ThemeProvider` in React or one `FuseColorScheme.layer()` in Effect UI.";
+
+/**
+ * The runtimes connected to each document, counted in development only. The count exists to warn
+ * the consumer once in the document's life, so an entry stays after its last runtime disconnects.
+ *
+ * The count has a known gap. Each renderer's build inlines its own copy of this module, so a
+ * published React root beside a published Effect layer, or two separately built copies of Fuse,
+ * each count alone and do not warn. A marker on `document` or `window` would close the gap, and
+ * would also be a contract between copies that every 1.x release had to keep, so there is none.
+ */
+const connectedRuntimes = new WeakMap<object, { connected: number; warned: boolean }>();
+
+/**
+ * Registers a runtime on the host's document and returns its release. The port never throws, so
+ * each read of the environment runs inside `attempt`. `process` does not exist in a browser build
+ * whose bundler leaves `process.env.NODE_ENV` alone, which counts as "not development", and a
+ * `console.warn` that throws counts as "no warning". Nothing after the count goes up can throw, so
+ * the caller always gets the release.
+ */
+function registerRuntime(host: ColorSchemeHost): () => void {
+  if (!attempt(isThemeDevelopment, false)) return noop;
+  const document = attempt(() => host.document, undefined);
+  if (document === undefined) return noop;
+  const entry = connectedRuntimes.get(document) ?? { connected: 0, warned: false };
+  connectedRuntimes.set(document, entry);
+  entry.connected += 1;
+  if (entry.connected > 1 && !entry.warned) {
+    entry.warned = true;
+    attempt(() => {
+      console.warn(SEVERAL_RUNTIMES_MESSAGE);
+    }, undefined);
+  }
+  return once(() => {
+    entry.connected -= 1;
+  });
+}
+
 /**
  * Creates the port over a browser-shaped host. Apart from the inline bootstrap in
  * `color-scheme-script.ts`, it is the only color-scheme code that reads `window`, `document`,
  * `localStorage` and `matchMedia`. It handles every platform fault:
  * a blocked or full storage area, a missing or throwing `matchMedia`, a legacy `MediaQueryList`,
  * and `storage` events from another area. It reads globals at call time, so constructing it during
- * a server render does nothing.
+ * a server render does nothing. In development, `root.registerRuntime` warns once per document
+ * when two runtimes are connected to it at the same time.
  *
  * @param host - The window to adapt.
  * @returns A total {@link ColorSchemePlatform}.
@@ -101,6 +143,7 @@ export function createBrowserColorSchemePlatform(host: ColorSchemeHost = globalT
           restore?.();
         }
       },
+      registerRuntime: () => registerRuntime(host),
     },
     storage: {
       read: (key) => attempt(() => area()?.getItem(key) ?? null, null),

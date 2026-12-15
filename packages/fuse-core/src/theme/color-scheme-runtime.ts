@@ -60,9 +60,10 @@ export type ColorSchemeRuntime = {
   configure: (config: ColorSchemeRuntimeConfig) => void;
   /**
    * Hydrates from the platform, subscribes to storage, subscribes to the media query when the
-   * config enables system, and corrects the root. Returns an idempotent disconnect that only
-   * unsubscribes. The hydrated state stays, so a sequence of connect, disconnect and connect, as a
-   * development double mount runs, makes no extra write.
+   * config enables system, registers the runtime with the platform and corrects the root. Returns
+   * an idempotent disconnect that only unsubscribes and releases the registration. The hydrated
+   * state stays, so a sequence of connect, disconnect and connect, as a development double mount
+   * runs, makes no extra write.
    */
   connect: () => () => void;
   /**
@@ -75,7 +76,12 @@ export type ColorSchemeRuntime = {
 
 type ForceEntry = { readonly value: ColorScheme; readonly depth: number };
 
-type Subscriptions = { readonly storage: () => void; readonly media: () => void };
+type Subscriptions = {
+  readonly storage: () => void;
+  readonly media: () => void;
+  /** Releases this runtime's place in the root's count of connected runtimes. */
+  readonly registration: () => void;
+};
 
 /**
  * Before `connect`, the preference is the configured default unless `setColorScheme` made it
@@ -250,6 +256,7 @@ export function createColorSchemeRuntime(
   function unsubscribe(hydrated: HydratedLifecycle): void {
     hydrated.subscriptions?.storage();
     hydrated.subscriptions?.media();
+    hydrated.subscriptions?.registration();
     hydrated.subscriptions = undefined;
   }
 
@@ -286,7 +293,7 @@ export function createColorSchemeRuntime(
       media();
       media = subscribeMedia(hydrated);
     }
-    hydrated.subscriptions = { storage, media };
+    hydrated.subscriptions = { ...current, storage, media };
   }
 
   function applyConfig(next: ColorSchemeRuntimeConfig): void {
@@ -333,7 +340,11 @@ export function createColorSchemeRuntime(
       };
       hydratePreference();
       lifecycle = hydrated;
-      hydrated.subscriptions = { storage: subscribeStorage(), media: subscribeMedia(hydrated) };
+      hydrated.subscriptions = {
+        storage: subscribeStorage(),
+        media: subscribeMedia(hydrated),
+        registration: platform.root.registerRuntime(),
+      };
       reconcile();
       publish("event");
       return () => {
