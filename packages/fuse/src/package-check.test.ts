@@ -9,6 +9,7 @@ import { coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closu
 import { ARTIFACTS_DIR } from "@elmeragroup/fuse-core/scripts/tarball";
 
 import { discoverEntries } from "../scripts/entries";
+import { checkPackedGrowthRule } from "../scripts/package-check-chart";
 import {
   emittedDirectiveFailure,
   packedValueExportFailure,
@@ -239,4 +240,49 @@ describe("packed core inlining", () => {
       expect(coreInliningFailure(tarball, extracted, ["core/theme/density"])).toMatch(failure);
     }
   );
+});
+
+describe("packed growth rule", () => {
+  const scratchDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of scratchDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // The rule as the chart namespaces publish it, which the check looks for word for word.
+  const GROWTH_RULE =
+    "Every later chart change follows the growth rule. A new capability becomes a new part, a variant or datum-selector value, a `config` field, a Root prop that describes the data's shape or a Panel prop that mirrors one, Root state or a data attribute. It never becomes a boolean or mode prop on a part below Root.";
+  const constant = `export * as ClockChart from "./clock-chart-parts.js";\n`;
+
+  /** A packed tree whose chart entry names the clock namespace alone, declared as `declaration`. */
+  function packedClock(declaration: string): string {
+    const extracted = mkdtempSync(join(tmpdir(), "fuse-growth-rule-"));
+    scratchDirs.push(extracted);
+    mkdirSync(join(extracted, "components/chart"), { recursive: true });
+    writeFileSync(
+      join(extracted, "chart.d.ts"),
+      `import { ClockChart } from "./components/chart/clock-chart-namespace.js";\nexport { ClockChart };\n`
+    );
+    writeFileSync(join(extracted, "components/chart/clock-chart-namespace.d.ts"), declaration);
+    return extracted;
+  }
+
+  it("accepts a namespace constant whose JSDoc carries the rule", () => {
+    const declaration = `/**\n * Clock charts.\n *\n * ${GROWTH_RULE}\n *\n * @public\n */\n${constant}`;
+    expect(() => checkPackedGrowthRule(packedClock(declaration))).not.toThrow();
+  });
+
+  it.each([
+    [
+      "the rule sits in a comment above the constant's JSDoc",
+      `/**\n * ${GROWTH_RULE}\n */\n\n/** Clock charts. */\n${constant}`,
+    ],
+    ["the block that carries the rule is a plain comment", `/*\n * ${GROWTH_RULE}\n */\n${constant}`],
+  ])("fails when %s", (_case, declaration) => {
+    expect(() => checkPackedGrowthRule(packedClock(declaration))).toThrow(
+      "components/chart/clock-chart-namespace.d.ts lacks the growth rule in the JSDoc of ClockChart"
+    );
+  });
 });
