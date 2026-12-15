@@ -179,7 +179,7 @@ tint. Both pairs are aliases, so a dark scheme resolves them against its own rol
 keeps its face under the pointer. To change it, override the two roles on the element that carries the
 theme attributes, or on any element around the toggles.
 
-The weight of a `RadioItem` or `CheckboxItem` row title is themed too. It, which reads
+The weight of a `RadioItem` or `CheckboxItem` row title is themed too. It reads
 `--selection-title-weight`. Branded themes set it to `500`, the weight of the group legend and a
 `CheckboxCard` title, and neutral themes keep the regular `400`. A `className` weight on the title
 replaces the theme's.
@@ -739,11 +739,16 @@ tokens the components you use read.
 
 Each component page lists those tokens under "Tokens consumed"; map that list, and add the next
 component's when you adopt it. Role tokens are whole colors in any notation, never channel triplets.
-Three things in `fuse/css` reach your own utilities as well, and the package README lists them in
-full: the `neutral-*` palette is remapped onto `--neutral-*`, which only `themes.css` defines; the
-`rounded-*` rungs become `--radius-step` multiples from `--radius`, with a 0px step fallback so your
-one radius applies everywhere; and the `data-open`, `data-selected`, `data-disabled` and related state
-variants are redeclared at one-class specificity.
+
+`fuse/css` also changes three things in your own utilities. The package README lists every change it
+makes.
+
+- `neutral-50` to `neutral-950` read `--neutral-*`. A step takes its color from `themes.css` or from
+  your own CSS, and Tailwind's default for that step when neither defines it.
+- `rounded-xs` to `rounded-xl` sit whole `--radius-step` multiples from `--radius`. The step falls back
+  to 0px, so with your own `--radius` all five are that one radius.
+- `data-open`, `data-selected`, `data-disabled` and the related state variants are redeclared at
+  one-class specificity.
 
 <h2 id="theme-values">Values without CSS</h2>
 
