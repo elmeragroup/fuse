@@ -27,7 +27,8 @@ const itemClass = cn(
  *
  * - `positioner` is the shared positioner, which never shows an outline.
  * - `content` and `subContent` are the shared timed popup on the menu shell, which rounds, pads and
- *   publishes `--inner-corner`. A submenu raises its shadow and is at least 96px wide.
+ *   publishes `--inner-corner`. Each popup scrolls when its items exceed the available height.
+ *   A submenu raises its shadow and is at least 96px wide.
  * - `item` is the row Item and LinkItem render, with the destructive tone.
  * - `checkableItem` is the row CheckboxItem and RadioItem render: `item` with room at its end for
  *   the indicator.
@@ -49,7 +50,11 @@ export const dropdownMenuVariants = tv({
       // oxlint-disable-next-line elmera/no-local-focus-ring -- popup chrome; items own the adapter
       "max-h-(--available-height) min-w-32 overflow-x-hidden overflow-y-auto outline-none data-closed:overflow-hidden",
     ],
-    subContent: [overlayTimedPopupClass, menuPopupShellClass, "shadow-lg w-auto min-w-[96px]"],
+    subContent: [
+      overlayTimedPopupClass,
+      menuPopupShellClass,
+      "shadow-lg max-h-(--available-height) w-auto min-w-[96px] overflow-x-hidden overflow-y-auto data-closed:overflow-hidden",
+    ],
     item: itemClass,
     checkableItem: [itemClass, menuItemIndicatorRoomClass],
     itemIndicator: menuItemIndicatorClass,
