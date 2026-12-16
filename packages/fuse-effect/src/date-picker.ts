@@ -135,6 +135,7 @@ import { datePickerCore } from "./internal/date-picker-core";
 import { pickerShellParts } from "./internal/date-picker-shell";
 import type { PickerShellParts } from "./internal/date-picker-shell";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
+import { failureBoundary } from "./internal/failure-boundary";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
@@ -315,7 +316,7 @@ export const DatePicker = <Msg, RV = never, RF = never>(
               sideOffset: props.sideOffset ?? 4,
             };
             return frame.draw(
-              datePickerCore<Msg, RV, RF>(h, {
+              datePickerCore(h, {
                 ...kit,
                 // Keyed by the locale, so a new locale remounts the picker rather than reading its text
                 // in another order.
@@ -325,10 +326,12 @@ export const DatePicker = <Msg, RV = never, RF = never>(
                 // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as Popover.
                 view: (picker) =>
                   Positioner(h, {
+                    ...failureBoundary(kit),
                     view: (adapter) =>
                       // A held Enter would pick again on each repeat, so the calendar's root cancels
                       // repeats, as Fuse's Calendar does.
                       EnterRepeatGuard(h, {
+                        ...failureBoundary(kit),
                         view: (guard) => {
                           const { keys, dismissal, validity, ...kitParts } = picker;
                           const calendar = fuseCalendarParts(h, kitParts, {

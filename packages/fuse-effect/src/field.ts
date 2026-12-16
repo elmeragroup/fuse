@@ -49,6 +49,7 @@ import * as View from "effect/ui/View";
 import { fieldLegendVariants, fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
 
 import { describedAfter } from "./internal/described-by";
+import { failureBoundary } from "./internal/failure-boundary";
 import { PressLayoutHold } from "./internal/press-layout-hold";
 import { styled } from "./internal/styled";
 
@@ -103,10 +104,13 @@ export const Field = <Msg, RV = never, RF = never>(h: Html.H<Msg>, options: Fiel
   // React Fuse takes the root from the orientation and the other parts from the recipe's defaults.
   const slots = fieldVariants();
   const root = fieldVariants({ orientation }).root();
-  return KitField<Msg, RV, RF>(h, {
+  // Typed as the kit call's result, so the field's requirements stay the kit call's rather than the
+  // ones inferred through the hold.
+  const kitField: ReturnType<typeof KitField<Msg, RV, RF>> = KitField(h, {
     ...kit,
     view: (field) =>
       PressLayoutHold(h, {
+        ...failureBoundary(kit),
         view: (hold) =>
           view({
             ...field,
@@ -140,6 +144,7 @@ export const Field = <Msg, RV = never, RF = never>(h: Html.H<Msg>, options: Fiel
           }),
       }),
   });
+  return kitField;
 };
 
 /** The kit fieldset's parts. */

@@ -9,6 +9,8 @@ import type * as Html from "effect/ui/html/Html";
 import type { Menu as KitMenu, Popover as KitPopover } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
+import { failureBoundary } from "./failure-boundary";
+import type { FailureBoundary } from "./failure-boundary";
 import { excludedLayer, excludedPortal } from "./overlay-exclusion";
 import { Positioner } from "./positioner";
 import type { PositionerSettings } from "./positioner";
@@ -45,18 +47,22 @@ export type MenuFrame = {
 };
 
 /**
- * Draws a kit menu's view through Fuse's placement.
+ * Draws a kit menu's view through Fuse's placement. The positioner and the guard take the kit
+ * call's `fallback` and `onFailure`. If the view throws, the innermost layer shows the consumer's
+ * `fallback` and calls its `onFailure`.
  *
  * @template Msg - The message the menu's view sends.
  * @template RV - What the view requires.
+ * @template RF - What the fallback requires.
  * @param h - The view helper.
- * @param options - The kit menu's parts, whether an overlay exclusion scope holds the menu, the
- *   positioner's class, and the view over the frame.
+ * @param options - The kit call's `fallback` and `onFailure` from `failureBoundary`, the kit menu's
+ *   parts, whether an overlay exclusion scope holds the menu, the positioner's class, and the view
+ *   over the frame.
  * @returns The view.
  */
-export const menuFrame = <Msg, RV>(
+export const menuFrame = <Msg, RV, RF>(
   h: Html.H<Msg>,
-  options: {
+  options: FailureBoundary<Msg, RF> & {
     readonly menu: KitMenuParts;
     readonly excluded: boolean;
     readonly positionerClass: string;
@@ -64,9 +70,12 @@ export const menuFrame = <Msg, RV>(
   }
 ) => {
   const { menu, excluded } = options;
+  const boundary = failureBoundary(options);
   return Positioner(h, {
+    ...boundary,
     view: (adapter) =>
       StillPointerGuard(h, {
+        ...boundary,
         view: (still) =>
           options.view({
             positioner: excluded
@@ -89,18 +98,22 @@ export type PopoverFrame = {
 };
 
 /**
- * Draws a kit popover's view through Fuse's placement.
+ * Draws a kit popover's view through Fuse's placement. The positioner takes the kit call's
+ * `fallback` and `onFailure`. If the view throws, the positioner shows the consumer's `fallback`
+ * and calls its `onFailure`.
  *
  * @template Msg - The message the popover's view sends.
  * @template RV - What the view requires.
+ * @template RF - What the fallback requires.
  * @param h - The view helper.
- * @param options - The kit popover's parts, whether an overlay exclusion scope holds the popover,
- *   the positioner's class, and the view over the frame.
+ * @param options - The kit call's `fallback` and `onFailure` from `failureBoundary`, the kit
+ *   popover's parts, whether an overlay exclusion scope holds the popover, the positioner's class,
+ *   and the view over the frame.
  * @returns The view.
  */
-export const popoverFrame = <Msg, RV>(
+export const popoverFrame = <Msg, RV, RF>(
   h: Html.H<Msg>,
-  options: {
+  options: FailureBoundary<Msg, RF> & {
     readonly popover: KitPopoverParts;
     readonly excluded: boolean;
     readonly positionerClass: string;
@@ -109,6 +122,7 @@ export const popoverFrame = <Msg, RV>(
 ) => {
   const { popover } = options;
   return Positioner(h, {
+    ...failureBoundary(options),
     view: (adapter) =>
       options.view({
         positioner: (element) =>

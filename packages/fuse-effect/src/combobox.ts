@@ -118,6 +118,7 @@ import {
   withListPlacement,
   withListOwners,
 } from "./internal/combobox-field-box";
+import { failureBoundary } from "./internal/failure-boundary";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { attributed, styled } from "./internal/styled";
@@ -282,210 +283,217 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
   const KitCombobox = makeKitCombobox(options);
   return <Msg, RV = never, RF = never>(h: Html.H<Msg>, comboboxOptions: ComboboxOptions<V, Msg, RV, RF>) => {
     const { view, size = "default", ...kit } = comboboxOptions;
-    const draw = (locale: string, excluded: boolean) => {
+    const draw = (locale: string, excluded: boolean): ReturnType<typeof KitCombobox<Msg, RV, RF>> => {
       const strings = new LocalizedStringFormatter(locale, comboboxStrings);
       const props: KitComboboxProps<V> = { ...withListPlacement(kit.props), locale };
       const labels = new Map<string, string>(
         [...(props.filteredItems ?? []), ...props.items].map((item) => [item.value, item.label])
       );
-      return KitCombobox<Msg, RV, RF>(h, {
+      return KitCombobox(h, {
         ...kit,
         props,
         view: (combobox) =>
-          withListOwners(h, ({ focus, adapter, still }) => {
-            type Parts = KitParts<V>;
-            const inputGroup: Parts["inputGroup"] = (element) =>
-              combobox.inputGroup(focus.root(fieldBoxGroup(element, size)));
-            const input: Parts["input"] = (element) => combobox.input(InputGroup.Control(element));
-            const trigger: Parts["trigger"] = (element) =>
-              combobox.trigger(
-                styled(element, slots.trigger(), {
-                  "data-slot": "combobox-trigger",
-                  "data-skeleton-part": "combobox-trigger",
-                })
-              );
-            const icon: Parts["icon"] = (element) => combobox.icon(styled(element, slots.caret()));
-            const clear: Parts["clear"] = View.wrapPart(combobox.clear, (clearOptions) =>
-              combobox.clear({
-                ...clearOptions,
-                element: namedByDefault(
-                  fieldBoxButton(
-                    attributed(clearOptions.element, { "data-slot": "combobox-clear" }),
-                    combobox.disabled
-                  ),
-                  strings.format("clear")
-                ),
-              })
-            );
-            const chips: Parts["chips"] = (element) =>
-              combobox.chips(
-                styled(element, cn(comboboxChipsVariants({ size }).chips(), STATES_THROUGH_FORM_SPAN), {
-                  "data-slot": "combobox-chips",
-                  "data-size": size,
-                })
-              );
-            const chip: Parts["chip"] = View.wrapPart(combobox.chip, (chipOptions) =>
-              combobox.chip({
-                ...chipOptions,
-                element: styled(chipOptions.element, chipSlots.chip(), {
-                  "data-slot": "combobox-chip",
-                }),
-              })
-            );
-            const chipRemove: Parts["chipRemove"] = View.wrapPart(combobox.chipRemove, (removeOptions) =>
-              combobox.chipRemove({
-                ...removeOptions,
-                element: styled(removeOptions.element, chipRemoveClass, {
-                  "data-slot": "combobox-chip-remove",
-                  "data-size": "icon-inline",
-                  "data-skeleton-part": "button",
-                }),
-              })
-            );
-            const value: Parts["value"] = (element) =>
-              combobox.value(attributed(element, { "data-slot": "combobox-value" }));
-            const backdrop: Parts["backdrop"] = excluded
-              ? excludedLayer
-              : (element) => combobox.backdrop(adapter.popoverBox(element));
-            const positioner: Parts["positioner"] = excluded
-              ? excludedLayer
-              : (element) =>
-                  combobox.positioner(styled(adapter.root(element, LIST_POSITIONER), overlayPositionerClass));
-            const popup: Parts["popup"] = (element) =>
-              combobox.popup(
-                styled(element, slots.content(), {
-                  "data-slot": "combobox-content",
-                  "data-external-anchor": "false",
-                })
-              );
-            const list: Parts["list"] = (element) =>
-              combobox.list(styled(still.root(element), slots.list(), { "data-slot": "combobox-list" }));
-            const item: Parts["item"] = View.wrapPart(combobox.item, (itemOptions) =>
-              combobox.item({
-                ...itemOptions,
-                element: styled(itemOptions.element, slots.item(), {
-                  "data-slot": "combobox-item",
-                }),
-              })
-            );
-            const itemIndicator: Parts["itemIndicator"] = View.wrapPart(
-              combobox.itemIndicator,
-              (indicatorOptions) =>
-                combobox.itemIndicator({
-                  ...indicatorOptions,
-                  element: styled(indicatorOptions.element, slots.itemIndicator()),
-                })
-            );
-            const group: Parts["group"] = View.wrapPart(combobox.group, (groupOptions) =>
-              combobox.group({
-                ...groupOptions,
-                element: attributed(groupOptions.element, { "data-slot": "combobox-group" }),
-              })
-            );
-            const groupLabel: Parts["groupLabel"] = View.wrapPart(combobox.groupLabel, (labelOptions) =>
-              combobox.groupLabel({
-                ...labelOptions,
-                element: styled(labelOptions.element, slots.label(), {
-                  "data-slot": "combobox-label",
-                }),
-              })
-            );
-            const separator: Parts["separator"] = (element) =>
-              presentational(
-                combobox.separator(styled(element, slots.separator(), { "data-slot": "combobox-separator" }))
-              );
-            const empty: Parts["empty"] = (element) =>
-              combobox.empty(styled(element, slots.empty(), { "data-slot": "combobox-empty" }));
-            const caret = CaretDown(h, { element: h.svg.class(slots.caret()) });
-            return view({
-              ...combobox,
-              inputGroup,
-              input,
-              trigger,
-              icon,
-              clear,
-              chips,
-              chip,
-              chipRemove,
-              value,
-              backdrop,
-              positioner,
-              popup,
-              list,
-              item,
-              itemIndicator,
-              group,
-              groupLabel,
-              separator,
-              empty,
-              inputWithButtons: (element, inputOptions = {}) => {
-                const { showTrigger = true, showClear = false, clearLabel, triggerLabel } = inputOptions;
-                return inputGroup(h.div.class(inputOptions.class)).children(
-                  input(element),
-                  InputGroup.Addon(h.div, { align: "inline-end" }).children(
-                    showTrigger
-                      ? combobox
-                          .trigger(
-                            fieldBoxButton(
-                              h.button
-                                .attrs({
-                                  "data-slot": "input-group-button",
-                                  "data-invalid": inputOptions.invalid === true ? "" : undefined,
-                                  "aria-label": triggerLabel ?? strings.format("toggle"),
-                                })
-                                .class(cn(slots.inputTrigger(), slots.trigger())),
-                              combobox.disabled
-                            ).attr("data-skeleton-part", "combobox-trigger")
-                          )
-                          .children(caret)
-                      : null,
-                    showClear
-                      ? clear({
-                          element: h.button.attr("aria-label", clearLabel ?? strings.format("clear")),
-                        })?.children(X(h, { element: h.svg.class("pointer-events-none") }))
-                      : null
-                  )
-                );
-              },
-              triggerWithCaret: (element) =>
-                trigger(element).forward((node) =>
-                  // The caret follows the consumer's children, as React Fuse's `Combobox.Trigger` draws it.
-                  node.children(caret)
-                ),
-              content: (contentOptions, ...body) =>
-                positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
-              itemRow: ({ element, value: itemValue }, ...label) =>
-                item({ element, value: itemValue }).children(
-                  ...(label.length === 0 ? [labels.get(itemValue) ?? itemValue] : label),
-                  itemIndicator({ element: h.span, value: itemValue })?.children(
-                    Check(h, { element: h.svg.class("pointer-events-none") })
-                  )
-                ),
-              emptyRow: (element, ...message) =>
-                empty(element).children(...(message.length === 0 ? [strings.format("empty")] : message)),
-              chipRow: ({ element, value: chipValue, showRemove = true, removeLabel }, ...label) => {
-                const text = labels.get(chipValue) ?? chipValue;
-                return chip({ element, value: chipValue }).children(
-                  ...(label.length === 0 ? [text] : label),
-                  showRemove
-                    ? chipRemove({
-                        element: h.button.attr(
-                          "aria-label",
-                          removeLabel ?? strings.format("removeItem", { item: text })
-                        ),
-                        value: chipValue,
-                      }).children(X(h, { element: h.svg.class("pointer-events-none size-3") }))
-                    : null
-                );
-              },
-              chipsInput: (element) =>
-                combobox.input(
-                  styled(element, chipsInputClass, {
-                    "data-slot": "combobox-chip-input",
-                    "data-focus-ring-control": "",
+          withListOwners(h, {
+            ...failureBoundary(kit),
+            view: ({ focus, adapter, still }) => {
+              type Parts = KitParts<V>;
+              const inputGroup: Parts["inputGroup"] = (element) =>
+                combobox.inputGroup(focus.root(fieldBoxGroup(element, size)));
+              const input: Parts["input"] = (element) => combobox.input(InputGroup.Control(element));
+              const trigger: Parts["trigger"] = (element) =>
+                combobox.trigger(
+                  styled(element, slots.trigger(), {
+                    "data-slot": "combobox-trigger",
+                    "data-skeleton-part": "combobox-trigger",
                   })
-                ),
-            });
+                );
+              const icon: Parts["icon"] = (element) => combobox.icon(styled(element, slots.caret()));
+              const clear: Parts["clear"] = View.wrapPart(combobox.clear, (clearOptions) =>
+                combobox.clear({
+                  ...clearOptions,
+                  element: namedByDefault(
+                    fieldBoxButton(
+                      attributed(clearOptions.element, { "data-slot": "combobox-clear" }),
+                      combobox.disabled
+                    ),
+                    strings.format("clear")
+                  ),
+                })
+              );
+              const chips: Parts["chips"] = (element) =>
+                combobox.chips(
+                  styled(element, cn(comboboxChipsVariants({ size }).chips(), STATES_THROUGH_FORM_SPAN), {
+                    "data-slot": "combobox-chips",
+                    "data-size": size,
+                  })
+                );
+              const chip: Parts["chip"] = View.wrapPart(combobox.chip, (chipOptions) =>
+                combobox.chip({
+                  ...chipOptions,
+                  element: styled(chipOptions.element, chipSlots.chip(), {
+                    "data-slot": "combobox-chip",
+                  }),
+                })
+              );
+              const chipRemove: Parts["chipRemove"] = View.wrapPart(combobox.chipRemove, (removeOptions) =>
+                combobox.chipRemove({
+                  ...removeOptions,
+                  element: styled(removeOptions.element, chipRemoveClass, {
+                    "data-slot": "combobox-chip-remove",
+                    "data-size": "icon-inline",
+                    "data-skeleton-part": "button",
+                  }),
+                })
+              );
+              const value: Parts["value"] = (element) =>
+                combobox.value(attributed(element, { "data-slot": "combobox-value" }));
+              const backdrop: Parts["backdrop"] = excluded
+                ? excludedLayer
+                : (element) => combobox.backdrop(adapter.popoverBox(element));
+              const positioner: Parts["positioner"] = excluded
+                ? excludedLayer
+                : (element) =>
+                    combobox.positioner(
+                      styled(adapter.root(element, LIST_POSITIONER), overlayPositionerClass)
+                    );
+              const popup: Parts["popup"] = (element) =>
+                combobox.popup(
+                  styled(element, slots.content(), {
+                    "data-slot": "combobox-content",
+                    "data-external-anchor": "false",
+                  })
+                );
+              const list: Parts["list"] = (element) =>
+                combobox.list(styled(still.root(element), slots.list(), { "data-slot": "combobox-list" }));
+              const item: Parts["item"] = View.wrapPart(combobox.item, (itemOptions) =>
+                combobox.item({
+                  ...itemOptions,
+                  element: styled(itemOptions.element, slots.item(), {
+                    "data-slot": "combobox-item",
+                  }),
+                })
+              );
+              const itemIndicator: Parts["itemIndicator"] = View.wrapPart(
+                combobox.itemIndicator,
+                (indicatorOptions) =>
+                  combobox.itemIndicator({
+                    ...indicatorOptions,
+                    element: styled(indicatorOptions.element, slots.itemIndicator()),
+                  })
+              );
+              const group: Parts["group"] = View.wrapPart(combobox.group, (groupOptions) =>
+                combobox.group({
+                  ...groupOptions,
+                  element: attributed(groupOptions.element, { "data-slot": "combobox-group" }),
+                })
+              );
+              const groupLabel: Parts["groupLabel"] = View.wrapPart(combobox.groupLabel, (labelOptions) =>
+                combobox.groupLabel({
+                  ...labelOptions,
+                  element: styled(labelOptions.element, slots.label(), {
+                    "data-slot": "combobox-label",
+                  }),
+                })
+              );
+              const separator: Parts["separator"] = (element) =>
+                presentational(
+                  combobox.separator(
+                    styled(element, slots.separator(), { "data-slot": "combobox-separator" })
+                  )
+                );
+              const empty: Parts["empty"] = (element) =>
+                combobox.empty(styled(element, slots.empty(), { "data-slot": "combobox-empty" }));
+              const caret = CaretDown(h, { element: h.svg.class(slots.caret()) });
+              return view({
+                ...combobox,
+                inputGroup,
+                input,
+                trigger,
+                icon,
+                clear,
+                chips,
+                chip,
+                chipRemove,
+                value,
+                backdrop,
+                positioner,
+                popup,
+                list,
+                item,
+                itemIndicator,
+                group,
+                groupLabel,
+                separator,
+                empty,
+                inputWithButtons: (element, inputOptions = {}) => {
+                  const { showTrigger = true, showClear = false, clearLabel, triggerLabel } = inputOptions;
+                  return inputGroup(h.div.class(inputOptions.class)).children(
+                    input(element),
+                    InputGroup.Addon(h.div, { align: "inline-end" }).children(
+                      showTrigger
+                        ? combobox
+                            .trigger(
+                              fieldBoxButton(
+                                h.button
+                                  .attrs({
+                                    "data-slot": "input-group-button",
+                                    "data-invalid": inputOptions.invalid === true ? "" : undefined,
+                                    "aria-label": triggerLabel ?? strings.format("toggle"),
+                                  })
+                                  .class(cn(slots.inputTrigger(), slots.trigger())),
+                                combobox.disabled
+                              ).attr("data-skeleton-part", "combobox-trigger")
+                            )
+                            .children(caret)
+                        : null,
+                      showClear
+                        ? clear({
+                            element: h.button.attr("aria-label", clearLabel ?? strings.format("clear")),
+                          })?.children(X(h, { element: h.svg.class("pointer-events-none") }))
+                        : null
+                    )
+                  );
+                },
+                triggerWithCaret: (element) =>
+                  trigger(element).forward((node) =>
+                    // The caret follows the consumer's children, as React Fuse's `Combobox.Trigger` draws it.
+                    node.children(caret)
+                  ),
+                content: (contentOptions, ...body) =>
+                  positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
+                itemRow: ({ element, value: itemValue }, ...label) =>
+                  item({ element, value: itemValue }).children(
+                    ...(label.length === 0 ? [labels.get(itemValue) ?? itemValue] : label),
+                    itemIndicator({ element: h.span, value: itemValue })?.children(
+                      Check(h, { element: h.svg.class("pointer-events-none") })
+                    )
+                  ),
+                emptyRow: (element, ...message) =>
+                  empty(element).children(...(message.length === 0 ? [strings.format("empty")] : message)),
+                chipRow: ({ element, value: chipValue, showRemove = true, removeLabel }, ...label) => {
+                  const text = labels.get(chipValue) ?? chipValue;
+                  return chip({ element, value: chipValue }).children(
+                    ...(label.length === 0 ? [text] : label),
+                    showRemove
+                      ? chipRemove({
+                          element: h.button.attr(
+                            "aria-label",
+                            removeLabel ?? strings.format("removeItem", { item: text })
+                          ),
+                          value: chipValue,
+                        }).children(X(h, { element: h.svg.class("pointer-events-none size-3") }))
+                      : null
+                  );
+                },
+                chipsInput: (element) =>
+                  combobox.input(
+                    styled(element, chipsInputClass, {
+                      "data-slot": "combobox-chip-input",
+                      "data-focus-ring-control": "",
+                    })
+                  ),
+              });
+            },
           }),
       });
     };

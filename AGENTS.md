@@ -54,11 +54,16 @@ Four contracts hold across them:
   builder Fuse made, `h.div`, takes it directly. A `shares` or `reads` reader that re-renders on
   its own stays outside a kit component's `view`, whose parts belong to one render.
   `fuse/no-effect-reader-in-kit-view` checks the locale and overlay readers and local components
-  with `reads` or `shares`.
+  with `reads` or `shares`. A Fuse layer in a kit call's `view`, such as `Positioner`, runs the
+  consumer's view, so it takes the kit call's `fallback` and `onFailure` by spreading
+  `failureBoundary(kit)` from `internal/failure-boundary.ts`, and a helper the view calls, such as
+  `menuFrame`, takes the same options. `fuse/no-effect-unforwarded-failure` checks each call with
+  inline options that name a `view` in a kit call's `view`. It fails kit options, a kit `view` or
+  the binding the options spread that it cannot read as written.
 - A shortcut that draws several parts, such as `dialog.content`, composes the same decorated parts
   the consumer receives.
 
-The seven rules, `fuse/no-effect-*` and `fuse/no-consumer-layer-behavior`, check the builder, layer
+The eight rules, `fuse/no-effect-*` and `fuse/no-consumer-layer-behavior`, check the builder, layer
 and reader contracts. In `oxlint.config.ts`, `EFFECT_NODE_BUILDERS` lists the four internal modules
 that build nodes by design, and `EFFECT_UI_BASELINE` lists only the modules an upstream `effect/ui`
 gap still holds back (#1433, #1434).

@@ -88,6 +88,7 @@ import { Minus as MinusGlyph } from "@elmeragroup/fuse-core/icons/phosphor/minus
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { FieldParts } from "./field";
+import { failureBoundary } from "./internal/failure-boundary";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
 import { decorativeIcon } from "./internal/phosphor-icon";
@@ -259,23 +260,26 @@ const framedGroup = <Msg, RV, RF>(
       required,
     },
     missing: "checkbox",
-    view: (frame) =>
-      frame.draw(
-        KitCheckboxGroup<Msg, RV, RF>(h, {
-          ...kit,
-          props: { ...kit.props, disabled: frame.disabled },
-          view: (checkboxGroup) =>
-            SelectionGroupLayout(h, {
-              props: { orientation, list },
-              view: () =>
-                view({
-                  ...checkboxGroup,
-                  root: groupRoot(checkboxGroup, frame.group, orientation),
-                  member: frame.member,
-                }),
-            }),
-        })
-      ),
+    view: (frame) => {
+      // Typed as the kit call's result, so the group's requirements stay the kit call's rather than
+      // the narrower ones inferred through the layout.
+      const group: ReturnType<typeof KitCheckboxGroup<Msg, RV, RF>> = KitCheckboxGroup(h, {
+        ...kit,
+        props: { ...kit.props, disabled: frame.disabled },
+        view: (checkboxGroup) =>
+          SelectionGroupLayout(h, {
+            ...failureBoundary(kit),
+            props: { orientation, list },
+            view: () =>
+              view({
+                ...checkboxGroup,
+                root: groupRoot(checkboxGroup, frame.group, orientation),
+                member: frame.member,
+              }),
+          }),
+      });
+      return frame.draw(group);
+    },
   });
 };
 

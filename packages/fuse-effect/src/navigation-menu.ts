@@ -137,6 +137,7 @@ import { navigationMenuVariants } from "@elmeragroup/fuse-core/components/naviga
 import { CaretDown as CaretDownGlyph } from "@elmeragroup/fuse-core/icons/phosphor/caret-down";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
+import { failureBoundary } from "./internal/failure-boundary";
 import { InlineNavigation } from "./internal/inline-navigation";
 import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { PanelFocus } from "./internal/panel-focus";
@@ -300,8 +301,8 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
   const caretSide = kit.props.side ?? "bottom";
   return OverlayExclusionReader(h, {
     key: kit.key,
-    view: ({ excluded }) =>
-      KitNavigationMenu<Msg, RV, RF>(h, {
+    view: ({ excluded }): ReturnType<typeof KitNavigationMenu<Msg, RV, RF>> =>
+      KitNavigationMenu(h, {
         ...kit,
         props: {
           ...kit.props,
@@ -311,8 +312,10 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
         // Inside a SkeletonReveal's ghost or leaving content the menu draws no panel, as Dialog.
         view: (menu) =>
           PanelFocus(h, {
+            ...failureBoundary(kit),
             view: (focus) =>
               StillPointerGuard(h, {
+                ...failureBoundary(kit),
                 view: (still) => {
                   const positioner: KitNavigationMenuParts["positioner"] = (element) =>
                     menu.positioner(styled(element, positionerClass));
@@ -499,10 +502,13 @@ export const NavigationMenuInline = <Msg, RV = never, RF = never>(
 ) => {
   const { view, ...headless } = options;
   const orientation = headless.props.orientation ?? "horizontal";
-  return InlineNavigation<Msg, RV, RF>(h, {
+  // Typed as `InlineNavigation`'s result, so the menu's requirements stay that call's rather than
+  // the ones inferred through the guard.
+  const inlineNavigation: ReturnType<typeof InlineNavigation<Msg, RV, RF>> = InlineNavigation(h, {
     ...headless,
     view: (inline) =>
       StillPointerGuard(h, {
+        ...failureBoundary(headless),
         view: (still) =>
           view({
             value: inline.value,
@@ -532,4 +538,5 @@ export const NavigationMenuInline = <Msg, RV = never, RF = never>(
           }),
       }),
   });
+  return inlineNavigation;
 };

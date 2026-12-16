@@ -27,6 +27,7 @@ import * as View from "effect/ui/View";
 import { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";
 import { CaretDown } from "@elmeragroup/fuse-core/icons/phosphor/caret-down";
 
+import { failureBoundary } from "./internal/failure-boundary";
 import { FoundPanel } from "./internal/found-panel";
 import { decorativeIcon } from "./internal/phosphor-icon";
 import { decorativeElement, styled, withForward } from "./internal/styled";
@@ -181,7 +182,10 @@ export const Accordion = <Msg, RV = never, RF = never>(
           AccordionItem(itemH, {
             ...itemKit,
             view: (item) =>
-              FoundPanel(itemH, { view: (found) => itemView(itemParts(item, variants, found)) }),
+              FoundPanel(itemH, {
+                ...failureBoundary(itemKit),
+                view: (found) => itemView(itemParts(item, variants, found)),
+              }),
           }),
       });
     },

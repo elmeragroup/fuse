@@ -78,6 +78,7 @@ import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popov
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { failureBoundary } from "./internal/failure-boundary";
 import { popoverFrame } from "./internal/kit-overlay-frame";
 import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
@@ -174,13 +175,14 @@ export const Popover = <Msg, RV = never, RF = never>(
   const { view, ...kit } = options;
   return OverlayExclusionReader(h, {
     key: kit.key,
-    view: ({ excluded }) =>
-      KitPopover<Msg, RV, RF>(h, {
+    view: ({ excluded }): ReturnType<typeof KitPopover<Msg, RV, RF>> =>
+      KitPopover(h, {
         ...kit,
         props: { ...kit.props, sideOffset: kit.props.sideOffset ?? SIDE_OFFSET },
         // Inside a SkeletonReveal's ghost or leaving content the popover draws no portal, as Dialog.
         view: (popover) =>
           popoverFrame(h, {
+            ...failureBoundary(kit),
             popover,
             excluded,
             // The kit's portal is an empty box, so a positioner placed in it would shrink a popup

@@ -88,6 +88,7 @@ import { selectionGroupOrientationVariants } from "@elmeragroup/fuse-core/compon
 import type { SelectionItemGroupOrientation } from "@elmeragroup/fuse-core/components/selection-item/selection-item-variants";
 import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
 
+import { failureBoundary } from "./internal/failure-boundary";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions, FieldFrameParts } from "./internal/field-frame";
 import { phosphorIcon } from "./internal/phosphor-icon";
@@ -370,17 +371,19 @@ const framedGroup = <V extends string, Msg, RV, RF>(
     missing: "choice",
     view: (frame) => {
       const props: KitRadioGroupProps<V> = { ...kit.props, disabled: frame.disabled };
-      return frame.draw(
-        KitRadioGroup<Msg, RV, RF>(h, {
-          ...kit,
-          props,
-          view: (group) =>
-            SelectionGroupLayout(h, {
-              props: { orientation, list },
-              view: () => view(fuseParts(h, group, frame, { props, orientation, pending })),
-            }),
-        })
-      );
+      // Typed as the kit call's result, so the group's requirements stay the kit call's rather than
+      // the narrower ones inferred through the layout.
+      const group: ReturnType<typeof KitRadioGroup<Msg, RV, RF>> = KitRadioGroup(h, {
+        ...kit,
+        props,
+        view: (parts) =>
+          SelectionGroupLayout(h, {
+            ...failureBoundary(kit),
+            props: { orientation, list },
+            view: () => view(fuseParts(h, parts, frame, { props, orientation, pending })),
+          }),
+      });
+      return frame.draw(group);
     },
   });
 };

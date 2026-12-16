@@ -72,6 +72,7 @@ import { Button } from "./button";
 import type { DialogBackdropOptions, DialogParts, DialogPopupOptions } from "./dialog";
 import { decoratedDialogParts } from "./internal/dialog-parts";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
+import { failureBoundary } from "./internal/failure-boundary";
 import { makeLocaleReader } from "./internal/locale-reader";
 import { localizedLabel } from "./internal/overlay-close";
 import { dismissedOverlay, makeOverlayExclusionReader, OverlayDismissal } from "./internal/overlay-exclusion";
@@ -211,12 +212,13 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
         onEmit: {
           Dismissed: () => dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),
         },
-        view: () =>
-          KitAlertDialog<Msg, RV, RF>(h, {
+        view: (): ReturnType<typeof KitAlertDialog<Msg, RV, RF>> =>
+          KitAlertDialog(h, {
             ...kit,
             onEmit: performing ? holdingClose<Msg>(kit.onEmit) : kit.onEmit,
             view: (dialog) =>
               EnterRepeatGuard(h, {
+                ...failureBoundary(kit),
                 view: (guard) => {
                   // The popup carries the guard, so a dialog composed from `portal` and `popup`
                   // ignores the held Enter too.

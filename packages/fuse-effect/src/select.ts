@@ -132,6 +132,7 @@ import {
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { CaretDown, CaretUp, Check } from "./icons";
+import { failureBoundary } from "./internal/failure-boundary";
 import { ListPageKeys } from "./internal/list-page-keys";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
@@ -276,19 +277,23 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
     const labels = new Map(props.items.map((item) => [item.value, item.label]));
     return OverlayExclusionReader(h, {
       key: kit.key,
-      view: ({ excluded }) =>
-        KitSelect<Msg, RV, RF>(h, {
+      view: ({ excluded }): ReturnType<typeof KitSelect<Msg, RV, RF>> =>
+        KitSelect(h, {
           ...kit,
           props,
           // Inside a SkeletonReveal's ghost or leaving content the select draws no popup, as Dialog.
           view: (select) =>
             Positioner(h, {
+              ...failureBoundary(kit),
               view: (adapter) =>
                 ListPageKeys(h, {
+                  ...failureBoundary(kit),
                   view: (pages) =>
                     StillPointerGuard(h, {
+                      ...failureBoundary(kit),
                       view: (still) =>
                         ScrollEdges(h, {
+                          ...failureBoundary(kit),
                           view: (edges) => {
                             type Parts = KitSelectParts<V>;
                             const positioner: Parts["positioner"] = excluded
