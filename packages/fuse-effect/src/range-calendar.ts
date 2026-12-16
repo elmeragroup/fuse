@@ -31,6 +31,8 @@
  *   unavailable day inside a valid range holds no flags, so the band breaks there, as in React
  *   Fuse. The root takes `data-selecting` while a range is in progress. A cell's `aria-selected`
  *   follows the shown range, as React Fuse's does, where the kit's follows the value.
+ * - Unavailable days: as in React Fuse, the `day` part never marks a day unavailable if the
+ *   calendar is disabled, the day is out of bounds or it belongs to a neighboring month.
  * - Field: as `Calendar`'s.
  * - Focus and keys: as `Calendar`'s, plus Escape on a day, which drops a range in progress. Holding
  *   Enter anchors once, as in React Fuse; its auto-repeat neither completes nor drops the range.
@@ -84,7 +86,8 @@ export type RangeCalendarOptions<Msg, RV, RF> = Omit<
   /**
    * Days the user may focus but not pick as an end. The `day` part marks a day unavailable when
    * this returns `true`, unless the part is given its own `unavailable`. It gets the day as a
-   * midnight-UTC `DateTime.Utc`.
+   * midnight-UTC `DateTime.Utc`. As in React Fuse, the part never marks a day unavailable if
+   * the calendar is disabled, the day is out of bounds or it belongs to a neighboring month.
    */
   readonly isDateUnavailable?: ((date: DateTime.Utc) => boolean) | undefined;
   /** The calendar's whole view, from the styled parts. */

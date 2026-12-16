@@ -36,10 +36,11 @@
  *   day, as in React Fuse. A selected day that is
  *   unavailable or out of bounds is invalid: its day takes `aria-invalid` and the error face, and
  *   the root `data-invalid`.
- * - Unavailable days: `isDateUnavailable` marks each day the consumer's `day` part draws without
- *   its own `unavailable`. Such a day takes focus, is `aria-disabled`, and is never picked. A cell
- *   takes `aria-disabled` from `isDateUnavailable` alone, since the kit's `cell` part takes no
- *   `unavailable`: give the unavailable days through `isDateUnavailable` to mark their cells.
+ * - Unavailable days: `isDateUnavailable` marks days unless the `day` part sets its own `unavailable`.
+ *   As in React Fuse, neither marks a day unavailable if the calendar is disabled, the day is out
+ *   of bounds or it belongs to a neighboring month. An unavailable day takes focus, is
+ *   `aria-disabled`, and is never picked. A cell takes `aria-disabled` when its day is disabled
+ *   or unavailable. A cell drawn without its day reads `isDateUnavailable` for its date.
  * - Field: inside a `Field`, apply `field.group` to `root`, `field.member` to each `day`, and pass
  *   `disabled: field.disabled`, as the kit documents.
  * - Month buttons: at a bound, or in a disabled calendar, they stay focusable with
@@ -118,7 +119,9 @@ export type CalendarOptions<Msg, RV, RF> = Omit<
   /**
    * Days the user may focus but not pick, such as fully booked ones. The `day` part marks a day
    * unavailable when this returns `true`, unless the part is given its own `unavailable`. It gets
-   * the day as a midnight-UTC `DateTime.Utc`.
+   * the day as a midnight-UTC `DateTime.Utc`. As in React Fuse, the part never marks a day
+   * unavailable if the calendar is disabled, the day is out of bounds or it belongs to a
+   * neighboring month.
    */
   readonly isDateUnavailable?: ((date: DateTime.Utc) => boolean) | undefined;
   /** The calendar's whole view, from the styled parts. */

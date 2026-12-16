@@ -380,7 +380,7 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
       ? withAttrs(button, { "data-disabled": "", "aria-disabled": "true" })
       : button;
     const inert = isPresent(attrs, "data-disabled");
-    const kitDay: KitDay = { date, attrs, inert, unavailable };
+    const kitDay: KitDay = { date, attrs, inert, unavailable: !inert && unavailable };
     // A day the user cannot reach holds no flags, as in React Fuse.
     return { kitDay, flags: inert ? NO_FLAGS : selection.flags(kitDay) };
   };
@@ -458,6 +458,8 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
             ...flagAttributes(flags),
             "aria-label": dayName_(kitDay, flags),
             "data-current": flag(isPresent(kitDay.attrs, "data-today")),
+            // Rewrite the kit's marker here because only the built button tells us if the day is disabled.
+            "data-unavailable": flag(kitDay.unavailable),
           });
           // Written only when they hold, so a Field's own `aria-invalid` on the day stays.
           const labelled = withPresent(stated, {
