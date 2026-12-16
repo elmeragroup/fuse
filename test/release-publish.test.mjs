@@ -21,7 +21,7 @@ import {
 } from "../scripts/release-attempt.ts";
 import { finishedRelease } from "../scripts/release-output.ts";
 import { readPublicPackages, readWorkspacePackages } from "../scripts/release-package.ts";
-import { supervisedAttempt } from "../scripts/release-supervise.ts";
+import { ATTEMPT_GRACE_SECONDS, supervisedAttempt } from "../scripts/release-supervise.ts";
 import { publish } from "../scripts/release.ts";
 import { FinishedRelease } from "../tooling/release-announcement/src/release-record.ts";
 import { asRecord } from "./json-object.mjs";
@@ -493,7 +493,9 @@ async function fuseEffectAttemptFailure(checkoutOptions, stepStarted) {
     // The live command, with the release script's Node options rather than Vitest's.
     command: attemptCommand(root, releaseNodeOptions()),
     deadline: stepStarted === undefined ? Duration.minutes(1) : STALL_DEADLINE,
-    grace: Duration.seconds(1),
+    // The test clock advances the deadline only. Give the interrupted attempt its live grace
+    // to return from spawnSync and write the failure report before SIGKILL.
+    grace: Duration.seconds(stepStarted === undefined ? 1 : ATTEMPT_GRACE_SECONDS),
   });
   const run =
     stepStarted === undefined
@@ -547,8 +549,11 @@ it("names an attempt whose step the deadline ended as timed out, with the step's
   // Unit under test: supervisedAttempt over the attempt's program. Oracle: scripts/RELEASE.md#package-selection:
   // an attempt that runs past its deadline fails as timed out. The group's SIGTERM ends the
   // browser install, which the attempt then reports as failed before it exits.
+  // The waiting process itself signals readiness. With `touch && sleep`, the group could receive
+  // SIGTERM after the marker appeared but before the shell started sleep.
+  const install = `exec node -e "setTimeout(() => {}, 60_000); require('node:fs').writeFileSync('browsers-started', '')"`;
   const failure = await fuseEffectAttemptFailure(
-    { fuseEffect: { scripts: readyScripts("touch browsers-started && sleep 60") } },
+    { fuseEffect: { scripts: readyScripts(install) } },
     "browsers-started"
   );
   expect(messageChain(failure).slice(0, 2)).toEqual([
