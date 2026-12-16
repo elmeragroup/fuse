@@ -182,31 +182,45 @@ describe("SkeletonReveal outgoing radios", () => {
 
   it("puts the radios back in their own group when the content stays after all", async () => {
     mountPlans("group");
-    await nextFrames(2);
-    const spot = page.getByRole("radio", { name: "spot" }).element();
+    const picked = page.getByRole("radio", { name: "spot" });
+    await expect.element(picked).toBeInTheDocument();
+    const spot = picked.element();
     if (!(spot instanceof HTMLInputElement)) throw new Error("expected the Spot radio");
     spot.click();
+    expect(spot.checked).toBe(true);
     const reload = page.getByRole("button", { name: "Reload" }).element();
     const load = page.getByRole("button", { name: "Load" }).element();
     if (!(reload instanceof HTMLElement) || !(load instanceof HTMLElement))
       throw new Error("expected the buttons");
-    // The reload's render asks the content to ready its radios to leave, and the load comes before
-    // the skeleton goes in, so the content stays.
+    // Isolation assigns the private form before it queues the render that inserts the skeleton.
+    // Dispatch Load in the observer so the content stays even if the reload's render was deferred.
+    let atLoad: { form: string; skeleton: Element | null } | undefined;
+    const observer = new MutationObserver(() => {
+      if (spot.form === null) return;
+      observer.disconnect();
+      atLoad = {
+        form: spot.form.id,
+        skeleton: document.querySelector('[data-slot="skeleton-reveal-skeleton"]'),
+      };
+      load.click();
+    });
+    observer.observe(spot, { attributeFilter: ["form"] });
+    onTestFinished(() => observer.disconnect());
     reload.click();
-    await Promise.resolve();
-    expect(spot.getAttribute("form")).toMatch(/^fuse-skeleton-reveal-radios-/u);
+
+    await expect.poll(() => atLoad?.form).toMatch(/^fuse-skeleton-reveal-radios-/u);
+    expect(atLoad?.skeleton).toBeNull();
+    await expect.poll(() => spot.getAttribute("form")).toBeNull();
+    expect(picked.element()).toBe(spot);
     expect(document.querySelector('[data-slot="skeleton-reveal-skeleton"]')).toBeNull();
-    load.click();
-    await nextFrames(3);
-    for (const animation of document.getAnimations()) animation.finish();
-    await expect
-      .poll(() => document.querySelectorAll('[data-slot="skeleton-reveal-content"]').length)
-      .toBe(1);
+    expect(document.querySelectorAll('[data-slot="skeleton-reveal-content"]')).toHaveLength(1);
     const shown = slot("skeleton-reveal-content");
     const radios = [...shown.querySelectorAll("input")];
-    expect(radios.map((radio) => [radio.value, radio.checked, radio.getAttribute("form")])).toEqual([
-      ["fixed", false, null],
-      ["spot", true, null],
+    expect(
+      radios.map((radio) => [radio.value, radio.name, radio.checked, radio.getAttribute("form")])
+    ).toEqual([
+      ["fixed", "plan", false, null],
+      ["spot", "plan", true, null],
     ]);
     expect(document.querySelector('form[id^="fuse-skeleton-reveal-radios-"]')).toBeNull();
   });
