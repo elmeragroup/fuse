@@ -8,7 +8,7 @@ import {
   AutocompleteRoot,
   AutocompleteStatus,
 } from "../autocomplete/autocomplete";
-import type { AutocompleteRootProps } from "../autocomplete/autocomplete";
+import type { AutocompleteInputProps, AutocompleteRootProps } from "../autocomplete/autocomplete";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 
@@ -34,9 +34,9 @@ type AutocompleteFieldOwnedRootProps =
   | "itemToStringValue";
 
 /**
- * Props for `AutocompleteField`. It takes the field's props, the input's `placeholder`,
- * `showTrigger`, `showClear` and `ref`, and `Autocomplete.Root`'s other props, which it forwards to
- * the Root.
+ * Props for `AutocompleteField`. It takes the field's props, the input's `aria-label`,
+ * `aria-labelledby`, `placeholder`, `showTrigger`, `showClear` and `ref`, and the remaining
+ * props of `Autocomplete.Root`.
  *
  * @template Items - The `items` array, flat or of groups.
  * @template Filtered - The `filteredItems` array, flat or of groups.
@@ -54,6 +54,10 @@ export type AutocompleteFieldProps<
      * `Autocomplete` parts instead.
      */
     label?: string;
+    /** The input's accessible name when the field has no `label`. */
+    "aria-label"?: AutocompleteInputProps["aria-label"];
+    /** The IDs of the elements that name the input when the field has no `label`. */
+    "aria-labelledby"?: AutocompleteInputProps["aria-labelledby"];
     /** Supporting text, rendered as `Field.Description` below the error. */
     description?: string;
     /**
@@ -161,9 +165,10 @@ export type AutocompleteFieldProps<
 /**
  * Labeled autocomplete composite over Field and the `Autocomplete` parts: the label, the input
  * with its suggestions, then the error and the description, laid out like `TextField`, with the
- * label 4px from the input. The input fills the field's width, and its text is the value. The
- * props the field does not name itself go to `Autocomplete.Root`, including `id`, which the label
- * points at; a `ref` goes to the input. Use the `Autocomplete` namespace for a custom layout,
+ * label 4px from the input. The input fills the field's width, and its text is the value.
+ * Without `label`, pass `aria-label` or `aria-labelledby` to name `Autocomplete.Input`.
+ * A `ref` goes to the input. Props the field does not name go to `Autocomplete.Root`,
+ * including `id`, which the label points at. Use the `Autocomplete` namespace for a custom layout,
  * such as a label row with an info button or a horizontal field.
  *
  * It is server-renderable. It keeps no state, and its parts are client modules.
@@ -180,6 +185,8 @@ export function AutocompleteField<
   ItemValue = ListItemOf<Items extends readonly never[] ? Filtered : Items>,
 >({
   label,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledby,
   description,
   errorMessage,
   requiredMessage,
@@ -215,7 +222,11 @@ export function AutocompleteField<
         readOnly={isReadOnly}>
         <AutocompleteInput
           ref={ref}
-          {...definedProps({ placeholder, className: inputClassName })}
+          {...definedProps({
+            placeholder,
+            className: inputClassName,
+            ...(!label && { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledby }),
+          })}
           showTrigger={showTrigger}
           showClear={showClear}
         />
