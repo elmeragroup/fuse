@@ -105,6 +105,33 @@ describe("DataTable resets on the client", () => {
   });
 });
 
+describe("DataTable manual sorting", () => {
+  const toggle = DataTable.Intent.SortToggled({ columnId: "amount", multi: false });
+
+  it("resets client paging and selects the first rows in source order", () => {
+    const table = { ...Client, sorting: { manual: true } };
+    const next = DataTable.update(table, ORDERS_25, at(3, 2), toggle);
+    expect(next.sorting).toEqual([{ id: "amount", desc: true }]);
+    expect(next.pagination.pageIndex).toBe(0);
+    expect(
+      DataTable.update(table, ORDERS_25, next, DataTable.Intent.PageRowsToggled({ selected: true }))
+        .rowSelection
+    ).toEqual({ "1": true, "2": true });
+  });
+
+  it("keeps server paging independent of sorting, even while waiting for a smaller total", () => {
+    const table = { ...Server, sorting: { manual: true } };
+    const next = DataTable.update(table, SERVER_PAGE, at(3), toggle);
+    expect(next.pagination.pageIndex).toBe(3);
+    expect(DataTable.derive(Server, SERVER_PAGE, next).rows[0]?.id).toBe("10");
+    expect(DataTable.derive(table, SERVER_PAGE, next).rows[0]?.id).toBe("1");
+    const empty = DataTable.derive(table, { data: [], total: { kind: "known", pageCount: 0 } }, next);
+    expect(empty.rows).toEqual([]);
+    expect(empty.refetch).toBe(0);
+    expect(empty.columns.find((column) => column.id === "amount")?.sorted).toBe("desc");
+  });
+});
+
 describe("DataTable under manual paging", () => {
   it("keeps the page when a sort changes", () => {
     const next = DataTable.update(

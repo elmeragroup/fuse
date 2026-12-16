@@ -109,6 +109,7 @@ const ServerPaged = DataTable.define<Order>()({
 
 const Scenario = Schema.Literals([
   "sorted",
+  "manualSort",
   "paged",
   "pagedOddSizes",
   "pagedTwice",
@@ -137,6 +138,13 @@ const TableMessage = UiSchema.TaggedEnum({ Table: { intent: DataTable.Intent } }
 /** The definition, the source and the content options of a scenario at a page index. */
 const scenarioOf = (scenario: Scenario, pageIndex: number) => {
   switch (scenario) {
+    case "manualSort":
+      return {
+        definition: { ...Sorted, sorting: { manual: true } },
+        source: { data: ORDERS },
+        loading: false,
+        empty: undefined,
+      };
     case "sorted":
       return { definition: Sorted, source: { data: ORDERS }, loading: false, empty: undefined };
     case "paged":
@@ -293,6 +301,15 @@ const statusRegion = (): HTMLElement => {
 };
 
 describe("DataTable sorting", () => {
+  it("updates the manual sort indicator while the rows stay in server order", async () => {
+    mount({ scenario: "manualSort" });
+    await userEvent.click(page.getByRole("button", { name: "Customer" }));
+    await expect
+      .element(page.getByRole("columnheader", { name: "Customer" }))
+      .toHaveAttribute("aria-sort", "ascending");
+    expect(bodyRows()[0]?.textContent).toContain("Bergen");
+  });
+
   it("draws the sort button in the sortable header, formats the number cell, and moves aria-sort with each press", async () => {
     const { host } = mount();
     await expect.element(page.getByRole("columnheader", { name: "Customer" })).toBeInTheDocument();
