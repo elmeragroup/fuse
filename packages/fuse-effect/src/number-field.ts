@@ -177,6 +177,11 @@ export type NumberFieldParts<Msg> = KitParts & {
  * Options for a Fuse number field: the kit's, the labeled frame's, Fuse's `size` and `invalid`, and
  * a `view` over the styled parts.
  *
+ * By default, `Updated` reports the nearest safe integer when the user types a number outside
+ * JavaScript's safe integer range. If the model stores that value, the field shows it on blur
+ * without an error. Use `TextField` for identifiers such as account or card numbers to preserve
+ * every digit.
+ *
  * @template Msg - The message the number field's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.

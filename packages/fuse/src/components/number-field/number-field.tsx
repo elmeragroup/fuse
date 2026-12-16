@@ -61,6 +61,10 @@ export type NumberFieldProps = RequiredMessageProps & {
   /**
    * The value, for a controlled field. `NaN` is an empty controlled field. `undefined`, passed or
    * left out, makes the field uncontrolled, as with React's own inputs.
+   *
+   * By default, the field clamps typed numbers to JavaScript's safe integer range. If the user
+   * types a number outside that range, the nearest safe integer appears on blur without an error.
+   * Use `TextField` for identifiers such as account or card numbers to preserve every digit.
    */
   value?: number;
   /** The starting value of an uncontrolled field. */
@@ -77,9 +81,15 @@ export type NumberFieldProps = RequiredMessageProps & {
    * fetch from it.
    */
   onValueCommitted?: (value: number) => void;
-  /** The lowest value the field takes. */
+  /**
+   * The lowest value the field takes. Without `minValue`, the field clamps typed numbers below
+   * `Number.MIN_SAFE_INTEGER` to that value.
+   */
   minValue?: number;
-  /** The highest value the field takes. */
+  /**
+   * The highest value the field takes. Without `maxValue`, the field clamps typed numbers above
+   * `Number.MAX_SAFE_INTEGER` to that value.
+   */
   maxValue?: number;
   /**
    * How far the arrow keys and steppers move the value. Left out, they step by 1 and a typed value
