@@ -67,7 +67,7 @@ export const Span = <Msg, R = never>(
   } = options;
   const base: SpanElement<Msg, R> = element ?? h.span;
   return styled(
-    base.attrs({ "data-slot": "span" }),
+    base.attrs({ "data-slot": "span", "data-size": size }),
     spanVariants({ ...recipe, variant, size, leading, weight })
   );
 };

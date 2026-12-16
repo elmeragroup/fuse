@@ -78,31 +78,38 @@ describe("Text", () => {
       expect(lineHeightOf(roleNamed("link", "terms"))).toBe(22.75);
     });
 
-    it("carries large text through a Span and a size override through to the child", () => {
+    it("carries the resolved size through a Span and a size override through to the child", () => {
+      const sizes = ["xs", "sm", "default", "lg", "xl", "2xl"] as const;
       renderThemed(
         <>
-          <Text size="lg">
-            <Span>
-              <strong>Today</strong>
-            </Span>
+          {sizes.map((size) => (
+            <Text key={size} size={size}>
+              <Span>
+                <strong>{size}</strong>
+              </Span>
+            </Text>
+          ))}
+          <Text className="text-base">
+            <strong>Today</strong>
           </Text>
           <Text size="lg" className="text-lg">
             <strong>Tomorrow</strong>
           </Text>
         </>
       );
-      // Body large follows density, Span stays snug, and Tailwind's text-lg always sets 18px.
-      for (const [density, size, snug] of [
-        ["dense", 16, 22],
-        ["comfortable", 18, 24.75],
+      // The nested Span keeps snug leading. Tailwind's text-base and text-lg are fixed.
+      for (const [density, nested, snug] of [
+        ["dense", [12, 12, 14, 16, 20, 24], 22],
+        ["comfortable", [12, 14, 16, 18, 20, 24], 24.75],
       ] as const) {
         stampDensity(density);
-        const today = textNamed("Today");
-        expect([fontSizeOf(today), lineHeightOf(today), fontSizeOf(textNamed("Tomorrow"))], density).toEqual([
-          size,
-          snug,
-          18,
-        ]);
+        expect(
+          sizes.map((name) => fontSizeOf(textNamed(name))),
+          density
+        ).toEqual(nested);
+        expect(lineHeightOf(textNamed("lg"))).toBe(snug);
+        expect(fontSizeOf(textNamed("Today"))).toBe(16);
+        expect(fontSizeOf(textNamed("Tomorrow"))).toBe(18);
       }
     });
 

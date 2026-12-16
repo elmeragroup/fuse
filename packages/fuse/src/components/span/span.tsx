@@ -51,6 +51,7 @@ export function Span({
     defaultTagName: "span",
     props: {
       "data-slot": "span",
+      "data-size": size,
       ...mergeProps<"span">(
         {
           className: cn(spanVariants({ variant, size, leading, truncate, weight, align }), className),

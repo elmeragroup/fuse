@@ -37,11 +37,10 @@ export const textVariants = tv({
     },
     size: {
       xs: "text-xs leading-4 *:text-(length:--text-xs) **:text-(length:--text-xs)",
-      sm: "text-(length:--body-sm-text) leading-(--body-sm-leading) *:text-(length:--body-sm-text) **:text-(length:--body-sm-text)",
+      // Inherit the resolved body size through nested Spans, including a size class on Text.
+      sm: "text-(length:--body-sm-text) leading-(--body-sm-leading) *:text-[length:inherit] **:text-[length:inherit]",
       default:
-        "text-(length:--body-text) leading-(--body-leading) *:text-(length:--body-text) **:text-(length:--body-text)",
-      // Inherit the resolved size through a nested Span. Repeating the metric here lets
-      // Span's descendant rule win and misses a size class on the Text itself.
+        "text-(length:--body-text) leading-(--body-leading) *:text-[length:inherit] **:text-[length:inherit]",
       lg: "text-(length:--body-lg-text) leading-(--body-lg-leading) *:text-[length:inherit] **:text-[length:inherit]",
       xl: "text-xl leading-relaxed *:text-(length:--text-xl) **:text-(length:--text-xl)",
       "2xl": "text-2xl leading-relaxed *:text-(length:--text-2xl) **:text-(length:--text-2xl)",

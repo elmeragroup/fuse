@@ -952,7 +952,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"xs","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-xs","leading-4","*:text-(length:--text-xs)","**:text-(length:--text-xs)","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -974,7 +974,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"xs","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-xs","leading-4","*:text-(length:--text-xs)","**:text-(length:--text-xs)","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -996,7 +996,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"xs","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-xs","leading-4","*:text-(length:--text-xs)","**:text-(length:--text-xs)","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1018,15 +1018,15 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","leading-(--body-sm-leading)","*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)","font-normal"],
+          "attributes": {"data-size":"sm","data-slot":"text"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","leading-(--body-sm-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-normal"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [157,158,90,6,91,92,93,94,95,159,163,164,165,143,144,102],
           "initial": [90,93,94,95,144],
           "pseudo": {},
           "variables": {"--body-sm-leading":{"_tag":"element","up":3},"--body-sm-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-normal":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1040,15 +1040,15 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","leading-(--body-sm-leading)","*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)","font-medium"],
+          "attributes": {"data-size":"sm","data-slot":"text"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","leading-(--body-sm-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [157,158,90,6,91,92,93,94,95,159,163,164,165,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-sm-leading":{"_tag":"element","up":3},"--body-sm-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1062,15 +1062,15 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","leading-(--body-sm-leading)","*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)","font-medium"],
+          "attributes": {"data-size":"sm","data-slot":"text"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","leading-(--body-sm-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [157,158,90,6,91,92,93,94,95,159,163,164,165,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-sm-leading":{"_tag":"element","up":3},"--body-sm-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1084,15 +1084,15 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-text)","leading-(--body-leading)","*:text-(length:--body-text)","**:text-(length:--body-text)","font-normal"],
+          "attributes": {"data-size":"default","data-slot":"text"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-text)","leading-(--body-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-normal"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [157,158,90,6,91,92,93,94,95,159,166,167,168,143,144,102],
           "initial": [90,93,94,95,144],
           "pseudo": {},
           "variables": {"--body-leading":{"_tag":"element","up":3},"--body-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-normal":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-text)","**:text-(length:--body-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1106,15 +1106,15 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-text)","leading-(--body-leading)","*:text-(length:--body-text)","**:text-(length:--body-text)","font-medium"],
+          "attributes": {"data-size":"default","data-slot":"text"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-text)","leading-(--body-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [157,158,90,6,91,92,93,94,95,159,166,167,168,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-leading":{"_tag":"element","up":3},"--body-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-text)","**:text-(length:--body-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1128,15 +1128,15 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-text)","leading-(--body-leading)","*:text-(length:--body-text)","**:text-(length:--body-text)","font-medium"],
+          "attributes": {"data-size":"default","data-slot":"text"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-text)","leading-(--body-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [157,158,90,6,91,92,93,94,95,159,166,167,168,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-leading":{"_tag":"element","up":3},"--body-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-text)","**:text-(length:--body-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1150,7 +1150,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"lg","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-(length:--body-lg-text)","leading-(--body-lg-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -1172,7 +1172,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"lg","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-(length:--body-lg-text)","leading-(--body-lg-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1194,7 +1194,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"lg","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-(length:--body-lg-text)","leading-(--body-lg-leading)","*:text-[length:inherit]","**:text-[length:inherit]","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1216,7 +1216,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"xl","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-xl","leading-relaxed","*:text-(length:--text-xl)","**:text-(length:--text-xl)","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -1238,7 +1238,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"xl","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-xl","leading-relaxed","*:text-(length:--text-xl)","**:text-(length:--text-xl)","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1260,7 +1260,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"xl","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-xl","leading-relaxed","*:text-(length:--text-xl)","**:text-(length:--text-xl)","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1282,7 +1282,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"2xl","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-2xl","leading-relaxed","*:text-(length:--text-2xl)","**:text-(length:--text-2xl)","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -1304,7 +1304,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"2xl","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-2xl","leading-relaxed","*:text-(length:--text-2xl)","**:text-(length:--text-2xl)","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1326,7 +1326,7 @@
         "around": [],
         "root": {
           "tag": "p",
-          "attributes": {"data-slot":"text"},
+          "attributes": {"data-size":"2xl","data-slot":"text"},
           "classes": ["font-sans","text-inherit","text-2xl","leading-relaxed","*:text-(length:--text-2xl)","**:text-(length:--text-2xl)","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1348,7 +1348,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"xs","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-xs","*:text-(length:--text-xs)","**:text-(length:--text-xs)","leading-snug","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -1370,7 +1370,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"xs","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-xs","*:text-(length:--text-xs)","**:text-(length:--text-xs)","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1392,7 +1392,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"xs","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-xs","*:text-(length:--text-xs)","**:text-(length:--text-xs)","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1414,15 +1414,15 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)","leading-snug","font-normal"],
+          "attributes": {"data-size":"sm","data-slot":"span"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-normal"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [90,6,91,92,93,94,95,159,163,139,140,143,144,102],
           "initial": [90,93,94,95,144],
           "pseudo": {},
           "variables": {"--body-sm-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-normal":{"_tag":"theme"},"--leading-snug":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1436,15 +1436,15 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)","leading-snug","font-medium"],
+          "attributes": {"data-size":"sm","data-slot":"span"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [90,6,91,92,93,94,95,159,163,139,140,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-sm-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"},"--leading-snug":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1458,15 +1458,15 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)","leading-snug","font-medium"],
+          "attributes": {"data-size":"sm","data-slot":"span"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-sm-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [90,6,91,92,93,94,95,159,163,139,140,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-sm-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"},"--leading-snug":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-sm-text)","**:text-(length:--body-sm-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1480,15 +1480,15 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-text)","*:text-(length:--body-text)","**:text-(length:--body-text)","leading-snug","font-normal"],
+          "attributes": {"data-size":"default","data-slot":"span"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-normal"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [90,6,91,92,93,94,95,159,166,139,140,143,144,102],
           "initial": [90,93,94,95,144],
           "pseudo": {},
           "variables": {"--body-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-normal":{"_tag":"theme"},"--leading-snug":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-text)","**:text-(length:--body-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1502,15 +1502,15 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-text)","*:text-(length:--body-text)","**:text-(length:--body-text)","leading-snug","font-medium"],
+          "attributes": {"data-size":"default","data-slot":"span"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [90,6,91,92,93,94,95,159,166,139,140,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"},"--leading-snug":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-text)","**:text-(length:--body-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1524,15 +1524,15 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
-          "classes": ["font-sans","text-inherit","text-(length:--body-text)","*:text-(length:--body-text)","**:text-(length:--body-text)","leading-snug","font-medium"],
+          "attributes": {"data-size":"default","data-slot":"span"},
+          "classes": ["font-sans","text-inherit","text-(length:--body-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
           "declarations": [90,6,91,92,93,94,95,159,166,139,140,141,142,102],
           "initial": [90,93,94,95],
           "pseudo": {},
           "variables": {"--body-text":{"_tag":"element","up":3},"--border":{"_tag":"theme"},"--font-sans":{"_tag":"element","up":2},"--font-weight-medium":{"_tag":"theme"},"--leading-snug":{"_tag":"theme"}},
-          "unmatched": ["*:text-(length:--body-text)","**:text-(length:--body-text)"],
+          "unmatched": ["*:text-[length:inherit]","**:text-[length:inherit]"],
           "children": []
         }
       }
@@ -1546,7 +1546,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"lg","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-(length:--body-lg-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -1568,7 +1568,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"lg","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-(length:--body-lg-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1590,7 +1590,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"lg","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-(length:--body-lg-text)","*:text-[length:inherit]","**:text-[length:inherit]","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1612,7 +1612,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"xl","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-xl","*:text-(length:--text-xl)","**:text-(length:--text-xl)","leading-snug","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -1634,7 +1634,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"xl","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-xl","*:text-(length:--text-xl)","**:text-(length:--text-xl)","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1656,7 +1656,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"xl","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-xl","*:text-(length:--text-xl)","**:text-(length:--text-xl)","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1678,7 +1678,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"2xl","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-2xl","*:text-(length:--text-2xl)","**:text-(length:--text-2xl)","leading-snug","font-normal"],
           "text": "Ag",
           "textIndex": 0,
@@ -1700,7 +1700,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"2xl","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-2xl","*:text-(length:--text-2xl)","**:text-(length:--text-2xl)","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,
@@ -1722,7 +1722,7 @@
         "around": [],
         "root": {
           "tag": "span",
-          "attributes": {"data-slot":"span"},
+          "attributes": {"data-size":"2xl","data-slot":"span"},
           "classes": ["font-sans","text-inherit","text-2xl","*:text-(length:--text-2xl)","**:text-(length:--text-2xl)","leading-snug","font-medium"],
           "text": "Ag",
           "textIndex": 0,

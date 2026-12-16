@@ -25,7 +25,7 @@ export type TextProps = ComponentPropsWithoutRef<"p"> &
     /**
      * The line height. Without `leading`, `sm`, `default` and `lg` follow document density.
      * They use 16px, 20px and 24px in dense documents and 20px, 24px and 28px in comfortable
-     * documents. `xs` stays at 16px and `xl` and `2xl` use `relaxed`. A leading or size
+     * documents. `xs` uses 16px at both densities. `xl` and `2xl` use `relaxed`. A leading or size
      * class in `className` replaces the size's line height too.
      */
     leading?: VariantProps<typeof textVariants>["leading"];
@@ -59,6 +59,7 @@ export function Text({
     defaultTagName: elementType,
     props: {
       "data-slot": "text",
+      "data-size": size,
       ...mergeProps<"p">(
         {
           className: cn(textVariants({ variant, size, leading, truncate, weight, align }), className),

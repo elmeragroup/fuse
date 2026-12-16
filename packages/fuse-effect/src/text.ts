@@ -53,7 +53,7 @@ export type TextOptions<E = undefined> = TextAxes & {
   /**
    * The line height. Without `leading`, `sm`, `default` and `lg` follow document density.
    * They use 16px, 20px and 24px in dense documents and 20px, 24px and 28px in comfortable
-   * documents. `xs` stays at 16px and the larger sizes use `relaxed`. A leading or
+   * documents. `xs` uses 16px at both densities. `xl` and `2xl` use `relaxed`. A leading or
    * size class on the element replaces the size's line height too.
    */
   readonly leading?: TextRecipe["leading"];
@@ -83,6 +83,6 @@ export function Text<Msg, B extends View.PartTarget<string>>(
 ): ReturnType<B["attr"]> | TagBuilder<Msg, never, "p"> {
   const { element, variant = "default", size = "default", weight = "normal", ...recipe } = options;
   const classes = textVariants({ ...recipe, variant, size, weight });
-  const slot = { "data-slot": "text" };
+  const slot = { "data-slot": "text", "data-size": size };
   return element === undefined ? styled(h.p, classes, slot) : styled(element, classes, slot);
 }
