@@ -44,6 +44,8 @@ const AppMessage = UiSchema.TaggedEnum({
 
 const AppProps = Schema.Struct({
   inline: Schema.optional(Schema.Boolean),
+  modal: Schema.optional(Schema.Boolean),
+  dismissLabel: Schema.optional(Schema.String),
   disabled: Schema.Boolean,
   /** The provider's locale, or none above the autocomplete. */
   provider: Schema.optional(SupportedLocaleSchema),
@@ -79,6 +81,8 @@ const App = Html.component({
         props: {
           open: model.open,
           inline: props.inline,
+          modal: props.modal,
+          dismissLabel: props.dismissLabel,
           value: model.value,
           items: FRUITS,
           name: "fruit",
@@ -321,6 +325,16 @@ describe("Autocomplete", () => {
 });
 
 describe("Autocomplete strings", () => {
+  it.each([
+    { dismissLabel: undefined, name: "Sulje" },
+    { dismissLabel: "Close fruit list", name: "Close fruit list" },
+  ])('names the modal popup dismiss button "$name"', async ({ dismissLabel, name }) => {
+    mount({ provider: "fi-FI", modal: true, dismissLabel });
+    await userEvent.fill(input(), "ora");
+    await opened();
+    await expect.element(button(name)).toBeInTheDocument();
+  });
+
   // The dictionary's copy in every locale is pinned in React Fuse's autocomplete.test.ts. One
   // non-default locale proves each part reads its default from the provider's locale and the key.
   it("draws the empty row, the clear and caret names in the provider's locale", async () => {

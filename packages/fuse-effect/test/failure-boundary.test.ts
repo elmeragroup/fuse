@@ -1,9 +1,7 @@
-// A Fuse layer that runs the consumer's view inside a kit view fails in the view's place, so each
-// layer takes the kit call's `fallback` and `onFailure`. `fuse/no-effect-unforwarded-failure` checks
-// the calls a kit call's `view` draws, each helper's call included, but not the layers inside a
-// helper. Each row proves the innermost forward in its component's stack. The consumer's fallback
-// shows, and its `onFailure` runs once. Only the innermost layer runs the consumer's view, so a row
-// stays green when an outer layer drops its forward.
+// `fuse/no-effect-unforwarded-failure` checks calls in a kit view, including calls to helpers.
+// It cannot check the layers inside those helpers. A throwing consumer view tests the innermost
+// layer that runs it. An invalid locale tests the outer reader that prepares the kit call.
+// Both must show the consumer's fallback and send its failure message once.
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -13,6 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import { expect, it } from "vitest";
 
+import { Autocomplete } from "../src/autocomplete";
 import { makeCombobox } from "../src/combobox";
 import { DropdownMenu } from "../src/dropdown-menu";
 import { Popover } from "../src/popover";
@@ -22,7 +21,7 @@ import { makeSelect } from "../src/select";
 const Message = UiSchema.TaggedEnum({ Broke: {}, Failed: {} });
 type Message = typeof Message.Type;
 
-/** What the consumer passes every row: its fallback, its `onFailure`, and a body that throws once broken. */
+/** The consumer's failure boundary and a view that throws once broken. */
 type Consumer = {
   readonly fallback: () => View.Content<Message, never>;
   readonly onFailure: () => Message;
@@ -38,10 +37,10 @@ const Select = makeSelect({ value: Fruit });
 const Combobox = makeCombobox({ value: Fruit });
 const day = DateTime.makeUnsafe("2026-12-16T00:00:00Z");
 
-/** One component per row, drawn with the consumer's pair and a view that returns its body. */
+/** Each row exercises either a throwing view or an invalid locale. */
 const rows: ReadonlyArray<{
   readonly name: string;
-  readonly draw: (h: Html.H<Message>, consumer: Consumer) => View.Content<Message, never>;
+  readonly draw: (h: Html.H<Message>, consumer: Consumer, locale: string) => View.Content<Message, never>;
 }> = [
   {
     name: "Select, through its positioner, page keys, still-pointer guard and scroll edges",
@@ -52,6 +51,26 @@ const rows: ReadonlyArray<{
     name: "Combobox, through `withListOwners`",
     draw: (h, { body, ...pair }) =>
       Combobox(h, { props: { open: true, value: null, inputValue: "", items }, ...pair, view: () => body() }),
+  },
+  {
+    name: "Combobox with an invalid locale",
+    draw: (h, { fallback, onFailure }, locale) =>
+      Combobox(h, {
+        props: { open: false, value: null, inputValue: "", items, locale },
+        fallback,
+        onFailure,
+        view: () => h.span.children("Body"),
+      }),
+  },
+  {
+    name: "Autocomplete with an invalid locale",
+    draw: (h, { fallback, onFailure }, locale) =>
+      Autocomplete(h, {
+        props: { open: false, value: "", items, locale },
+        fallback,
+        onFailure,
+        view: () => h.span.children("Body"),
+      }),
   },
   {
     name: "DropdownMenu, through `menuFrame`",
@@ -72,7 +91,7 @@ const rows: ReadonlyArray<{
 let serial = 0;
 
 it.each(rows)(
-  "shows the consumer's fallback and sends `onFailure` once when the view of $name throws",
+  "shows the consumer's fallback and sends `onFailure` once when rendering $name fails",
   ({ draw }) => {
     const Host = Html.component({
       name: `FailureBoundaryHost${serial++}`,
@@ -85,14 +104,18 @@ it.each(rows)(
         Failed: ($) => $.evolve({ failures: (failures) => failures + 1 }),
       },
       view: (h, model) =>
-        draw(h, {
-          fallback: () => h.p.children("The view failed"),
-          onFailure: () => Message.Failed(),
-          body: () => {
-            if (model.broken) throw new Error("The consumer's view broke");
-            return h.span.children("Body");
+        draw(
+          h,
+          {
+            fallback: () => h.p.children("The view failed"),
+            onFailure: () => Message.Failed(),
+            body: () => {
+              if (model.broken) throw new Error("The consumer's view broke");
+              return h.span.children("Body");
+            },
           },
-        }),
+          model.broken ? "fi_FI" : "fi-FI"
+        ),
     });
     return Effect.gen(function* () {
       const root = yield* TestHost.mount(Host, {});

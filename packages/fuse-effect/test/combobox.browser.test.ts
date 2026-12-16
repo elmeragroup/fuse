@@ -45,6 +45,8 @@ const AppMessage = UiSchema.TaggedEnum({
 
 const AppProps = Schema.Struct({
   inline: Schema.optional(Schema.Boolean),
+  modal: Schema.optional(Schema.Boolean),
+  dismissLabel: Schema.optional(Schema.String),
   /** Whether more than one option can be selected, drawn as chips. */
   multiple: Schema.Boolean,
   disabled: Schema.Boolean,
@@ -115,6 +117,8 @@ const App = Html.component({
       props: {
         open: model.open,
         inline: props.inline,
+        modal: props.modal,
+        dismissLabel: props.dismissLabel,
         value: props.multiple ? model.value : (model.value[0] ?? null),
         inputValue: model.text,
         items: FRUITS,
@@ -468,6 +472,15 @@ describe("Combobox with chips", () => {
 });
 
 describe("Combobox strings", () => {
+  it.each([
+    { dismissLabel: undefined, name: "Sulje" },
+    { dismissLabel: "Close fruit list", name: "Close fruit list" },
+  ])('names the modal popup dismiss button "$name"', async ({ dismissLabel, name }) => {
+    mount({ provider: "fi-FI", modal: true, dismissLabel });
+    await openWithArrowDown();
+    await expect.element(button(name)).toBeInTheDocument();
+  });
+
   // The dictionary's copy in every locale is pinned in React Fuse's combobox.test.ts. One
   // non-default locale proves each part reads its default from the provider's locale and the key.
   it("draws the empty row, the clear, remove and caret names in the provider's locale", async () => {

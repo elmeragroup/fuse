@@ -45,6 +45,8 @@
  *   Fuse's `Autocomplete.Content` defaults, and takes the field box's width.
  * - Locale: `props.locale` filters the suggestions and words the strings. Left out, it is the
  *   nearest `LocaleProvider`'s, as React Fuse passes its provider's locale to Base UI.
+ *   The popup's visually hidden dismiss button uses the locale's "Close" string unless
+ *   `props.dismissLabel` names it.
  *
  * **Decided differences from React Fuse**
  *
@@ -77,6 +79,7 @@ import * as View from "effect/ui/View";
 
 import { autocompleteVariants } from "@elmeragroup/fuse-core/components/autocomplete/autocomplete-variants";
 import { autocompleteStrings } from "@elmeragroup/fuse-core/components/autocomplete/intl/index";
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
@@ -217,7 +220,12 @@ export const Autocomplete = <Msg, RV = never, RF = never>(
   const { view, size = "default", ...kit } = options;
   const draw = (locale: string, excluded: boolean): ReturnType<typeof KitAutocomplete<Msg, RV, RF>> => {
     const strings = new LocalizedStringFormatter(locale, autocompleteStrings);
-    const props: KitAutocompleteProps = { ...withListPlacement(kit.props), locale };
+    const props: KitAutocompleteProps = {
+      ...withListPlacement(kit.props),
+      locale,
+      dismissLabel:
+        kit.props.dismissLabel ?? new LocalizedStringFormatter(locale, overlayCloseStrings).format("close"),
+    };
     const labels = new Map<string, string>(
       [...(props.filteredItems ?? []), ...props.items].map((item) => [item.value, item.label])
     );
@@ -375,6 +383,7 @@ export const Autocomplete = <Msg, RV = never, RF = never>(
     key: kit.key,
     view: (reader) =>
       OverlayExclusionReader(h, {
+        ...failureBoundary(kit),
         view: ({ excluded }) => draw(kit.props.locale ?? reader.locale ?? DEFAULT_LOCALE, excluded),
       }),
   });

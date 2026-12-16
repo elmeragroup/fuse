@@ -21,6 +21,7 @@ import { Button } from "../src/button";
 import { Field } from "../src/field";
 import { Form } from "../src/form";
 import { CaretDown, Check } from "../src/icons";
+import { LocaleProvider, SupportedLocaleSchema } from "../src/locale-provider";
 import { makeSelect, Select } from "../src/select";
 import { betweenDevicePixels, toDevicePixel } from "./device-pixel";
 import { mountEffect } from "./mount";
@@ -81,6 +82,8 @@ const AppMessage = UiSchema.TaggedEnum({
 const AppProps = Schema.Struct({
   /** Which options the select lists. */
   list: List,
+  provider: Schema.optional(SupportedLocaleSchema),
+  dismissLabel: Schema.optional(Schema.String),
   /** The select's `alignItemWithTrigger`. */
   aligned: Schema.Boolean,
   /** The popup's `sideOffset`, or React Fuse's 4 when left out. */
@@ -135,6 +138,7 @@ const App = Html.component({
         open: model.open,
         value: model.value,
         items,
+        dismissLabel: props.dismissLabel,
         placeholder: "Pick a fruit",
         alignItemWithTrigger: props.aligned,
         sideOffset: props.sideOffset,
@@ -204,7 +208,7 @@ const App = Html.component({
         );
       },
     });
-    return h.div
+    const body = h.div
       .attr("style", `padding-top:${String(props.above)}px`)
       .children(
         Button(h).children("Before"),
@@ -214,6 +218,9 @@ const App = Html.component({
         h.output.attr("aria-label", "Picks").children(model.picks.join(",")),
         h.output.attr("aria-label", "Closes").children(model.closes.join(","))
       );
+    return props.provider === undefined
+      ? body
+      : LocaleProvider(h, { props: { locale: props.provider }, view: () => body });
   },
 });
 
@@ -325,6 +332,15 @@ describe("Select", () => {
     expect(option("Apple").getAttribute("data-slot")).toBe("select-item");
     await expect.element(trigger()).toHaveAttribute("aria-expanded", "true");
     await assertNoAxeViolations(host);
+  });
+
+  it.each([
+    { dismissLabel: undefined, name: "Sulje" },
+    { dismissLabel: "Close fruit list", name: "Close fruit list" },
+  ])('names the modal popup dismiss button "$name"', async ({ dismissLabel, name }) => {
+    mount({ provider: "fi-FI", dismissLabel });
+    await openWithArrowDown();
+    await expect.element(page.getByRole("button", { name, exact: true })).toBeInTheDocument();
   });
 
   it("closes on Escape and returns focus to the trigger", async () => {
