@@ -1,5 +1,5 @@
 /**
- * The SideNav's six groups, built from the component and guidance outlines they list.
+ * The SideNav's seven groups, built from the component and guidance outlines they list.
  *
  * The site reads the outlines from `src/generated/component-outlines.ts` and
  * `src/generated/guidance-outlines.ts` (`nav.ts`). The generation pass writes those files, so it
@@ -42,9 +42,9 @@ function toNavItems(pages: readonly { href: string; label: string }[]): readonly
 }
 
 /**
- * The complete six-group SideNav inventory.
+ * The complete seven-group SideNav inventory.
  *
- * Overview, Handbook and Blocks come from the authored page manifest. Patterns opens with its
+ * Overview, Foundations, Handbook and Blocks come from the authored page manifest. Patterns opens with its
  * index from the manifest, then lists the pattern pages from the guidance outlines. Components and
  * Charts are derived from the component outlines. The generation pass globs both outlines off the
  * route directories, so the nav cannot list a page the site does not serve, or miss one it does. A
@@ -62,6 +62,7 @@ export function navGroups(
 ): readonly NavGroup[] {
   return [
     { label: "Overview", items: toNavItems(staticPagesIn("overview")) },
+    { label: "Foundations", items: toNavItems(staticPagesIn("foundations")) },
     { label: "Handbook", items: toNavItems(staticPagesIn("handbook")) },
     {
       label: "Patterns",

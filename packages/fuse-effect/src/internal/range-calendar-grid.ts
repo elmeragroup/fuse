@@ -27,6 +27,8 @@ import {
 } from "./calendar-grid";
 import type { GridMonth, GridParts, KitDay } from "./calendar-grid";
 import { EnterRepeatGuard } from "./enter-repeat-guard";
+import { failureBoundary } from "./failure-boundary";
+import type { FailureBoundary } from "./failure-boundary";
 import { styled } from "./styled";
 import type { Keyed } from "./styled";
 
@@ -126,19 +128,28 @@ export type RangeCalendarContext = {
 
 /**
  * Draws a kit range calendar's parts from Fuse's calendar recipe, inside the held-Enter guard.
+ * The guard and the prompt take the kit call's `fallback` and `onFailure`. If the view throws, the
+ * innermost layer shows the consumer's `fallback` and calls its `onFailure`.
  *
+ * @template Msg - The message the view sends.
+ * @template RV - What the view requires.
+ * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
- * @param calendar - The kit range calendar's parts.
- * @param context - The locale, bounds, value and state.
- * @param view - The consumer's view over the styled parts.
+ * @param options - The kit call's `fallback` and `onFailure` from `failureBoundary`, the kit range
+ *   calendar's parts, the locale, bounds, value and state, and the consumer's view over the styled
+ *   parts.
  * @returns The guard around the consumer's view.
  */
-export const rangeCalendarView = <Msg, RV>(
+export const rangeCalendarView = <Msg, RV, RF = never>(
   h: Html.H<Msg>,
-  calendar: KitParts,
-  context: RangeCalendarContext,
-  view: (parts: RangeCalendarParts) => View.Content<NoInfer<Msg>, RV>
+  options: FailureBoundary<Msg, RF> & {
+    readonly calendar: KitParts;
+    readonly context: RangeCalendarContext;
+    readonly view: (parts: RangeCalendarParts) => View.Content<NoInfer<Msg>, RV>;
+  }
 ) => {
+  const { calendar, context, view } = options;
+  const boundary = failureBoundary(options);
   const { locale, min, max, isDateUnavailable, value, inert, rootClass, focusTabStop = false } = context;
   // React Fuse's rule: only the ends count, against the bounds and `isDateUnavailable`.
   const valueInvalid =
@@ -179,8 +190,10 @@ export const rangeCalendarView = <Msg, RV>(
   // A held Enter would anchor and complete a range in turn on each repeat, so the root cancels
   // repeats, as React Fuse's day does.
   return EnterRepeatGuard(h, {
+    ...boundary,
     view: (guard) =>
       RangePrompt(h, {
+        ...boundary,
         view: (prompt) => {
           /**
            * The tab-stop day: described by the prompt while the user can pick it, and with

@@ -14,7 +14,7 @@ import {
   FORCED_DARK_COLOR_SCHEME,
 } from "./src/theme.ts";
 
-// The plugin is the Vite recipe at /handbook/theming#vite, so first-paint.browser.test.ts covers the
+// The plugin is the Vite recipe at /foundations/theming#vite, so first-paint.browser.test.ts covers the
 // code the docs teach, and test/vite-recipe.test.ts fails when the two copies differ. The fixture
 // also selects the density and color scheme options by HTML entry. forced-dark.html forces dark, and
 // comfortable.html stamps comfortable density.

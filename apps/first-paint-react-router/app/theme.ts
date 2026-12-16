@@ -1,7 +1,7 @@
 import type { ColorSchemeOptions, Density, ThemeInput } from "@elmeragroup/fuse/theme";
 
 // The document's theme, density and color scheme options, which the root layout
-// reads, as the React Router recipe at /handbook/theming#react-router imports them.
+// reads, as the React Router recipe at /foundations/theming#react-router imports them.
 export const theme = {
   identity: "neutral",
   brand: "elma",

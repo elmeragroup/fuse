@@ -25,7 +25,7 @@ export function instructions(skillUris: readonly string[], docsOrigin: URL): str
     `2. Call \`read_doc\` with up to ${String(HREFS_PER_CALL)} of those hrefs in one call. A fragment returns that section and every section under it. \`#overview\` is the title and lede, \`#usage\` the import and a minimal example, and \`#api-reference\` the whole API reference. An href without a fragment returns the whole page.`,
     "3. A page or section too large for one call comes back as its size and the hrefs of the sections under it. Ask for those you need.",
     "",
-    "`read_doc` of `/llms.txt` lists every page with a one-line description. To set Fuse up, read `/quick-start`. Theming is under `/handbook/theming`, and density under `/handbook/density`.",
+    "`read_doc` of `/llms.txt` lists every page with a one-line description. To set Fuse up, read `/quick-start`. Theming is under `/foundations/theming`, and density under `/foundations/density`.",
     "",
     "The docs follow the `main` branch of the Fuse repository, so they can describe props or components that the package installed in a project does not have yet. When the docs and the installed package disagree, the installed package's type definitions are right for that project.",
   ];

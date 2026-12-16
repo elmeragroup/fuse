@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import {
@@ -36,7 +36,9 @@ import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 import { Select } from "@elmeragroup/fuse/select";
 
 import { tv } from "../../../../lib/tv";
+import { revealKeyboardFocus } from "../reveal-keyboard-focus";
 import { useSideOverlay } from "../window-side";
+import { BulkToolbar } from "./bulk-toolbar";
 import { useDashboard } from "./dashboard-context";
 import { ORDER_STATUSES, relativeDate, SELLERS, STATUS_ORDER } from "./dashboard-orders";
 import type { Order, OrderId } from "./dashboard-orders";
@@ -44,6 +46,7 @@ import { searchOrders } from "./dashboard-state";
 import { EMPTY_QUERY, FACET_KEYS, FACETS, isNarrowed, optionCount, togglePick } from "./order-query";
 import type { FacetKey, OrderQuery } from "./order-query";
 import { OrderStatusIcon } from "./order-status-icon";
+import { useBulkBarRoom } from "./use-bulk-bar-room";
 
 const orderSearch = tv({
   slots: {
@@ -56,13 +59,24 @@ const orderSearch = tv({
     columns: "ml-auto",
     // One row of facets at every width; a narrow pane scrolls it sideways instead of stacking.
     // The scroller clips on both axes, so its block padding keeps a trigger's focus ring whole.
-    facets: "-mx-3 -my-1 flex items-center gap-2 overflow-x-auto px-3 py-1",
+    // Its inline scroll padding matches its inline padding, the room `revealKeyboardFocus` leaves
+    // beside a focused trigger, so the first and last triggers stop where they rest.
+    facets: "-mx-3 -my-1 flex scroll-px-3 items-center gap-2 overflow-x-auto px-3 py-1",
     facetCount: "tabular-nums",
     optionLabel: "min-w-0 flex-1 truncate",
     optionCount: "text-xs ml-auto pl-3 text-muted-foreground tabular-nums",
     total: "text-xs @md:block m-0 hidden shrink-0 whitespace-nowrap text-muted-foreground tabular-nums",
+    // The bulk toolbar floats over the bottom of this slot, which ends where the pagination
+    // starts, so the bar stays above the pagination however many rows it wraps to.
+    rows: "relative flex min-h-0 flex-1 flex-col",
     scroll: "min-h-0 flex-1",
-    body: "px-3 pb-24",
+    // Two scrollers clip a focus ring at their edges. On a narrow pane the table scrolls sideways
+    // in its viewport, whose scroll padding is the room `revealKeyboardFocus` leaves beside a
+    // focused control. The rows scroll in the ScrollArea around this slot, where Chromium scrolls
+    // to a partly hidden focus target itself. The control's scroll margin is the room above and
+    // below it after either scroll. The padding under the rows is the bulk toolbar's room: at the
+    // end of the scroll the last row sits above the bar.
+    body: "px-3 pb-24 [&_:focus-visible]:scroll-my-2 [&_[data-slot=table-viewport]]:scroll-px-2",
     // The current order's opener carries `aria-current`; its row takes the highlight. Forced
     // colors drop the fill, so there the row takes Highlight lines along its top and bottom edges,
     // across every column, so the cue stays in view when the table scrolls sideways. They sit
@@ -219,7 +233,10 @@ function FacetMenu<K extends FacetKey>({ facetKey }: { facetKey: K }): ReactElem
   const [open, setOpen] = useSideOverlay(false);
   return (
     <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      {/* Chromium does not scroll the rail sideways to a trigger that is partly in view. The rail
+          does not take this handler, because focus in a portaled menu bubbles to it in React. */}
       <DropdownMenu.Trigger
+        onFocus={revealKeyboardFocus}
         render={
           <Button
             variant={picked.length === 0 ? "outline" : "secondary"}
@@ -400,6 +417,8 @@ export function OrderSearch(): ReactElement {
   const rows = useMemo(() => searchOrders(orders, query), [orders, query]);
   const data = useMemo(() => (loading ? [] : [...rows]), [loading, rows]);
   const rowSelection = useMemo(() => selectionOf(checked), [checked]);
+  const body = useRef<HTMLDivElement>(null);
+  useBulkBarRoom(body, checked.length > 0);
   const [sorting, setSorting] = useState(NEWEST_FIRST);
   const [paging, setPaging] = useState<Paging>({ query, pagination: FIRST_PAGE });
   // The page is owned here rather than reset by TanStack, which turns back to page one whenever
@@ -488,24 +507,27 @@ export function OrderSearch(): ReactElement {
           ))}
         </div>
       </div>
-      <table.AppTable>
-        <ScrollArea.Root className={styles.scroll()}>
-          <div className={styles.body()}>
-            <table.Content aria-label="Orders" loading={loading} empty={<NoMatches />}>
-              {(row) => (
-                <table.Row
-                  row={row}
-                  data-order-id={row.original.id}
-                  className={styles.row()}
-                  onPress={() => {
-                    openOrder(row.original.id);
-                  }}
-                />
-              )}
-            </table.Content>
-          </div>
-        </ScrollArea.Root>
-      </table.AppTable>
+      <div className={styles.rows()}>
+        <table.AppTable>
+          <ScrollArea.Root className={styles.scroll()}>
+            <div ref={body} className={styles.body()} onFocus={revealKeyboardFocus}>
+              <table.Content aria-label="Orders" loading={loading} empty={<NoMatches />}>
+                {(row) => (
+                  <table.Row
+                    row={row}
+                    data-order-id={row.original.id}
+                    className={styles.row()}
+                    onPress={() => {
+                      openOrder(row.original.id);
+                    }}
+                  />
+                )}
+              </table.Content>
+            </div>
+          </ScrollArea.Root>
+        </table.AppTable>
+        <BulkToolbar />
+      </div>
       <OrderPagination
         pagination={pagination}
         pageCount={table.getPageCount()}

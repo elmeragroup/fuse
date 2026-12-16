@@ -7,7 +7,7 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/docs/src/app/(docs)/handbook/theming/page.mdx",
+        "$TURBO_ROOT$/apps/docs/src/app/(docs)/foundations/theming/page.mdx",
         "$TURBO_ROOT$/apps/docs/test/host-recipe.ts",
         "$TURBO_ROOT$/apps/docs/test/host-vitest-config.ts"
       ]

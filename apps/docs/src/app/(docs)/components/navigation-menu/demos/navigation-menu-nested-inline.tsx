@@ -37,7 +37,7 @@ const audiences = [
 
 export function NavigationMenuNestedInline() {
   return (
-    <NavigationMenu.Root aria-label="Products">
+    <NavigationMenu.Root aria-label="Electricity">
       <NavigationMenu.List>
         <NavigationMenu.Item>
           <NavigationMenu.Trigger>Electricity</NavigationMenu.Trigger>

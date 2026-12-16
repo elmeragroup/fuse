@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import type { ReactElement } from "react";
 
 import { Button } from "@elmeragroup/fuse/button";
@@ -14,6 +15,7 @@ import { STUDIO_NAV_CARD } from "../../../studio/registration";
 import { ComponentShowcase, MenuCardText } from "./component-showcase";
 import { QUICK_START } from "./landing-facts";
 import { ThemeChipPicker } from "./theme-picker/theme-chip-picker";
+import { useFocusBelowBar } from "./use-focus-below-bar";
 
 const landingNav = tv({
   slots: {
@@ -49,8 +51,9 @@ function MenuCard({ page }: { page: MenuPage }): ReactElement {
 }
 
 /**
- * The two page menus, in nav order; Components follows with its live showcase. The Patterns index
- * rides in Docs: a third menu would not fit the bar beside the theme picker at `md`.
+ * The two page menus, in nav order; Components follows with its live showcase. Docs also lists the
+ * Handbook pages and the Patterns index, because a third menu would not fit the bar beside the
+ * theme picker at `md`.
  */
 const PAGE_MENUS: readonly { label: string; pages: readonly MenuPage[] }[] = [
   {
@@ -58,16 +61,20 @@ const PAGE_MENUS: readonly { label: string; pages: readonly MenuPage[] }[] = [
     pages: [
       { ...HOME_PAGE, label: "Overview" },
       ...staticPagesIn("overview"),
+      ...staticPagesIn("handbook"),
       requireStaticPage("/patterns"),
       STUDIO_NAV_CARD,
     ],
   },
-  { label: "Handbook", pages: staticPagesIn("handbook") },
+  { label: "Foundations", pages: staticPagesIn("foundations") },
 ];
 
 export function LandingNav(): ReactElement {
+  const bar = useRef<HTMLElement>(null);
+  useFocusBelowBar(bar);
+
   return (
-    <header className={styles.bar()}>
+    <header ref={bar} className={styles.bar()}>
       <div className={styles.inner()}>
         <a href="/" className={styles.wordmark()}>
           <ElmeraGroupLogo variant="mark" className={styles.mark()} aria-hidden />

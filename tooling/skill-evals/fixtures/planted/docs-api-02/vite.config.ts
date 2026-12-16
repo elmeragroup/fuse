@@ -13,7 +13,7 @@ const STYLESHEET_LINK = /<link\b[^>]*\brel=(["'])stylesheet\1[^>]*>\s*/gi;
 
 /**
  * Stamps the theme and density on `<html>` and puts the color scheme bootstrap before the module
- * entry, with the built stylesheets ahead of it, as /handbook/theming#vite describes.
+ * entry, with the built stylesheets ahead of it, as /foundations/theming#vite describes.
  */
 function fuseFirstPaint(): Plugin {
   return {

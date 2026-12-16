@@ -20,6 +20,7 @@ import type { StudioPage } from "../../src/studio/registration.ts";
 /** The palette shows the SideNav group label, not the manifest's lower-case key. */
 const GROUP_LABELS = {
   overview: "Overview",
+  foundations: "Foundations",
   handbook: "Handbook",
   patterns: "Patterns",
   blocks: "Blocks",
@@ -146,6 +147,7 @@ function destinations<Component extends { readonly slug: string }>(
   return [
     pageEntry(HOME_PAGE, GROUP_LABELS.overview),
     ...staticPagesIn("overview").map((page) => pageEntry(page, GROUP_LABELS.overview)),
+    ...staticPagesIn("foundations").map((page) => pageEntry(page, GROUP_LABELS.foundations)),
     ...staticPagesIn("handbook").map((page) => pageEntry(page, GROUP_LABELS.handbook)),
     ...staticPagesIn("patterns").map((page) => pageEntry(page, GROUP_LABELS.patterns)),
     ...patternsInOrder(guidance).map(patternEntry),

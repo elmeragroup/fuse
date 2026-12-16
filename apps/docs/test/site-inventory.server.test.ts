@@ -34,9 +34,10 @@ const CHARTS = [
 ];
 
 describe("SideNav inventory", () => {
-  it("carries exactly the six groups, in order, with the reviewed Overview, Handbook and Patterns pages", () => {
+  it("carries exactly the seven groups, in order, with the reviewed Overview, Foundations, Handbook and Patterns pages", () => {
     expect(NAV_GROUPS.map((group) => group.label)).toEqual([
       "Overview",
+      "Foundations",
       "Handbook",
       "Patterns",
       "Components",
@@ -53,20 +54,22 @@ describe("SideNav inventory", () => {
     expect(NAV_GROUPS[1]?.items.map((item) => item.label)).toEqual([
       "Theming",
       "Density",
-      "Theme matrix",
-      "Tokens",
       "Palettes & contrast",
       "Brands & segments",
       "Fonts",
       "Typography",
       "Layout grid",
       "Icons",
+    ]);
+    expect(NAV_GROUPS[2]?.items.map((item) => item.label)).toEqual([
+      "Theme matrix",
+      "Tokens",
       "Localization",
       "llms.txt",
     ]);
     // The Patterns group opens with its index, then lists every pattern page once, in its
     // frontmatter order. Oracle: each pattern's own `order`, which must not fall along the group.
-    const [index, ...patterns] = NAV_GROUPS[2]?.items ?? [];
+    const [index, ...patterns] = NAV_GROUPS[3]?.items ?? [];
     expect(index?.label).toBe("Patterns");
     expect(patterns.map((item) => item.label).toSorted()).toEqual(
       PATTERN_OUTLINES.map((pattern) => pattern.title).toSorted()
@@ -81,18 +84,18 @@ describe("SideNav inventory", () => {
     expect(COMPONENT_NAV.map((item) => item.label)).toEqual(
       [...COMPONENT_INVENTORY.values()].map((entry) => entry.title)
     );
-    const components = NAV_GROUPS[3]?.items.map((item) => item.label);
+    const components = NAV_GROUPS[4]?.items.map((item) => item.label);
     expect(components).toEqual(
       COMPONENT_NAV.map((item) => item.label).filter((label) => !CHARTS.includes(label))
     );
   });
 
   it("lists the chart entry's pages under Charts, alphabetical", () => {
-    expect(NAV_GROUPS[4]?.items.map((item) => item.label)).toEqual(CHARTS);
+    expect(NAV_GROUPS[5]?.items.map((item) => item.label)).toEqual(CHARTS);
   });
 
   it("lists the app shell as the one block, after Charts", () => {
-    expect(NAV_GROUPS[5]?.items).toEqual([{ href: "/blocks/app-shell", label: "App shell" }]);
+    expect(NAV_GROUPS[6]?.items).toEqual([{ href: "/blocks/app-shell", label: "App shell" }]);
   });
 
   it("serves the block page, with the SideNav marking it as the current page", async () => {

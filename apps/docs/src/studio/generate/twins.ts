@@ -37,7 +37,7 @@ const TWINS = new Map<string, StudioTwin>(
       sources: [
         {
           label: "Theming",
-          href: "/handbook/theming",
+          href: "/foundations/theming",
           holds: "the theme axes and how a page sets its theme",
         },
         { label: "Tokens", href: "/handbook/tokens", holds: "every token a theme sets" },
@@ -47,7 +47,7 @@ const TWINS = new Map<string, StudioTwin>(
       sendFor:
         "compare the spacing of the same controls, rows and surfaces dense against comfortable, tune a density metric with its slider, and see which parts read it",
       sources: [
-        { label: "Density", href: "/handbook/density", holds: "how a page picks dense or comfortable" },
+        { label: "Density", href: "/foundations/density", holds: "how a page picks dense or comfortable" },
         {
           label: "Metrics by role",
           href: "/handbook/tokens#density-metrics",
@@ -65,7 +65,7 @@ const TWINS = new Map<string, StudioTwin>(
       sources: [
         {
           label: "Inner corners",
-          href: "/handbook/theming#inner-corners",
+          href: "/foundations/theming#inner-corners",
           holds: "how an inner corner follows its shell",
         },
         {
@@ -75,7 +75,7 @@ const TWINS = new Map<string, StudioTwin>(
         },
         {
           label: "Brand palettes in Theming",
-          href: "/handbook/theming#brand-palettes",
+          href: "/foundations/theming#brand-palettes",
           holds: "the corner set each identity picks, and how to override the radius",
         },
       ],
@@ -85,33 +85,33 @@ const TWINS = new Map<string, StudioTwin>(
       sources: [
         {
           label: "Roles in every Neutral theme",
-          href: "/handbook/palettes#roles-neutral",
+          href: "/foundations/palettes#roles-neutral",
           holds: "each role's value per brand and segment",
         },
         {
           label: "Roles in every Branded theme",
-          href: "/handbook/palettes#roles-branded",
+          href: "/foundations/palettes#roles-branded",
           holds: "the same for the branded themes",
         },
         {
           label: "Contrast",
-          href: "/handbook/palettes#contrast",
+          href: "/foundations/palettes#contrast",
           holds:
             "each pair's WCAG ratio per brand in the neutral identity, private segment and light scheme, and the pairs below AA in every other theme and scheme",
         },
         {
           label: "Color scheme",
-          href: "/handbook/theming#color-scheme",
+          href: "/foundations/theming#color-scheme",
           holds: "how a page follows light or dark",
         },
         {
           label: "First paint in your framework",
-          href: "/handbook/theming#first-paint",
+          href: "/foundations/theming#first-paint",
           holds: "the scheme at first paint, and a forced scheme",
         },
         {
           label: "How it resolves",
-          href: "/handbook/theming#how-it-resolves",
+          href: "/foundations/theming#how-it-resolves",
           holds: "which roles keep their light value in dark",
         },
         {
@@ -125,7 +125,7 @@ const TWINS = new Map<string, StudioTwin>(
       sendFor:
         "try a font stack on a specimen and tune the typography tokens, from the heading scale's sizes and line heights to the font weights",
       sources: [
-        { label: "Fonts", href: "/handbook/fonts", holds: "how an app loads its fonts" },
+        { label: "Fonts", href: "/foundations/fonts", holds: "how an app loads its fonts" },
         {
           label: "Lengths and font weights",
           href: "/handbook/tokens#other-roles",
@@ -140,13 +140,17 @@ const TWINS = new Map<string, StudioTwin>(
         { label: "Theme matrix", href: "/handbook/theme-matrix", holds: "the same parts in all 24 themes" },
         {
           label: "Three axes",
-          href: "/handbook/theming#three-axes",
+          href: "/foundations/theming#three-axes",
           holds: "what identity, brand and segment change",
         },
-        { label: "Brand palettes", href: "/handbook/palettes#brand-palettes", holds: "each brand's ramps" },
+        {
+          label: "Brand palettes",
+          href: "/foundations/palettes#brand-palettes",
+          holds: "each brand's ramps",
+        },
         {
           label: "Brand palettes in Theming",
-          href: "/handbook/theming#brand-palettes",
+          href: "/foundations/theming#brand-palettes",
           holds: "the corner set each identity picks",
         },
       ],

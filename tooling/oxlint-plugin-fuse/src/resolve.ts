@@ -283,8 +283,14 @@ function importedName(specifier: ESTree.Node): string | undefined {
   return specifier.type === "ImportSpecifier" ? moduleExportName(specifier.imported) : undefined;
 }
 
-/** Whether code changes a binding's value in place: assigns, updates or deletes a member, or calls a mutator. */
-function isMutated(variable: Variable): boolean {
+/**
+ * Whether code changes a binding's value in place: assigns, updates or deletes a member, or calls a
+ * mutator.
+ *
+ * @param variable - Any binding.
+ * @returns `true` when code writes into the value the binding holds.
+ */
+export function isMutated(variable: Variable): boolean {
   return variable.references.some((reference) => {
     const member = reference.identifier.parent;
     if (member.type !== "MemberExpression" || member.object !== reference.identifier) return false;

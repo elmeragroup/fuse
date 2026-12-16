@@ -8,8 +8,8 @@
  * - A `breadcrumb-ellipsis` cell renders `<Breadcrumb.Ellipsis />` in an item.
  * - A `breadcrumb-separator` cell renders `<Breadcrumb.Separator />` in the list, which draws its
  *   default CaretRight.
- * - The `breadcrumb-trail` cell renders the docs Basic demo's trail, and where `Ellipsis` is on the
- *   Ellipsis demo's, and the page measures the list.
+ * - The `breadcrumb-trail` cell renders the docs Basic demo's trail, with the Ellipsis demo's
+ *   ellipsis after `Home` where `Ellipsis` is on, and the page measures the list.
  * - The list sets the type and the muted text color each part inherits, and the item makes the
  *   part a flex item, so the page measures the box the trail gives it.
  * - The root and the ellipsis read their copy from `LocaleProvider`, which throws without one, so
@@ -66,7 +66,7 @@ export const breadcrumbSeparator: CellRendering = {
   element: () => inTrail(createElement(Breadcrumb.Separator)),
 };
 
-/** The `breadcrumb-trail` cell: the Basic demo's trail, or the Ellipsis demo's where `Ellipsis` is on. */
+/** The `breadcrumb-trail` cell: the Basic demo's trail, with an ellipsis where `Ellipsis` is on. */
 export const breadcrumbTrail: CellRendering = {
   element: (_cell: Cell, turnedOn: ReadonlySet<string>) => {
     const separator = () => createElement(Breadcrumb.Separator);

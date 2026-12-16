@@ -18,14 +18,19 @@ export const LIVE_VALUE_TICKS = 5;
 export type LiveWidest = { readonly text: string | null; readonly scope: string };
 
 /**
- * The scope a sizer's labels print in, which two calls share only when they print alike.
+ * The scope a sizer's labels print in: its locale and its format's options in key order, with an
+ * option set to undefined left out. Two calls share a scope when they name one locale and formats
+ * that `sameFormat` calls one.
  *
  * @param locale - The locale.
  * @param format - The format.
  * @returns The scope.
  */
 export function liveSizerScope(locale: SupportedLocale, format: ValueFormat): string {
-  return JSON.stringify([locale, format]);
+  const options = Object.entries(format)
+    .filter(([, value]) => value !== undefined)
+    .toSorted(([a], [b]) => (a < b ? -1 : 1));
+  return JSON.stringify([locale, options]);
 }
 
 /** The widest of some labels by their width estimate, the first on a tie, or null for none. */

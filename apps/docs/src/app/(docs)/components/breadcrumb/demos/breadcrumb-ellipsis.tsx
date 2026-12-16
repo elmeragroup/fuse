@@ -4,7 +4,7 @@ import { Breadcrumb } from "@elmeragroup/fuse/breadcrumb";
 
 export function BreadcrumbEllipsis() {
   return (
-    <Breadcrumb.Root>
+    <Breadcrumb.Root label="Meter readings">
       <Breadcrumb.List>
         <Breadcrumb.Item>
           <Breadcrumb.Link href="/">Home</Breadcrumb.Link>
@@ -15,11 +15,11 @@ export function BreadcrumbEllipsis() {
         </Breadcrumb.Item>
         <Breadcrumb.Separator />
         <Breadcrumb.Item>
-          <Breadcrumb.Link href="/quick-start">Quick start</Breadcrumb.Link>
+          <Breadcrumb.Link href="#meters">Meters</Breadcrumb.Link>
         </Breadcrumb.Item>
         <Breadcrumb.Separator />
         <Breadcrumb.Item>
-          <Breadcrumb.Page>Breadcrumb</Breadcrumb.Page>
+          <Breadcrumb.Page>Readings</Breadcrumb.Page>
         </Breadcrumb.Item>
       </Breadcrumb.List>
     </Breadcrumb.Root>

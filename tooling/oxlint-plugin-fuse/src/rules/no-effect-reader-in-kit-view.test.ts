@@ -31,6 +31,11 @@ ruleTester.run("no-effect-reader-in-kit-view", noEffectReaderInKitView, {
       const view = parts => layer(h, { view: () => Locale(h, { view: () => draw(parts) }) }); Select(h, { view });`,
       errors,
     },
+    // A component imported from its kit module's own path.
+    {
+      code: `import { Drawer as KitDrawer } from 'effect/ui/kit/Drawer'; ${scope} KitDrawer(h, { view: drawer => Scope(h, { view: () => draw(drawer) }) });`,
+      errors,
+    },
     {
       code: `${drawer} import { OverlayDismissal as Dismiss } from './internal/overlay-exclusion';
       KitDrawer(h, { view: drawer => Dismiss(h, { view: () => draw(drawer) }) });`,
@@ -43,6 +48,10 @@ ruleTester.run("no-effect-reader-in-kit-view", noEffectReaderInKitView, {
     })),
     {
       code: `import { datePickerCore } from './internal/date-picker-core'; ${scope} datePickerCore(h, { view: picker => Scope(h, {}) });`,
+      errors,
+    },
+    {
+      code: `import { InlineNavigation } from './internal/inline-navigation'; ${scope} InlineNavigation(h, { view: inline => Scope(h, {}) });`,
       errors,
     },
   ],

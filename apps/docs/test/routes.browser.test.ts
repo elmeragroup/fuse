@@ -2,7 +2,8 @@ import { AxeBuilder } from "@axe-core/playwright";
 // Every docs route, once, in Chromium. Units under test: the pages the docs build prerenders.
 // Oracles: a page that renders reports no console error and no uncaught exception while it loads
 // and hydrates, and axe-core's WCAG 2.2 A and AA rules find no violation at the default zoom,
-// apart from the subtrees `AXE_EXCLUSIONS_BY_RULE` excludes from one listed rule.
+// and its `landmark-unique` rule finds no two landmarks that share a role and a name, apart from
+// the subtrees `AXE_EXCLUSIONS_BY_RULE` excludes from one listed rule.
 // The route list is the build's own prerender manifest, so a new page joins the sweep the moment
 // it exists, and routes that serve no HTML page (API, Open Graph images, text endpoints) stay out.
 // The block at the end checks two docs tables against the width of their column.
@@ -42,6 +43,19 @@ const AXE_EXCLUSIONS_BY_RULE = {
     // The studio canvas shows each artboard's preview scaled down to fit. axe still checks the
     // studio chrome, the artboard name labels included.
     "[data-artboard-id] > [data-demo-stage]",
+  ],
+  // axe-core tags this rule `best-practice`, so `AXE_TAGS` never selects it. It is listed here
+  // to run on every route, because landmarks that share a role and a name give a screen reader's
+  // landmark list identical entries.
+  "landmark-unique": [
+    // An app has one `Toast.Viewport`, and its name is Fuse's localized default. Each Toast demo
+    // stages one, and a consumer copies the demo's source, so a label that told the demos apart
+    // would be wrong in the app and would drop the default. A studio screen is not source anyone
+    // copies, so its viewport takes a name. axe still checks the docs shell's viewport.
+    '[data-demo-frame] [data-slot="toast-viewport"]',
+    // The Density page's twin artboards render one specimen twice, to compare its parts across
+    // the densities, so the open Accordion panel has the same name in both.
+    '[data-artboard-id^="density-twin-"] [data-slot="accordion-content"]',
   ],
 } satisfies { readonly [rule: string]: ReadonlyArray<string> };
 
@@ -224,9 +238,9 @@ describe("a docs table and the width of its column", () => {
   // keyboard. At 768px the open sidebar narrows the column, so the switch must follow the column,
   // not the window.
   it.for([REFLOW_VIEWPORT, SIDEBAR_VIEWPORT])(
-    "lists the brand sites on /handbook/fonts at $width px instead of the table",
+    "lists the brand sites on /foundations/fonts at $width px instead of the table",
     async (viewport) => {
-      const route = "/handbook/fonts";
+      const route = "/foundations/fonts";
       const heading = "Fonts on the brand sites";
       const page = await browser().newPage({ viewport, reducedMotion: "reduce" });
       try {
@@ -268,8 +282,8 @@ describe("a docs table and the width of its column", () => {
 
   // Unit under test: `BrandSiteFontTable` in a column wide enough for its five columns. Oracle: the
   // heading names the table's scroller, which shows the table, and no list.
-  it("shows the brand sites table on /handbook/fonts in the desktop column", async () => {
-    const route = "/handbook/fonts";
+  it("shows the brand sites table on /foundations/fonts in the desktop column", async () => {
+    const route = "/foundations/fonts";
     const heading = "Fonts on the brand sites";
     const page = await browser().newPage({ viewport: DESKTOP_VIEWPORT, reducedMotion: "reduce" });
     try {

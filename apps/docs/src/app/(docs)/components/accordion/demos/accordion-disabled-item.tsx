@@ -4,24 +4,24 @@ import { Accordion } from "@elmeragroup/fuse/accordion";
 
 export function AccordionDisabledItem() {
   return (
-    <Accordion.Root defaultValue={["shipping"]}>
-      <Accordion.Item value="shipping">
+    <Accordion.Root defaultValue={["opening-hours"]}>
+      <Accordion.Item value="opening-hours">
         <Accordion.Header>
-          <Accordion.Trigger>Shipping</Accordion.Trigger>
+          <Accordion.Trigger>Opening hours</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Delivered within 3 to 5 business days.</Accordion.Content>
+        <Accordion.Content>Weekdays from 8 to 16.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="billing">
+      <Accordion.Item value="phone-support">
         <Accordion.Header>
-          <Accordion.Trigger>Billing</Accordion.Trigger>
+          <Accordion.Trigger>Phone support</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Invoices are issued at the start of each month.</Accordion.Content>
+        <Accordion.Content>Call us about invoices and agreements.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="returns" disabled>
+      <Accordion.Item value="chat" disabled>
         <Accordion.Header>
-          <Accordion.Trigger>Returns</Accordion.Trigger>
+          <Accordion.Trigger>Chat</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Returns are closed during the stock count.</Accordion.Content>
+        <Accordion.Content>Chat is closed during the system update.</Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>
   );

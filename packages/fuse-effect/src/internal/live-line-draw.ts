@@ -1,7 +1,8 @@
 // The live line Root's runtime, one mount on its frame: it owns the clock and the pointer and
 // keyboard store, measures the plot, and draws every frame of the clock into the parts through core's
-// frame writers, so a frame renders nothing. It reports to the core only when the shown feed or the
-// active reading changes, and turns the surface's pointer, keys and focus into store changes.
+// frame writers, so a frame renders nothing. It reports to the core when the shown feed, the active
+// reading or a sizer's widest label changes, and turns the surface's pointer, keys and focus into
+// store changes.
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -94,10 +95,7 @@ export const DrawLiveArgs = Schema.Struct({
   /** The current option's number, the option the readout writes on. */
   current: Schema.Finite,
   /** The widest label each sizer holds in the core, which the runtime keeps in step. */
-  widest: Schema.Record(
-    Schema.String,
-    Schema.Struct({ text: Schema.NullOr(Schema.String), scope: Schema.String })
-  ),
+  widest: Schema.Record(Schema.String, Schema.String),
   /** The data rules the readings and the value broke. */
   issues: Schema.Array(LiveIssueRecord),
 });
@@ -154,7 +152,7 @@ const TICK_LISTS = [
  * clock's frames draw into them, as React Fuse's parts draw through their frame subscriptions. It
  * sends `ShowedFeed` when the clock composes a frame from another feed, `Activated` when another
  * reading becomes active, `Measured` once the plot is measured and `HeldWidest` when a sizer's
- * widest label changes.
+ * widest label changes or the view stops drawing the sizer.
  */
 export const DrawLive = Mount.makeStream(
   "Fuse.LiveLineChart.Draw",
@@ -359,21 +357,32 @@ export const DrawLive = Mount.makeStream(
           drawReadout();
         };
 
-        /** Each sizer's widest label, read off its labels printed now, kept in the core when it differs. */
+        /**
+         * Each sizer's widest label, read off its labels printed now, kept in the core when it
+         * differs. A sizer this frame no longer draws drops its label from both.
+         */
         const scanSizers = () => {
+          const drawn = new Set<string>();
           for (const sizer of own(`[${LIVE_SIZER}]`)) {
             const name = sizer.getAttribute(LIVE_SIZER) ?? "";
-            const scope = sizer.getAttribute(LIVE_SCOPE) ?? "";
+            // Two axes on one side in one format share a name and print the same labels.
+            if (drawn.has(name)) continue;
+            drawn.add(name);
             const now = [...sizer.querySelectorAll(`:scope > [${LIVE_NOW}]`)].map(
               (label) => label.textContent
             );
-            const held = liveWidest(widest.get(name) ?? null, now, scope);
+            const held = liveWidest(widest.get(name) ?? null, now, sizer.getAttribute(LIVE_SCOPE) ?? "");
             widest.set(name, held);
-            // The view prints the labels now, so the core holds only a wider one they leave out.
-            const text = held.text === null || now.includes(held.text) ? null : held.text;
-            const kept = current.widest[name];
-            if ((kept?.text ?? null) !== text || (text !== null && kept?.scope !== scope))
-              send(LiveCoreMessage.HeldWidest({ sizer: name, text, scope }));
+            // The core holds the widest label while the view still prints it, so the render that
+            // first prints a narrower label prints the widest one beside it.
+            if ((current.widest[name] ?? null) !== held.text)
+              send(LiveCoreMessage.HeldWidest({ sizer: name, text: held.text }));
+          }
+          // The mount prunes only the names it tracks, so another frame's labels stay in the core.
+          for (const name of widest.keys()) {
+            if (drawn.has(name)) continue;
+            widest.delete(name);
+            send(LiveCoreMessage.HeldWidest({ sizer: name, text: null }));
           }
         };
 
@@ -554,7 +563,7 @@ export const DrawLive = Mount.makeStream(
             parts?.observe(frame, {
               childList: true,
               subtree: true,
-              attributeFilter: [LIVE_CURVE, LIVE_FORMAT, LIVE_SCOPE],
+              attributeFilter: [LIVE_CURVE, LIVE_FORMAT, LIVE_SIZER],
             });
             const element = plotElement();
             if (element !== null) {

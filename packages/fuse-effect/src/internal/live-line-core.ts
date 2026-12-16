@@ -1,7 +1,7 @@
 // The live line chart's headless core: what React Fuse's live line Root keeps in React state, the
 // shown feed, the active reading, the option handoff, the table and the announcement, as one model.
-// The clock, the pointer and every frame live in the frame's mount, which reports here only when the
-// shown feed or the active reading changes, so a frame renders nothing.
+// The clock, the pointer and every frame live in the frame's mount, which reports here when the
+// shown feed or the active reading changes, so a clock frame that changes neither renders nothing.
 import * as Html from "effect/ui/html/Html";
 
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
@@ -48,14 +48,9 @@ const stepOf = (model: LiveCoreModel, message: LiveCoreMessage): LiveCoreModel =
     case "ChangedMotion":
       return model.reduced === message.reduced ? model : { ...model, reduced: message.reduced };
     case "HeldWidest": {
+      if ((model.widest[message.sizer] ?? null) === message.text) return model;
       const { [message.sizer]: _, ...rest } = model.widest;
-      return {
-        ...model,
-        widest:
-          message.text === null
-            ? rest
-            : { ...rest, [message.sizer]: { text: message.text, scope: message.scope } },
-      };
+      return { ...model, widest: message.text === null ? rest : { ...rest, [message.sizer]: message.text } };
     }
     case "ToggledTable":
       return toggledTable(model);

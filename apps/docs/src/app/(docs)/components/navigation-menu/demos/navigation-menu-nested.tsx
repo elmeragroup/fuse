@@ -15,7 +15,7 @@ const chargingLinks = [
 
 export function NavigationMenuNested() {
   return (
-    <NavigationMenu.Root aria-label="Products">
+    <NavigationMenu.Root aria-label="Home energy">
       <NavigationMenu.List>
         <NavigationMenu.Item>
           <NavigationMenu.Trigger>Home</NavigationMenu.Trigger>

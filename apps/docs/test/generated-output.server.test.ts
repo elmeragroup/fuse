@@ -333,7 +333,7 @@ describe("generated markdown endpoints", () => {
 });
 
 describe("docs catalog", () => {
-  it.each(["/components/button", "/handbook/theming"])(
+  it.each(["/components/button", "/foundations/theming"])(
     "splits %s at ids its built HTML renders, and joins into its markdown endpoint",
     async (href) => {
       // Unit under test: the page's document in the generated catalog.json, decoded with the schema

@@ -95,12 +95,53 @@ const nextConfig: NextConfig = {
    *
    * The Timeline page was `/components/timeline-list` until the component's rename, so its old page
    * and markdown twin addresses move to the new ones for good.
+   *
+   * The Handbook group split in two: its design pages (Theming, Density, Palettes & contrast,
+   * Brands & segments, Fonts and Icons) moved to the Foundations group at `/foundations/*`, and its
+   * developer pages stayed at `/handbook/*`. Each address the site served for a moved page moves
+   * for good: the page, its markdown twin, its Open Graph image and its demo's source. Each is
+   * listed by itself, because a `/handbook/:path*` pattern would also catch the pages that stayed.
    */
   redirects() {
     return [
       { source: "/themed/:theme", destination: "/?theme=:theme", permanent: false },
       { source: "/components/timeline-list", destination: "/components/timeline", permanent: true },
       { source: "/components/timeline-list.md", destination: "/components/timeline.md", permanent: true },
+      { source: "/handbook/theming", destination: "/foundations/theming", permanent: true },
+      { source: "/handbook/theming.md", destination: "/foundations/theming.md", permanent: true },
+      { source: "/og/docs/handbook/theming", destination: "/og/docs/foundations/theming", permanent: true },
+      {
+        source: "/demo-source/handbook/theming/inner-corner-menu.tsx",
+        destination: "/demo-source/foundations/theming/inner-corner-menu.tsx",
+        permanent: true,
+      },
+      { source: "/handbook/density", destination: "/foundations/density", permanent: true },
+      { source: "/handbook/density.md", destination: "/foundations/density.md", permanent: true },
+      { source: "/og/docs/handbook/density", destination: "/og/docs/foundations/density", permanent: true },
+      { source: "/handbook/palettes", destination: "/foundations/palettes", permanent: true },
+      { source: "/handbook/palettes.md", destination: "/foundations/palettes.md", permanent: true },
+      { source: "/og/docs/handbook/palettes", destination: "/og/docs/foundations/palettes", permanent: true },
+      {
+        source: "/handbook/brands-and-segments",
+        destination: "/foundations/brands-and-segments",
+        permanent: true,
+      },
+      {
+        source: "/handbook/brands-and-segments.md",
+        destination: "/foundations/brands-and-segments.md",
+        permanent: true,
+      },
+      {
+        source: "/og/docs/handbook/brands-and-segments",
+        destination: "/og/docs/foundations/brands-and-segments",
+        permanent: true,
+      },
+      { source: "/handbook/fonts", destination: "/foundations/fonts", permanent: true },
+      { source: "/handbook/fonts.md", destination: "/foundations/fonts.md", permanent: true },
+      { source: "/og/docs/handbook/fonts", destination: "/og/docs/foundations/fonts", permanent: true },
+      { source: "/handbook/icons", destination: "/foundations/icons", permanent: true },
+      { source: "/handbook/icons.md", destination: "/foundations/icons.md", permanent: true },
+      { source: "/og/docs/handbook/icons", destination: "/og/docs/foundations/icons", permanent: true },
     ];
   },
   turbopack: {

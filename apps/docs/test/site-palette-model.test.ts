@@ -65,9 +65,9 @@ describe("the site palette's first page with nothing typed", () => {
   });
 
   it("leaves This page out where the route has no table of contents and nothing registered", () => {
-    const groups = homeGroups(sitePaletteModel("/handbook/theming", [], NO_SETTINGS), "");
+    const groups = homeGroups(sitePaletteModel("/foundations/theming", [], NO_SETTINGS), "");
     expect(labels(groups)).toEqual(["Go to", "Copy"]);
-    // The Markdown endpoint exists for component pages only.
+    // The palette offers Copy Markdown URL on a component page only.
     expect(titles(groups, "Copy")).toEqual(["Copy install command", "Copy link to this page"]);
   });
 
@@ -214,6 +214,6 @@ describe("the on-page TOC off the component pages", () => {
   });
 
   it("lists nothing for a page with neither", () => {
-    expect(tocForPath("/handbook/theming")).toEqual([]);
+    expect(tocForPath("/foundations/theming")).toEqual([]);
   });
 });

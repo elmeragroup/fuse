@@ -58,6 +58,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 
 import { toDay, todayFrom } from "./internal/calendar-grid";
 import type { TodaySource } from "./internal/calendar-grid";
+import { failureBoundary } from "./internal/failure-boundary";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { ordered, rangeCalendarView } from "./internal/range-calendar-grid";
 import type { RangeCalendarParts } from "./internal/range-calendar-grid";
@@ -106,19 +107,22 @@ export const RangeCalendar = <Msg, RV = never, RF = never>(
   options: RangeCalendarOptions<Msg, RV, RF>
 ) => {
   const { props, isDateUnavailable, view, ...kit } = options;
-  const draw = (locale: SupportedLocale, source: TodaySource) => {
+  const draw = (
+    locale: SupportedLocale,
+    source: TodaySource
+  ): ReturnType<typeof KitRangeCalendar<Msg, RV, RF>> => {
     const today = props.today ?? todayFrom(source);
     const kitProps: KitRangeCalendarProps = { ...props, today, locale };
     const min = props.min === undefined ? null : toDay(props.min);
     const max = props.max === undefined ? null : toDay(props.max);
-    return KitRangeCalendar<Msg, RV, RF>(h, {
+    return KitRangeCalendar(h, {
       ...kit,
       props: kitProps,
       view: (calendar) =>
-        rangeCalendarView(
-          h,
+        rangeCalendarView(h, {
+          ...failureBoundary(kit),
           calendar,
-          {
+          context: {
             locale,
             min,
             max,
@@ -127,8 +131,8 @@ export const RangeCalendar = <Msg, RV = never, RF = never>(
             inert: props.readOnly === true || props.disabled === true,
             rootClass: undefined,
           },
-          view
-        ),
+          view,
+        }),
     });
   };
   // The reader stays outside whether or not the props name a locale and today, so one that comes

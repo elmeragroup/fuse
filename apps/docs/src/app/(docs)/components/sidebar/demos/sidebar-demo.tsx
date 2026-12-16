@@ -40,7 +40,9 @@ export function SidebarDemo() {
           </Sidebar.Content>
           <Sidebar.Rail />
         </Sidebar.Root>
-        <Sidebar.Inset>
+        {/* The docs page around this preview has its own `<main>`, so the inset renders a `div`.
+            An app's own layout keeps the default `<main>`. */}
+        <Sidebar.Inset render={<div />}>
           <header className="flex h-12 items-center gap-2 border-b border-border px-3">
             <Sidebar.Trigger />
             <span className="text-sm font-medium">Orders</span>

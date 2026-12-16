@@ -87,6 +87,7 @@ import { tooltipVariants } from "@elmeragroup/fuse-core/components/tooltip/toolt
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { failureBoundary } from "./internal/failure-boundary";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
@@ -174,9 +175,12 @@ export const Tooltip = <Msg, RV = never, RF = never>(
   }
 ) => {
   const { view, key, ...kit } = options;
-  const draw = (group: TooltipGroupDelays | undefined, excluded: boolean) => {
+  const draw = (
+    group: TooltipGroupDelays | undefined,
+    excluded: boolean
+  ): ReturnType<typeof KitTooltip<Msg, RV, RF>> => {
     // The tooltip's own delays win over its provider's. With neither, the kit's defaults apply.
-    return KitTooltip<Msg, RV, RF>(h, {
+    return KitTooltip(h, {
       ...kit,
       key,
       props: {
@@ -188,7 +192,10 @@ export const Tooltip = <Msg, RV = never, RF = never>(
       },
       // Inside a SkeletonReveal's ghost or leaving content the tooltip draws no popup, as Dialog.
       view: (tooltip) =>
-        Positioner(h, { view: (adapter) => view(styledParts(h, tooltip, adapter, excluded)) }),
+        Positioner(h, {
+          ...failureBoundary(kit),
+          view: (adapter) => view(styledParts(h, tooltip, adapter, excluded)),
+        }),
     });
   };
   // The reader is the one child the tooltip draws in the consumer's view, with or without a `delay`,

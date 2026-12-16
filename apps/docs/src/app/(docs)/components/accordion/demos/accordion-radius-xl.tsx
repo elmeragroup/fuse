@@ -4,24 +4,24 @@ import { Accordion } from "@elmeragroup/fuse/accordion";
 
 export function AccordionRadiusXl() {
   return (
-    <Accordion.Root radius="xl" defaultValue={["shipping"]}>
-      <Accordion.Item value="shipping">
+    <Accordion.Root radius="xl" defaultValue={["solar-panels"]}>
+      <Accordion.Item value="solar-panels">
         <Accordion.Header>
-          <Accordion.Trigger>Shipping</Accordion.Trigger>
+          <Accordion.Trigger>Solar panels</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Delivered within 3 to 5 business days.</Accordion.Content>
+        <Accordion.Content>Sell the power you do not use at the spot price.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="billing">
+      <Accordion.Item value="car-charging">
         <Accordion.Header>
-          <Accordion.Trigger>Billing</Accordion.Trigger>
+          <Accordion.Trigger>Car charging</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Invoices are issued at the start of each month.</Accordion.Content>
+        <Accordion.Content>Charge the car in the cheapest hours of the night.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="returns">
+      <Accordion.Item value="heat-pump">
         <Accordion.Header>
-          <Accordion.Trigger>Returns</Accordion.Trigger>
+          <Accordion.Trigger>Heat pump</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Unused items can be returned within 30 days.</Accordion.Content>
+        <Accordion.Content>Lower the heating while the price is at its highest.</Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>
   );

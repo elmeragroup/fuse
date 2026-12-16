@@ -85,7 +85,7 @@ export function SidebarSavedState() {
           </Sidebar.Content>
           <Sidebar.Rail />
         </Sidebar.Root>
-        <Sidebar.Inset>
+        <Sidebar.Inset render={<div />}>
           <header className="flex h-12 items-center gap-2 border-b border-border px-3">
             <Sidebar.Trigger />
             <span className="text-sm font-medium">Orders</span>

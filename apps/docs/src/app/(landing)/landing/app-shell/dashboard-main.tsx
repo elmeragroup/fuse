@@ -239,9 +239,11 @@ export function DashboardMain({ detailOpen = false, onDetailOpenChange }: Dashbo
               <OrderSearch />
             </Suspense>
           ) : (
-            <OrderList />
+            <>
+              <OrderList />
+              <BulkToolbar />
+            </>
           )}
-          <BulkToolbar />
         </ListDetail.List>
         <Detail />
       </ListDetail.Root>

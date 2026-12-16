@@ -67,7 +67,7 @@ describe("search on the generated catalog", () => {
     { query: "show a message briefly after a save", pages: ["/components/toast"], within: 3 },
     { query: "date picker", pages: ["/components/date-picker"], within: 1 },
     { query: "dialog", pages: ["/components/dialog"], within: 1 },
-    { query: "theme", pages: ["/handbook/theming"], within: 1 },
+    { query: "theme", pages: ["/foundations/theming"], within: 1 },
     { query: "isPending", pages: ["/components/button", "/components/confirm-button"], within: 1 },
     // "A set of buttons" describes Toggle Group, and Button's title alone leaves "set" unmatched.
     { query: "set button", pages: ["/components/toggle-group"], within: 1 },
@@ -88,7 +88,7 @@ describe("search on the generated catalog", () => {
     },
     {
       query: "play with the typography scale in the browser",
-      pages: ["/studio/type", "/handbook/typography"],
+      pages: ["/studio/type", "/foundations/typography"],
       within: 3,
     },
   ])("ranks $pages within the first $within for $query", ({ query, pages, within }) => {
@@ -164,18 +164,18 @@ describe("search on the generated catalog", () => {
   // ColorSchemeScript is documented in the color-scheme section. The TanStack and Vite sections both
   // call colorSchemeScriptSource, and the TanStack one comes first and shows the call in its code.
   it.each([
-    { query: "ColorSchemeScript", href: "/handbook/theming#color-scheme" },
-    { query: "colorSchemeScriptSource", href: "/handbook/theming#tanstack-start" },
+    { query: "ColorSchemeScript", href: "/foundations/theming#color-scheme" },
+    { query: "colorSchemeScriptSource", href: "/foundations/theming#tanstack-start" },
   ])("lands the export $query on the section that documents it", ({ query, href }) => {
     expect(hrefs(query, 1)).toEqual([href]);
   });
 
-  // A font recipe, an icon's name and the locale provider each have a handbook section of their own.
+  // A font recipe, an icon's name and the locale provider each have a section of their own.
   it.each([
-    { query: "next/font", href: "/handbook/fonts#next-js" },
-    { query: "MagnifyingGlass", href: "/handbook/icons#phosphor-adapters" },
+    { query: "next/font", href: "/foundations/fonts#next-js" },
+    { query: "MagnifyingGlass", href: "/foundations/icons#phosphor-adapters" },
     { query: "LocaleProvider", href: "/handbook/localization#locale-source" },
-  ])("lands $query on the handbook section that shows it", ({ query, href }) => {
+  ])("lands $query on the section that shows it", ({ query, href }) => {
     expect(hrefs(query, 1)).toEqual([href]);
   });
 
@@ -212,7 +212,7 @@ describe("search on the generated catalog", () => {
       ["roles-neutral", "### Roles in every Neutral theme"],
       ["roles-branded", "### Roles in every Branded theme"],
     ] as const) {
-      expect(text.includes(`](/handbook/palettes#${id})`) || text.includes(heading), id).toBe(true);
+      expect(text.includes(`](/foundations/palettes#${id})`) || text.includes(heading), id).toBe(true);
     }
   });
 
@@ -247,6 +247,6 @@ describe("search on the generated catalog", () => {
   });
 
   it("answers applying a brand theme with the section on setting the document theme", () => {
-    expect(hrefs("how do I apply a brand theme", 1)).toEqual(["/handbook/theming#document-theme"]);
+    expect(hrefs("how do I apply a brand theme", 1)).toEqual(["/foundations/theming#document-theme"]);
   });
 });

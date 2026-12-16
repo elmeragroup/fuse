@@ -38,8 +38,8 @@ const { root, link } = pageBreadcrumb();
 
 /**
  * The "Section / Page" trail above the H1 of a component or guidance page. Its landmark is named
- * "Page location", apart from the "Breadcrumb" a demo's trail takes by default, so a landmark list
- * tells the site's trail from the demos'.
+ * "Page location", so a landmark list tells the site's trail from a demo's, which keeps the default
+ * "Breadcrumb" or takes a name of its own.
  */
 export function PageBreadcrumb({ section, page }: PageBreadcrumbProps): ReactElement {
   return (
