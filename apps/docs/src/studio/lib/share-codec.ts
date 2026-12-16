@@ -5,9 +5,9 @@ import type { DensityMetricName } from "@elmeragroup/fuse/theme-catalog";
 import { MAX_METRIC_PX, isMetricName } from "./density-metrics";
 import type { DensityOverrides, MetricOverrides } from "./density-metrics";
 import type { StudioDocument, StudioOverrides, TokenOverrides } from "./edits";
-import { MAX_SHARE_LENGTH } from "./size-policy";
-import { documentCycles, parseTokenValue } from "./token-values";
-import { isLightOnly, isTokenName } from "./tokens";
+import { MAX_SHARE_LENGTH, MAX_VALUE_LENGTH } from "./size-policy";
+import { aliasTarget, documentCycles, lengthPx, parseTokenValue } from "./token-values";
+import { TOKEN_TABLE, isLightOnly, isTokenName } from "./tokens";
 
 /**
  * The share format's version. A link or autosave in another version reads as no state, so a
@@ -117,6 +117,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// v1 stored these dimensions in the shared group before body type moved to density metrics.
+const RETIRED_LENGTHS = new Set(["paragraph-leading-sm", "paragraph-leading-base", "paragraph-leading-lg"]);
+
+/** A former paragraph length or a dimension alias that lost its target with those lengths. */
+function retiredEdit(name: string, css: string): boolean {
+  if (css.trim().length > MAX_VALUE_LENGTH) return false;
+  const target = aliasTarget(css);
+  if (RETIRED_LENGTHS.has(name)) {
+    if (target === undefined) return (lengthPx(css) ?? -1) >= 0;
+    return (
+      target !== name &&
+      (RETIRED_LENGTHS.has(target) || (isTokenName(target) && TOKEN_TABLE[target].kind === "dimension"))
+    );
+  }
+  return (
+    target !== undefined &&
+    RETIRED_LENGTHS.has(target) &&
+    isTokenName(name) &&
+    name !== "radius-step" &&
+    TOKEN_TABLE[name].kind === "dimension"
+  );
+}
+
 /** One override group, or `undefined` when any entry is not a legal edit for the group. */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- share-text I/O boundary: this module is the parser for untrusted link and storage text
 function readGroup(value: unknown, lightOnly: boolean): TokenOverrides | undefined {
@@ -128,12 +151,12 @@ function readGroup(value: unknown, lightOnly: boolean): TokenOverrides | undefin
   }
   const group: Partial<Record<string, string>> = {};
   for (const [name, css] of Object.entries(value)) {
-    if (
-      !isTokenName(name) ||
-      isLightOnly(name) !== lightOnly ||
-      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- share-text I/O boundary: this module is the parser for untrusted link and storage text
-      typeof css !== "string"
-    ) {
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- share-text I/O boundary: this module is the parser for untrusted link and storage text
+    if (typeof css !== "string") {
+      return undefined;
+    }
+    if (lightOnly && retiredEdit(name, css)) continue;
+    if (!isTokenName(name) || isLightOnly(name) !== lightOnly) {
       return undefined;
     }
     const parsed = parseTokenValue(name, css);
