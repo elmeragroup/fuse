@@ -9,10 +9,10 @@
  * - Runtime: one mount on the frame owns React Fuse's clock and its pointer and keyboard store. It
  *   measures the plot, runs the clock while the plot is in view, and draws every frame into the
  *   parts through core's frame writers, which React Fuse's parts call too, so a frame renders
- *   nothing. It tells the core only when the clock shows another feed or another reading becomes
- *   active. Its MutationObserver redraws when the view adds, drops or reconfigures a part, and skips
- *   the tick lists the frame writers keep: over 180 frames of a running 6 s window it saw 2 to 4
- *   tick-list changes and nothing else.
+ *   nothing. It reports to the core when the clock shows another feed or another reading becomes
+ *   active, so a clock frame that changes neither renders nothing. Its MutationObserver redraws
+ *   when the view adds, drops or reconfigures a part, and skips the tick lists the frame writers
+ *   keep: over 180 frames of a running 6 s window it saw 2 to 4 tick-list changes and nothing else.
  * - Parts and their `data-slot`: `root` (`chart`), `grid`, `xAxis`, `yAxis`, `area`, `line`,
  *   `liveDot`, `badge`, `crosshair`, `tooltip`, `table`, `headline`, `takeaway` and `background`,
  *   with React Fuse's markup, `data-slot`s and `chart.css`.
@@ -30,8 +30,12 @@
  *
  * - The table takes the shared chart table's markup, as the other Effect charts' tables do.
  * - A Line or an Area names its curve, an axis its own format, and a hidden sizer its name and
- *   scope, in private `data-chart-*` attributes, which the runtime reads. The core holds a sizer's
- *   widest label only while it is wider than every label printed now.
+ *   scope, in private `data-chart-*` attributes, which the runtime reads. A sizer's name joins its
+ *   part, and a value axis's side, to its scope. The runtime folds the labels each sizer prints now
+ *   into its widest label and reports that label to the core, and the view prints it beside them.
+ *   A sizer the view stops drawing drops its label. React Fuse's sizer keeps the widest label in its
+ *   own state, one per axis. Here two value axes on one side in one format share a name and its
+ *   widest label, since they print the same labels.
  * - A thrown `ChartCompositionError` fails the chart's core, which Effect UI logs, and the chart
  *   shows the fallback its caller gives, where React Fuse's reaches the nearest error boundary.
  *
@@ -499,15 +503,18 @@ export const LiveLineChart = <Msg, RV = never>(h: Html.H<Msg>, options: LiveLine
           const { measured, shown, active } = core.model;
           const status = core.model.announcement;
           const { points } = shown;
-          /** A hidden sizer under a name, which prints its labels now and the widest one the core holds. */
-          const sizer = (name: string, now: readonly string[], format: ValueFormat, part?: "pill") => {
+          /**
+           * A hidden sizer, which prints its labels now and the widest one the core holds under its
+           * name. The name joins the sizer's place and its scope, so an axis keeps it while other
+           * axes on its side come and go, and two axes on one side in one format share it.
+           */
+          const sizer = (place: string, now: readonly string[], format: ValueFormat, part?: "pill") => {
             const scope = liveSizerScope(locale, format);
-            const held = core.model.widest[name];
-            const widest = held?.scope === scope ? held.text : null;
+            const name = `${place} ${scope}`;
             return h.span
               .attrs({ "data-slot": "chart-axis-sizer", [LIVE_SIZER]: name, [LIVE_SCOPE]: scope })
               .children(
-                ...liveSizerTexts(now, widest).map((printed) =>
+                ...liveSizerTexts(now, core.model.widest[name] ?? null).map((printed) =>
                   h.span
                     .key(printed)
                     .attrs({ "data-part": part, [LIVE_NOW]: now.includes(printed) ? "" : undefined })
