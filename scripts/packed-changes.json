@@ -1,3 +1,5 @@
 {
-  "fuse-effect types declaration internal/live-line-core.d.ts": "39a487632913b0fac1d2b8665a3c24b4a2ff7f75e5acf07bdf0716bf29baa2ef -> 869b760ee4d100a4d9bf03394115e961a7a1969566b6be1ae102ef735a27fede"
+  "fuse-effect types ./data-table#SortingFeature": "59a4497a8c22e392ec73e7cb2269d84aa7c951b73b2154abbdf7c6f3ae0575dc -> ac32f467aa3c74e1ee7aa9db5be2011ad41f92eb29e323b3f8da5802d0ec342f",
+  "fuse-effect types declaration data-table.d.ts": "0ae10e0bed1602ae8c7cae2e7baa0f42dc26a5c5be19d4b5a561263cc405790b -> d92dd90b57d4b83f3c3d727e919d39c488747210248f887e5ddcbe8d493d26ae",
+  "fuse-effect types declaration internal/data-table-engine.d.ts": "9e4da717343220bdb8314cbb2207316c004f3659066340d68b0aa21b44a5b116 -> 8640ef718a68313a9a6944c716c034ac20e01bea960f43b769efb3e57c51cd41"
 }

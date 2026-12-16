@@ -14,6 +14,8 @@
  *   with the same `Source`, applies it. A row press and a row action's pick send an `Event` through
  *   `onEvent`, which `update` does not take. TanStack's core runs inside, at the version React
  *   Fuse's peer takes, in a private engine that hands out plain data only.
+ * - Sorting: `sorting.manual` keeps the order of the supplied rows, as TanStack's
+ *   `manualSorting` does in React Fuse. The headers still report and change the sort.
  * - Resets: a sort and `FiltersApplied` go back to the first page on the client, as TanStack's auto
  *   reset does in React Fuse. A page-size pick keeps the page's top row in view, as TanStack's
  *   `setPageSize` does. Under `pagination: { manual: true }` nothing resets, so the consumer resets
@@ -296,6 +298,11 @@ export type {
 
 /** How the table sorts. Its presence turns sorting on. */
 export type SortingFeature = {
+  /**
+   * Whether the host sorts the rows. Set this to keep source order while sort buttons update
+   * `state.sorting`. Defaults to `false`, independently of `pagination.manual`.
+   */
+  readonly manual?: boolean | undefined;
   /** Whether a third press on a sorted column removes its sort. `true` when left out, as in TanStack. */
   readonly removal?: boolean | undefined;
   /** Whether Shift adds a column to the sort. `true` when left out, as in TanStack. */
@@ -596,7 +603,8 @@ export type Source<Row> = {
   readonly total?: PaginationTotal | undefined;
   /**
    * A DataTableFilter's fields and applied filters, which the client applies to the rows. The table
-   * reads only the filters the fields admit, the first per field.
+   * reads only the filters the fields admit, the first per field. For server filtering, omit
+   * `filter` and pass the server's facets to the filter view as `serverFacets` alone.
    */
   readonly filter?:
     | { readonly fields: Fields<Row>; readonly filters: ReadonlyArray<DataTableFilterEntry> }

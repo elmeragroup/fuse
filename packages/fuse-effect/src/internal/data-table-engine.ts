@@ -122,8 +122,9 @@ export type EngineColumn<Row> = {
   readonly filter?: EngineFilter<Row> | undefined;
 };
 
-/** How the table sorts: TanStack's removal, multi-sort and multi-sort cap. */
+/** How the table sorts: the host or TanStack, with removal and multi-sort options. */
 export type EngineSorting = {
+  readonly manual: boolean;
   readonly removal: boolean;
   readonly multi: boolean;
   readonly maxMultiSortColCount?: number | undefined;
@@ -368,6 +369,7 @@ const build = <Row>(input: BuildInput<Row>, captured: Captured) => {
     getRowId: (boxed, index) => getRowId(boxed.row, index),
     autoResetAll: false,
     enableSorting: sorting !== undefined,
+    manualSorting: sorting?.manual ?? false,
     enableSortingRemoval: sorting?.removal ?? true,
     enableMultiSort: sorting?.multi ?? true,
     // TanStack's own cap when the definition names none.

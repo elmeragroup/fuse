@@ -221,6 +221,7 @@ const engineInput = <Row>(
       definition.sorting === undefined
         ? undefined
         : {
+            manual: definition.sorting.manual ?? false,
             removal: definition.sorting.removal ?? true,
             multi: definition.sorting.multi ?? true,
             maxMultiSortColCount: definition.sorting.maxMultiSortColCount,

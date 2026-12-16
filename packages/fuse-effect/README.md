@@ -190,3 +190,9 @@ Icons, illustrations, emoji, flags, the DataTable entries, the chart entry and t
 ## License
 
 MIT. The package also ships the third-party notices for the Phosphor icon paths and the Twemoji artwork.
+
+## Server tables
+
+Set `sorting: { manual: true }` to keep rows in server order. Sort buttons still update the requested sort. Set `pagination: { manual: true }` independently to supply one page and its total. With client paging, sorting and applying filters reset the page. With manual paging, reset the requested index and cursor in the host when the sort or applied filters change.
+
+For server filtering, omit `Source.filter` and pass only `serverFacets` to the filter view. Filter and sort the whole result before paging, break ties with a stable row ID and agree on a time zone for calendar dates. Compute each facet with all filters except its own. Omit unknown facets. Keep cursors in the host and ignore stale responses. When a smaller total sets `snapshot.refetch`, move the requested page index there and fetch that page.
