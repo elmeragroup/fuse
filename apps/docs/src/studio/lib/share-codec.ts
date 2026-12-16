@@ -5,8 +5,14 @@ import type { DensityMetricName } from "@elmeragroup/fuse/theme-catalog";
 import { MAX_METRIC_PX, isMetricName } from "./density-metrics";
 import type { DensityOverrides, MetricOverrides } from "./density-metrics";
 import type { StudioDocument, StudioOverrides, TokenOverrides } from "./edits";
-import { MAX_SHARE_LENGTH, MAX_VALUE_LENGTH } from "./size-policy";
-import { aliasTarget, documentCycles, lengthPx, parseTokenValue } from "./token-values";
+import { MAX_SHARE_LENGTH } from "./size-policy";
+import {
+  aliasTarget,
+  documentCycles,
+  lengthPx,
+  parseDeclarationValue,
+  parseTokenValue,
+} from "./token-values";
 import { TOKEN_TABLE, isLightOnly, isTokenName } from "./tokens";
 
 /**
@@ -122,7 +128,7 @@ const RETIRED_LENGTHS = new Set(["paragraph-leading-sm", "paragraph-leading-base
 
 /** A former paragraph length or a dimension alias that lost its target with those lengths. */
 function retiredEdit(name: string, css: string): boolean {
-  if (css.trim().length > MAX_VALUE_LENGTH) return false;
+  if (!parseDeclarationValue(css).ok) return false;
   const target = aliasTarget(css);
   if (RETIRED_LENGTHS.has(name)) {
     if (target === undefined) return (lengthPx(css) ?? -1) >= 0;
@@ -149,13 +155,17 @@ function readGroup(value: unknown, lightOnly: boolean): TokenOverrides | undefin
   if (!isRecord(value)) {
     return undefined;
   }
-  const group: Partial<Record<string, string>> = {};
+  const group = new Map<string, string>();
+  const dropped: string[] = [];
   for (const [name, css] of Object.entries(value)) {
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- share-text I/O boundary: this module is the parser for untrusted link and storage text
     if (typeof css !== "string") {
       return undefined;
     }
-    if (lightOnly && retiredEdit(name, css)) continue;
+    if (lightOnly && retiredEdit(name, css)) {
+      dropped.push(name);
+      continue;
+    }
     if (!isTokenName(name) || isLightOnly(name) !== lightOnly) {
       return undefined;
     }
@@ -163,9 +173,20 @@ function readGroup(value: unknown, lightOnly: boolean): TokenOverrides | undefin
     if (!parsed.ok) {
       return undefined;
     }
-    group[name] = parsed.css;
+    group.set(name, parsed.css);
   }
-  return group;
+
+  // Follow aliases only after validating the whole group. Restoring a dropped target's
+  // default can otherwise create a cycle, as when radius points back to radius-field.
+  for (let target = dropped.pop(); target !== undefined; target = dropped.pop()) {
+    for (const [name, css] of group) {
+      if (aliasTarget(css) === target) {
+        group.delete(name);
+        dropped.push(name);
+      }
+    }
+  }
+  return Object.fromEntries(group);
 }
 
 function isDensity(name: string): name is Density {

@@ -115,6 +115,21 @@ const refuse = (reason: string): Refusal => ({ ok: false, reason });
  */
 const SAFE_VALUE = /^[^;{}<>\\\p{Cc}]+$/u;
 
+/** The trimmed, safe declaration value before a current or retired token checks its kind. */
+export function parseDeclarationValue(text: string): ParsedValue {
+  const css = text.trim();
+  if (css === "") {
+    return refuse("Enter a value");
+  }
+  if (css.length > MAX_VALUE_LENGTH) {
+    return refuse(`Longer than ${String(MAX_VALUE_LENGTH)} characters`);
+  }
+  if (!SAFE_VALUE.test(css)) {
+    return refuse("Holds a character a declaration cannot");
+  }
+  return accept(css);
+}
+
 const KIND_NAMES = {
   color: "color",
   dimension: "dimension",
@@ -353,16 +368,9 @@ function parseLiteral(name: TokenName, css: string): ParsedValue {
  * @returns The trimmed CSS to declare, or why the token does not accept it.
  */
 export function parseTokenValue(name: TokenName, text: string): ParsedValue {
-  const css = text.trim();
-  if (css === "") {
-    return refuse("Enter a value");
-  }
-  if (css.length > MAX_VALUE_LENGTH) {
-    return refuse(`Longer than ${String(MAX_VALUE_LENGTH)} characters`);
-  }
-  if (!SAFE_VALUE.test(css)) {
-    return refuse("Holds a character a declaration cannot");
-  }
+  const value = parseDeclarationValue(text);
+  if (!value.ok) return value;
+  const { css } = value;
   if (name === "radius-step") {
     return RADIUS_STEPS.some((step) => step === css) ? accept(css) : refuse("The radius step is 0px or 2px");
   }
