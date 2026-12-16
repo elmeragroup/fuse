@@ -67,6 +67,20 @@ describe("AutocompleteField", () => {
     expect(describedTextsFor(input())).toEqual(["Pick a fruit.", "Any fruit will do."]);
   });
 
+  it.each([
+    ["aria-label", <AutocompleteField key="direct" aria-label="Recipient" />],
+    [
+      "aria-labelledby",
+      <div key="external">
+        <span id="recipient-label">Recipient</span>
+        <AutocompleteField aria-labelledby="recipient-label" />
+      </div>,
+    ],
+  ])("names the input from %s when label is omitted", (_source, field) => {
+    renderThemed(withLocale("en-US", field));
+    expect(input("Recipient")).toBeInTheDocument();
+  });
+
   it("fills the field's width with its input box", () => {
     renderThemed(
       withLocale(
