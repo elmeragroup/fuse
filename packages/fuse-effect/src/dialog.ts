@@ -23,6 +23,7 @@
  *   its scrim in every mode, and the scrim takes the presses of a non-modal dialog's page. Base UI draws focus guards; the kit keeps Tab inside
  *   without them. Focus moves into the popup on open and returns to the trigger on close, as in
  *   React Fuse.
+ * - Opening focus: Fuse scrolls the control into view when the kit focuses it without scrolling.
  * - Forms: the portal stays where the dialog is drawn, so a dialog drawn inside a `<form>` belongs
  *   to it, and Enter in a dialog field submits that form. React Fuse moves the popup to the end of
  *   its theme scope.
@@ -37,16 +38,56 @@
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import type { Dialog as KitDialog } from "effect/ui/kit";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import type { dialogContentVariants } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
+import { isElement, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { DialogFrame } from "./internal/dialog-parts";
+import { listenerMount, mountPart } from "./internal/element-mount";
+import { failureBoundary } from "./internal/failure-boundary";
 import { cornerCloseButton } from "./internal/overlay-close";
 import type { TagBuilder } from "./internal/styled";
 
 type KitDialogParts = Component.Headless.Parts<typeof KitDialog>;
+
+// The kit focuses with preventScroll. Remove this when it scrolls the first focus into view
+// (#1557).
+const ScrollOpeningFocus = listenerMount(
+  "Fuse.Dialog.ScrollOpeningFocus",
+  (popup) => {
+    const { ownerDocument } = popup;
+    const view = windowShowing(ownerDocument);
+    if (view === null) return () => undefined;
+    const reveal = ({ target }: FocusEvent) => {
+      windowShowing(ownerDocument)?.cancelAnimationFrame(frame);
+      if (isElement(target) && target !== popup) {
+        target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    };
+    const disarm = () => popup.removeEventListener("focusin", reveal, true);
+    // The kit can skip focus, for example when another dialog opens above this one.
+    const finish = () => {
+      if (popup.hasAttribute("data-starting-style")) frame = view.requestAnimationFrame(finish);
+      else disarm();
+    };
+    // The popup mount queues this frame before the portal hands off focus. Child mounts
+    // and their microtasks have had a chance to focus a control by then.
+    let frame = view.requestAnimationFrame(() => {
+      if (popup.matches(":focus-within:not(:focus)")) return;
+      popup.addEventListener("focusin", reveal, { capture: true, once: true });
+      frame = view.requestAnimationFrame(finish);
+    });
+    return () => {
+      windowShowing(ownerDocument)?.cancelAnimationFrame(frame);
+      disarm();
+    };
+  },
+  { beforeCommit: true }
+);
+
+const OpeningFocus = mountPart("FuseDialogOpeningFocus", ScrollOpeningFocus);
 
 /** The popup width Fuse's Dialog takes, `sm` to `10xl`. */
 export type DialogSize = NonNullable<Parameters<typeof dialogContentVariants>[0]>["size"];
@@ -154,26 +195,42 @@ export const Dialog = <Msg, RV = never, RF = never>(
   // place (`topLayer: false`, never modal) leave it clickable, so they draw no scrim over it. The
   // condition is the kit's own (`internal/modal.ts`, `modalOf`).
   const scrim = kit.props.topLayer !== false && (kit.props.modal ?? true) === true;
-  return DialogFrame<Msg, RV, RF>(h, {
+  return DialogFrame<Msg, RV | NoInfer<RF>, RF>(h, {
     ...kit,
     view: (parts) =>
-      view({
-        ...parts,
-        content: (contentOptions, ...body) =>
-          parts.portal(h.div)?.children(
-            scrim ? parts.backdrop(h.div, contentOptions) : undefined,
-            parts.popup(h.div.class(contentOptions.class), contentOptions).children(
-              ...body,
-              contentOptions.showCloseButton === false
-                ? undefined
-                : cornerCloseButton(h, parts.close, {
-                    slot: "dialog-close",
-                    key: "dialog-close-label",
-                    closeLabel: contentOptions.closeLabel,
-                    locale,
-                  })
-            )
-          ),
+      OpeningFocus(h, {
+        ...failureBoundary(kit),
+        view: (focus) => {
+          const popup = View.wrapPart(
+            parts.popup,
+            <B extends View.PartTarget<"div">>(
+              element: B,
+              options?: DialogPopupOptions
+            ): ReturnType<B["attr"]> => {
+              const drawn = parts.popup(element, options);
+              return parts.open && kit.props.initialFocus !== false ? focus.root(drawn) : drawn;
+            }
+          );
+          return view({
+            ...parts,
+            popup,
+            content: (contentOptions, ...body) =>
+              parts.portal(h.div)?.children(
+                scrim ? parts.backdrop(h.div, contentOptions) : undefined,
+                popup(h.div.class(contentOptions.class), contentOptions).children(
+                  ...body,
+                  contentOptions.showCloseButton === false
+                    ? undefined
+                    : cornerCloseButton(h, parts.close, {
+                        slot: "dialog-close",
+                        key: "dialog-close-label",
+                        closeLabel: contentOptions.closeLabel,
+                        locale,
+                      })
+                )
+              ),
+          });
+        },
       }),
   });
 };
