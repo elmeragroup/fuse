@@ -146,6 +146,10 @@
       "types": "./src/data-table.ts",
       "import": "./src/data-table.ts"
     },
+    "./data-table-contract": {
+      "types": "./src/data-table-contract.ts",
+      "import": "./src/data-table-contract.ts"
+    },
     "./data-table-filter": {
       "types": "./src/data-table-filter.ts",
       "import": "./src/data-table-filter.ts"

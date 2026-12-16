@@ -1,5 +1,9 @@
 {
-  "fuse-effect types ./data-table#SortingFeature": "59a4497a8c22e392ec73e7cb2269d84aa7c951b73b2154abbdf7c6f3ae0575dc -> ac32f467aa3c74e1ee7aa9db5be2011ad41f92eb29e323b3f8da5802d0ec342f",
-  "fuse-effect types declaration data-table.d.ts": "0ae10e0bed1602ae8c7cae2e7baa0f42dc26a5c5be19d4b5a561263cc405790b -> d92dd90b57d4b83f3c3d727e919d39c488747210248f887e5ddcbe8d493d26ae",
-  "fuse-effect types declaration internal/data-table-engine.d.ts": "9e4da717343220bdb8314cbb2207316c004f3659066340d68b0aa21b44a5b116 -> 8640ef718a68313a9a6944c716c034ac20e01bea960f43b769efb3e57c51cd41"
+  "fuse-effect manifest exports": "250f3d286990a303b6824edee83ac71a829891b9e695ca9ab3b4f556e836fd3b -> 1213b904f3b9d493a143462796fe04807e7b003af58e4b30c729de26e4630fdb",
+  "fuse-effect runtime ./data-table-contract": "absent -> adc6e512e8aba70b40eb3e7b36b990f249a5643f55a61f4203ffc6f2f7f09de3",
+  "fuse-effect types ./data-table-contract#Page": "absent -> 646daf1e31373c1d979523aca41d1f4c4c8bbc1e406181542f3c849bb63ed300",
+  "fuse-effect types ./data-table-contract#Query": "absent -> 3eaba97f65b3f6c4a33c10f13d32dcd6d2744fe1589114ce34941d6d1e5d4734",
+  "fuse-effect types ./data-table-contract#makePage": "absent -> 2dc0955d4a96d726de7d7f49dc803c1a809aec448f13120a11f97b088996ba7e",
+  "fuse-effect types ./data-table-contract#makeQuery": "absent -> da1755f7cddc52c06c8d5123cb2c56e81b6041c7eda72330efd108bd27ebaeb4",
+  "fuse-effect types declaration data-table-contract.d.ts": "absent -> d4bee4334e357191406b9e2fbd1596d4d09a5ede8dbee80a4d7424b088050326"
 }
