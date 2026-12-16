@@ -23,6 +23,24 @@
           "required": false
         },
         {
+          "name": "aria-label",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The input's accessible name when the field has no `label`.",
+          "required": false
+        },
+        {
+          "name": "aria-labelledby",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The IDs of the elements that name the input when the field has no `label`.",
+          "required": false
+        },
+        {
           "name": "autoComplete",
           "origin": {
             "packageName": "@base-ui/react"

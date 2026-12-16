@@ -1,5 +1,5 @@
 {
-  "fuse types .#AutocompleteFieldProps": "364ca3f152d3393cdf62a510895ecc967f43816ff67d0a18067b6209647ed1ac -> ae01bf1bc852782e2bbf972022b0d3bac14558ac31c0bf6393696c366d35138b",
-  "fuse types ./autocomplete-field#AutocompleteFieldProps": "364ca3f152d3393cdf62a510895ecc967f43816ff67d0a18067b6209647ed1ac -> ae01bf1bc852782e2bbf972022b0d3bac14558ac31c0bf6393696c366d35138b",
-  "fuse types declaration components/autocomplete-field/autocomplete-field.d.ts": "67c0c9f6f0da0425184c1fee6307115a528ff575f896dd1746d4801c39c01e52 -> c61fd276ca708b3a03d16ac5aa1bb388b3231a1264045f9e9a81a3715bc8f664"
+  "fuse types .#ComboboxFieldProps": "5f3a02fa979c86d498b6e8b1cea0c54c9e3268f78c3e393e6dce1e4de9aa6b9f -> d3522e2de56bf70991669c61faf1ee9fbcf7cd22bd28e10a2ca78d5e391ebacd",
+  "fuse types ./combobox-field#ComboboxFieldProps": "5f3a02fa979c86d498b6e8b1cea0c54c9e3268f78c3e393e6dce1e4de9aa6b9f -> d3522e2de56bf70991669c61faf1ee9fbcf7cd22bd28e10a2ca78d5e391ebacd",
+  "fuse types declaration components/combobox-field/combobox-field.d.ts": "2ecffa7107a1a2d3282cf2377d973312a700c39324ce81a9007e328f9044a977 -> cea24253cf65b9bff4963d3fce8fd18b955c89b07da53eb0755bcdb95f2350d1"
 }
