@@ -386,38 +386,28 @@ describe("resolveThemeCatalog", () => {
     expect(light("neutral-fkas-private").tokens["button-outline-width"].value).toBe(1);
   });
 
-  it("reads the paragraph line heights as px, kept in both schemes", () => {
-    // Branded paragraph styles 14/20, 16/22 and 18/24; neutral relaxed 1.625 × 14, 16 and 18.
+  it("reads the h1 to h6 scale as px and weights, kept in both schemes", () => {
+    // One scale in every theme, 32/40, 28/36, 24/32, 20/28, 18/24 and 16/24, at 700 in branded
+    // themes and 500 in neutral ones.
     const expected = [
-      ["paragraph-leading-sm", 20, 22.75],
-      ["paragraph-leading-base", 22, 26],
-      ["paragraph-leading-lg", 24, 29.25],
-    ] as const;
-    for (const [name, branded, neutral] of expected) {
-      expect(light("branded-fkas-private").tokens[name], name).toMatchObject({
-        kind: "dimension",
-        codeSyntax: `var(--${name})`,
-        value: branded,
-      });
-      expect(theme("branded-guen-company").schemes.dark.tokens[name].value, name).toBe(branded);
-      expect(light("neutral-fkas-private").tokens[name].value, name).toBe(neutral);
-      expect(theme("neutral-ngfi-company").schemes.dark.tokens[name].value, name).toBe(neutral);
-    }
-  });
-
-  it("reads the h1 to h3 scale as px and weights, kept in both schemes", () => {
-    // Branded h1 heading small 24/32 and h2 and h3 heading xsmall 20/32, all at 700; neutral
-    // h1 24px, h2 18px and h3 16px at the snug 1.375 ratio, all at 500.
-    const expected = [
-      ["heading-1-size", "dimension", 24, 24],
-      ["heading-1-leading", "dimension", 32, 33],
+      ["heading-1-size", "dimension", 32, 32],
+      ["heading-1-leading", "dimension", 40, 40],
       ["heading-1-weight", "fontWeight", 700, 500],
-      ["heading-2-size", "dimension", 20, 18],
-      ["heading-2-leading", "dimension", 32, 24.75],
+      ["heading-2-size", "dimension", 28, 28],
+      ["heading-2-leading", "dimension", 36, 36],
       ["heading-2-weight", "fontWeight", 700, 500],
-      ["heading-3-size", "dimension", 20, 16],
-      ["heading-3-leading", "dimension", 32, 22],
+      ["heading-3-size", "dimension", 24, 24],
+      ["heading-3-leading", "dimension", 32, 32],
       ["heading-3-weight", "fontWeight", 700, 500],
+      ["heading-4-size", "dimension", 20, 20],
+      ["heading-4-leading", "dimension", 28, 28],
+      ["heading-4-weight", "fontWeight", 700, 500],
+      ["heading-5-size", "dimension", 18, 18],
+      ["heading-5-leading", "dimension", 24, 24],
+      ["heading-5-weight", "fontWeight", 700, 500],
+      ["heading-6-size", "dimension", 16, 16],
+      ["heading-6-leading", "dimension", 24, 24],
+      ["heading-6-weight", "fontWeight", 700, 500],
     ] as const;
     for (const [name, kind, branded, neutral] of expected) {
       expect(light("branded-fkas-private").tokens[name], name).toMatchObject({
@@ -483,7 +473,7 @@ describe("resolveThemeCatalog", () => {
     });
   });
 
-  it("gives the row, surface gap and label metrics their role and px per density", () => {
+  it("gives the row, surface gap, label and body metrics their role and px per density", () => {
     // The density design: a row is 32px dense and 36px comfortable, with 6/8px block padding.
     expect(catalog.density.find((metric) => metric.name === "row-h")).toMatchObject({
       metricKind: "height",
@@ -504,6 +494,17 @@ describe("resolveThemeCatalog", () => {
       metricKind: "fontSize",
       role: "label",
       px: { dense: 14, comfortable: 16 },
+    });
+    // The type scale's Body is 14/20 dense and 16/24 comfortable, and Body small 12/16 and 14/20.
+    expect(catalog.density.find((metric) => metric.name === "body-text")).toMatchObject({
+      metricKind: "fontSize",
+      role: "body",
+      px: { dense: 14, comfortable: 16 },
+    });
+    expect(catalog.density.find((metric) => metric.name === "body-sm-leading")).toMatchObject({
+      metricKind: "lineHeight",
+      role: "body",
+      px: { dense: 16, comfortable: 20 },
     });
   });
 

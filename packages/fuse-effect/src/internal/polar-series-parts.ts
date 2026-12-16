@@ -39,11 +39,11 @@ export type PolarSeriesParts<Msg> = {
   ) => TagBuilder<Msg, R | RC, "div"> | null;
   /**
    * The key figure above the chart. Add its children with `.children`. The headline's own text
-   * takes the theme's heading 2 role, and every child after the first takes the small muted
-   * paragraph role.
+   * is 30px semibold, and every child after the first takes the small muted 14/20
+   * type.
    */
   readonly headline: <R = never>(options?: PieChartHeadlineOptions<Msg, R>) => TagBuilder<Msg, R, "div">;
-  /** The takeaway in words. Fuse never writes one. It takes the theme's default paragraph role. */
+  /** The takeaway in words. Fuse never writes one. It is set in 16/24 type. */
   readonly takeaway: <R = never>(options: PieChartTakeawayOptions<Msg, R>) => TagBuilder<Msg, R, "p">;
   /** One of core's tiles repeated behind the marks, faded out toward the plot's edges. Readers skip it. */
   readonly background: <R = never>(options?: ChartBackgroundOptions<Msg, R>) => SvgBuilder<Msg, R>;

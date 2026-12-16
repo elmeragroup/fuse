@@ -61,7 +61,7 @@ const demoTabs = tv({
     // Base UI scrolls a Combobox's selected item into view on the frame after it opens, before it
     // places the popup against its real containing block, so the item sits that ancestor's offset
     // too low and the page scrolls to it.
-    root: "static",
+    root: "not-prose static",
     panel: "static",
     footer: "items-end",
     // The panel's padding belongs to the stage and the code view, which carry their own: the

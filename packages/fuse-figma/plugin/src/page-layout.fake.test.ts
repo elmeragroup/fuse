@@ -29,8 +29,8 @@ import { reconcileKit } from "./reconcile.ts";
 
 /**
  * The underline Fuse's Link rests with, read from its recipe's `underline-offset-[<n>em]` and
- * `decoration-[max(1px,<n>em)]` and resolved at `Text/sm`'s 14px, so a recipe change reaches the
- * expectation. The offset is rounded to hundredths of a pixel, as a Plan line shows it.
+ * `decoration-[max(1px,<n>em)]` and resolved at `Text/sm`'s 12px, its size at Dense, the density a
+ * page that pins none takes, so a recipe change reaches the expectation. The offset is rounded to hundredths of a pixel, as a Plan line shows it.
  */
 const LINK_UNDERLINE = (() => {
   const classes = linkVariants({ underline: "always" });
@@ -40,8 +40,8 @@ const LINK_UNDERLINE = (() => {
     throw new Error(`Link's recipe no longer sets its underline in ems: ${classes}`);
   }
   return {
-    offset: Math.round(Number(offset) * 14 * 100) / 100,
-    thickness: Math.max(1, Number(thickness) * 14),
+    offset: Math.round(Number(offset) * 12 * 100) / 100,
+    thickness: Math.max(1, Number(thickness) * 12),
   };
 })();
 
@@ -280,7 +280,7 @@ describe("the sections of each component page", () => {
         ],
         // Fuse's Link at rest: `text-inherit`, which a page's text reads as `foreground`, underlined
         // in the text's own color, Figma's `AUTO`, its recipe's offset and thickness in ems at the
-        // lede's 14px.
+        // lede's 12px.
         linkLook: {
           fill: ["foreground"],
           decoration: "UNDERLINE",

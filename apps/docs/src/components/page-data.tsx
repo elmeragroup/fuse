@@ -10,6 +10,7 @@ import { blockRouteTable } from "../app/(docs)/blocks/app-shell/block-files";
 import { APP_SHELL_ROUTES } from "../generated/app-shell-routes";
 import { DENSITY_CATALOG } from "../generated/density-catalog";
 import { GUIDANCE_OUTLINES } from "../generated/guidance-outlines";
+import { THEME_CATALOG } from "../generated/theme-catalog";
 import { OTHER_ROLE_TOKENS } from "../generated/token-reference";
 import { DATA_ENDPOINTS } from "../lib/data-endpoints";
 import { INSTALL_COMMAND } from "../lib/docs-model";
@@ -18,11 +19,13 @@ import type { BrandColumn, BrandRow, CuratedIconName, ProseTable } from "../lib/
 import {
   BRAND_COLUMNS,
   BRAND_SITE_FONTS_TABLE,
+  RESPONSIBILITY_SPLIT_TABLE,
+  SUPPORTED_LOCALES_TABLE,
   brandRows,
   curatedIconNames,
   legalThemeSlugs,
-  RESPONSIBILITY_SPLIT_TABLE,
-  SUPPORTED_LOCALES_TABLE,
+  TYPE_SCALE_HEADERS,
+  typeScaleRows,
 } from "../lib/page-data";
 import { tv } from "../lib/tv";
 import { DocsPlainCodeBlock } from "./docs-code-block";
@@ -452,6 +455,40 @@ export function DensityPartTable({ labelledBy }: TableProps): ReactElement {
                   </span>
                 ))}
               </DocsTable.BodyCell>
+            </tr>
+          ))}
+        </tbody>
+      </DocsTable.Root>
+    </DocsTable.Wrap>
+  );
+}
+
+/**
+ * The type scale: each heading level's size and line height from the theme catalog, and the body
+ * sizes from the body density role, in px at the 16px root.
+ */
+export function TypeScaleTable({ labelledBy }: TableProps): ReactElement {
+  return (
+    <DocsTable.Wrap aria-labelledby={labelledBy}>
+      <DocsTable.Root>
+        <thead>
+          <tr>
+            {TYPE_SCALE_HEADERS.map((header, index) => (
+              <DocsTable.HeaderCell key={header} scope="col" numeric={index >= 2}>
+                {header}
+              </DocsTable.HeaderCell>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {typeScaleRows(THEME_CATALOG.themes, DENSITY_CATALOG).map(({ step, setBy, dense, comfortable }) => (
+            <tr key={step}>
+              <DocsTable.BodyCell>{step}</DocsTable.BodyCell>
+              <DocsTable.BodyCell>
+                <code>{setBy}</code>
+              </DocsTable.BodyCell>
+              <DocsTable.BodyCell numeric>{dense}</DocsTable.BodyCell>
+              <DocsTable.BodyCell numeric>{comfortable}</DocsTable.BodyCell>
             </tr>
           ))}
         </tbody>

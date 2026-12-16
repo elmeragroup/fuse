@@ -26,8 +26,16 @@ const DENSITY_SELECTORS = {
   comfortable: ':root[data-density="comfortable"]',
 } as const satisfies Record<Density, string>;
 
-/** The prefixes of the density metric families: control, row, label and surface metrics. */
-const DENSITY_METRIC_PREFIXES = ["control-", "row-", "label-", "surface-pad-", "surface-gap-"] as const;
+/** The prefixes of the density metric families: control, row, label, body and surface metrics. */
+const DENSITY_METRIC_PREFIXES = [
+  "control-",
+  "row-",
+  "label-",
+  "body-",
+  "dense-heading-",
+  "surface-pad-",
+  "surface-gap-",
+] as const;
 
 /** A declaration of a density metric, by its family prefix. */
 const isDensityMetric = (declaration: CssDeclaration): boolean =>
@@ -52,10 +60,14 @@ describe("density CSS", () => {
   // This cross-check reads the hand-written fuse.css, and DENSITY_METRICS is the oracle it
   // must reproduce.
   it("declares exactly DENSITY_METRICS, dense on :root and comfortable on the rooted attribute, in no other block", () => {
-    expect(fuseCssRule(DENSITY_SELECTORS.dense).filter(isDensityMetric)).toEqual(
-      expectedDeclarations("dense")
-    );
-    expect(fuseCssRule(DENSITY_SELECTORS.comfortable)).toEqual(expectedDeclarations("comfortable"));
+    // Dense-only heading defaults are checked against the generated demo stage below.
+    for (const density of ["dense", "comfortable"] as const) {
+      const metrics = fuseCssRule(DENSITY_SELECTORS[density]).filter(
+        (entry) =>
+          !entry.name.startsWith("dense-heading-") && (density === "comfortable" || isDensityMetric(entry))
+      );
+      expect(metrics).toEqual(expectedDeclarations(density));
+    }
 
     // At-rule blocks such as @utility count as other blocks.
     const declaring = parseCssBlocks(fuseCss)

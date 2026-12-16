@@ -132,35 +132,24 @@ A pressed `Toggle` or `ToggleGroup.Item` fills with `--toggle-pressed` and sets 
 }
 ```
 
-A `Text` at `sm`, the default size and `lg` reads its line height from `--paragraph-leading-sm`, `--paragraph-leading-base` and `--paragraph-leading-lg`. Without them it keeps the relaxed 1.625 ratio, as neutral themes do. For the branded themes' paragraph styles, 14/20, 16/22 and 18/24, set:
+A `Text` at `sm`, `default` and `lg` follows document density, not the theme. The default size reads `--body-text` and `--body-leading`, 14/20 dense and 16/24 comfortable, and `sm` reads `--body-sm-text` and `--body-sm-leading`, 12/16 dense and 14/20 comfortable. These are density metrics in `fuse.css`, so every brand shares them and no theme token sets them. `lg` reads `--body-lg-text` and `--body-lg-leading`, 16/24 dense and 18/28 comfortable. `xs` stays at 12/16. A `leading` prop or a `className` leading on the Text replaces the line height. `Span` takes the same font size and keeps its own snug default line height.
+
+Dense headings use 24/32, 20/28, 18/24, 16/24, 14/20 and 14/20 at 500 in every theme. Set `--dense-heading-<level>-size`, `--dense-heading-<level>-leading` or `--dense-heading-<level>-weight` to customize them.
+
+At comfortable density, a `Heading` at any level reads its size and line height from `--heading-<level>-size` and `--heading-<level>-leading` when it has no `size` prop, and its weight from `--heading-<level>-weight` when it has no `font` prop. Without them the levels follow the shared scale, h1 32/40, h2 28/36, h3 24/32, h4 20/28, h5 18/24 and h6 16/24, all at 500, as in neutral themes. For the branded themes' bold headings, set:
 
 ```css
 :root {
-  --paragraph-leading-sm: 1.25rem;
-  --paragraph-leading-base: 1.375rem;
-  --paragraph-leading-lg: 1.5rem;
-}
-```
-
-A `leading` prop or a `className` leading on the Text replaces the role. `Span` keeps its own snug default.
-
-A `Heading` at level 1, 2 or 3 reads its size and line height from `--heading-<level>-size` and `--heading-<level>-leading` when it has no `size` prop, and its weight from `--heading-<level>-weight` when it has no `font` prop. Without them h1 is 24/33, h2 18/24.75 and h3 16/22, all at 500, as in neutral themes. For the branded themes' heading styles, a bold 24/32 h1 and 20/32 h2 and h3, set:
-
-```css
-:root {
-  --heading-1-size: 1.5rem;
-  --heading-1-leading: 2rem;
   --heading-1-weight: 700;
-  --heading-2-size: 1.25rem;
-  --heading-2-leading: 2rem;
   --heading-2-weight: 700;
-  --heading-3-size: 1.25rem;
-  --heading-3-leading: 2rem;
   --heading-3-weight: 700;
+  --heading-4-weight: 700;
+  --heading-5-weight: 700;
+  --heading-6-weight: 700;
 }
 ```
 
-h4 to h6 have no roles and stay 16/22 at 500. A `size` or `font` prop, or a `className` size or weight, replaces the roles. `headingVariants()` on its own knows no level and keeps the plain scale.
+A `size` or `font` prop, or a `className` size or weight, replaces the roles. `headingVariants()` on its own knows no level and keeps the plain scale.
 
 `Dialog.Content`, `AlertDialog.Content` and `Sheet.Content` fill with `--dialog` and take `--dialog-foreground` as their text color. Without them a modal takes your `--popover` and `--popover-foreground`, as neutral themes and every dark theme do. For the branded light look, where a modal fills with the page tint so the card-colored fields and selection rows inside it stand apart as they do on the page, set the pair in your light rules and point it back at the popover pair in your dark ones, as the themes do:
 

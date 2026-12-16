@@ -69,6 +69,7 @@ import { API_REGEN_COMMAND, normalizeDemoSource } from "../src/lib/docs-model.ts
 import type { GuidanceOutline } from "../src/lib/guidance.ts";
 import { patternsInOrder } from "../src/lib/guidance.ts";
 import { navGroups } from "../src/lib/nav-groups.ts";
+import { typeScaleRows } from "../src/lib/page-data.ts";
 import { PATTERNS_HREF } from "../src/lib/page-routes.ts";
 import { componentHref, HOME_PAGE, STATIC_PAGES } from "../src/lib/pages.ts";
 import { REPO_BLOB_BASE } from "../src/lib/repo-source.ts";
@@ -798,10 +799,21 @@ async function main(): Promise<void> {
   const catalog = resolveThemeCatalog();
   const appShellRoutes = readBlockRoutes(APP_SHELL_ROUTE_SOURCES);
   if (Result.isFailure(appShellRoutes)) problems.add(appShellRoutes.failure.message);
+  const density = buildDensityCatalog(catalog);
+  const themeCatalog = buildThemeCatalog(catalog);
+  const typeScale = (() => {
+    try {
+      return typeScaleRows(themeCatalog.themes, density);
+    } catch (error) {
+      problems.add(error instanceof Error ? error.message : String(error));
+      return [];
+    }
+  })();
   const pageData: CatalogPageData = {
     colorTokens: buildTokenReference(colors, catalog),
     otherRoles: buildOtherRoleReference(catalog),
-    density: buildDensityCatalog(catalog),
+    density,
+    typeScale,
     palettes: buildPaletteCatalog(catalog),
     appShellRoutes: Result.getOrElse(appShellRoutes, () => []),
     patterns: patternsInOrder(guidance.pages.map((page) => guidanceOutline(page, []))),
@@ -916,7 +928,7 @@ async function main(): Promise<void> {
     emitApiDrift(generated.artifacts.values());
     emitApiReferenceExtras(components);
     emitTokenReference(pageData);
-    emitThemeCatalog(buildThemeCatalog(catalog));
+    emitThemeCatalog(themeCatalog);
     emitFigmaThemeCatalog(catalog);
     emitLandingFacts(catalog, components);
     emitOgCardColors(catalog);

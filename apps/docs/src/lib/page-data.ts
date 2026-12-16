@@ -11,8 +11,16 @@
 
 import { PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse/recipe-catalog";
 import type { SupportedLocale } from "@elmeragroup/fuse/theme";
-import { BRAND_CODES, BRANDS, LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse/theme-catalog";
+import {
+  BRAND_CODES,
+  BRANDS,
+  DENSE_HEADINGS,
+  LEGAL_THEMES,
+  themeSlug,
+} from "@elmeragroup/fuse/theme-catalog";
 import type { BrandCode, ThemeSegment, ThemeSlug } from "@elmeragroup/fuse/theme-catalog";
+
+import type { DensityCatalogRole, ThemeCatalogTokenMap } from "./docs-model";
 
 /** One row of the brands table. */
 export type BrandRow = {
@@ -159,3 +167,83 @@ export type CuratedIconName = (typeof PHOSPHOR_ICON_NAMES)[number];
 export function curatedIconNames(): readonly CuratedIconName[] {
   return PHOSPHOR_ICON_NAMES;
 }
+
+/** One step of the type scale: its name, the markup that sets it and its dense and comfortable type. */
+export type TypeStep = {
+  readonly step: string;
+  readonly setBy: string;
+  /** Font size and line height in px at the 16px root, as `14/20`. */
+  readonly dense: string;
+  /** Font size and line height in px at the 16px root, as `16/24`. */
+  readonly comfortable: string;
+};
+
+/** A rem length in px, at the 16px root. Throws on a value that is missing or not in rem. */
+function remToPx(value: string | undefined, name: string): number {
+  const rem = value?.endsWith("rem") === true ? Number.parseFloat(value) : Number.NaN;
+  if (!Number.isFinite(rem))
+    throw new Error(`The type scale cannot read ${name}: ${String(value)} is not a rem length.`);
+  return rem * 16;
+}
+
+/** One theme's heading size and line height at a level, in px. */
+function headingType(tokens: ThemeCatalogTokenMap, level: number): string {
+  const size = `--heading-${String(level)}-size` as const;
+  const leading = `--heading-${String(level)}-leading` as const;
+  return `${String(remToPx(tokens[size], size))}/${String(remToPx(tokens[leading], leading))}`;
+}
+
+/**
+ * The type scale's rows: the dense heading defaults, the comfortable theme roles and three body sizes
+ * from the `body` density role's metrics. Throws when a theme sets a heading level apart from
+ * the first theme, or when a role or metric is missing, so the table never prints a wrong value.
+ */
+export function typeScaleRows(
+  themes: readonly { readonly slug: string; readonly tokens: ThemeCatalogTokenMap }[],
+  density: readonly DensityCatalogRole[]
+): readonly TypeStep[] {
+  const [first] = themes;
+  if (first === undefined) throw new Error("The type scale needs at least one theme.");
+  const headings = DENSE_HEADINGS.map(({ level, size, leading }): TypeStep => {
+    const type = headingType(first.tokens, level);
+    for (const theme of themes) {
+      const own = headingType(theme.tokens, level);
+      if (own !== type) {
+        throw new Error(
+          `The type scale says every theme shares heading ${String(level)}, but ${theme.slug} sets ${own} and ${first.slug} ${type}.`
+        );
+      }
+    }
+    return {
+      step: `Heading ${String(level)}`,
+      setBy: level === 2 ? "<Heading>" : `<Heading level={${String(level)}}>`,
+      dense: `${String(size)}/${String(leading)}`,
+      comfortable: type,
+    };
+  });
+  const metrics = density.find(({ role }) => role === "body")?.metrics ?? [];
+  const metric = (name: string) => {
+    const found = metrics.find((entry) => entry.name === name);
+    if (found === undefined) throw new Error(`The type scale cannot find the body metric --${name}.`);
+    return found;
+  };
+  const body = (step: string, setBy: string, prefix: string): TypeStep => {
+    const text = metric(`${prefix}-text`);
+    const leading = metric(`${prefix}-leading`);
+    return {
+      step,
+      setBy,
+      dense: `${String(text.dense)}/${String(leading.dense)}`,
+      comfortable: `${String(text.comfortable)}/${String(leading.comfortable)}`,
+    };
+  };
+  return [
+    ...headings,
+    body("Body large", '<Text size="lg">', "body-lg"),
+    body("Body", "<Text>", "body"),
+    body("Body small", '<Text size="sm">', "body-sm"),
+  ];
+}
+
+/** The type scale table's column headers. */
+export const TYPE_SCALE_HEADERS = ["Step", "Set by", "Dense", "Comfortable"] as const;

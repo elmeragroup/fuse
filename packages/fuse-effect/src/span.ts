@@ -37,8 +37,8 @@ export type SpanOptions<Msg, R> = TextAxes & {
   /** The consumer's `h.span`, to stack a part on it. `h.span` when left out. */
   readonly element?: SpanElement<Msg, R> | undefined;
   /**
-   * The line height. Span defaults to `snug`, Tailwind's 1.375 ratio. It does not take the theme's
-   * paragraph line height, as a Text without `leading` does.
+   * The line height. Span defaults to `snug`, Tailwind's 1.375 ratio, at every size. It does not
+   * take the density's body line height, as a Text without `leading` does.
    */
   readonly leading?: NonNullable<Parameters<typeof spanVariants>[0]>["leading"];
 };
@@ -67,7 +67,7 @@ export const Span = <Msg, R = never>(
   } = options;
   const base: SpanElement<Msg, R> = element ?? h.span;
   return styled(
-    base.attrs({ "data-slot": "span" }),
+    base.attrs({ "data-slot": "span", "data-size": size }),
     spanVariants({ ...recipe, variant, size, leading, weight })
   );
 };

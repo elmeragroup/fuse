@@ -12,11 +12,16 @@ import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fr
 
 /** Props for `Span`: a native span's props, the recipe axes and `render`. */
 export type SpanProps = ComponentPropsWithoutRef<"span"> &
-  Omit<VariantProps<typeof spanVariants>, "variant" | "leading" | "weight"> &
+  Omit<VariantProps<typeof spanVariants>, "variant" | "size" | "leading" | "weight"> &
   TextColorProps<VariantProps<typeof spanVariants>["variant"]> & {
     /**
-     * The line height. Span defaults to `snug`, Tailwind's 1.375 ratio. It does not take the
-     * theme's paragraph line height, as a Text without `leading` does.
+     * The font size. Span follows Text at each density. In dense documents, `sm`, `default`
+     * and `lg` use 12px, 14px and 16px. In comfortable documents they use 14px, 16px and 18px.
+     */
+    size?: VariantProps<typeof spanVariants>["size"];
+    /**
+     * The line height. Span defaults to `snug`, Tailwind's 1.375 ratio, at every size. It does not
+     * take the density's body line height, as a Text without `leading` does.
      */
     leading?: VariantProps<typeof spanVariants>["leading"];
     /** The font weight. `bold` renders at the medium weight, which caps body text weight. */
@@ -46,6 +51,7 @@ export function Span({
     defaultTagName: "span",
     props: {
       "data-slot": "span",
+      "data-size": size,
       ...mergeProps<"span">(
         {
           className: cn(spanVariants({ variant, size, leading, truncate, weight, align }), className),

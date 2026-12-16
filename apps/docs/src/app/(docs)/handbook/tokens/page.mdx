@@ -15,8 +15,8 @@ A token is a CSS custom property with a semantic name. Components are written ag
 against literal colors, so the same component markup paints correctly under all twenty-four themes.
 The swatches below show live values for whichever theme the header picker is on.
 
-Most role tokens are colors. The rest hold a length, such as `--radius` or the paragraph line height
-`--paragraph-leading-base`, or a font weight, such as `--selection-title-weight` or
+Most role tokens are colors. The rest hold a length, such as `--radius` or the outline Button's border
+`--button-outline-width`, or a font weight, such as `--selection-title-weight` or
 `--heading-1-weight`, and the [theming page](/foundations/theming) says what each identity sets them to.
 
 <h2 id="color-tokens">Color tokens</h2>
@@ -55,8 +55,10 @@ density. Both settings are stamped explicitly, including `dense`.
 
 Every part declares a density role, which names the metrics it reads. A **control** is an interactive
 single-line box, a **row** one line of a collection, a **surface** a shell that pads content or a stack
-that spaces groups, and a **label** the words that describe a control, or the text of a notice beside
-the controls. A **layout** part is sized by its children and a **fixed** part is identical at both
+that spaces groups, a **label** the words that describe a control, or the text of a notice beside
+the controls, and a **body** part is running text at `sm`, `default` or `lg`. A `Span` takes
+the same sizes as `Text` and keeps its snug line height. A **heading** part follows the
+[type scale](/foundations/typography) for its level. A **layout** part is sized by its children and a **fixed** part is identical at both
 densities. A row keeps its text size, so it grows only in height and padding, and a gap between one
 part's own pieces stays fixed.
 

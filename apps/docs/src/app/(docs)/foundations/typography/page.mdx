@@ -1,0 +1,79 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { TypeScaleTable } from "../../../../components/page-data";
+import { TypeScale } from "./demos/type-scale";
+
+export const metadata = pageMetadata("/foundations/typography");
+
+<DocsPage href="/foundations/typography">
+
+<h2 id="type-scale">The type scale</h2>
+
+Six heading levels and three body sizes follow the document's [density](/foundations/density). Every
+line height sits on a 4px grid. The table gives font size and line height in px at the default
+16px root font size. Fuse sets them in rem, so they scale with the browser's font size.
+
+<TypeScaleTable labelledBy="type-scale" />
+
+<Demo page="/foundations/typography" id="type-scale-demo" title="Every step, live" file="type-scale.tsx">
+  <TypeScale />
+</Demo>
+
+<h2 id="headings">Headings</h2>
+
+A [Heading](/components/heading)'s `level` picks both the element, `h1` to `h6`, and its type, so the
+outline and the sizes agree. Pick the level from the page's outline: one `h1` per page, and each
+section one level below the section it sits in.
+
+{/* prettier-ignore */}
+```tsx
+import { Heading } from "@elmeragroup/fuse/heading";
+
+<Heading level={1}>Invoices</Heading>
+<Heading level={2}>December</Heading>
+```
+
+Dense headings use weight 500 in every theme. Levels 5 and 6 share the same size and line height
+but keep distinct places in the outline. Comfortable headings use weight 500 in neutral themes and
+700 in branded themes. Headings use `--font-heading`, which your app sets for each
+theme, as [Fonts](/foundations/fonts) shows.
+
+Where a heading must look different from its level, set `size`. It keeps the element, so the outline
+stays correct, but it replaces the level's size and line height with the recipe's, whose `snug` line
+height leaves the 4px grid. Don't pick a smaller level to get a smaller heading.
+
+<h2 id="body-text">Body text</h2>
+
+[Text](/components/text) sets running text. Its `lg`, `default` and `sm` sizes use weight 400 and read the density's body
+metrics, so the same Text is smaller in a dense document and larger in a comfortable one, with no
+change to the component.
+
+{/* prettier-ignore */}
+```tsx
+import { Text } from "@elmeragroup/fuse/text";
+
+<Text size="lg">Your December bill is ready.</Text>
+<Text>The price follows the spot price each hour.</Text>
+<Text size="sm" variant="muted">Updated 15 December at 16:00.</Text>
+```
+
+| Size      | Follows density | Use it for                                   |
+| --------- | --------------- | -------------------------------------------- |
+| `default` | Yes             | Paragraphs, descriptions, a list row's title |
+| `sm`      | Yes             | A second line, a caption, a timestamp        |
+| `lg`      | Yes             | A lead paragraph                             |
+| `xs`      | No              | Short labels only, never running text        |
+
+`xl` and `2xl` keep their size at both densities too, and their relaxed line height is off the 4px
+grid. A Text gives its links and child elements its font size, and they inherit its line height
+unless they set their own. `leading` replaces the line height. [Span](/components/span) styles words
+inside a line and defaults to Tailwind's `snug` line height at every size.
+
+<h2 id="tokens">Tokens</h2>
+
+Dense headings read `--dense-heading-<level>-size`, `--dense-heading-<level>-leading` and
+`--dense-heading-<level>-weight`. Comfortable headings read the corresponding `--heading-<level>-*`
+theme roles. [Tokens](/handbook/tokens) lists the body metrics under the `body` density role.
+A `ThemeScope` can change the weight of comfortable headings. Dense headings and body text keep
+their document defaults.
+
+</DocsPage>

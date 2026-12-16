@@ -1,8 +1,8 @@
 /**
  * The samples `figma:capture` renders for the text styles, one per recipe combination. Text and Span
  * render each size and weight of Text's recipe axes, which Span shares. Heading renders each themed
- * level with no `size` or `font`, then each `size` and `font` at level 2. That makes 66 samples,
- * which collapse to 54 styles, since Text's and Span's `bold` draw the same type as `medium`. The
+ * level with no `size` or `font`, then each `size` and `font` at level 2. That makes 69 samples,
+ * which collapse to 57 styles, since Text's and Span's `bold` draw the same type as `medium`. The
  * capture, the renderer and the build read the samples from this table, so the three agree on the
  * cells.
  */
@@ -80,7 +80,7 @@ function headingSamples(): TextStyleSample[] {
     value: `heading/${String(level)}`,
     slot: "heading",
     path: ["Heading", String(level)],
-    description: `Heading at level ${String(level)}, whose size, line height and weight follow the theme.`,
+    description: `Heading at level ${String(level)}, with weight 500 in Dense and the theme weight in Comfortable.`,
     props: { component: "Heading", level },
   }));
   // A Heading with both `size` and `font` set reads no theme role at any level.

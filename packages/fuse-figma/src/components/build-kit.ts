@@ -111,37 +111,59 @@ type DocsLook = {
   readonly link: Pick<DocLinkSpec, "color" | "underline">;
 };
 
+function densityMode(modes: readonly ModeView[], density: string): ModeView | undefined {
+  return modes.find(({ name }) => name.toLowerCase() === `fuse density / ${density}`);
+}
+
+function lengthInMode(length: NumberSpec | undefined, mode: ModeView | undefined): number | undefined {
+  if (length?.kind === "literal") {
+    return length.value;
+  }
+  if (length === undefined || mode === undefined) {
+    return undefined;
+  }
+  const least = mode.variables.minimum(length.variable);
+  return least !== undefined && least === mode.variables.maximum(length.variable) ? least : undefined;
+}
+
 /**
  * The look of each page's docs nodes. Link's default color is `text-inherit`, which the kit's Link
  * set reads as `foreground`, the color a page's text takes. Its resting underline is in the text's
- * own color, Figma's `AUTO`, offset and thick in ems of the lede style's size.
+ * own color, Figma's `AUTO`, offset and thick in ems of the size the lede
+ * style draws on the page.
  *
  * @returns The look, or `KitSourceInvalid` where the variable set lacks a color it binds or the lede
- *   style has no literal size.
+ *   style's size has no one value on the page.
  */
 function docsLook(
-  variables: VariableIndex,
+  { variables, modes }: KitVariables,
   textStyles: readonly TextStyleSpec[]
 ): Result.Result<DocsLook, KitSourceInvalid> {
   const rule = readColor("var(--border)", variables);
   const text = readColor("var(--foreground)", variables);
-  const size = textStyles.find((style) => style.key === LEDE_STYLE)?.fontSize;
+  // Pages pin no density, so the lede takes the first mode, Dense.
+  const size = lengthInMode(
+    textStyles.find((style) => style.key === LEDE_STYLE)?.fontSize,
+    densityMode(modes, "dense")
+  );
   if (rule === undefined || text === undefined) {
     return Result.fail(
       new KitSourceInvalid({ message: "the variable set lacks border or foreground for the page heads" })
     );
   }
-  if (size?.kind !== "literal") {
-    return Result.fail(new KitSourceInvalid({ message: `the text style ${LEDE_STYLE} has no literal size` }));
+  if (size === undefined) {
+    return Result.fail(
+      new KitSourceInvalid({ message: `the text style ${LEDE_STYLE} has no one size at Dense` })
+    );
   }
   return Result.succeed({
     rule,
     link: {
       color: text,
       underline: {
-        // To the hundredth of a pixel, so the change line reads 2.8, not 0.2 × 14's float error.
-        offset: Math.round(LINK_UNDERLINE_OFFSET_EM * size.value * 100) / 100,
-        thickness: Math.max(1, LINK_UNDERLINE_THICKNESS_EM * size.value),
+        // To the hundredth of a pixel, so the change line reads 2.4, not 0.2 × 12's float error.
+        offset: Math.round(LINK_UNDERLINE_OFFSET_EM * size * 100) / 100,
+        thickness: Math.max(1, LINK_UNDERLINE_THICKNESS_EM * size),
         color: undefined,
       },
     },
@@ -348,17 +370,11 @@ export function densityLengths(
   density: string
 ): Result.Result<(length: NumberSpec) => number | undefined, KitSourceInvalid> {
   return Result.flatMap(kitVariables(), ({ modes }) => {
-    const mode = modes.find(({ name }) => name.toLowerCase() === `fuse density / ${density}`);
+    const mode = densityMode(modes, density);
     if (mode === undefined) {
       return Result.fail(new KitSourceInvalid({ message: `Fuse density has no ${density} mode` }));
     }
-    return Result.succeed((length: NumberSpec): number | undefined => {
-      if (length.kind === "literal") {
-        return length.value;
-      }
-      const least = mode.variables.minimum(length.variable);
-      return least !== undefined && least === mode.variables.maximum(length.variable) ? least : undefined;
-    });
+    return Result.succeed((length: NumberSpec) => lengthInMode(length, mode));
   });
 }
 
@@ -691,7 +707,7 @@ export const buildKit = Effect.fn("buildKit")(function* (registry: readonly KitE
   );
 
   const textStyles = yield* Effect.fromResult(caughtUnmappable(() => buildTextStyles(samples, context)));
-  const look = yield* Effect.fromResult(docsLook(variables, textStyles));
+  const look = yield* Effect.fromResult(docsLook(kitVariableSet, textStyles));
   const docs: PageDocsSpec[] = [];
   for (const page of componentPages) {
     const docsPage = yield* readDocsPage(page);

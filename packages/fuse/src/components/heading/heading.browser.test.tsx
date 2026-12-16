@@ -9,6 +9,7 @@ import {
   headingNamed,
   px,
   renderThemed,
+  stampDensity,
 } from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme";
 import { Timeline } from "../timeline/timeline";
@@ -75,31 +76,60 @@ function typeOf(name: string, level?: (typeof LEVELS)[number]) {
 }
 
 /**
- * Levels 1 to 3 read the theme's heading scale. The expected type is written by hand: neutral
- * themes keep h1 text-2xl, h2 text-lg and h3 text-base at the snug 1.375 ratio and 500, and
- * branded themes set h1 to heading small, 24/32, and h2 and h3 to heading xsmall, 20/32, all
- * at 700. h4 to h6 are 16/22 at 500 in every theme. `heading-without-themes.browser.test.tsx`
- * covers a host without `themes.css`.
+ * The agreed size, line height and weight of each level at a 16px root.
+ * The theme-free suite covers hosts without themes.css.
  */
 describe("Heading level scale", () => {
+  const DENSE = {
+    1: { size: 24, leading: 32, weight: "500" },
+    2: { size: 20, leading: 28, weight: "500" },
+    3: { size: 18, leading: 24, weight: "500" },
+    4: { size: 16, leading: 24, weight: "500" },
+    5: { size: 14, leading: 20, weight: "500" },
+    6: { size: 14, leading: 20, weight: "500" },
+  } as const;
   const NEUTRAL = {
-    1: { size: 24, leading: 33, weight: "500" },
-    2: { size: 18, leading: 24.75, weight: "500" },
-    3: { size: 16, leading: 22, weight: "500" },
-    4: { size: 16, leading: 22, weight: "500" },
-    5: { size: 16, leading: 22, weight: "500" },
-    6: { size: 16, leading: 22, weight: "500" },
+    1: { size: 32, leading: 40, weight: "500" },
+    2: { size: 28, leading: 36, weight: "500" },
+    3: { size: 24, leading: 32, weight: "500" },
+    4: { size: 20, leading: 28, weight: "500" },
+    5: { size: 18, leading: 24, weight: "500" },
+    6: { size: 16, leading: 24, weight: "500" },
   } as const;
   const BRANDED = {
-    1: { size: 24, leading: 32, weight: "700" },
-    2: { size: 20, leading: 32, weight: "700" },
-    3: { size: 20, leading: 32, weight: "700" },
-    4: { size: 16, leading: 22, weight: "500" },
-    5: { size: 16, leading: 22, weight: "500" },
-    6: { size: 16, leading: 22, weight: "500" },
+    1: { size: 32, leading: 40, weight: "700" },
+    2: { size: 28, leading: 36, weight: "700" },
+    3: { size: 24, leading: 32, weight: "700" },
+    4: { size: 20, leading: 28, weight: "700" },
+    5: { size: 18, leading: 24, weight: "700" },
+    6: { size: 16, leading: 24, weight: "700" },
   } as const;
 
-  it("resets the scale in a neutral scope nested in a branded one", () => {
+  it("sets every level's type in a neutral and a branded theme", () => {
+    renderThemed(
+      <>
+        {LEVELS.map((level) => (
+          <Heading key={level} level={level}>{`Neutral ${String(level)}`}</Heading>
+        ))}
+        <ThemeScope theme={fkasBranded}>
+          {LEVELS.map((level) => (
+            <Heading key={level} level={level}>{`Branded ${String(level)}`}</Heading>
+          ))}
+        </ThemeScope>
+      </>
+    );
+    for (const level of LEVELS) {
+      expect(typeOf(`Neutral ${String(level)}`, level)).toEqual(DENSE[level]);
+      expect(typeOf(`Branded ${String(level)}`, level)).toEqual(DENSE[level]);
+    }
+    stampDensity("comfortable");
+    for (const level of LEVELS) {
+      expect(typeOf(`Neutral ${String(level)}`, level), `neutral h${String(level)}`).toEqual(NEUTRAL[level]);
+      expect(typeOf(`Branded ${String(level)}`, level), `branded h${String(level)}`).toEqual(BRANDED[level]);
+    }
+  });
+
+  it("resets the heading weight in a neutral scope nested in a branded one", () => {
     renderThemed(
       <ThemeScope theme={fkasBranded}>
         <Heading level={1}>Outer branded</Heading>
@@ -108,6 +138,9 @@ describe("Heading level scale", () => {
         </ThemeScope>
       </ThemeScope>
     );
+    expect(typeOf("Outer branded", 1)).toEqual(DENSE[1]);
+    expect(typeOf("Nested neutral", 1)).toEqual(DENSE[1]);
+    stampDensity("comfortable");
     expect(typeOf("Outer branded", 1)).toEqual(BRANDED[1]);
     expect(typeOf("Nested neutral", 1)).toEqual(NEUTRAL[1]);
   });
@@ -121,6 +154,9 @@ describe("Heading level scale", () => {
         </ThemeScope>
       </>
     );
+    expect(typeOf("Neutral default", 2)).toEqual(DENSE[2]);
+    expect(typeOf("Branded default", 2)).toEqual(DENSE[2]);
+    stampDensity("comfortable");
     expect(typeOf("Neutral default", 2)).toEqual(NEUTRAL[2]);
     expect(typeOf("Branded default", 2)).toEqual(BRANDED[2]);
   });
@@ -139,9 +175,12 @@ describe("Heading level scale", () => {
         </Heading>
       </ThemeScope>
     );
+    expect(typeOf("Sized", 1)).toEqual({ size: 20, leading: 27.5, weight: "500" });
+    expect(typeOf("Both", 3)).toEqual({ size: 24, leading: 33, weight: "600" });
+    stampDensity("comfortable");
     // xl 20px at snug 1.375 = 27.5px, still at the level's 700.
     expect(typeOf("Sized", 1)).toEqual({ size: 20, leading: 27.5, weight: "700" });
-    expect(typeOf("Medium", 1)).toEqual({ size: 24, leading: 32, weight: "500" });
+    expect(typeOf("Medium", 1)).toEqual({ size: 32, leading: 40, weight: "500" });
     // 2xl 24px at snug 1.375 = 33px, at semi-bold 600.
     expect(typeOf("Both", 3)).toEqual({ size: 24, leading: 33, weight: "600" });
   });

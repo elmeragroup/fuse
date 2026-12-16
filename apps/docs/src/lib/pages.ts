@@ -113,6 +113,19 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     group: "foundations",
   },
   {
+    href: "/foundations/typography",
+    label: "Typography",
+    description: "The six heading levels and three body sizes at dense and comfortable document densities.",
+    group: "foundations",
+  },
+  {
+    href: "/foundations/layout-grid",
+    label: "Layout grid",
+    description:
+      "The 4, 8 and 12-column grid that follows the content area's width, its gutters and margins, and the three container widths.",
+    group: "foundations",
+  },
+  {
     href: "/foundations/icons",
     label: "Icons",
     description: "The icon system: per-icon exports, sizing, stroke weight and accessible naming.",

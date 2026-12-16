@@ -6,8 +6,14 @@ import { MAX_METRIC_PX, isMetricName } from "./density-metrics";
 import type { DensityOverrides, MetricOverrides } from "./density-metrics";
 import type { StudioDocument, StudioOverrides, TokenOverrides } from "./edits";
 import { MAX_SHARE_LENGTH } from "./size-policy";
-import { documentCycles, parseTokenValue } from "./token-values";
-import { isLightOnly, isTokenName } from "./tokens";
+import {
+  aliasTarget,
+  documentCycles,
+  lengthPx,
+  parseDeclarationValue,
+  parseTokenValue,
+} from "./token-values";
+import { TOKEN_TABLE, isLightOnly, isTokenName } from "./tokens";
 
 /**
  * The share format's version. A link or autosave in another version reads as no state, so a
@@ -117,6 +123,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// v1 stored these dimensions in the shared group before body type moved to density metrics.
+const RETIRED_LENGTHS = new Set(["paragraph-leading-sm", "paragraph-leading-base", "paragraph-leading-lg"]);
+
+/** A former paragraph length or a dimension alias that lost its target with those lengths. */
+function retiredEdit(name: string, css: string): boolean {
+  if (!parseDeclarationValue(css).ok) return false;
+  const target = aliasTarget(css);
+  if (RETIRED_LENGTHS.has(name)) {
+    if (target === undefined) return (lengthPx(css) ?? -1) >= 0;
+    return (
+      target !== name &&
+      (RETIRED_LENGTHS.has(target) || (isTokenName(target) && TOKEN_TABLE[target].kind === "dimension"))
+    );
+  }
+  return (
+    target !== undefined &&
+    RETIRED_LENGTHS.has(target) &&
+    isTokenName(name) &&
+    name !== "radius-step" &&
+    TOKEN_TABLE[name].kind === "dimension"
+  );
+}
+
 /** One override group, or `undefined` when any entry is not a legal edit for the group. */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- share-text I/O boundary: this module is the parser for untrusted link and storage text
 function readGroup(value: unknown, lightOnly: boolean): TokenOverrides | undefined {
@@ -126,23 +155,38 @@ function readGroup(value: unknown, lightOnly: boolean): TokenOverrides | undefin
   if (!isRecord(value)) {
     return undefined;
   }
-  const group: Partial<Record<string, string>> = {};
+  const group = new Map<string, string>();
+  const dropped: string[] = [];
   for (const [name, css] of Object.entries(value)) {
-    if (
-      !isTokenName(name) ||
-      isLightOnly(name) !== lightOnly ||
-      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- share-text I/O boundary: this module is the parser for untrusted link and storage text
-      typeof css !== "string"
-    ) {
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- share-text I/O boundary: this module is the parser for untrusted link and storage text
+    if (typeof css !== "string") {
+      return undefined;
+    }
+    if (lightOnly && retiredEdit(name, css)) {
+      dropped.push(name);
+      continue;
+    }
+    if (!isTokenName(name) || isLightOnly(name) !== lightOnly) {
       return undefined;
     }
     const parsed = parseTokenValue(name, css);
     if (!parsed.ok) {
       return undefined;
     }
-    group[name] = parsed.css;
+    group.set(name, parsed.css);
   }
-  return group;
+
+  // Follow aliases only after validating the whole group. Restoring a dropped target's
+  // default can otherwise create a cycle, as when radius points back to radius-field.
+  for (let target = dropped.pop(); target !== undefined; target = dropped.pop()) {
+    for (const [name, css] of group) {
+      if (aliasTarget(css) === target) {
+        group.delete(name);
+        dropped.push(name);
+      }
+    }
+  }
+  return Object.fromEntries(group);
 }
 
 function isDensity(name: string): name is Density {

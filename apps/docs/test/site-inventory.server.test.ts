@@ -57,6 +57,8 @@ describe("SideNav inventory", () => {
       "Palettes & contrast",
       "Brands & segments",
       "Fonts",
+      "Typography",
+      "Layout grid",
       "Icons",
     ]);
     expect(NAV_GROUPS[2]?.items.map((item) => item.label)).toEqual([

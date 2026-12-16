@@ -4,6 +4,7 @@ import type { DensityRoleModule } from "../density-role";
 export const density: DensityRoleModule = {
   order: 570,
   parts: {
-    span: "fixed",
+    span: "body",
+    "span:is([data-size=xs], [data-size=xl], [data-size='2xl'])": "fixed",
   },
 };

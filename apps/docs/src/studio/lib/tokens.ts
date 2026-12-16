@@ -222,9 +222,6 @@ export const TOKEN_TABLE = {
   "radius-step": { section: "shape", kind: "dimension" },
   "button-outline-width": { section: "shape", kind: "dimension" },
   "selection-title-weight": { section: "typography", kind: "fontWeight" },
-  "paragraph-leading-sm": { section: "typography", kind: "dimension" },
-  "paragraph-leading-base": { section: "typography", kind: "dimension" },
-  "paragraph-leading-lg": { section: "typography", kind: "dimension" },
   "heading-1-size": { section: "typography", kind: "dimension" },
   "heading-1-leading": { section: "typography", kind: "dimension" },
   "heading-1-weight": { section: "typography", kind: "fontWeight" },
@@ -234,6 +231,15 @@ export const TOKEN_TABLE = {
   "heading-3-size": { section: "typography", kind: "dimension" },
   "heading-3-leading": { section: "typography", kind: "dimension" },
   "heading-3-weight": { section: "typography", kind: "fontWeight" },
+  "heading-4-size": { section: "typography", kind: "dimension" },
+  "heading-4-leading": { section: "typography", kind: "dimension" },
+  "heading-4-weight": { section: "typography", kind: "fontWeight" },
+  "heading-5-size": { section: "typography", kind: "dimension" },
+  "heading-5-leading": { section: "typography", kind: "dimension" },
+  "heading-5-weight": { section: "typography", kind: "fontWeight" },
+  "heading-6-size": { section: "typography", kind: "dimension" },
+  "heading-6-leading": { section: "typography", kind: "dimension" },
+  "heading-6-weight": { section: "typography", kind: "fontWeight" },
   "font-sans": { section: "typography", kind: "fontFamily" },
   "font-heading": { section: "typography", kind: "fontFamily" },
 } as const satisfies Record<TokenName, TokenRow>;
@@ -267,8 +273,9 @@ export function sectionTokens(section: SectionId): readonly TokenName[] {
  * The keys a dark palette keeps from light: geometry, the card edge, section divider and shadow
  * colors, the outline and selection border and divider colors, the disabled selection row's fill,
  * stripe and text colors, the pressed Toggle's fill and text colors, the brand ramp steps, the
- * selection title weight, the paragraph line heights, the heading scale and the heading font. The
- * set is Fuse's private `LIGHT_ONLY_KEYS` (`packages/fuse-core/src/theme/tokens/contract.ts`), the tokens
+ * selection title weight, the heading scale and the heading font. The set is Fuse's private
+ * `LIGHT_ONLY_KEYS` (`packages/fuse-core/src/theme/tokens/contract.ts`), the heading sizes and line
+ * heights, which only the root rule declares, so no scheme restates them, the tokens
  * of the ramps section, which hold one value per brand and segment in both schemes, plus `font-heading`, which the
  * studio seeds the same in both schemes. The studio tests check every one declares the same value in both schemes
  * of every theme. An edit to one applies to both schemes.
@@ -294,9 +301,6 @@ export const LIGHT_ONLY_TOKENS: ReadonlySet<TokenName> = new Set<TokenName>([
   "radius-step",
   "button-outline-width",
   "selection-title-weight",
-  "paragraph-leading-sm",
-  "paragraph-leading-base",
-  "paragraph-leading-lg",
   "heading-1-size",
   "heading-1-leading",
   "heading-1-weight",
@@ -306,6 +310,15 @@ export const LIGHT_ONLY_TOKENS: ReadonlySet<TokenName> = new Set<TokenName>([
   "heading-3-size",
   "heading-3-leading",
   "heading-3-weight",
+  "heading-4-size",
+  "heading-4-leading",
+  "heading-4-weight",
+  "heading-5-size",
+  "heading-5-leading",
+  "heading-5-weight",
+  "heading-6-size",
+  "heading-6-leading",
+  "heading-6-weight",
   "font-heading",
 ]);
 

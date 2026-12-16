@@ -10,9 +10,11 @@ import {
   px,
   renderThemed,
   roleNamed,
+  stampDensity,
   textNamed,
 } from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme";
+import { Span } from "../span/span";
 import { Text } from "./text";
 
 const WIDGET_ROLES = ["button", "link", "textbox", "checkbox", "radio", "listitem", "heading"] as const;
@@ -53,8 +55,7 @@ describe("Text", () => {
   });
 
   describe("descendant line height", () => {
-    // Default size is 16px: snug 16 × 1.375 = 22, relaxed 16 × 1.625 = 26, and the size's own
-    // line height 16 × 1.5 = 24 is what a descendant fell back to before.
+    // The document is dense unless a test stamps it: the default size is 14/20, and sm 12/16.
     function lineHeightOf(element: HTMLElement): number {
       return px(getComputedStyle(element).lineHeight);
     }
@@ -63,13 +64,53 @@ describe("Text", () => {
       return px(getComputedStyle(element).fontSize);
     }
 
-    it("carries the default relaxed leading to a child paragraph", () => {
+    it("carries the Text's line height to a child paragraph and a link", () => {
+      // An explicit relaxed leading, 14 × 1.625 = 22.75px when dense, which no Tailwind size's own
+      // line height equals, so a child that took its size class's line height would show.
       renderThemed(
-        <Text elementType="div">
+        <Text elementType="div" leading="relaxed">
           <p>Relaxed child.</p>
+          Read the <a href="#terms">terms</a>
         </Text>
       );
-      expect(lineHeightOf(textNamed("Relaxed child."))).toBe(26);
+      expect(lineHeightOf(textNamed("Relaxed child."))).toBe(22.75);
+      expect(fontSizeOf(textNamed("Relaxed child."))).toBe(14);
+      expect(lineHeightOf(roleNamed("link", "terms"))).toBe(22.75);
+    });
+
+    it("carries the resolved size through a Span and a size override through to the child", () => {
+      const sizes = ["xs", "sm", "default", "lg", "xl", "2xl"] as const;
+      renderThemed(
+        <>
+          {sizes.map((size) => (
+            <Text key={size} size={size}>
+              <Span>
+                <strong>{size}</strong>
+              </Span>
+            </Text>
+          ))}
+          <Text className="text-base">
+            <strong>Today</strong>
+          </Text>
+          <Text size="lg" className="text-lg">
+            <strong>Tomorrow</strong>
+          </Text>
+        </>
+      );
+      // The nested Span keeps snug leading. Tailwind's text-base and text-lg are fixed.
+      for (const [density, nested, snug] of [
+        ["dense", [12, 12, 14, 16, 20, 24], 22],
+        ["comfortable", [12, 14, 16, 18, 20, 24], 24.75],
+      ] as const) {
+        stampDensity(density);
+        expect(
+          sizes.map((name) => fontSizeOf(textNamed(name))),
+          density
+        ).toEqual(nested);
+        expect(lineHeightOf(textNamed("lg"))).toBe(snug);
+        expect(fontSizeOf(textNamed("Today"))).toBe(16);
+        expect(fontSizeOf(textNamed("Tomorrow"))).toBe(18);
+      }
     });
 
     it("still forces a descendant's own size class onto the Text's size", () => {
@@ -78,38 +119,37 @@ describe("Text", () => {
           Small with <span className="text-lg">a large class</span>
         </Text>
       );
-      // size sm is 14px; the descendant arm wins over the child's text-lg (18px).
-      expect(fontSizeOf(textNamed("a large class"))).toBe(14);
+      // size sm is 12px when dense; the descendant arm wins over the child's text-lg (18px).
+      expect(fontSizeOf(textNamed("a large class"))).toBe(12);
     });
   });
 
   /**
-   * A Text's default line height comes from the theme's paragraph roles at sm, default and lg.
-   * The expected heights are the design values, written by hand: the neutral relaxed ratio,
-   * 1.625 × 14, 16 and 18px, and the branded paragraph styles 14/20, 16/22 and 18/24.
-   * `text-without-themes.browser.test.tsx` covers a host without `themes.css`.
+   * Body sizes and line heights in px from the agreed type scale at a 16px root.
    */
-  describe("paragraph line height", () => {
-    const ROLE_SIZES = ["sm", "default", "lg"] as const;
-    const PLAIN_SIZES = ["xs", "xl", "2xl"] as const;
-    const NEUTRAL = { sm: 22.75, default: 26, lg: 29.25 } as const;
-    const BRANDED = { sm: 20, default: 22, lg: 24 } as const;
+  describe("body type", () => {
+    const BODY = {
+      dense: { sm: [12, 16], default: [14, 20], lg: [16, 24], xs: [12, 16] },
+      comfortable: { sm: [14, 20], default: [16, 24], lg: [18, 28], xs: [12, 16] },
+    } as const;
 
     function SizedTexts({ prefix }: { prefix: string }) {
       return (
         <>
-          {[...ROLE_SIZES, ...PLAIN_SIZES].map((size) => (
+          {(["xs", "sm", "default", "lg"] as const).map((size) => (
             <Text key={size} size={size}>{`${prefix} ${size}`}</Text>
           ))}
         </>
       );
     }
 
-    function lineHeightNamed(name: string): number {
-      return px(getComputedStyle(textNamed(name)).lineHeight);
+    /** A Text's laid-out font size and line height, in px. */
+    function typeNamed(name: string): readonly [number, number] {
+      const style = getComputedStyle(textNamed(name));
+      return [px(style.fontSize), px(style.lineHeight)];
     }
 
-    it("sets sm, default and lg from the theme's role in neutral and branded themes, in light and dark", () => {
+    it("sets body type from the density in neutral and branded themes, in light and dark", () => {
       renderThemed(
         <>
           <SizedTexts prefix="Neutral" />
@@ -126,28 +166,20 @@ describe("Text", () => {
           </div>
         </>
       );
-      for (const size of ROLE_SIZES) {
-        expect(lineHeightNamed(`Neutral ${size}`), size).toBe(NEUTRAL[size]);
-        expect(lineHeightNamed(`Branded ${size}`), size).toBe(BRANDED[size]);
-        expect(lineHeightNamed(`Dark neutral ${size}`), size).toBe(NEUTRAL[size]);
-        expect(lineHeightNamed(`Dark branded ${size}`), size).toBe(BRANDED[size]);
+      for (const density of ["dense", "comfortable"] as const) {
+        stampDensity(density);
+        for (const prefix of ["Neutral", "Branded", "Dark neutral", "Dark branded"]) {
+          for (const size of ["xs", "sm", "default", "lg"] as const) {
+            expect(getComputedStyle(textNamed(`${prefix} ${size}`)).fontWeight).toBe("400");
+            expect(typeNamed(`${prefix} ${size}`), `${density} ${prefix} ${size}`).toEqual(
+              BODY[density][size]
+            );
+          }
+        }
       }
     });
 
-    it("resets the roles in a neutral scope nested in a branded one", () => {
-      renderThemed(
-        <ThemeScope theme={fkasBranded}>
-          <Text>Outer branded</Text>
-          <ThemeScope theme={fkasPrivate}>
-            <Text>Nested neutral</Text>
-          </ThemeScope>
-        </ThemeScope>
-      );
-      expect(lineHeightNamed("Outer branded")).toBe(22);
-      expect(lineHeightNamed("Nested neutral")).toBe(26);
-    });
-
-    it("lets an explicit leading or a className leading replace the branded role", () => {
+    it("lets an explicit leading or a className leading replace the line height", () => {
       renderThemed(
         <ThemeScope theme={fkasBranded}>
           <Text leading="snug" size="lg">
@@ -157,25 +189,10 @@ describe("Text", () => {
           <Text className="leading-tight">Tight class</Text>
         </ThemeScope>
       );
-      // snug 18 × 1.375 = 24.75, relaxed 16 × 1.625 = 26, tight 16 × 1.25 = 20.
-      expect(lineHeightNamed("Snug prop")).toBe(24.75);
-      expect(lineHeightNamed("Relaxed prop")).toBe(26);
-      expect(lineHeightNamed("Tight class")).toBe(20);
-    });
-
-    it("gives a link and a child paragraph the branded role", () => {
-      renderThemed(
-        <ThemeScope theme={fkasBranded}>
-          <Text size="sm">
-            Read the <a href="#terms">terms</a>
-          </Text>
-          <Text elementType="div" size="lg">
-            <p>Large child.</p>
-          </Text>
-        </ThemeScope>
-      );
-      expect(px(getComputedStyle(roleNamed("link", "terms")).lineHeight)).toBe(20);
-      expect(lineHeightNamed("Large child.")).toBe(24);
+      // Dense: snug 16 × 1.375 = 22, relaxed 14 × 1.625 = 22.75, tight 14 × 1.25 = 17.5.
+      expect(typeNamed("Snug prop")[1]).toBe(22);
+      expect(typeNamed("Relaxed prop")[1]).toBe(22.75);
+      expect(typeNamed("Tight class")[1]).toBe(17.5);
     });
   });
 });

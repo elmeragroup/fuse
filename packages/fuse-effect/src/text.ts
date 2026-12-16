@@ -28,7 +28,9 @@ type TextRecipe = NonNullable<Parameters<typeof textVariants>[0]>;
  */
 export type TextAxes = TextColorProps<TextRecipe["variant"]> & {
   /**
-   * The font size. Descendants take the same font size. Descendants without their own line height
+   * The font size. In dense and comfortable documents, `sm` is 12px and 14px,
+   * `default` is 14px and 16px, and `lg` is 16px and 18px. `xs` stays at 12px.
+   * Descendants take the same font size. Descendants without their own line height
    * inherit the Text's, so a `<strong>` inside keeps the paragraph's type.
    */
   readonly size?: TextRecipe["size"];
@@ -49,10 +51,10 @@ export type TextOptions<E = undefined> = TextAxes & {
   /** The consumer's builder, of any tag, such as `h.span` or `h.div`. `h.p` when left out. */
   readonly element?: E;
   /**
-   * The line height. When unset, `sm`, `default` and `lg` text reads the theme's
-   * `--paragraph-leading-sm`, `--paragraph-leading-base` and `--paragraph-leading-lg`, and the
-   * other sizes are relaxed. A leading or size class on the element replaces the theme's line
-   * height too.
+   * The line height. Without `leading`, `sm`, `default` and `lg` follow document density.
+   * They use 16px, 20px and 24px in dense documents and 20px, 24px and 28px in comfortable
+   * documents. `xs` uses 16px at both densities. `xl` and `2xl` use `relaxed`. A leading or
+   * size class on the element replaces the size's line height too.
    */
   readonly leading?: TextRecipe["leading"];
 };
@@ -81,6 +83,6 @@ export function Text<Msg, B extends View.PartTarget<string>>(
 ): ReturnType<B["attr"]> | TagBuilder<Msg, never, "p"> {
   const { element, variant = "default", size = "default", weight = "normal", ...recipe } = options;
   const classes = textVariants({ ...recipe, variant, size, weight });
-  const slot = { "data-slot": "text" };
+  const slot = { "data-slot": "text", "data-size": size };
   return element === undefined ? styled(h.p, classes, slot) : styled(element, classes, slot);
 }

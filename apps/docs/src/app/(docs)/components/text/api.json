@@ -221,7 +221,7 @@
           "type": "\"loose\" | \"none\" | \"relaxed\" | \"snug\" | \"tight\" | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The line height. When unset, `sm`, `default` and `lg` text reads the theme's `--paragraph-leading-sm`, `--paragraph-leading-base` and `--paragraph-leading-lg`, and the other sizes are relaxed. A leading or size class in `className` replaces the theme's line height too.",
+          "description": "The line height. Without `leading`, `sm`, `default` and `lg` follow document density. They use 16px, 20px and 24px in dense documents and 20px, 24px and 28px in comfortable documents. `xs` uses 16px at both densities. `xl` and `2xl` use `relaxed`. A leading or size class in `className` replaces the size's line height too.",
           "required": false,
           "values": [
             "loose",
@@ -246,7 +246,7 @@
           "type": "\"2xl\" | \"default\" | \"lg\" | \"sm\" | \"xl\" | \"xs\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "The font size. Descendants take the same font size. Descendants without their own line height inherit the Text's, so a `<strong>` inside keeps the paragraph's type. An element's own line height wins, such as a `Span`'s default `snug`.",
+          "description": "The font size. In dense and comfortable documents, `sm` is 12px and 14px, `default` is 14px and 16px, and `lg` is 16px and 18px. `xs` stays at 12px. Descendants take the same font size. Descendants without their own line height inherit the Text's, so a `<strong>` inside keeps the paragraph's type. An element's own line height wins, such as a `Span`'s default `snug`.",
           "required": false,
           "values": [
             "2xl",

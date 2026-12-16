@@ -129,7 +129,7 @@ const TWINS = new Map<string, StudioTwin>(
         {
           label: "Lengths and font weights",
           href: "/handbook/tokens#other-roles",
-          holds: "the heading and paragraph roles of each theme",
+          holds: "the heading roles of each theme",
         },
       ],
     },

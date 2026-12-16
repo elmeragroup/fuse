@@ -15,16 +15,18 @@ export type TextProps = ComponentPropsWithoutRef<"p"> &
   Omit<VariantProps<typeof textVariants>, "variant" | "size" | "leading" | "weight"> &
   TextColorProps<VariantProps<typeof textVariants>["variant"]> & {
     /**
-     * The font size. Descendants take the same font size. Descendants without their own line
-     * height inherit the Text's, so a `<strong>` inside keeps the paragraph's type. An element's
-     * own line height wins, such as a `Span`'s default `snug`.
+     * The font size. In dense and comfortable documents, `sm` is 12px and 14px,
+     * `default` is 14px and 16px, and `lg` is 16px and 18px. `xs` stays at 12px.
+     * Descendants take the same font size. Descendants without their
+     * own line height inherit the Text's, so a `<strong>` inside keeps the paragraph's type. An
+     * element's own line height wins, such as a `Span`'s default `snug`.
      */
     size?: VariantProps<typeof textVariants>["size"];
     /**
-     * The line height. When unset, `sm`, `default` and `lg` text reads the theme's
-     * `--paragraph-leading-sm`, `--paragraph-leading-base` and `--paragraph-leading-lg`, and the
-     * other sizes are relaxed. A leading or size class in `className` replaces the theme's line
-     * height too.
+     * The line height. Without `leading`, `sm`, `default` and `lg` follow document density.
+     * They use 16px, 20px and 24px in dense documents and 20px, 24px and 28px in comfortable
+     * documents. `xs` uses 16px at both densities. `xl` and `2xl` use `relaxed`. A leading or size
+     * class in `className` replaces the size's line height too.
      */
     leading?: VariantProps<typeof textVariants>["leading"];
     /** The font weight. `bold` renders at the medium weight, which caps body text weight. */
@@ -57,6 +59,7 @@ export function Text({
     defaultTagName: elementType,
     props: {
       "data-slot": "text",
+      "data-size": size,
       ...mergeProps<"p">(
         {
           className: cn(textVariants({ variant, size, leading, truncate, weight, align }), className),

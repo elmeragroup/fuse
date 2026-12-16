@@ -32,7 +32,7 @@
           "type": "\"loose\" | \"none\" | \"relaxed\" | \"snug\" | \"tight\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"snug\"",
-          "description": "The line height. Span defaults to `snug`, Tailwind's 1.375 ratio. It does not take the theme's paragraph line height, as a Text without `leading` does.",
+          "description": "The line height. Span defaults to `snug`, Tailwind's 1.375 ratio, at every size. It does not take the density's body line height, as a Text without `leading` does.",
           "required": false,
           "values": [
             "loose",
@@ -53,11 +53,11 @@
         },
         {
           "name": "size",
-          "origin": "recipe-axis",
+          "origin": "declared",
           "type": "\"2xl\" | \"default\" | \"lg\" | \"sm\" | \"xl\" | \"xs\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "",
+          "description": "The font size. Span follows Text at each density. In dense documents, `sm`, `default` and `lg` use 12px, 14px and 16px. In comfortable documents they use 14px, 16px and 18px.",
           "required": false,
           "values": [
             "2xl",

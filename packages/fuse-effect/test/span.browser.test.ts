@@ -9,8 +9,8 @@ import { Span } from "../src/span";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's span.browser.test.tsx: a span with data-slot=span and no
-// widget role, snug (22px at the default 16px size) rather than the paragraph line height,
-// truncate, and a class that wins over the recipe.
+// widget role, snug (19.25px at the default size's 14px when dense) rather than the body line
+// height, truncate, and a class that wins over the recipe.
 
 const Spans = Html.component({
   name: "Spans",
@@ -38,13 +38,14 @@ describe("Span", () => {
     const note = span("Inline note").element();
     expect(note.tagName).toBe("SPAN");
     expect(note.getAttribute("role")).toBeNull();
-    expect(getComputedStyle(note).lineHeight).toBe("22px");
+    expect(getComputedStyle(note).lineHeight).toBe("19.25px");
   });
 
   it("adds truncate and lets a class win over the recipe", async () => {
     mount();
     await expect.element(span("Cut note")).toBeVisible();
     expect(getComputedStyle(span("Cut note").element()).textOverflow).toBe("ellipsis");
-    expect(getComputedStyle(span("Loose note").element()).lineHeight).toBe("32px");
+    // leading-loose is 2 × 14px.
+    expect(getComputedStyle(span("Loose note").element()).lineHeight).toBe("28px");
   });
 });

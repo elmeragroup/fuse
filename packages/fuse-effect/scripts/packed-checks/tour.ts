@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { entered } from "../packed-check.ts";
 
 /** Where the open step's popup is: whether it rests, and its gap to the usage card. */
 type StepPlace = {
@@ -52,6 +53,11 @@ async function checkTour({ page, root, label }: CheckContext): Promise<void> {
   await root.getByRole("button", { name: "Take the tour" }).click();
   const welcome = root.getByRole("dialog", { name: "Welcome aboard" });
   await welcome.waitFor();
+  // The dialog is visible before its entrance starts. Its slide and scale move the Next button.
+  await entered(page, root);
+  await welcome.evaluate((popup) =>
+    Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
+  );
   assert.equal(await welcome.getAttribute("data-placement"), "center", `${label}: centered first step`);
   assert.equal(
     await welcome.evaluate((popup) => popup.closest("[popover]")?.matches(":popover-open") === true),

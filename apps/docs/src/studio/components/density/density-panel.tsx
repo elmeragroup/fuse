@@ -56,6 +56,7 @@ export const METRIC_ROLES = [
   { role: "control", title: "Control metrics" },
   { role: "row", title: "Row metrics" },
   { role: "label", title: "Label text" },
+  { role: "body", title: "Body text" },
   { role: "surface", title: "Surface metrics" },
 ] as const satisfies readonly { role: DensityRole; title: string }[];
 

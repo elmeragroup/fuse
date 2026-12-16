@@ -7,8 +7,8 @@
  *   `Separator`. It is a view function that returns the builder, so the consumer chains children
  *   and attributes on the result.
  * - Parts: `heading`, as React Fuse writes it. It adds no markup.
- * - Level: `level` picks the tag, `h2` when left out, and levels 1 to 3 read the theme's
- *   `--heading-<level>-*` roles where `size` or `font` is unset, as in React Fuse. An `element`
+ * - Level: `level` picks the tag, `h2` when left out, and every level follows document
+ *   density where `size` or `font` is unset, as in React Fuse. An `element`
  *   given for another level keeps its own tag and takes `level`'s classes, as React Fuse's
  *   `render` does.
  * - Classes: a class on the element merges after the recipe's and wins a conflict, as
@@ -51,19 +51,19 @@ export type HeadingOptions<Msg, R> = Omit<HeadingClassOptions, "level" | "varian
     /** The consumer's heading builder, to stack a part on it. `h.h<level>` when left out. */
     readonly element?: HeadingElement<Msg, R> | undefined;
     /**
-     * The outline level, `1` to `6`, which picks the tag. For levels 1 to 3 it also picks the
-     * theme's size, line height and weight: `--heading-<level>-size` and `--heading-<level>-leading`
-     * apply when `size` is unset, and `--heading-<level>-weight` when `font` is unset. `2` when left
-     * out.
+     * The outline level, `1` to `6`, which picks the tag and the default type.
+     * Dense headings use 24/32, 20/28, 18/24, 16/24, 14/20 and 14/20 at weight 500 in every
+     * theme. Comfortable headings use 32/40, 28/36, 24/32, 20/28, 18/24 and 16/24 at weight
+     * 500 in neutral themes and 700 in branded themes. Defaults to `2`.
      */
     readonly level?: HeadingLevel | undefined;
     /**
-     * The type size. Setting it replaces the level's theme size and line height with the recipe's,
+     * The type size. Setting it replaces the level's size and line height with the recipe's,
      * so use it only where a heading must differ from its level. A size class on the element
      * replaces them too.
      */
     readonly size?: HeadingClassOptions["size"];
-    /** The font weight. Setting it replaces the level's theme weight, and so does a weight class on the element. */
+    /** The font weight. Setting it replaces the level's weight, and so does a weight class on the element. */
     readonly font?: HeadingClassOptions["font"];
   };
 

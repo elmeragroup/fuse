@@ -13,6 +13,7 @@ import { Gear, MagnifyingGlass, Plus } from "@elmeragroup/fuse/icons";
 import { Select } from "@elmeragroup/fuse/select";
 import { Switch } from "@elmeragroup/fuse/switch";
 import { Table } from "@elmeragroup/fuse/table";
+import { Text } from "@elmeragroup/fuse/text";
 import { TextField } from "@elmeragroup/fuse/text-field";
 
 import { tv } from "../../../lib/tv";
@@ -43,7 +44,7 @@ const ORDERS = [
 ] as const;
 
 /**
- * The Density page's composition: a settings Card, a list of rows, a Table, a toolbar of Buttons
+ * The Density page's composition: body text, a settings Card, a list of rows, a Table, a toolbar of Buttons
  * in every size, an Accordion and a Dialog trigger. Both twins render it. Each `data-twin-id`
  * anchors the parts inside it, so the nth part of an anchor in one twin is the nth part of the
  * same anchor in the other, even when only one twin has an Accordion item closed or a popup open.
@@ -51,6 +52,13 @@ const ORDERS = [
 export function TwinBoard(): ReactElement {
   return (
     <div className={styles.root()}>
+      <div className={styles.group()} data-twin-id="usage">
+        <Text size="lg">Electricity usage</Text>
+        <Text>You used 420 kWh in March.</Text>
+        <Text size="sm" variant="muted">
+          Updated today at 08:00
+        </Text>
+      </div>
       <Card.Root data-twin-id="settings">
         <Card.Header>
           <Card.Title>Notifications</Card.Title>

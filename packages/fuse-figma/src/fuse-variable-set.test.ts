@@ -111,23 +111,46 @@ describe("fuseVariableSet", () => {
         px(400)
       );
     }
-    // A paragraph line height syncs as a FLOAT the line height picker offers, kept in both
-    // schemes: the branded 16/22 paragraph style and the neutral relaxed 1.625 × 16px.
-    expect(spec("Fuse tokens", "paragraph-leading-base")).toMatchObject({
-      type: "FLOAT",
-      scopes: ["LINE_HEIGHT"],
-    });
-    for (const scheme of ["light", "dark"]) {
-      expect(value("Fuse brand", `${scheme}/branded/private/paragraph-leading-base`, "Fjordkraft")).toEqual(
-        px(22)
-      );
-      expect(value("Fuse brand", `${scheme}/neutral/private/paragraph-leading-base`, "Fjordkraft")).toEqual(
-        px(26)
-      );
+    // Body text syncs as density metrics the font size and line height pickers offer: Body 14/20
+    // and Body small 12/16 at Dense, 16/24 and 14/20 at Comfortable. No theme sets them.
+    for (const [name, scopes, dense, comfortable] of [
+      ["body-text", ["FONT_SIZE"], 14, 16],
+      ["body-leading", ["LINE_HEIGHT"], 20, 24],
+      ["body-sm-text", ["FONT_SIZE"], 12, 14],
+      ["body-sm-leading", ["LINE_HEIGHT"], 16, 20],
+      ["body-lg-text", ["FONT_SIZE"], 16, 18],
+      ["body-lg-leading", ["LINE_HEIGHT"], 24, 28],
+    ] as const) {
+      expect(spec("Fuse density", name)).toMatchObject({
+        type: "FLOAT",
+        scopes,
+        webSyntax: `var(--${name})`,
+      });
+      expect(value("Fuse density", name, "Dense"), name).toEqual(px(dense));
+      expect(value("Fuse density", name, "Comfortable"), name).toEqual(px(comfortable));
+      expect(spec("Fuse tokens", name), name).toBeUndefined();
+    }
+    // The agreed dense scale and each comfortable alias, including the shared h5 and h6 type.
+    for (const [level, size, leading] of [
+      [1, 24, 32],
+      [2, 20, 28],
+      [3, 18, 24],
+      [4, 16, 24],
+      [5, 14, 20],
+      [6, 14, 20],
+    ] as const) {
+      for (const [field, dense] of [
+        ["size", size],
+        ["leading", leading],
+        ["weight", 500],
+      ] as const) {
+        const name = `heading-${String(level)}-${field}`;
+        expect(value("Fuse density", name, "Dense"), name).toEqual(px(dense));
+        expect(value("Fuse density", name, "Comfortable"), name).toEqual(alias("Fuse tokens", name));
+      }
     }
     // An h1's heading scale syncs as FLOATs the font size, line height and font weight pickers
-    // offer, kept in both schemes: the branded bold heading small, 24/32 at 700, and the
-    // neutral 24px at the snug 1.375 ratio, 33px, at 500.
+    // offer, kept in both schemes: 32/40 in every theme, at 700 branded and 500 neutral.
     expect(spec("Fuse tokens", "heading-1-size")).toMatchObject({ type: "FLOAT", scopes: ["FONT_SIZE"] });
     expect(spec("Fuse tokens", "heading-1-leading")).toMatchObject({
       type: "FLOAT",
@@ -136,8 +159,8 @@ describe("fuseVariableSet", () => {
     expect(spec("Fuse tokens", "heading-1-weight")).toMatchObject({ type: "FLOAT", scopes: ["FONT_STYLE"] });
     for (const scheme of ["light", "dark"]) {
       for (const [name, branded, neutral] of [
-        ["heading-1-size", 24, 24],
-        ["heading-1-leading", 32, 33],
+        ["heading-1-size", 32, 32],
+        ["heading-1-leading", 40, 40],
       ] as const) {
         expect(value("Fuse brand", `${scheme}/branded/private/${name}`, "Fjordkraft"), name).toEqual(
           px(branded)

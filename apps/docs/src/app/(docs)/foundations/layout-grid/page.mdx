@@ -1,0 +1,130 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { LayoutGrid } from "./demos/layout-grid";
+import { LayoutGridContainers } from "./demos/layout-grid-containers";
+import { LayoutGridProducts } from "./demos/layout-grid-products";
+import { LayoutGridSpans } from "./demos/layout-grid-spans";
+import { LayoutGridWindow } from "./demos/layout-grid-window";
+
+export const metadata = pageMetadata("/foundations/layout-grid");
+
+<DocsPage href="/foundations/layout-grid">
+
+<h2 id="columns">Columns</h2>
+
+Fuse apps lay pages out on a grid of 4, 8 or 12 fluid columns. The column count, the gutter between
+columns and the page margin change with the width of the content area. The pixel values below assume a 16px root font size.
+
+| Content area    | Columns | Gutter | Page margin |
+| --------------- | ------- | ------ | ----------- |
+| Under 672px     | 4       | 16px   | 16px        |
+| 672px to 895px  | 8       | 24px   | 24px        |
+| 896px and wider | 12      | 24px   | 32px        |
+
+The grid is the same at both densities and in every theme. Density changes the spacing inside Fuse
+parts, such as a card's padding, not the grid.
+
+<Demo
+  page="/foundations/layout-grid"
+  id="layout-grid-demo"
+  title="The grid at this width"
+  file="layout-grid.tsx">
+  <LayoutGrid />
+</Demo>
+
+<h2 id="content-area">The content area, not the window</h2>
+
+The content area is the space a page's content has: the space beside the sidebar in an app, or the
+whole window when there is none. The grid reads its width with a container query, never the
+window's width. A 1200px window with a 256px [Sidebar](/components/sidebar) leaves 944px of content
+area, which has 12 columns, and collapsing the sidebar widens it without the window changing.
+
+Drag the window's width and turn the sidebar off and on. The column count follows the content area,
+and below 768px the sidebar moves into a sheet, so the content area takes the whole window.
+
+<Demo
+  page="/foundations/layout-grid"
+  id="layout-grid-window-demo"
+  title="A window with a sidebar"
+  file="layout-grid-window.tsx">
+  <LayoutGridWindow />
+</Demo>
+
+The switch points are Tailwind's `@2xl` and `@4xl` container breakpoints, 42rem and 56rem, which are
+672px and 896px at the default font size. Mark the content area with `@container`:
+
+{/* prettier-ignore */}
+```tsx
+<main className="@container">
+  <div className="px-4 @2xl:px-6 @4xl:px-8">
+    <div className="grid grid-cols-4 gap-4 @2xl:grid-cols-8 @2xl:gap-6 @4xl:grid-cols-12">
+      <section className="col-span-4 @2xl:col-span-8">…</section>
+      <section className="col-span-4">…</section>
+    </div>
+  </div>
+</main>
+```
+
+Fuse ships no layout components, so an app writes these classes itself.
+
+<h2 id="containers">Containers</h2>
+
+A container caps the width of a page's content and centers it. There are three widths, each a whole
+number of 64px columns with 24px gutters:
+
+| Width  | Width in 64px columns | Use it for                                                       |
+| ------ | --------------------- | ---------------------------------------------------------------- |
+| 680px  | 8                     | Self-service pages, forms and single lists. Most customer pages. |
+| 856px  | 10                    | A wide table, or two cards side by side.                         |
+| 1032px | 12                    | Dashboards, staff overviews and brand pages.                     |
+
+<Demo
+  page="/foundations/layout-grid"
+  id="layout-grid-containers-demo"
+  title="The three widths to scale"
+  file="layout-grid-containers.tsx">
+  <LayoutGridContainers />
+</Demo>
+
+The 64px columns only set the three widths. Content inside a container lays out on the fluid grid,
+which counts its columns from the content width: 680px and 856px give 8 columns, and 1032px gives 12. The page margin sits outside the container. Keep running text in the 680px container.
+
+<h2 id="in-our-apps">In Funnel and Min side</h2>
+
+On the grid, a staff tool and a customer page take these layouts. The screens below are wireframes
+of the target, not copies of the apps:
+
+- **Funnel** is a staff tool with the sidebar on the left. At a 1440px window its content area is
+  about 1180px, so its order page takes 12 columns: three panels of 4, then a span of 8 beside a
+  span of 4.
+- **Min side** is a customer page in the 680px container, which caps it at 8 columns: the agreement
+  and the invoices span all 8, and two cards of 4 sit side by side.
+
+<Demo
+  page="/foundations/layout-grid"
+  id="layout-grid-products-demo"
+  title="Funnel and Min side on the grid"
+  file="layout-grid-products.tsx">
+  <LayoutGridProducts />
+</Demo>
+
+<h2 id="spans">Spans and nested grids</h2>
+
+A section spans whole columns, and the spans in a row add up to the column count, such as 8 and 4,
+or three of 4, on 12 columns. Give a span for each column count, since a 4-column span on 12 columns
+is the whole row on 4.
+
+<Demo
+  page="/foundations/layout-grid"
+  id="layout-grid-spans-demo"
+  title="Rows of spans on 12 columns, gutters not to scale"
+  file="layout-grid-spans.tsx">
+  <LayoutGridSpans />
+</Demo>
+
+A grid inside a card sets its own column count. The page's width says nothing about the card's, so
+a nested grid takes a fixed count, or auto-fits panels with `grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]`.
+
+Keep the source order the reading order. Don't move sections with `order` or explicit column
+starts, because keyboard and screen reader users follow the source.
+
+</DocsPage>

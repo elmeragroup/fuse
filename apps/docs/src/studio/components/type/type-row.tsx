@@ -13,7 +13,7 @@ const typeRow = tv({
   slots: {
     row: "grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-4 border-b border-border py-3 last:border-b-0",
     meta: "flex min-w-0 flex-col gap-0.5",
-    // Text sets its paragraph leading; these keep each size's own.
+    // Text sets its body line height; these keep each size's own.
     name: "leading-(--text-sm--line-height)",
     token: "font-mono leading-(--text-xs--line-height) break-all",
     value: "font-mono leading-(--text-xs--line-height) tabular-nums",
@@ -28,6 +28,8 @@ export type TypeRowProps = {
   name: string;
   /** The tokens the sample reads, such as `--font-heading`. */
   tokens: string;
+  /** The tokens the sample reads at dense density when they differ. */
+  denseTokens?: string;
   /** The element in the sample whose computed type the row reports. */
   target: string;
   /** Also report the computed font weight. */
@@ -51,7 +53,14 @@ function readType(row: HTMLElement, target: string, weight: boolean): string {
  * and weight when asked. It reads again after each change to anything the artboard's values
  * depend on: its theme, scheme, density and token declarations.
  */
-export function TypeRow({ name, tokens, target, weight = false, children }: TypeRowProps): ReactElement {
+export function TypeRow({
+  name,
+  tokens,
+  denseTokens = tokens,
+  target,
+  weight = false,
+  children,
+}: TypeRowProps): ReactElement {
   const { theme, scheme, density, style } = useArtboardScope();
   const row = useRef<HTMLDivElement>(null);
   const [reading, setReading] = useState("");
@@ -69,7 +78,7 @@ export function TypeRow({ name, tokens, target, weight = false, children }: Type
           {name}
         </Text>
         <Text elementType="span" size="xs" variant="muted" className={styles.token()}>
-          {tokens}
+          {density === "dense" ? denseTokens : tokens}
         </Text>
         <Text elementType="span" size="xs" variant="foreground" className={styles.value()} data-type-reading>
           {reading}

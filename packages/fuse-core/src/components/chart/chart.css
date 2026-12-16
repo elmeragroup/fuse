@@ -1280,8 +1280,8 @@
     label beneath it, which a hole narrower than 4rem leaves out, as it would wrap into the rings.
   */
   :is([data-slot="pie-chart-center-value"], [data-slot="gauge-chart-center-value"]) {
-    font-size: clamp(0.75rem, 22cqmin, var(--heading-2-size, 1.25rem));
-    font-weight: var(--heading-2-weight, 600);
+    font-size: clamp(0.75rem, 22cqmin, var(--heading-4-size, 1.25rem));
+    font-weight: var(--heading-4-weight, 500);
     line-height: 1.2;
     color: var(--foreground);
   }
@@ -2569,8 +2569,8 @@
   */
   [data-slot="clock-chart-center"] [data-slot="clock-chart-active-value"] {
     max-width: 100%;
-    font-size: clamp(0.75rem, 24cqmin, var(--heading-2-size, 1.25rem));
-    font-weight: var(--heading-2-weight, 600);
+    font-size: clamp(0.75rem, 24cqmin, var(--heading-4-size, 1.25rem));
+    font-weight: var(--heading-4-weight, 500);
     line-height: 1.2;
     color: var(--foreground);
     font-variant-numeric: tabular-nums;

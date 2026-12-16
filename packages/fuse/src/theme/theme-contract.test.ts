@@ -433,7 +433,8 @@ describe("theme contract", () => {
       }
     }
     // The brand pair and the brand ramps are the brand rules', and the corner roles are the corner
-    // sets'; every other role is a key some palette can change, or reads one. The sidebar brand
+    // sets', and the heading sizes and line heights are one scale the root declares for every
+    // theme; every other role is a key some palette can change, or reads one. The sidebar brand
     // pair reads the sidebar, which every dark palette sets.
     const notPaletteRoles = new Set<string>([
       "brand",
@@ -443,6 +444,10 @@ describe("theme contract", () => {
       "radius-button",
       "radius-field",
       "radius-step",
+      ...[1, 2, 3, 4, 5, 6].flatMap((level) => [
+        `heading-${String(level)}-size`,
+        `heading-${String(level)}-leading`,
+      ]),
     ]);
     expect(THEME_RESET_KEYS).toEqual(TOKEN_NAMES.filter((name) => !notPaletteRoles.has(name)));
   });
@@ -481,18 +486,12 @@ describe("theme contract", () => {
         "toggle-pressed-foreground",
         "button-outline-width",
         "selection-title-weight",
-        "paragraph-leading-sm",
-        "paragraph-leading-base",
-        "paragraph-leading-lg",
-        "heading-1-size",
-        "heading-1-leading",
         "heading-1-weight",
-        "heading-2-size",
-        "heading-2-leading",
         "heading-2-weight",
-        "heading-3-size",
-        "heading-3-leading",
         "heading-3-weight",
+        "heading-4-weight",
+        "heading-5-weight",
+        "heading-6-weight",
       ] as const) {
         expect(dark[key]).toBe(light[key]);
       }
@@ -680,7 +679,7 @@ describe("derived roles", () => {
 describe("branded identity layer roles", () => {
   const rules = THEME_RULES;
 
-  it("sets the transparent card edge and shadow, the page-tinted card section divider, the reference's 2px text-color outline, the transparent selection row edge, checked or not, the gray divider between stacked rows, the card-filled unstriped disabled row with its muted text, the primary pressed toggle, the medium selection row title, the 14/20, 16/22 and 18/24 paragraph line heights and the bold 24/32 h1 and 20/32 h2 and h3 once for the branded identity", () => {
+  it("sets the transparent card edge and shadow, the page-tinted card section divider, the reference's 2px text-color outline, the transparent selection row edge, checked or not, the gray divider between stacked rows, the card-filled unstriped disabled row with its muted text, the primary pressed toggle, the medium selection row title and the bold weight of every heading level once for the branded identity", () => {
     const branded = {
       "card-border": "oklch(0 0 0 / 0)",
       "card-section-divider": "var(--background)",
@@ -697,18 +696,12 @@ describe("branded identity layer roles", () => {
       "toggle-pressed": "var(--primary)",
       "toggle-pressed-foreground": "var(--primary-foreground)",
       "selection-title-weight": "500",
-      "paragraph-leading-sm": "1.25rem",
-      "paragraph-leading-base": "1.375rem",
-      "paragraph-leading-lg": "1.5rem",
-      "heading-1-size": "1.5rem",
-      "heading-1-leading": "2rem",
       "heading-1-weight": "700",
-      "heading-2-size": "1.25rem",
-      "heading-2-leading": "2rem",
       "heading-2-weight": "700",
-      "heading-3-size": "1.25rem",
-      "heading-3-leading": "2rem",
       "heading-3-weight": "700",
+      "heading-4-weight": "700",
+      "heading-5-weight": "700",
+      "heading-6-weight": "700",
     } as const;
     for (const [brand, palette] of Object.entries(BRAND_PALETTES)) {
       for (const key of Object.keys(branded)) {
@@ -725,9 +718,7 @@ describe("branded identity layer roles", () => {
     // shadow, the 1px border hairline, the border-colored selection row edge, the primary
     // checked-row edge, dividers that follow those edges, the muted disabled row striped in black
     // at 2% with foreground text, the muted pressed toggle with foreground text, the regular
-    // selection row title, the relaxed 1.625 paragraph line heights at 14, 16 and 18px, and the
-    // 500-weight h1 at 24px, h2 at 18px and h3 at 16px with snug 1.375 line heights, 33, 24.75 and
-    // 22px.
+    // selection row title and the 500 heading weight at every level.
     for (const selector of [":root", '[data-theme-identity="neutral"]']) {
       expect(declaration(rules, selector, "card-border"), selector).toBe("var(--border)");
       expect(declaration(rules, selector, "card-section-divider"), selector).toBe("var(--border)");
@@ -748,22 +739,40 @@ describe("branded identity layer roles", () => {
       expect(declaration(rules, selector, "toggle-pressed-foreground"), selector).toBe("var(--foreground)");
       expect(declaration(rules, selector, "button-outline-width"), selector).toBe("1px");
       expect(declaration(rules, selector, "selection-title-weight"), selector).toBe("400");
-      expect(declaration(rules, selector, "paragraph-leading-sm"), selector).toBe("1.421875rem");
-      expect(declaration(rules, selector, "paragraph-leading-base"), selector).toBe("1.625rem");
-      expect(declaration(rules, selector, "paragraph-leading-lg"), selector).toBe("1.828125rem");
-      for (const [key, value] of [
-        ["heading-1-size", "1.5rem"],
-        ["heading-1-leading", "2.0625rem"],
-        ["heading-1-weight", "500"],
-        ["heading-2-size", "1.125rem"],
-        ["heading-2-leading", "1.546875rem"],
-        ["heading-2-weight", "500"],
-        ["heading-3-size", "1rem"],
-        ["heading-3-leading", "1.375rem"],
-        ["heading-3-weight", "500"],
-      ] as const) {
-        expect(declaration(rules, selector, key), `${selector} ${key}`).toBe(value);
+      for (const level of [1, 2, 3, 4, 5, 6]) {
+        expect(
+          declaration(rules, selector, `heading-${String(level)}-weight`),
+          `${selector} h${String(level)}`
+        ).toBe("500");
       }
+    }
+    // One heading scale for every theme: the agreed sizes and line heights on the 4px grid, which
+    // only the root declares, so no identity or brand rule restates them.
+    for (const [level, size, leading] of [
+      [1, "2rem", "2.5rem"],
+      [2, "1.75rem", "2.25rem"],
+      [3, "1.5rem", "2rem"],
+      [4, "1.25rem", "1.75rem"],
+      [5, "1.125rem", "1.5rem"],
+      [6, "1rem", "1.5rem"],
+    ] as const) {
+      expect(declaration(rules, ":root", `heading-${String(level)}-size`), `h${String(level)}`).toBe(size);
+      expect(declaration(rules, ":root", `heading-${String(level)}-leading`), `h${String(level)}`).toBe(
+        leading
+      );
+      const restated = rules.filter(
+        (rule) =>
+          rule.selector.split(",")[0]?.trim() !== ":root" &&
+          rule.declarations.some(
+            (entry) =>
+              entry.name === `heading-${String(level)}-size` ||
+              entry.name === `heading-${String(level)}-leading`
+          )
+      );
+      expect(
+        restated.map((rule) => rule.selector),
+        `h${String(level)}`
+      ).toEqual([]);
     }
   });
 });

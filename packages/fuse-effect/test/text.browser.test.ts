@@ -12,8 +12,8 @@ import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's text.browser.test.tsx and text-without-themes: a `<p>` with
 // data-slot=text and no widget role, a span through the element, the error and success roles, the
-// neutral paragraph line height (26px at the default size) on a host without themes.css, and an
-// explicit leading or a class that replaces it.
+// body type that follows document density (14/20 dense, 16/24 comfortable at the default size), and
+// an explicit leading or a class that replaces the line height.
 
 const Texts = Html.component({
   name: "Texts",
@@ -76,12 +76,19 @@ describe("Text", () => {
     expect(getComputedStyle(text("Saved").element()).color).toBe(role("success"));
   });
 
-  it("sets the neutral paragraph line height, replaced by an explicit leading or a class", async () => {
+  it("sets the body type of the document's density, with the line height replaced by an explicit leading or a class", async () => {
     mount();
     await expect.element(text("Body copy")).toBeVisible();
-    expect(getComputedStyle(text("Body copy").element()).lineHeight).toBe("26px");
-    expect(getComputedStyle(text("Tight copy").element()).lineHeight).toBe("16px");
-    expect(getComputedStyle(text("Loose copy").element()).lineHeight).toBe("32px");
+    const body = getComputedStyle(text("Body copy").element());
+    expect([body.fontSize, body.lineHeight]).toEqual(["14px", "20px"]);
+    // leading-none is 1 × 14px and leading-loose 2 × 14px.
+    expect(getComputedStyle(text("Tight copy").element()).lineHeight).toBe("14px");
+    expect(getComputedStyle(text("Loose copy").element()).lineHeight).toBe("28px");
     expect(getComputedStyle(text("Capped weight").element()).fontWeight).toBe("500");
+
+    document.documentElement.setAttribute("data-density", "comfortable");
+    onTestFinished(() => document.documentElement.removeAttribute("data-density"));
+    const comfortable = getComputedStyle(text("Body copy").element());
+    expect([comfortable.fontSize, comfortable.lineHeight]).toEqual(["16px", "24px"]);
   });
 });

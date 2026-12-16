@@ -3,7 +3,13 @@ import { page } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
-import { cssVarColor, fkasBranded, px, renderThemed } from "../../../test/themed-browser-render";
+import {
+  cssVarColor,
+  fkasBranded,
+  px,
+  renderThemed,
+  stampDensity,
+} from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme";
 import { Span } from "./span";
 
@@ -53,10 +59,11 @@ describe("Span", () => {
     expect(strong.tagName).toBe("STRONG");
     expect(strong.getAttribute("data-slot")).toBe("span");
     expect(getComputedStyle(strong).color).toBe(cssVarColor(strong, "--muted-foreground"));
-    expect(px(getComputedStyle(strong).fontSize)).toBe(14);
+    // size sm is Body small, 12px when the document is dense.
+    expect(px(getComputedStyle(strong).fontSize)).toBe(12);
   });
 
-  it("stays snug in a branded theme instead of taking the paragraph role", () => {
+  it("takes the body font size at each density and stays snug instead of taking the body line height", () => {
     renderThemed(
       <ThemeScope theme={fkasBranded}>
         <Span size="sm">Small branded</Span>
@@ -64,9 +71,23 @@ describe("Span", () => {
         <Span size="lg">Large branded</Span>
       </ThemeScope>
     );
-    // The snug line height, 1.375 times 14, 16 and 18px, not the branded 20, 22 and 24px.
-    expect(px(getComputedStyle(spanNamed("Small branded")).lineHeight)).toBe(19.25);
-    expect(px(getComputedStyle(spanNamed("Default branded")).lineHeight)).toBe(22);
-    expect(px(getComputedStyle(spanNamed("Large branded")).lineHeight)).toBe(24.75);
+    // Span keeps its snug ratio of 1.375 at both densities.
+    const EXPECTED = {
+      dense: { small: [12, 16.5], default: [14, 19.25], large: [16, 22] },
+      comfortable: { small: [14, 19.25], default: [16, 22], large: [18, 24.75] },
+    } as const;
+    for (const density of ["dense", "comfortable"] as const) {
+      stampDensity(density);
+      for (const [name, size] of [
+        ["Small branded", "small"],
+        ["Default branded", "default"],
+        ["Large branded", "large"],
+      ] as const) {
+        const style = getComputedStyle(spanNamed(name));
+        expect([px(style.fontSize), px(style.lineHeight)], `${density} ${name}`).toEqual(
+          EXPECTED[density][size]
+        );
+      }
+    }
   });
 });

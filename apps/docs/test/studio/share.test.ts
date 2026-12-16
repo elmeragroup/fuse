@@ -115,6 +115,24 @@ describe("decodeShare", () => {
     });
   });
 
+  it.each([
+    { "paragraph-leading-sm": "1rem", "paragraph-leading-base": "1.5rem", "paragraph-leading-lg": "28px" },
+    { "heading-1-leading": "var(--paragraph-leading-base)" },
+    // Restoring radius-field's default var(--radius) alone would create a cycle.
+    { "radius-field": "var(--paragraph-leading-base)", radius: "var(--radius-field)" },
+    { radius: "var(--radius-field)", "radius-field": "var(--paragraph-leading-base)" },
+  ])("keeps unrelated v1 edits when dropping retired paragraph lengths or aliases %o", (legacy) => {
+    const json = JSON.stringify({
+      t: "branded-elma-private",
+      l: { primary: "#ff0000" },
+      s: { "heading-1-size": "3rem", ...legacy },
+    });
+    expect(decodeShare(`1.${payload(json)}`)).toEqual({
+      theme: EDITED.theme,
+      overrides: { light: { primary: "#ff0000" }, dark: {}, shared: { "heading-1-size": "3rem" } },
+    });
+  });
+
   it("reads a document with no edits", () => {
     const empty: StudioDocument = { ...EDITED, overrides: { light: {}, dark: {}, shared: {} } };
     expect(decodeShare(shareText(empty))).toEqual(empty);
@@ -130,6 +148,14 @@ describe("decodeShare", () => {
     ["a future version", `2.${payload('{"t":"branded-elma-private"}')}`],
     ["an illegal theme", `1.${payload('{"t":"branded-elma-company2"}')}`],
     ["a missing theme", `1.${payload('{"l":{"primary":"#ff0000"}}')}`],
+    ["a retired length in a scheme group", lightEdit("paragraph-leading-base", "1rem")],
+    ["an unknown paragraph length", sharedEdit("paragraph-leading-xl", "1rem")],
+    ["a non-dimension alias to a retired length", sharedEdit("font-heading", "var(--paragraph-leading-sm)")],
+    ["a control character in a retired alias", sharedEdit("radius", "var(\n--paragraph-leading-sm)")],
+    [
+      "an independent cycle alongside a retired alias",
+      `1.${payload('{"t":"neutral-elma-private","s":{"radius-button":"var(--paragraph-leading-sm)","radius":"var(--radius-field)"}}')}`,
+    ],
     ["an unknown token", `1.${payload('{"t":"branded-elma-private","l":{"brand-new":"#ff0000"}}')}`],
     [
       "a light-only token in a scheme group",
