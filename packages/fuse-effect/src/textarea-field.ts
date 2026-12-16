@@ -34,6 +34,9 @@
  *   hydration, which a controlled field never needs.
  * - No `ref`: the kit's views hold no element references.
  * - `errorMessage` shows only while `invalid` is set, as Fuse's FieldFrame records.
+ * - An enabled, empty field with `invalid` and `props.required` set and no `errorMessage` shows
+ *   `requiredMessage` or the locale's missing-value message at once. React Fuse shows the message
+ *   only after Base UI validates the field, such as on submit or blur.
  * - The counter is one text node, `3/10`, where React Fuse's JSX writes three.
  * - The textarea keeps Textarea's `textarea` slot. React Fuse renders its Textarea through
  *   Field.Control, whose `field-control` slot replaces it.
