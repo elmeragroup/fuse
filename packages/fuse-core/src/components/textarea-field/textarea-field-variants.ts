@@ -10,6 +10,6 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
 export const textareaFieldVariants = tv({
   slots: {
     labelRow: "gap-2",
-    counter: "text-xs text-muted-foreground",
+    counter: "text-xs text-muted-foreground tabular-nums",
   },
 });

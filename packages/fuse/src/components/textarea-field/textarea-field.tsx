@@ -4,9 +4,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { textareaFieldVariants } from "@elmeragroup/fuse-core/components/textarea-field/textarea-field-variants";
+import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useOptionalLocale } from "../../intl/locale-context";
 import { FieldControl } from "../field/field";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
@@ -14,6 +16,15 @@ import { Textarea } from "../textarea/textarea";
 import type { TextareaProps } from "../textarea/textarea";
 
 const slots = textareaFieldVariants();
+
+function Counter({ current, max }: { current: number; max: number }) {
+  const numbers = numberFormat(useOptionalLocale()?.locale ?? "en-US");
+  return (
+    <span className={slots.counter()}>
+      {numbers.format(current)}/{numbers.format(max)}
+    </span>
+  );
+}
 
 /** Props for {@link TextareaField}. */
 export type TextareaFieldProps = RequiredMessageProps & {
@@ -47,8 +58,9 @@ export type TextareaFieldProps = RequiredMessageProps & {
   /** The inner `<textarea>`'s autofill hint, such as `"street-address"`. */
   autoComplete?: ComponentProps<"textarea">["autoComplete"];
   /**
-   * The most characters the textarea takes. It also shows a `current/max` counter at the end of
-   * the label row, including for `0`.
+   * The textarea's limit in UTF-16 code units, as in native `maxlength`. The label row ends with
+   * a `current/max` counter, even for `0`. Both numbers use the nearest `LocaleProvider`'s locale
+   * or `"en-US"` without a provider.
    */
   maxLength?: number;
   /** Whether the textarea is required, so the browser's constraint check blocks an empty submit. */
@@ -143,13 +155,7 @@ export function TextareaField({
       label={label}
       className={className}
       classNames={{ labelRow: slots.labelRow() }}
-      status={
-        maxLength === undefined ? undefined : (
-          <span className={slots.counter()}>
-            {currentLength}/{maxLength}
-          </span>
-        )
-      }
+      status={maxLength === undefined ? undefined : <Counter current={currentLength} max={maxLength} />}
       description={description}
       requiredMessage={requiredMessage}
       errorMessage={errorMessage}>
