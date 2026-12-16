@@ -156,7 +156,11 @@ async function buildConsumer(packed: string, consumer: string, sheet: Sheet, out
       compilerOptions: {
         strict: true,
         exactOptionalPropertyTypes: true,
-        noEmit: true,
+        // A host sharing its schemas must be able to emit their inferred types.
+        // A noEmit check misses references to private modules in those types.
+        ...(sheet === "standalone"
+          ? { declaration: true, emitDeclarationOnly: true, outDir: "types" }
+          : { noEmit: true }),
         module: "ESNext",
         moduleResolution: "Bundler",
         target: "ES2022",
@@ -164,7 +168,7 @@ async function buildConsumer(packed: string, consumer: string, sheet: Sheet, out
         // `import.meta.glob`, which gathers the page's families.
         types: ["vite/client"],
       },
-      include: ["src"],
+      include: sheet === "standalone" ? ["src", "orders.ts"] : ["src"],
     })
   );
   cpSync(join(packageRoot, "test/packed-consumer/app"), join(consumer, "src"), { recursive: true });
@@ -194,8 +198,11 @@ async function buildConsumer(packed: string, consumer: string, sheet: Sheet, out
   // The browser page wraps every family in LocaleProvider. Server rendering also exercises the
   // fallback without a provider and needs only one consumer since it loads no CSS.
   if (sheet === "standalone") {
-    cpSync(join(packageRoot, "test/packed-consumer/loader.server.ts"), join(consumer, "loader.server.ts"));
-    runCommand("node", ["loader.server.ts"], consumer);
+    cpSync(join(packageRoot, "test/packed-consumer/orders.ts"), join(consumer, "orders.ts"));
+    for (const file of ["loader.server.ts", "data-table-contract.server.ts"]) {
+      cpSync(join(packageRoot, "test/packed-consumer", file), join(consumer, file));
+      runCommand("node", [file], consumer);
+    }
   }
   // `pnpm why` prints nothing for a package outside the tree, so the control proves it reports one inside.
   assert.notEqual((await output("pnpm", ["why", "effect"], consumer)).trim(), "", "pnpm why found no effect");

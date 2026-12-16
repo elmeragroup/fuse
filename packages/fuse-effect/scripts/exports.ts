@@ -18,7 +18,7 @@ const INSTALLER_ENTRIES: ReadonlySet<string> = new Set(["temporal-polyfill"]);
 
 /**
  * The entries the root barrel leaves out, which a consumer imports by subpath only: the artwork
- * entries, the flag assets, the DataTable entries, which load TanStack Table's core, the chart
+ * entries, the flag assets, the DataTable widgets and their server contract, the chart
  * entry, which loads `d3-array` and `d3-shape` and needs `chart.css`, the Temporal installer, and
  * the color-scheme entry, whose short names, such as `layer` and `set`, read as a namespace. Chart
  * stays out for good, as it does in React Fuse, for the reasons `OPT_IN_COMPONENT_ENTRIES` in
@@ -28,6 +28,7 @@ const SUBPATH_ONLY_ENTRIES: ReadonlySet<string> = new Set([
   "chart",
   "color-scheme",
   "data-table",
+  "data-table-contract",
   "data-table-filter",
   "emoji",
   "flags",
