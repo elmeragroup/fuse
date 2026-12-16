@@ -198,7 +198,7 @@ export const LAYER_DEFAULTS = {
   // the regular weight the neutral row was ported with, and the branded identity layer sets
   // the customer-facing radio card's medium title.
   "selection-title-weight": "400",
-  // The size, line height and weight of a level 1 to 6 Heading without a size or font prop
+  // The comfortable size, line height and weight of a Heading without a size or font prop
   // (`heading-class.ts`). Every theme shares one scale on the 4px line-height grid: 32/40, 28/36,
   // 24/32, 20/28, 18/24 and 16/24. Neutral themes set the medium weight, and the branded
   // identity layer sets bold.

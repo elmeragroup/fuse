@@ -67,7 +67,8 @@ const tableSource = (entries: ReadonlyArray<readonly [string, string]>): string 
  *
  * CONTEXT.md defines the roles. A \`control\`, \`row\`, \`surface\`, \`label\` or \`body\` part reads
  * a metric of its role through its height, padding, gap or type, even one that is the same at both
- * densities, such as \`--surface-pad-sm\`. A \`layout\` or \`fixed\` part reads none. The \`fuse/declared-density-role\`
+ * densities, such as \`--surface-pad-sm\`. A \`heading\` part reads dense defaults or comfortable theme roles.
+ * A \`layout\` or \`fixed\` part reads none. The \`fuse/declared-density-role\`
  * lint rule requires every literal \`data-slot\` a library module writes to be a key here.
  */
 import type { DensityRole } from "./density-role";

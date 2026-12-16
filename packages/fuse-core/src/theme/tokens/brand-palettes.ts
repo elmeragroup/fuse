@@ -86,7 +86,7 @@ export const BRANDED_IDENTITY_LAYER = {
   "toggle-pressed-foreground": "var(--primary-foreground)",
   "button-outline-width": "2px",
   "selection-title-weight": "500",
-  // The branded heading weight: every level is bold. The size and line height are the shared
+  // The comfortable branded heading weight: every level is bold. The size and line height are the shared
   // scale in `defaults.ts`.
   "heading-1-weight": "700",
   "heading-2-weight": "700",

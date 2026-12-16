@@ -21,6 +21,7 @@ export { brandRampSeedSteps } from "@elmeragroup/fuse-core/theme/tokens/brand-ra
 export { CORNER_STEPS } from "@elmeragroup/fuse-core/theme/corners/corners";
 export { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
 export { resolveThemeCatalog } from "./resolve-theme-catalog";
+export { DENSE_HEADINGS } from "@elmeragroup/fuse-core/theme/tokens/dense-headings";
 export { DENSITY_ROLES, PART_DENSITY } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
 export type {
   AnyEntry,

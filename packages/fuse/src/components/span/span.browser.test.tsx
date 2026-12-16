@@ -71,10 +71,9 @@ describe("Span", () => {
         <Span size="lg">Large branded</Span>
       </ThemeScope>
     );
-    // Font sizes: Body small and Body follow density, 12 and 14px dense, 14 and 16px comfortable,
-    // and lg is 18px at both. Line heights: snug, 1.375 times the size, not the body line height.
+    // Span keeps its snug ratio of 1.375 at both densities.
     const EXPECTED = {
-      dense: { small: [12, 16.5], default: [14, 19.25], large: [18, 24.75] },
+      dense: { small: [12, 16.5], default: [14, 19.25], large: [16, 22] },
       comfortable: { small: [14, 19.25], default: [16, 22], large: [18, 24.75] },
     } as const;
     for (const density of ["dense", "comfortable"] as const) {

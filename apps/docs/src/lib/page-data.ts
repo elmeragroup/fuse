@@ -11,7 +11,13 @@
 
 import { PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse/recipe-catalog";
 import type { SupportedLocale } from "@elmeragroup/fuse/theme";
-import { BRAND_CODES, BRANDS, LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse/theme-catalog";
+import {
+  BRAND_CODES,
+  BRANDS,
+  DENSE_HEADINGS,
+  LEGAL_THEMES,
+  themeSlug,
+} from "@elmeragroup/fuse/theme-catalog";
 import type { BrandCode, ThemeSegment, ThemeSlug } from "@elmeragroup/fuse/theme-catalog";
 
 import type { DensityCatalogRole, ThemeCatalogTokenMap } from "./docs-model";
@@ -188,8 +194,8 @@ function headingType(tokens: ThemeCatalogTokenMap, level: number): string {
 }
 
 /**
- * The type scale's rows: the six heading levels from the themes' heading roles, then Body and Body
- * small from the `body` density role's metrics. Throws when a theme sets a heading level apart from
+ * The type scale's rows: the dense heading defaults, the comfortable theme roles and three body sizes
+ * from the `body` density role's metrics. Throws when a theme sets a heading level apart from
  * the first theme, or when a role or metric is missing, so the table never prints a wrong value.
  */
 export function typeScaleRows(
@@ -198,7 +204,7 @@ export function typeScaleRows(
 ): readonly TypeStep[] {
   const [first] = themes;
   if (first === undefined) throw new Error("The type scale needs at least one theme.");
-  const headings = ([1, 2, 3, 4, 5, 6] as const).map((level): TypeStep => {
+  const headings = DENSE_HEADINGS.map(({ level, size, leading }): TypeStep => {
     const type = headingType(first.tokens, level);
     for (const theme of themes) {
       const own = headingType(theme.tokens, level);
@@ -211,7 +217,7 @@ export function typeScaleRows(
     return {
       step: `Heading ${String(level)}`,
       setBy: level === 2 ? "<Heading>" : `<Heading level={${String(level)}}>`,
-      dense: type,
+      dense: `${String(size)}/${String(leading)}`,
       comfortable: type,
     };
   });
@@ -231,7 +237,12 @@ export function typeScaleRows(
       comfortable: `${String(text.comfortable)}/${String(leading.comfortable)}`,
     };
   };
-  return [...headings, body("Body", "<Text>", "body"), body("Body small", '<Text size="sm">', "body-sm")];
+  return [
+    ...headings,
+    body("Body large", '<Text size="lg">', "body-lg"),
+    body("Body", "<Text>", "body"),
+    body("Body small", '<Text size="sm">', "body-sm"),
+  ];
 }
 
 /** The type scale table's column headers. */

@@ -41,6 +41,7 @@ import type * as Result from "effect/Result";
 import {
   BRAND_CODES,
   BRANDS,
+  DENSE_HEADINGS,
   resolveThemeCatalog,
   THEME_SEGMENTS,
   THEME_IDENTITIES,
@@ -1299,6 +1300,34 @@ function brandVariableName(path: ThemePath, name: string): string {
 }
 
 /**
+ * Dense headings use fixed values. Comfortable falls through to the frame's theme,
+ * just as the CSS fallback reads the heading's nearest theme scope.
+ */
+function headingVariables(): readonly VariableSpec[] {
+  const scopes = {
+    size: DENSITY_SCOPES.fontSize,
+    leading: DENSITY_SCOPES.lineHeight,
+    weight: FONT_SCOPES.fontWeight,
+  };
+  return DENSE_HEADINGS.flatMap((heading) =>
+    (["size", "leading", "weight"] as const).map((field): VariableSpec => {
+      const role = `heading-${String(heading.level)}-${field}`;
+      return {
+        name: role,
+        type: "FLOAT",
+        scopes: scopes[field],
+        webSyntax: `var(--dense-${role}, var(--${role}))`,
+        description: `Heading ${String(heading.level)} ${field}. Comfortable uses the theme role ${role}.`,
+        values: new Map<string, VariableValue>([
+          [DENSITY_MODES.dense, { _tag: "Float", value: heading[field] }],
+          [DENSITY_MODES.comfortable, alias(TOKENS_COLLECTION, role)],
+        ]),
+      };
+    })
+  );
+}
+
+/**
  * One FLOAT variable per density metric, named after its custom property, and one per formula
  * over metrics or over tokens and metrics. Dense and Comfortable hold a metric's literals, and
  * a formula over metrics alone takes the same shape. A formula over tokens and metrics aliases
@@ -1335,7 +1364,7 @@ function densityCollection(
   return {
     name: DENSITY_COLLECTION,
     modes: DENSITIES.map((mode) => DENSITY_MODES[mode]),
-    variables: [...literal, ...aliased],
+    variables: [...literal, ...headingVariables(), ...aliased],
   };
 }
 
