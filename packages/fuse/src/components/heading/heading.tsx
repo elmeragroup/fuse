@@ -19,21 +19,20 @@ export type HeadingProps = useRender.ComponentProps<"h2"> &
   Omit<VariantProps<typeof headingVariants>, "variant" | "size" | "font"> &
   TextColorProps<VariantProps<typeof headingVariants>["variant"]> & {
     /**
-     * The outline level, `1` to `6`, which picks the rendered `h1` to `h6` and the theme's size,
-     * line height and weight: `--heading-<level>-size` and `--heading-<level>-leading` apply when
-     * `size` is unset, and `--heading-<level>-weight` when `font` is unset. Every theme sets h1 to
-     * 32/40, h2 to 28/36, h3 to 24/32, h4 to 20/28, h5 to 18/24 and h6 to 16/24. Neutral themes
-     * set them at 500 and branded themes at 700.
+     * The outline level, `1` to `6`, which picks the tag and the default type.
+     * Dense headings use 24/32, 20/28, 18/24, 16/24, 14/20 and 14/20 at weight 500 in every
+     * theme. Comfortable headings use 32/40, 28/36, 24/32, 20/28, 18/24 and 16/24 at weight
+     * 500 in neutral themes and 700 in branded themes.
      */
     level?: HeadingLevel;
     /**
-     * The type size. Setting it replaces the level's theme size and line height with the
+     * The type size. Setting it replaces the level's size and line height with the
      * recipe's, so use it only where a heading must differ from its level. A size class in
      * `className` replaces them too.
      */
     size?: VariantProps<typeof headingVariants>["size"];
     /**
-     * The font weight. Setting it replaces the level's theme weight, and so does a weight class
+     * The font weight. Setting it replaces the level's weight, and so does a weight class
      * in `className`.
      */
     font?: VariantProps<typeof headingVariants>["font"];

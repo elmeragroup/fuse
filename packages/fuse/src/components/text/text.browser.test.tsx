@@ -14,6 +14,7 @@ import {
   textNamed,
 } from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme";
+import { Span } from "../span/span";
 import { Text } from "./text";
 
 const WIDGET_ROLES = ["button", "link", "textbox", "checkbox", "radio", "listitem", "heading"] as const;
@@ -77,6 +78,34 @@ describe("Text", () => {
       expect(lineHeightOf(roleNamed("link", "terms"))).toBe(22.75);
     });
 
+    it("carries large text through a Span and a size override through to the child", () => {
+      renderThemed(
+        <>
+          <Text size="lg">
+            <Span>
+              <strong>Today</strong>
+            </Span>
+          </Text>
+          <Text size="lg" className="text-lg">
+            <strong>Tomorrow</strong>
+          </Text>
+        </>
+      );
+      // Body large follows density, Span stays snug, and Tailwind's text-lg always sets 18px.
+      for (const [density, size, snug] of [
+        ["dense", 16, 22],
+        ["comfortable", 18, 24.75],
+      ] as const) {
+        stampDensity(density);
+        const today = textNamed("Today");
+        expect([fontSizeOf(today), lineHeightOf(today), fontSizeOf(textNamed("Tomorrow"))], density).toEqual([
+          size,
+          snug,
+          18,
+        ]);
+      }
+    });
+
     it("still forces a descendant's own size class onto the Text's size", () => {
       renderThemed(
         <Text size="sm">
@@ -89,18 +118,13 @@ describe("Text", () => {
   });
 
   /**
-   * A Text's default and sm type follow document density, the type scale's Body and Body small
-   * steps, and no theme changes them. The expected values are the design values, written by hand:
-   * Body 14/20 dense and 16/24 comfortable, Body small 12/16 dense and 14/20 comfortable, and lg
-   * 18/28 and xs 12/16 at both densities. `text-without-themes.browser.test.tsx` covers a host
-   * without `themes.css`.
+   * Body sizes and line heights in px from the agreed type scale at a 16px root.
    */
   describe("body type", () => {
     const BODY = {
-      dense: { sm: [12, 16], default: [14, 20] },
-      comfortable: { sm: [14, 20], default: [16, 24] },
+      dense: { sm: [12, 16], default: [14, 20], lg: [16, 24], xs: [12, 16] },
+      comfortable: { sm: [14, 20], default: [16, 24], lg: [18, 28], xs: [12, 16] },
     } as const;
-    const FIXED = { xs: [12, 16], lg: [18, 28] } as const;
 
     function SizedTexts({ prefix }: { prefix: string }) {
       return (
@@ -118,7 +142,7 @@ describe("Text", () => {
       return [px(style.fontSize), px(style.lineHeight)];
     }
 
-    it("sets sm and default from the density in neutral and branded themes, in light and dark", () => {
+    it("sets body type from the density in neutral and branded themes, in light and dark", () => {
       renderThemed(
         <>
           <SizedTexts prefix="Neutral" />
@@ -138,13 +162,11 @@ describe("Text", () => {
       for (const density of ["dense", "comfortable"] as const) {
         stampDensity(density);
         for (const prefix of ["Neutral", "Branded", "Dark neutral", "Dark branded"]) {
-          for (const size of ["sm", "default"] as const) {
+          for (const size of ["xs", "sm", "default", "lg"] as const) {
+            expect(getComputedStyle(textNamed(`${prefix} ${size}`)).fontWeight).toBe("400");
             expect(typeNamed(`${prefix} ${size}`), `${density} ${prefix} ${size}`).toEqual(
               BODY[density][size]
             );
-          }
-          for (const size of ["xs", "lg"] as const) {
-            expect(typeNamed(`${prefix} ${size}`), `${density} ${prefix} ${size}`).toEqual(FIXED[size]);
           }
         }
       }
@@ -160,8 +182,8 @@ describe("Text", () => {
           <Text className="leading-tight">Tight class</Text>
         </ThemeScope>
       );
-      // Dense: snug 18 × 1.375 = 24.75, relaxed 14 × 1.625 = 22.75, tight 14 × 1.25 = 17.5.
-      expect(typeNamed("Snug prop")[1]).toBe(24.75);
+      // Dense: snug 16 × 1.375 = 22, relaxed 14 × 1.625 = 22.75, tight 14 × 1.25 = 17.5.
+      expect(typeNamed("Snug prop")[1]).toBe(22);
       expect(typeNamed("Relaxed prop")[1]).toBe(22.75);
       expect(typeNamed("Tight class")[1]).toBe(17.5);
     });

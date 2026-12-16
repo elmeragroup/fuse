@@ -132,9 +132,11 @@ A pressed `Toggle` or `ToggleGroup.Item` fills with `--toggle-pressed` and sets 
 }
 ```
 
-A `Text` at the default size and at `sm` follows document density, not the theme. The default size reads `--body-text` and `--body-leading`, 14/20 dense and 16/24 comfortable, and `sm` reads `--body-sm-text` and `--body-sm-leading`, 12/16 dense and 14/20 comfortable. These are density metrics in `fuse.css`, so every brand shares them and no theme token sets them. `lg` is 18/28 and `xs` 12/16 at both densities. A `leading` prop or a `className` leading on the Text replaces the line height. `Span` takes the same font size and keeps its own snug default line height.
+A `Text` at `sm`, `default` and `lg` follows document density, not the theme. The default size reads `--body-text` and `--body-leading`, 14/20 dense and 16/24 comfortable, and `sm` reads `--body-sm-text` and `--body-sm-leading`, 12/16 dense and 14/20 comfortable. These are density metrics in `fuse.css`, so every brand shares them and no theme token sets them. `lg` reads `--body-lg-text` and `--body-lg-leading`, 16/24 dense and 18/28 comfortable. `xs` stays at 12/16. A `leading` prop or a `className` leading on the Text replaces the line height. `Span` takes the same font size and keeps its own snug default line height.
 
-A `Heading` at any level reads its size and line height from `--heading-<level>-size` and `--heading-<level>-leading` when it has no `size` prop, and its weight from `--heading-<level>-weight` when it has no `font` prop. Without them the levels follow the shared scale, h1 32/40, h2 28/36, h3 24/32, h4 20/28, h5 18/24 and h6 16/24, all at 500, as in neutral themes. For the branded themes' bold headings, set:
+Dense headings use 24/32, 20/28, 18/24, 16/24, 14/20 and 14/20 at 500 in every theme. Set `--dense-heading-<level>-size`, `--dense-heading-<level>-leading` or `--dense-heading-<level>-weight` to customize them.
+
+At comfortable density, a `Heading` at any level reads its size and line height from `--heading-<level>-size` and `--heading-<level>-leading` when it has no `size` prop, and its weight from `--heading-<level>-weight` when it has no `font` prop. Without them the levels follow the shared scale, h1 32/40, h2 28/36, h3 24/32, h4 20/28, h5 18/24 and h6 16/24, all at 500, as in neutral themes. For the branded themes' bold headings, set:
 
 ```css
 :root {

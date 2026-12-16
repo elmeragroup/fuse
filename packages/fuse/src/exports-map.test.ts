@@ -408,6 +408,7 @@ describe("exports map", () => {
       "RADIUS_RUNG_NAMES",
       "RADIUS_RUNGS",
       "resolveThemeCatalog",
+      "DENSE_HEADINGS",
       "DENSITY_ROLES",
       "PART_DENSITY",
       "BRAND_CODES",

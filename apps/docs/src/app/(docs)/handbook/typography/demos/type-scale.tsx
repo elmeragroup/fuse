@@ -29,6 +29,9 @@ export function TypeScale() {
           </Heading>
         </Step>
       ))}
+      <Step name="Body large">
+        <Text size="lg">Your December bill is ready.</Text>
+      </Step>
       <Step name="Body">
         <Text>The price follows the spot price each hour, plus a fixed monthly fee.</Text>
       </Step>

@@ -118,6 +118,8 @@ describe("fuseVariableSet", () => {
       ["body-leading", ["LINE_HEIGHT"], 20, 24],
       ["body-sm-text", ["FONT_SIZE"], 12, 14],
       ["body-sm-leading", ["LINE_HEIGHT"], 16, 20],
+      ["body-lg-text", ["FONT_SIZE"], 16, 18],
+      ["body-lg-leading", ["LINE_HEIGHT"], 24, 28],
     ] as const) {
       expect(spec("Fuse density", name)).toMatchObject({
         type: "FLOAT",
@@ -127,6 +129,25 @@ describe("fuseVariableSet", () => {
       expect(value("Fuse density", name, "Dense"), name).toEqual(px(dense));
       expect(value("Fuse density", name, "Comfortable"), name).toEqual(px(comfortable));
       expect(spec("Fuse tokens", name), name).toBeUndefined();
+    }
+    // The agreed dense scale and each comfortable alias, including the shared h5 and h6 type.
+    for (const [level, size, leading] of [
+      [1, 24, 32],
+      [2, 20, 28],
+      [3, 18, 24],
+      [4, 16, 24],
+      [5, 14, 20],
+      [6, 14, 20],
+    ] as const) {
+      for (const [field, dense] of [
+        ["size", size],
+        ["leading", leading],
+        ["weight", 500],
+      ] as const) {
+        const name = `heading-${String(level)}-${field}`;
+        expect(value("Fuse density", name, "Dense"), name).toEqual(px(dense));
+        expect(value("Fuse density", name, "Comfortable"), name).toEqual(alias("Fuse tokens", name));
+      }
     }
     // An h1's heading scale syncs as FLOATs the font size, line height and font weight pickers
     // offer, kept in both schemes: 32/40 in every theme, at 700 branded and 500 neutral.

@@ -128,8 +128,7 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   {
     href: "/handbook/typography",
     label: "Typography",
-    description:
-      "The type scale: six heading levels that keep their size at both densities, and body text that follows the document's density.",
+    description: "The six heading levels and three body sizes at dense and comfortable document densities.",
     group: "handbook",
   },
   {

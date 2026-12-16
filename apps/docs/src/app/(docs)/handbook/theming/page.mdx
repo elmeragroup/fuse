@@ -184,18 +184,15 @@ The weight of a `RadioItem` or `CheckboxItem` row title is themed too. It, which
 `CheckboxCard` title, and neutral themes keep the regular `400`. A `className` weight on the title
 replaces the theme's.
 
-A `Text`'s type is not themed. The default size and `size="sm"` follow document density instead:
-the default size is 14/20 dense and 16/24 comfortable, and `size="sm"` is 12/16 dense and 14/20
-comfortable, in every theme. `size="lg"` is 18/28 and `size="xs"` 12/16 at both densities, and the
-other sizes stay relaxed. A `leading` prop or a `className` leading replaces the line height, and
-`Span` keeps its own snug default.
+A `Text` follows document density at `sm`, `default` and `lg` in every theme.
+A `leading` prop or a `className` leading replaces the line height. `Span` keeps its snug default.
 
-A `Heading`'s default type reads theme roles at every level. Without a `size` prop, an h1 reads
-`--heading-1-size` and `--heading-1-leading`, and without a `font` prop it reads `--heading-1-weight`,
-and h2 to h6 read their own roles. Every theme shares one scale on the 4px line-height grid: h1 32/40,
-h2 28/36, h3 24/32, h4 20/28, h5 18/24 and h6 16/24. Branded themes set every level at `700`, and
-neutral themes at `500`. A `size` prop replaces a level's size and line height, a `font` prop its
-weight, and a `className` size or weight replaces the role.
+The [type scale](/handbook/typography) gives each `Heading` level its size and line height.
+Dense headings use weight `500` in every theme. Comfortable headings read the theme roles
+`--heading-<level>-size`, `--heading-<level>-leading` and `--heading-<level>-weight`.
+Branded themes set the weight to `700` and neutral themes to `500`. A `size` prop replaces a
+level's size and line height, a `font` prop its weight, and a `className` size or weight replaces
+the corresponding default.
 
 Themes set no fonts. Fuse sets body text in `--font-sans` and headings in `--font-heading`, and your
 app sets both, as [the fonts page](/handbook/fonts) shows.

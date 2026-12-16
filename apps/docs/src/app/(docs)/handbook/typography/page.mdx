@@ -8,8 +8,7 @@ export const metadata = pageMetadata("/handbook/typography");
 
 <h2 id="type-scale">The type scale</h2>
 
-Fuse has one type scale: six heading levels and two body sizes. Headings keep their size at both
-densities and in every theme. Body text follows the document's [density](/handbook/density). Every
+Six heading levels and three body sizes follow the document's [density](/handbook/density). Every
 line height sits on a 4px grid. The table gives font size and line height in px at the default
 16px root font size. Fuse sets them in rem, so they scale with the browser's font size.
 
@@ -33,9 +32,9 @@ import { Heading } from "@elmeragroup/fuse/heading";
 <Heading level={2}>December</Heading>
 ```
 
-Each level reads three theme roles: `--heading-<level>-size`, `--heading-<level>-leading` and
-`--heading-<level>-weight`. Every theme sets the same sizes and line heights. Neutral themes set the
-weight to 500 and branded themes to 700. Headings use `--font-heading`, which your app sets for each
+Dense headings use weight 500 in every theme. Levels 5 and 6 share the same size and line height
+but keep distinct places in the outline. Comfortable headings use weight 500 in neutral themes and
+700 in branded themes. Headings use `--font-heading`, which your app sets for each
 theme, as [Fonts](/handbook/fonts) shows.
 
 Where a heading must look different from its level, set `size`. It keeps the element, so the outline
@@ -44,7 +43,7 @@ height leaves the 4px grid. Don't pick a smaller level to get a smaller heading.
 
 <h2 id="body-text">Body text</h2>
 
-[Text](/components/text) sets running text. Its default size and `sm` read the density's body
+[Text](/components/text) sets running text. Its `lg`, `default` and `sm` sizes use weight 400 and read the density's body
 metrics, so the same Text is smaller in a dense document and larger in a comfortable one, with no
 change to the component.
 
@@ -52,6 +51,7 @@ change to the component.
 ```tsx
 import { Text } from "@elmeragroup/fuse/text";
 
+<Text size="lg">Your December bill is ready.</Text>
 <Text>The price follows the spot price each hour.</Text>
 <Text size="sm" variant="muted">Updated 15 December at 16:00.</Text>
 ```
@@ -60,7 +60,7 @@ import { Text } from "@elmeragroup/fuse/text";
 | --------- | --------------- | -------------------------------------------- |
 | `default` | Yes             | Paragraphs, descriptions, a list row's title |
 | `sm`      | Yes             | A second line, a caption, a timestamp        |
-| `lg`      | No              | A lead paragraph                             |
+| `lg`      | Yes             | A lead paragraph                             |
 | `xs`      | No              | Short labels only, never running text        |
 
 `xl` and `2xl` keep their size at both densities too, and their relaxed line height is off the 4px
@@ -70,8 +70,10 @@ inside a line and defaults to Tailwind's `snug` line height at every size.
 
 <h2 id="tokens">Tokens</h2>
 
-[Tokens](/handbook/tokens) lists the theme roles with every other role, and the body metrics under
-the `body` density role. A `ThemeScope` never changes the body metrics, because they follow the
-document's density.
+Dense headings read `--dense-heading-<level>-size`, `--dense-heading-<level>-leading` and
+`--dense-heading-<level>-weight`. Comfortable headings read the corresponding `--heading-<level>-*`
+theme roles. [Tokens](/handbook/tokens) lists the body metrics under the `body` density role.
+A `ThemeScope` can change the weight of comfortable headings. Dense headings and body text keep
+their document defaults.
 
 </DocsPage>

@@ -9,7 +9,7 @@
  * - `destructive` keeps its old value name for consumer compatibility, but the class is
  *   `text-error`. No `destructive` class appears in library source.
  * - `size` is a type-scale axis, not a control size. It does not read `--control-*`.
- * - The recipe knows no level. `Heading` merges the theme's `--heading-<level>-*` roles over the
+ * - The recipe knows no level. `Heading` merges the level's density and theme defaults over the
  *   default `size` and `font` arms for every level, so `headingVariants()` on
  *   its own keeps the level-free scale: `text-base leading-snug font-medium` unless a size or
  *   font is given.

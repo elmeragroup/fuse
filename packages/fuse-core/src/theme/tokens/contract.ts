@@ -800,30 +800,42 @@ export const TOKEN_DESCRIPTIONS = {
     "The border width of the outline Button, which differs between neutral and branded themes.",
   "selection-title-weight":
     "The font weight of a selection row title, which differs between neutral and branded themes.",
-  "heading-1-size": "The font size of a level 1 Heading without a size prop, 32px in every theme.",
-  "heading-1-leading": "The line height of a level 1 Heading without a size prop, 40px in every theme.",
+  "heading-1-size":
+    "The font size of a level 1 Heading at comfortable density without a size prop, 32px in every theme.",
+  "heading-1-leading":
+    "The line height of a level 1 Heading at comfortable density without a size prop, 40px in every theme.",
   "heading-1-weight":
-    "The font weight of a level 1 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
-  "heading-2-size": "The font size of a level 2 Heading without a size prop, 28px in every theme.",
-  "heading-2-leading": "The line height of a level 2 Heading without a size prop, 36px in every theme.",
+    "The font weight of a level 1 Heading at comfortable density without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-2-size":
+    "The font size of a level 2 Heading at comfortable density without a size prop, 28px in every theme.",
+  "heading-2-leading":
+    "The line height of a level 2 Heading at comfortable density without a size prop, 36px in every theme.",
   "heading-2-weight":
-    "The font weight of a level 2 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
-  "heading-3-size": "The font size of a level 3 Heading without a size prop, 24px in every theme.",
-  "heading-3-leading": "The line height of a level 3 Heading without a size prop, 32px in every theme.",
+    "The font weight of a level 2 Heading at comfortable density without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-3-size":
+    "The font size of a level 3 Heading at comfortable density without a size prop, 24px in every theme.",
+  "heading-3-leading":
+    "The line height of a level 3 Heading at comfortable density without a size prop, 32px in every theme.",
   "heading-3-weight":
-    "The font weight of a level 3 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
-  "heading-4-size": "The font size of a level 4 Heading without a size prop, 20px in every theme.",
-  "heading-4-leading": "The line height of a level 4 Heading without a size prop, 28px in every theme.",
+    "The font weight of a level 3 Heading at comfortable density without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-4-size":
+    "The font size of a level 4 Heading at comfortable density without a size prop, 20px in every theme.",
+  "heading-4-leading":
+    "The line height of a level 4 Heading at comfortable density without a size prop, 28px in every theme.",
   "heading-4-weight":
-    "The font weight of a level 4 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
-  "heading-5-size": "The font size of a level 5 Heading without a size prop, 18px in every theme.",
-  "heading-5-leading": "The line height of a level 5 Heading without a size prop, 24px in every theme.",
+    "The font weight of a level 4 Heading at comfortable density without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-5-size":
+    "The font size of a level 5 Heading at comfortable density without a size prop, 18px in every theme.",
+  "heading-5-leading":
+    "The line height of a level 5 Heading at comfortable density without a size prop, 24px in every theme.",
   "heading-5-weight":
-    "The font weight of a level 5 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
-  "heading-6-size": "The font size of a level 6 Heading without a size prop, 16px in every theme.",
-  "heading-6-leading": "The line height of a level 6 Heading without a size prop, 24px in every theme.",
+    "The font weight of a level 5 Heading at comfortable density without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-6-size":
+    "The font size of a level 6 Heading at comfortable density without a size prop, 16px in every theme.",
+  "heading-6-leading":
+    "The line height of a level 6 Heading at comfortable density without a size prop, 24px in every theme.",
   "heading-6-weight":
-    "The font weight of a level 6 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
+    "The font weight of a level 6 Heading at comfortable density without a font prop. Neutral themes set 500, and branded themes set 700.",
 } as const satisfies Record<TokenName, string>;
 
 /**

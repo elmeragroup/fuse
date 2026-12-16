@@ -42,13 +42,14 @@ const densityOverlays = tv({
     swatch: "size-2.5 shrink-0 rounded-full ring-1 ring-current",
   },
   // One tint per density role, from the status roles and the chrome's brand, primary and muted
-  // text: a brand's chart roles can be one hue ramp, too close to tell seven roles apart.
+  // text: a brand's chart roles can be one hue ramp, too close to tell eight roles apart.
   variants: {
     role: {
       control: { tint: "bg-info/20 outline-info", swatch: "bg-info" },
       row: { tint: "bg-success/20 outline-success", swatch: "bg-success" },
       surface: { tint: "bg-warning/15 outline-warning", swatch: "bg-warning" },
       label: { tint: "bg-error/20 outline-error", swatch: "bg-error" },
+      heading: { tint: "bg-accent/15 outline-accent", swatch: "bg-accent" },
       body: { tint: "bg-brand/15 outline-brand", swatch: "bg-brand" },
       layout: { tint: "bg-primary/10 outline-primary", swatch: "bg-primary" },
       fixed: { tint: "bg-muted-foreground/10 outline-muted-foreground", swatch: "bg-muted-foreground" },
@@ -261,6 +262,7 @@ const ROLE_LABELS = {
   surface: "Surface",
   label: "Label",
   body: "Body",
+  heading: "Heading",
   layout: "Layout",
   fixed: "Fixed",
 } as const satisfies Record<DensityRole, string>;

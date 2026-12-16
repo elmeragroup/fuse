@@ -11,8 +11,7 @@ import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's heading.browser.test.tsx and heading-without-themes: each
 // level renders its own tag, level 2 is the default, a class on the element wins, and on a host
-// without themes.css each level keeps the agreed neutral scale: 32, 28, 24, 20, 18 and 16px at
-// 500.
+// without themes.css each level keeps the dense scale at 500.
 
 const Headings = Html.component({
   name: "Headings",
@@ -52,22 +51,22 @@ describe("Heading", () => {
     await assertNoAxeViolations(host);
   });
 
-  it("sets the neutral scale per level and lets size and font replace the level's roles", async () => {
+  it("sets the dense scale per level and lets size and font replace the level's roles", async () => {
     mount();
     await expect.element(heading("Order overview", 1)).toBeVisible();
     const style = (name: string, level: number) => getComputedStyle(heading(name, level).element());
-    expect(style("Order overview", 1).fontSize).toBe("32px");
-    expect(style("Order overview", 1).lineHeight).toBe("40px");
+    expect(style("Order overview", 1).fontSize).toBe("24px");
+    expect(style("Order overview", 1).lineHeight).toBe("32px");
     expect(style("Order overview", 1).fontWeight).toBe("500");
-    expect(style("Details", 2).fontSize).toBe("28px");
-    expect(style("Usage", 3).fontSize).toBe("24px");
-    expect(style("Period", 4).fontSize).toBe("20px");
-    expect(style("Meters", 5).fontSize).toBe("18px");
-    expect(style("Notes", 6).fontSize).toBe("16px");
-    expect(style("Notes", 6).lineHeight).toBe("24px");
+    expect(style("Details", 2).fontSize).toBe("20px");
+    expect(style("Usage", 3).fontSize).toBe("18px");
+    expect(style("Period", 4).fontSize).toBe("16px");
+    expect(style("Meters", 5).fontSize).toBe("14px");
+    expect(style("Notes", 6).fontSize).toBe("14px");
+    expect(style("Notes", 6).lineHeight).toBe("20px");
     expect(style("Small title", 1).fontSize).toBe("14px");
     expect(style("Small title", 1).fontWeight).toBe("500");
-    expect(style("Light title", 1).fontSize).toBe("32px");
+    expect(style("Light title", 1).fontSize).toBe("24px");
     expect(style("Light title", 1).fontWeight).toBe("400");
   });
 
@@ -81,8 +80,8 @@ describe("Heading", () => {
     // The class replaces the level's theme weight, 500.
     expect(getComputedStyle(heading("Tinted", 2).element()).fontWeight).toBe("600");
     // An element given for another level keeps its tag and takes the level's classes: level 3's
-    // 24px, not level 2's 28px.
+    // 18px, not level 2's 20px.
     const rendered = heading("Rendered h2", 2).element();
-    expect(getComputedStyle(rendered).fontSize).toBe("24px");
+    expect(getComputedStyle(rendered).fontSize).toBe("18px");
   });
 });
