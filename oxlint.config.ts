@@ -47,6 +47,7 @@ type EffectUiRule =
   | "fuse/no-effect-type-assertion"
   | "fuse/no-effect-owned-access"
   | "fuse/no-effect-reader-in-kit-view"
+  | "fuse/no-effect-unforwarded-failure"
   | "fuse/no-effect-element-builder-check"
   | "fuse/no-effect-vnode-build"
   | "fuse/no-effect-vnode-weak-channel"
@@ -64,6 +65,7 @@ const EFFECT_UI_BASELINE: EffectUiBaseline = {
   "fuse/no-effect-type-assertion": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
   "fuse/no-effect-owned-access": [],
   "fuse/no-effect-reader-in-kit-view": [],
+  "fuse/no-effect-unforwarded-failure": [],
   "fuse/no-effect-element-builder-check": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
   "fuse/no-effect-vnode-build": [
     // Upstream debt (#1434): an `effect/ui` `forward` hook adds children only after the consumer's,
@@ -742,13 +744,15 @@ export const repository = defineConfig({
     },
     {
       // The Effect UI renderer's contracts with the kit, in AGENTS.md: typed parts with no casts, no
-      // reads of the kit's layers or built nodes, no facts passed past the view, and behavior on a
-      // consumer's builder only in a `p.part` layer of Fuse's own.
+      // reads of the kit's layers or built nodes, no facts passed past the view, behavior on a
+      // consumer's builder only in a `p.part` layer of Fuse's own, and the kit call's `fallback` and
+      // `onFailure` on each layer in its view.
       files: ["packages/fuse-effect/src/**/*.ts"],
       rules: {
         "fuse/no-effect-type-assertion": "error",
         "fuse/no-effect-owned-access": "error",
         "fuse/no-effect-reader-in-kit-view": "error",
+        "fuse/no-effect-unforwarded-failure": "error",
         "fuse/no-effect-element-builder-check": "error",
         "fuse/no-effect-vnode-build": "error",
         "fuse/no-effect-vnode-weak-channel": "error",

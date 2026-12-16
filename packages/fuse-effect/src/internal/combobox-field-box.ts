@@ -10,6 +10,8 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import type { InputGroupSize } from "../input-group";
 import { ENABLED, drawButton, nativeButtonAttributes } from "./button-surface";
 import type { ButtonStatus } from "./button-surface";
+import { failureBoundary } from "./failure-boundary";
+import type { FailureBoundary } from "./failure-boundary";
 import { AddonFocus, drawInputGroupRoot } from "./input-group-root";
 import { Positioner } from "./positioner";
 import type { PositionerSettings } from "./positioner";
@@ -162,18 +164,30 @@ export type ListOwners = {
 /**
  * Draws a combobox's or an autocomplete's parts inside the owners both share, the field box's addon
  * click, the list's positioner and the still-pointer guard, so each component's view stays one
- * level deep. None of them re-renders on its own, so they sit inside the kit's view.
+ * level deep. None of them re-renders on its own, so they sit inside the kit's view. Each owner
+ * takes the kit call's `fallback` and `onFailure`. If the view throws, the innermost owner shows the
+ * consumer's `fallback` and calls its `onFailure`.
  *
  * @template Msg - The message the view sends.
  * @template R - What the view requires.
+ * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
- * @param view - Draws the parts with the owners.
+ * @param options - The kit call's `fallback` and `onFailure` from `failureBoundary`, and the view
+ *   that draws the parts with the owners.
  * @returns The owners around the view.
  */
-export const withListOwners = <Msg, R>(h: Html.H<Msg>, view: (owners: ListOwners) => View.Content<Msg, R>) =>
-  AddonFocus(h, {
+export const withListOwners = <Msg, R, RF>(
+  h: Html.H<Msg>,
+  options: FailureBoundary<Msg, RF> & { readonly view: (owners: ListOwners) => View.Content<Msg, R> }
+) => {
+  const boundary = failureBoundary(options);
+  return AddonFocus(h, {
+    ...boundary,
     view: (focus) =>
       Positioner(h, {
-        view: (adapter) => StillPointerGuard(h, { view: (still) => view({ focus, adapter, still }) }),
+        ...boundary,
+        view: (adapter) =>
+          StillPointerGuard(h, { ...boundary, view: (still) => options.view({ focus, adapter, still }) }),
       }),
   });
+};

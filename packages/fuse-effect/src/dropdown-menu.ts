@@ -119,6 +119,7 @@ import { CaretRight as CaretRightGlyph } from "@elmeragroup/fuse-core/icons/phos
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { Check } from "./icons";
+import { failureBoundary } from "./internal/failure-boundary";
 import { menuFrame } from "./internal/kit-overlay-frame";
 import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { decorativeIcon } from "./internal/phosphor-icon";
@@ -286,8 +287,8 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
   };
   return OverlayExclusionReader(h, {
     key: kit.key,
-    view: ({ excluded }) =>
-      KitMenu<Msg, RV, RF>(h, {
+    view: ({ excluded }): ReturnType<typeof KitMenu<Msg, RV, RF>> =>
+      KitMenu(h, {
         ...kit,
         props,
         view: (menu) => {
@@ -327,6 +328,7 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
               );
           // Inside a SkeletonReveal's ghost or leaving content the menu draws no popup, as Dialog.
           return menuFrame(h, {
+            ...failureBoundary(kit),
             menu,
             excluded,
             positionerClass: slots.positioner(),

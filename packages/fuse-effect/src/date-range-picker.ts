@@ -620,10 +620,13 @@ export const DateRangePicker = <Msg, RV = never>(
                         rangeCalendarSession(h, {
                           key: core.session,
                           view: (kit) =>
-                            rangeCalendarView(
-                              h,
-                              kit,
-                              {
+                            rangeCalendarView(h, {
+                              // DateRangePicker takes no `fallback` or `onFailure`, so it has no
+                              // pair to forward.
+                              fallback: undefined,
+                              onFailure: undefined,
+                              calendar: kit,
+                              context: {
                                 locale,
                                 min,
                                 max,
@@ -633,8 +636,8 @@ export const DateRangePicker = <Msg, RV = never>(
                                 rootClass: styles.calendar(),
                                 focusTabStop: true,
                               },
-                              calendarView
-                            ),
+                              view: calendarView,
+                            }),
                         }),
                       ends,
                       open: core.open,

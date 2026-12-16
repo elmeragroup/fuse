@@ -1,3 +1,4 @@
 {
-  "fuse-effect types declaration collapsible.d.ts": "f8bcae4702c9f1662d9e42dba36ffe7d5eb898f1dafc16a4e8f24e650f7915a1 -> 491a24ed4f10ccca9fce6801143ff0e8dfb5df231052d10b9080a111d21ad35d"
+  "fuse-effect types declaration internal/failure-boundary.d.ts": "absent -> 45f93a04a1f9358a2316bfd5ecfd8055064dbb4048ad6e204e692b23f5158709",
+  "fuse-effect types declaration internal/range-calendar-grid.d.ts": "92f27c10349f5530af9bceb8df90a920a7aa5218e519fbd6553921c8ca498dcd -> d7e626c0799020f22482afabdb9309f67a467476bec54e3ad07bd7e3077a0207"
 }

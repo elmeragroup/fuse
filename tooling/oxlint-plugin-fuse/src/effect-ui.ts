@@ -2,7 +2,7 @@ import type { Context, ESTree, Variable } from "@oxlint/plugins";
 
 import { memberProperty, nameChain, propertyKeyName } from "./ast-names.ts";
 import { isFunction, unwrap } from "./ast-walk.ts";
-import { evaluate, variableOf } from "./resolve.ts";
+import { entryFor, evaluate, variableOf } from "./resolve.ts";
 import type { Alt } from "./resolve.ts";
 
 /*
@@ -236,6 +236,136 @@ const matchesViewType = (
     return matchesViewType(context, declaration.constraint, includeAnyObject, next);
   return false;
 };
+
+/** Whether a module is the kit: its barrel, or one of its modules such as `effect/ui/kit/Field`. */
+const isKitModule = (source: string): boolean => source === KIT_MODULE || source.startsWith(`${KIT_MODULE}/`);
+
+/**
+ * The kit's naming, which tells a component from the rest, as its barrel's module comment states:
+ * a component is exported by its own name, which starts upper case, such as `Field`, and a module
+ * that is not a component is exported as a namespace, such as `ListNavigation`, whose members are
+ * utilities named lower case, such as `arrowKeys`. A Schema factory that makes a component is
+ * `make` and the component's name, such as `makeSelect`. A few upper-case exports are not
+ * components and still match, such as the mount factory `TrackDismissal` and the schema
+ * `FieldProps`. Neither takes a `view`, so neither rule finds anything to check in a call of one.
+ */
+const KIT_COMPONENT_NAME = /^[A-Z]/u;
+const KIT_FACTORY_NAME = /^make[A-Z]/u;
+
+/**
+ * The name of the kit export an alternative reads, the last segment of its path: `Field` for `Field`
+ * from the barrel or from `effect/ui/kit/Field`, or for `Kit.Field`, and `arrowKeys` for
+ * `ListNavigation.arrowKeys`. `undefined` for a namespace itself and any other value.
+ */
+const kitExportOf = (value: Alt): string | undefined => {
+  if (value.kind === "import")
+    return isKitModule(value.source) && value.imported !== "*" ? value.imported : undefined;
+  return value.kind === "member" && kitExportOf(value.object) !== undefined ? value.key : undefined;
+};
+
+/** Whether an alternative is a kit Schema factory, such as `makeSelect`. */
+const isKitFactory = (value: Alt): boolean => KIT_FACTORY_NAME.test(kitExportOf(value) ?? "");
+
+/**
+ * Whether an alternative is a component whose view gets render-scoped parts: a kit component, the
+ * direct result of a kit Schema factory such as `makeSelect`, or one of the three Fuse components
+ * that hand on the kit's parts or stand in for a missing kit module through their own views,
+ * `FieldFrame`, `datePickerCore` and `InlineNavigation`. A kit export counts by the kit's naming in
+ * `KIT_COMPONENT_NAME`, so a utility such as `ListNavigation.arrowKeys` does not.
+ *
+ * @param value - An alternative of a callee.
+ * @returns `true` for such a component.
+ */
+export function isKitComponent(value: Alt): boolean {
+  const kitExport = kitExportOf(value);
+  if (kitExport !== undefined) return KIT_COMPONENT_NAME.test(kitExport);
+  switch (value.kind) {
+    case "import":
+      return (
+        (value.imported === "FieldFrame" && /\/field-frame(?:\.ts)?$/u.test(value.source)) ||
+        (value.imported === "datePickerCore" && /\/date-picker-core(?:\.ts)?$/u.test(value.source)) ||
+        (value.imported === "InlineNavigation" && /\/inline-navigation(?:\.ts)?$/u.test(value.source))
+      );
+    case "call":
+      return isKitFactory(value.callee);
+    default:
+      return false;
+  }
+}
+
+/**
+ * The values a type query names: `typeof Field` by the evaluator, and `typeof Kit.Field` through the
+ * import its head names, read segment by segment as `resolve.ts` reads a namespace's members.
+ */
+const queriedValues = (context: Context, query: Extract<ESTree.TSType, { type: "TSTypeQuery" }>): Alt[] => {
+  const name = query.exprName;
+  if (name.type === "Identifier") return evaluate(context, name);
+  if (name.type !== "TSQualifiedName") return [];
+  let head: ESTree.Node = name;
+  while (head.type === "TSQualifiedName") head = head.left;
+  const ref = head.type === "Identifier" ? typeImportOf(context, head) : undefined;
+  if (ref === undefined) return [];
+  let value: Alt = { kind: "import", ...ref };
+  for (const key of (nameChain(name) ?? []).slice(1))
+    value =
+      value.kind === "import" && value.imported === "*"
+        ? { kind: "import", source: value.source, imported: key }
+        : { kind: "member", object: value, key };
+  return [value];
+};
+
+/**
+ * Whether a parameter's type names a kit component: `typeof X` of a component, or
+ * `ReturnType<typeof X>` of a kit factory, by a name or a namespace's member such as `Kit.Field`,
+ * directly or through local type aliases. `framedGroup` in `radio-group.ts` takes the group a
+ * `makeRadioGroup` call created this way, as `KitRadioGroupOf<V>`.
+ */
+const namesKitType = (context: Context, type: ESTree.TSType, seen: ReadonlySet<ESTree.Node>): boolean => {
+  if (type.type === "TSTypeQuery") return queriedValues(context, type).some(isKitComponent);
+  if (type.type !== "TSTypeReference" || type.typeName.type !== "Identifier") return false;
+  const name = type.typeName;
+  if (name.name === "ReturnType" && isGlobal(variableOf(context, name))) {
+    const argument = type.typeArguments?.params[0];
+    return argument?.type === "TSTypeQuery" && queriedValues(context, argument).some(isKitFactory);
+  }
+  const declaration = definitionOf(context, name)?.node;
+  if (declaration?.type !== "TSTypeAliasDeclaration" || seen.has(declaration)) return false;
+  return namesKitType(context, declaration.typeAnnotation, new Set(seen).add(declaration));
+};
+
+/**
+ * Whether a call's callee is a component `isKitComponent` places: by its value, or as a parameter
+ * whose type names one.
+ *
+ * @param context - The rule context.
+ * @param call - Any call.
+ * @returns `true` for a call of such a component.
+ */
+export function callsKitComponent(context: Context, call: ESTree.CallExpression): boolean {
+  if (evaluate(context, call.callee).some(isKitComponent)) return true;
+  if (call.callee.type !== "Identifier") return false;
+  const definition = definitionOf(context, call.callee);
+  if (definition?.type !== "Parameter") return false;
+  const annotation = definition.name.typeAnnotation?.typeAnnotation;
+  return annotation !== undefined && namesKitType(context, annotation, new Set());
+}
+
+/**
+ * The functions a kit call passes as its `view`, as far as the file shows them.
+ *
+ * @param context - The rule context.
+ * @param call - Any call.
+ * @returns The view functions, none for a call that `callsKitComponent` does not place.
+ */
+export function kitViews(context: Context, call: ESTree.CallExpression): ESTree.Node[] {
+  const options = call.arguments[1];
+  if (options === undefined || !callsKitComponent(context, call)) return [];
+  return evaluate(context, options).flatMap((object) => {
+    const view = entryFor(object, "view");
+    if (view === undefined || view === "unknown") return [];
+    return evaluate(context, view.value).flatMap((fn) => (fn.kind === "function" ? [fn.fn] : []));
+  });
+}
 
 /**
  * Whether a type names an Effect UI view value: a builder, element, node or view helper type of

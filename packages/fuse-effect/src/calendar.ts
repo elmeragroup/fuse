@@ -86,6 +86,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { fuseCalendarParts, outOfRange, styledRoot, toDay, todayFrom } from "./internal/calendar-grid";
 import type { GridParts, TodaySource } from "./internal/calendar-grid";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
+import { failureBoundary } from "./internal/failure-boundary";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 
 const LocaleReader = makeLocaleReader("Calendar");
@@ -140,14 +141,17 @@ export const Calendar = <Msg, RV = never, RF = never>(
   options: CalendarOptions<Msg, RV, RF>
 ) => {
   const { props, isDateUnavailable, view, ...kit } = options;
-  const draw = (locale: SupportedLocale, source: TodaySource) => {
+  const draw = (
+    locale: SupportedLocale,
+    source: TodaySource
+  ): ReturnType<typeof KitCalendar<Msg, RV, RF>> => {
     const today = props.today ?? todayFrom(source);
     const kitProps: KitCalendarProps = { ...props, today, locale };
     const min = props.min === undefined ? null : toDay(props.min);
     const max = props.max === undefined ? null : toDay(props.max);
     const value = props.value === null ? null : toDay(props.value);
     const invalid = value !== null && (outOfRange(value, min, max) || isDateUnavailable?.(value) === true);
-    return KitCalendar<Msg, RV, RF>(h, {
+    return KitCalendar(h, {
       ...kit,
       props: kitProps,
       view: (calendar) => {
@@ -160,6 +164,7 @@ export const Calendar = <Msg, RV = never, RF = never>(
         // A held Enter would pick again on each repeat, so the root cancels repeats, as React
         // Fuse's day does.
         return EnterRepeatGuard(h, {
+          ...failureBoundary(kit),
           view: (guard) => {
             const root: KitParts["root"] = View.wrapPart(
               calendar.root,

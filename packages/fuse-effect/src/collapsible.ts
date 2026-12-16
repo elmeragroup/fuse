@@ -42,6 +42,7 @@ import {
   collapsibleTriggerClass,
 } from "@elmeragroup/fuse-core/components/collapsible/collapsible-classes";
 
+import { failureBoundary } from "./internal/failure-boundary";
 import { FoundPanel } from "./internal/found-panel";
 import { attributed, styled } from "./internal/styled";
 
@@ -68,8 +69,7 @@ export const Collapsible = <Msg, RV = never, RF = never>(
     ...kit,
     view: (collapsible) =>
       FoundPanel(h, {
-        fallback: kit.fallback,
-        onFailure: kit.onFailure,
+        ...failureBoundary(kit),
         view: (found) => {
           const root: CollapsibleParts["root"] = (element) =>
             collapsible.root(attributed(element, { "data-slot": "collapsible" }));

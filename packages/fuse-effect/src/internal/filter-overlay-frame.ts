@@ -15,6 +15,7 @@ import { isHTMLElement, isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/do
 
 import { isComposingKey } from "./composing-key";
 import { elementMount, mountPart } from "./element-mount";
+import { failureBoundary } from "./failure-boundary";
 import { menuFrame, popoverFrame } from "./kit-overlay-frame";
 import { makeOverlayExclusionReader } from "./overlay-exclusion";
 import { styled } from "./styled";
@@ -176,16 +177,18 @@ export const FilterMenu = <Msg, RV = never, RF = never>(
   const { view, nativeTab, ...kit } = options;
   return MenuExclusionReader(h, {
     key: kit.key,
-    view: ({ excluded }) =>
-      KitMenu<Msg, RV, RF>(h, {
+    view: ({ excluded }): ReturnType<typeof KitMenu<Msg, RV, RF>> =>
+      KitMenu(h, {
         ...kit,
         view: (menu) =>
           menuFrame(h, {
+            ...failureBoundary(kit),
             menu,
             excluded,
             positionerClass: overlayPositionerClass,
             view: ({ positioner, backdrop, guard }) =>
               MenuKeys(h, {
+                ...failureBoundary(kit),
                 view: (keys) => {
                   const popup: MenuParts["popup"] = (element) =>
                     menu.popup(
@@ -219,11 +222,12 @@ export const FilterPopover = <Msg, RV = never, RF = never>(
   const { view, ...kit } = options;
   return PopoverExclusionReader(h, {
     key: kit.key,
-    view: ({ excluded }) =>
-      KitPopover<Msg, RV, RF>(h, {
+    view: ({ excluded }): ReturnType<typeof KitPopover<Msg, RV, RF>> =>
+      KitPopover(h, {
         ...kit,
         view: (popover) =>
           popoverFrame(h, {
+            ...failureBoundary(kit),
             popover,
             excluded,
             positionerClass: "w-max max-w-(--available-width)",

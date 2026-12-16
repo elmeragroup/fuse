@@ -21,6 +21,7 @@ import { noEffectElementBuilderCheck } from "./rules/no-effect-element-builder-c
 import { noEffectOwnedAccess } from "./rules/no-effect-owned-access.ts";
 import { noEffectReaderInKitView } from "./rules/no-effect-reader-in-kit-view.ts";
 import { noEffectTypeAssertion } from "./rules/no-effect-type-assertion.ts";
+import { noEffectUnforwardedFailure } from "./rules/no-effect-unforwarded-failure.ts";
 import { noEffectVnodeBuild } from "./rules/no-effect-vnode-build.ts";
 import { noEffectVnodeWeakChannel } from "./rules/no-effect-vnode-weak-channel.ts";
 import { noHookCalls } from "./rules/no-hook-calls.ts";
@@ -74,6 +75,7 @@ const plugin: Plugin = {
     "no-effect-owned-access": noEffectOwnedAccess,
     "no-effect-reader-in-kit-view": noEffectReaderInKitView,
     "no-effect-type-assertion": noEffectTypeAssertion,
+    "no-effect-unforwarded-failure": noEffectUnforwardedFailure,
     "no-effect-vnode-build": noEffectVnodeBuild,
     "no-effect-vnode-weak-channel": noEffectVnodeWeakChannel,
     "no-hook-calls": noHookCalls,

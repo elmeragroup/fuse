@@ -1,30 +1,11 @@
 import type { Context, ESTree, Rule } from "@oxlint/plugins";
 
 import { descendants } from "../ast-walk.ts";
-import { HTML_MODULE, importedFrom } from "../effect-ui.ts";
-import { calleeName, entryFor, evaluate } from "../resolve.ts";
+import { HTML_MODULE, importedFrom, kitViews } from "../effect-ui.ts";
+import { calleeName, evaluate } from "../resolve.ts";
 import type { Alt } from "../resolve.ts";
 
 const COMPONENT = new Set(["component"]);
-
-function isKitComponent(value: Alt): boolean {
-  switch (value.kind) {
-    case "import":
-      // Both facades pass the kit's render-scoped parts through their own views.
-      return (
-        value.source === "effect/ui/kit" ||
-        (value.imported === "FieldFrame" && /\/field-frame(?:\.ts)?$/u.test(value.source)) ||
-        (value.imported === "datePickerCore" && /\/date-picker-core(?:\.ts)?$/u.test(value.source))
-      );
-    case "member":
-      return isKitComponent(value.object);
-    case "call":
-      // Schema factories such as makeSelect return the kit component.
-      return isKitComponent(value.callee);
-    default:
-      return false;
-  }
-}
 
 function isReader(context: Context, value: Alt): boolean {
   // These two readers are declared in the shared overlay module, outside the file being linted.
@@ -48,16 +29,6 @@ function isReader(context: Context, value: Alt): boolean {
         )
     )
   );
-}
-
-function kitViews(context: Context, call: ESTree.CallExpression): ESTree.Node[] {
-  const options = call.arguments[1];
-  if (options === undefined || !evaluate(context, call.callee).some(isKitComponent)) return [];
-  return evaluate(context, options).flatMap((object) => {
-    const view = entryFor(object, "view");
-    if (view === undefined || view === "unknown") return [];
-    return evaluate(context, view.value).flatMap((fn) => (fn.kind === "function" ? [fn.fn] : []));
-  });
 }
 
 /** A reader can redraw independently, after the kit parts captured by its view have expired. */

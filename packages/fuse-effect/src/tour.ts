@@ -421,7 +421,10 @@ export const TourPopup = <Msg, RV = never>(
     readonly props: TourPopupProps;
     /** Draws the popup from its parts. */
     readonly view: (popup: TourPopupParts<Msg>) => View.Content<NoInfer<Msg>, RV>;
-    /** Tells the consumer that the popup failed, such as when a part it draws throws. */
+    /**
+     * Called when the popup's reader fails outside the `view`. A throw in the `view` does not call
+     * it. That throw ends the run as `error`, and the `Tour` emits `Failed` with the source `"part"`.
+     */
     readonly onFailure?: View.Child.Options<TourPopupProps, never, Msg>["onFailure"];
   }
 ) =>
