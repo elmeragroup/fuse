@@ -111,20 +111,19 @@ type DocsLook = {
   readonly link: Pick<DocLinkSpec, "color" | "underline">;
 };
 
-/**
- * The pixels a text style's size draws on a page, which pins no density and so takes `Dense`, the
- * first mode of `Fuse density`: a literal's value, or the value a bound size holds at Dense.
- */
-function pageSize(size: NumberSpec | undefined, modes: readonly ModeView[]): number | undefined {
-  if (size?.kind === "literal") {
-    return size.value;
+function densityMode(modes: readonly ModeView[], density: string): ModeView | undefined {
+  return modes.find(({ name }) => name.toLowerCase() === `fuse density / ${density}`);
+}
+
+function lengthInMode(length: NumberSpec | undefined, mode: ModeView | undefined): number | undefined {
+  if (length?.kind === "literal") {
+    return length.value;
   }
-  const dense = modes.find(({ name }) => name === "Fuse density / Dense")?.variables;
-  if (size === undefined || dense === undefined) {
+  if (length === undefined || mode === undefined) {
     return undefined;
   }
-  const least = dense.minimum(size.variable);
-  return least !== undefined && least === dense.maximum(size.variable) ? least : undefined;
+  const least = mode.variables.minimum(length.variable);
+  return least !== undefined && least === mode.variables.maximum(length.variable) ? least : undefined;
 }
 
 /**
@@ -142,7 +141,11 @@ function docsLook(
 ): Result.Result<DocsLook, KitSourceInvalid> {
   const rule = readColor("var(--border)", variables);
   const text = readColor("var(--foreground)", variables);
-  const size = pageSize(textStyles.find((style) => style.key === LEDE_STYLE)?.fontSize, modes);
+  // Pages pin no density, so the lede takes the first mode, Dense.
+  const size = lengthInMode(
+    textStyles.find((style) => style.key === LEDE_STYLE)?.fontSize,
+    densityMode(modes, "dense")
+  );
   if (rule === undefined || text === undefined) {
     return Result.fail(
       new KitSourceInvalid({ message: "the variable set lacks border or foreground for the page heads" })
@@ -367,17 +370,11 @@ export function densityLengths(
   density: string
 ): Result.Result<(length: NumberSpec) => number | undefined, KitSourceInvalid> {
   return Result.flatMap(kitVariables(), ({ modes }) => {
-    const mode = modes.find(({ name }) => name.toLowerCase() === `fuse density / ${density}`);
+    const mode = densityMode(modes, density);
     if (mode === undefined) {
       return Result.fail(new KitSourceInvalid({ message: `Fuse density has no ${density} mode` }));
     }
-    return Result.succeed((length: NumberSpec): number | undefined => {
-      if (length.kind === "literal") {
-        return length.value;
-      }
-      const least = mode.variables.minimum(length.variable);
-      return least !== undefined && least === mode.variables.maximum(length.variable) ? least : undefined;
-    });
+    return Result.succeed((length: NumberSpec) => lengthInMode(length, mode));
   });
 }
 
