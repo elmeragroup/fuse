@@ -204,7 +204,12 @@ export type AttachmentGroupParts = {
 
 /** Options for `AttachmentGroup`. */
 export type AttachmentGroupOptions<Msg, R> = {
-  /** The group's key among its siblings, for the kit's scroll area. */
+  /**
+   * The key for the group's `ScrollArea`. Give each `AttachmentGroup` and `ScrollArea` in the
+   * same component's `view` a distinct key, even inside separate keyed elements. In development,
+   * if two omit the key or share one, the parent component fails and shows nothing without a
+   * `fallback`.
+   */
   readonly key?: string | undefined;
   /** The list's name. Give the group an `aria-label` or an `aria-labelledby`. */
   readonly "aria-label"?: string | undefined;
