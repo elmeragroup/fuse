@@ -8,7 +8,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { createPortal } from "react-dom";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { defineTour } from "@elmeragroup/fuse-core/components/tour/tour-definition";
@@ -156,7 +156,7 @@ describe("Tour run", () => {
     expect(roleNamed("status", "welcome state")).toHaveTextContent("completed");
   });
 
-  it("fades out beside the element it pointed at when the run ends", async () => {
+  it("omits progress for a one-step tour and fades out beside its target", async () => {
     const solo = defineTour({ id: "solo", steps: ["usage"], targetTimeoutMs: 100 });
     renderThemed(
       <Tour.Provider storage={memoryTourStorage()}>
@@ -171,6 +171,21 @@ describe("Tour run", () => {
     );
     await userEvent.click(roleNamed("button", "Take the tour"));
     const popup = await dialogNamed("Usage");
+    expect(page.getByText("Step 1 of 1", { exact: true }).query()).toBeNull();
+    expect(page.getByText("1 of 1", { exact: true }).query()).toBeNull();
+    expect(popup.querySelector('[data-slot="tour-progress"]')).toBeNull();
+
+    // Unit under test: Close without Progress. Oracle: the header's inline end, on the right in LTR.
+    const close = roleNamed("button", "Close");
+    const header = popup.querySelector('[data-slot="tour-header"]');
+    assert.isNotNull(header);
+    const style = getComputedStyle(header);
+    const contentRight =
+      header.getBoundingClientRect().right -
+      Number.parseFloat(style.borderRightWidth) -
+      Number.parseFloat(style.paddingRight);
+    expect(Math.abs(close.getBoundingClientRect().right - contentRight)).toBeLessThanOrEqual(1);
+
     // Unit under test: where a closing popup sits. Oracle: it fades out where it was, beside its
     // element, so it never moves farther than its own height and never takes the centered placement.
     const before = popup.getBoundingClientRect();
@@ -182,7 +197,7 @@ describe("Tour run", () => {
           : null,
       () => !popup.isConnected
     );
-    await userEvent.click(roleNamed("button", "Close"));
+    await userEvent.click(close);
     await expectNoDialog();
     const frames = (await recording).filter((frame) => frame !== null);
     const farthest = Math.max(0, ...frames.map((frame) => Math.abs(frame.top - before.top)));
@@ -1465,7 +1480,16 @@ describe("Tour.Beacon", () => {
     renderThemed(
       <Tour.Provider {...props}>
         <Tour.Beacon tour={tip} />
-        <StepPopup tour={tip} />
+        <Tour.Popup tour={tip} side="right">
+          <Tour.Header>
+            <Tour.Title />
+            <Tour.Close />
+          </Tour.Header>
+          <Tour.Description />
+          <Tour.Footer>
+            <Tour.Next />
+          </Tour.Footer>
+        </Tour.Popup>
       </Tour.Provider>
     );
   }
@@ -1488,7 +1512,14 @@ describe("Tour.Beacon", () => {
     await expect.element(beacon).toBeVisible();
     expect(beacon.element()).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(beacon.element());
-    await dialogNamed("Export your data");
+    const popup = await dialogNamed("Export your data");
+    // Unit under test: the Beacon header's title. Oracle: the description's inline start in LTR.
+    const title = popup.querySelector('[data-slot="tour-title"]');
+    const description = popup.querySelector('[data-slot="tour-description"]');
+    assert.isNotNull(title);
+    assert.isNotNull(description);
+    const offset = title.getBoundingClientRect().left - description.getBoundingClientRect().left;
+    expect(Math.abs(offset)).toBeLessThanOrEqual(1);
     expect(beacon.element()).toHaveAttribute("aria-expanded", "true");
 
     await userEvent.click(roleNamed("button", "Close"));

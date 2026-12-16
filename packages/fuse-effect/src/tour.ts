@@ -326,7 +326,7 @@ const popupParts = <Msg>(h: Html.H<Msg>, raw: RawPopupParts): TourPopupParts<Msg
     header: (element) => styled(element, slots.header(), { "data-slot": "tour-header" }),
     footer: (element) => styled(element, slots.footer(), { "data-slot": "tour-footer" }),
     progress: (element) => {
-      if (step === null || step.mode === "step") return undefined;
+      if (step === null || step.mode === "step" || step.count === 1) return undefined;
       const vars = { current: step.index + 1, total: step.count };
       return styled(element, slots.progress(), { "data-slot": "tour-progress" }).children(
         h.span

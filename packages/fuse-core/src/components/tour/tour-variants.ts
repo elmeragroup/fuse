@@ -26,7 +26,8 @@ const tourOutlineClass = cn("ring-2 ring-primary");
  *   room, each of them still shows whole once scrolled to. A floor that also fit the insets, 114px
  *   and 138px, would start the popup above the viewport where the positioner offers about 100px
  *   above a target.
- * - `header` sets the progress at the start and the close button at the end.
+ * - `header` keeps the title or progress at the start and the close button at the end, even
+ *   when a breakpoint hides a second close button.
  * - `progress` is the muted count, on one line, with its dots, which wrap when the count needs the
  *   room; `dot` marks the shown step in the primary color.
  * - `title` and `description` match Popover's, and break a word too long for the line.
@@ -49,7 +50,7 @@ export const tourVariants = tv({
       popoverShellClass,
       "text-sm flex max-h-[max(var(--available-height),var(--control-h-sm))] w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto [:where(&>*)]:shrink-0",
     ],
-    header: "flex items-center justify-between gap-2",
+    header: "flex items-center justify-between gap-2 [&>[data-slot=tour-close]]:ms-auto",
     progress:
       "text-xs flex min-w-0 flex-wrap items-center gap-2 whitespace-nowrap text-muted-foreground tabular-nums",
     dots: "flex min-w-0 flex-wrap items-center gap-1",
