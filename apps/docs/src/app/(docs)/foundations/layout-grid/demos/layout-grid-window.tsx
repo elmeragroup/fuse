@@ -8,16 +8,8 @@ import { Slider } from "@elmeragroup/fuse/slider";
 import { Switch } from "@elmeragroup/fuse/switch";
 import { Text } from "@elmeragroup/fuse/text";
 
-/** Fuse's Sidebar is 16rem wide, and below a 768px window it moves into a Sheet. */
-const SIDEBAR_WIDTH = 256;
+/** Below a 768px window the Sidebar moves into a Sheet. */
 const SHEET_BELOW = 768;
-
-/** The column count, gutter and page margin a content area of this width gets. */
-function gridFor(contentWidth: number): string {
-  if (contentWidth >= 896) return "12 columns, 24px gutters, 32px margin";
-  if (contentWidth >= 672) return "8 columns, 24px gutters, 24px margin";
-  return "4 columns, 16px gutters, 16px margin";
-}
 
 /** Columns 5 to 8 show from 8 columns, and 9 to 12 from 12. */
 function columnClass(index: number): string {
@@ -44,27 +36,42 @@ export function LayoutGridWindow() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [scale, setScale] = useState(1);
   const [height, setHeight] = useState(0);
+  const [readout, setReadout] = useState("");
+  const marginRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const windowRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
     const frame = windowRef.current;
-    if (stage === null || frame === null) return;
+    const margin = marginRef.current;
+    const grid = gridRef.current;
+    if (stage === null || frame === null || margin === null || grid === null) return;
     const measure = () => {
       const next = Math.min(1, stage.clientWidth / windowWidth);
       setScale(next);
       setHeight(frame.offsetHeight * next);
+
+      // Read unscaled layout pixels. The rem-based sidebar, margins and grid all follow the root.
+      const { gridTemplateColumns, columnGap } = getComputedStyle(grid);
+      const columns = gridTemplateColumns.split(" ").length;
+      const { width, paddingInlineStart } = getComputedStyle(margin);
+      setReadout(
+        `Content area ${width}: ${String(columns)} columns, ${columnGap} gutters, ${paddingInlineStart} margin.`
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
     observer.observe(frame);
+    // Its content box changes with the margins even when the window stays the same size.
+    observer.observe(margin);
+    observer.observe(grid);
     return () => observer.disconnect();
   }, [windowWidth]);
 
   const showSidebar = sidebarOpen && windowWidth >= SHEET_BELOW;
-  const contentWidth = windowWidth - (showSidebar ? SIDEBAR_WIDTH : 0);
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -86,7 +93,7 @@ export function LayoutGridWindow() {
         </Field.Root>
       </div>
       <Text size="sm" variant="muted">
-        Content area {contentWidth}px: {gridFor(contentWidth)}.
+        {readout}
         {sidebarOpen && !showSidebar ? " Below 768px the sidebar moves into a sheet." : ""}
       </Text>
       <div
@@ -106,9 +113,10 @@ export function LayoutGridWindow() {
           ) : null}
           {/* The content area: the grid's container queries read this box. */}
           <div className="@container min-w-0 flex-1">
-            <div className="@2xl:px-6 @4xl:px-8 px-4 py-6">
+            <div ref={marginRef} className="@2xl:px-6 @4xl:px-8 px-4 py-6">
               <div className="flex flex-col gap-4">
                 <div
+                  ref={gridRef}
                   aria-hidden
                   className="@2xl:grid-cols-8 @2xl:gap-6 @4xl:grid-cols-12 grid grid-cols-4 gap-4">
                   {Array.from({ length: 12 }, (_, index) => (
