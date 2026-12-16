@@ -21,7 +21,7 @@ import {
 } from "../scripts/release-attempt.ts";
 import { finishedRelease } from "../scripts/release-output.ts";
 import { readPublicPackages, readWorkspacePackages } from "../scripts/release-package.ts";
-import { ATTEMPT_GRACE_SECONDS, supervisedAttempt } from "../scripts/release-supervise.ts";
+import { supervisedAttempt } from "../scripts/release-supervise.ts";
 import { publish } from "../scripts/release.ts";
 import { FinishedRelease } from "../tooling/release-announcement/src/release-record.ts";
 import { asRecord } from "./json-object.mjs";
@@ -437,6 +437,30 @@ it("counts the report an attempt wrote before its deadline passed, though its gr
   );
 }, 60_000);
 
+it("keeps a reported failure and its causes under the timeout when the attempt stalls", async () => {
+  // Unit under test: supervisedAttempt. Oracle: scripts/RELEASE.md#package-selection.
+  // The timeout takes precedence over a failed report. The stub writes the report before signaling readiness
+  // so the test never depends on a child finishing a report between SIGTERM and SIGKILL.
+  const { root, failure } = await publishBoth((checkoutRoot) => {
+    const stalled = stubAttempt(checkoutRoot, "report-then-stall", {
+      _tag: "Failed",
+      message: "Could not install its browsers",
+      causes: ["Command failed", "exit 7"],
+    });
+    return (pkg, commit) =>
+      pkg.name === FUSE_EFFECT ? stalled(pkg, commit) : Effect.succeed(finished(fuseEntry));
+  });
+  stalledPids(root);
+  expect(failure?.cause instanceof AggregateError ? failure.cause.errors.map(messageChain) : []).toEqual([
+    [
+      "The attempt did not finish within 10s, so its processes were ended",
+      "Could not install its browsers",
+      "Command failed",
+      "exit 7",
+    ],
+  ]);
+}, 30_000);
+
 it("hands on a failed attempt's message and its causes, outermost first", async () => {
   // Unit under test: supervisedAttempt reading a `Failed` report. Oracle: the report's literal.
   const { failure } = await publishBoth((checkoutRoot) => {
@@ -480,31 +504,19 @@ function messageChain(/** @type {unknown} */ error) {
  * The failure of fuse-effect's attempt in a throwaway checkout when the attempt's own program runs
  * it as `publish` does, in a supervised child with the release script's Node options. Each case
  * fails before the engine call, which would fail differently: the checkout is no git repository.
- * The deadline is a minute on the real clock unless `stepStarted`, a file under fuse-effect's
- * directory, is given: then it is `STALL_DEADLINE` on a test clock that passes once the file exists.
  * @param {Parameters<typeof checkout>[1]} checkoutOptions
- * @param {string} [stepStarted]
  */
-async function fuseEffectAttemptFailure(checkoutOptions, stepStarted) {
+async function fuseEffectAttemptFailure(checkoutOptions) {
   const root = checkout("public", checkoutOptions);
   const fuseEffect = Effect.runSync(readWorkspacePackages(root)).find((each) => each.name === FUSE_EFFECT);
   if (fuseEffect === undefined) throw new Error("the checkout holds no fuse-effect");
   const attempt = supervisedAttempt({
     // The live command, with the release script's Node options rather than Vitest's.
     command: attemptCommand(root, releaseNodeOptions()),
-    deadline: stepStarted === undefined ? Duration.minutes(1) : STALL_DEADLINE,
-    // The test clock advances the deadline only. Give the interrupted attempt its live grace
-    // to return from spawnSync and write the failure report before SIGKILL.
-    grace: Duration.seconds(stepStarted === undefined ? 1 : ATTEMPT_GRACE_SECONDS),
+    deadline: Duration.minutes(1),
+    grace: Duration.seconds(1),
   });
-  const run =
-    stepStarted === undefined
-      ? attempt(fuseEffect, SHA).pipe(Effect.provide(NodeServices.layer))
-      : pastDeadlineOnceStarted(
-          join(root, fuseEffect.directory, stepStarted),
-          STALL_DEADLINE,
-          attempt
-        )(fuseEffect, SHA);
+  const run = attempt(fuseEffect, SHA).pipe(Effect.provide(NodeServices.layer));
   return Effect.runPromise(Effect.flip(run));
 }
 
@@ -542,22 +554,5 @@ it("hands a failed browser install from its child to `publish` with the command'
   expect(messageChain(failure)).toEqual([
     "Could not install its browsers (install:packed-browsers)",
     "pnpm run install:packed-browsers failed with status 7",
-  ]);
-}, 30_000);
-
-it("names an attempt whose step the deadline ended as timed out, with the step's failure as its cause", async () => {
-  // Unit under test: supervisedAttempt over the attempt's program. Oracle: scripts/RELEASE.md#package-selection:
-  // an attempt that runs past its deadline fails as timed out. The group's SIGTERM ends the
-  // browser install, which the attempt then reports as failed before it exits.
-  // The waiting process itself signals readiness. With `touch && sleep`, the group could receive
-  // SIGTERM after the marker appeared but before the shell started sleep.
-  const install = `exec node -e "setTimeout(() => {}, 60_000); require('node:fs').writeFileSync('browsers-started', '')"`;
-  const failure = await fuseEffectAttemptFailure(
-    { fuseEffect: { scripts: readyScripts(install) } },
-    "browsers-started"
-  );
-  expect(messageChain(failure).slice(0, 2)).toEqual([
-    "The attempt did not finish within 10s, so its processes were ended",
-    "Could not install its browsers (install:packed-browsers)",
   ]);
 }, 30_000);

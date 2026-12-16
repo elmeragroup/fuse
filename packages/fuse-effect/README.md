@@ -190,3 +190,82 @@ Icons, illustrations, emoji, flags, the DataTable entries, the chart entry and t
 ## License
 
 MIT. The package also ships the third-party notices for the Phosphor icon paths and the Twemoji artwork.
+
+## Server tables
+
+Set `sorting: { manual: true }` to keep rows in server order. Sort buttons still update the requested sort. Set `pagination: { manual: true }` independently to supply one page and its total. With client paging, sorting and applying filters reset the page. With manual paging, reset the requested index and cursor in the host when the sort or applied filters change.
+
+For server filtering, omit `Source.filter` and pass only `serverFacets` to the filter view. Filter and sort the whole result before paging, break ties with a stable row ID and agree on a time zone for calendar dates. Compute each facet with all filters except its own. Omit unknown facets. Keep cursors in the host and ignore stale responses. When a smaller total sets `snapshot.refetch`, move the requested page index there and fetch that page.
+
+### Share the query and page schemas
+
+Import `@elmeragroup/fuse-effect/data-table-contract` on either side of the request. It loads without Effect UI or TanStack Table. Keep the row schema and field policy in a shared module. A computed filter ID such as `large` can name a server predicate even when the row has no such property.
+
+```ts
+import * as Schema from "effect/Schema";
+
+import { makePage, makeQuery } from "@elmeragroup/fuse-effect/data-table-contract";
+
+export const Status = Schema.Literals(["open", "paid"]);
+export const Order = Schema.Struct({
+  id: Schema.String,
+  status: Status,
+  amount: Schema.FiniteFromString,
+});
+export const policy = {
+  status: { kind: "option", options: Status.literals.map((value) => ({ value })) },
+  amount: { kind: "number" },
+  large: { kind: "boolean", toggle: true },
+} as const;
+
+export const Query = makeQuery({ sortIds: ["amount"], fields: policy, maxPageSize: 100 });
+export const Page = makePage({ row: Order, fields: policy });
+```
+
+Decode the request with `Schema.decodeUnknownEffect(Query)`. A bad entry rejects the entire query. Reserve `DataTableFilter.parseColumnFilters` for restoring saved filters or URL parameters where dropping stale entries is useful. Map `large` to the same rule the label describes, here an amount above 10,000 kroner. Encode the response with `Schema.encodeEffect(Page)`. Return `{ kind: "known", pageCount: 0 }` for zero pages or `{ kind: "unknown", hasMore }` for cursor paging.
+
+In the client, choose the column order and localized labels explicitly. Send the requested page from the model, even when the snapshot shows a different page. Send only applied filters.
+
+```ts
+import * as Schema from "effect/Schema";
+
+import * as DataTable from "@elmeragroup/fuse-effect/data-table";
+import * as DataTableFilter from "@elmeragroup/fuse-effect/data-table-filter";
+
+import { Order, Page, Query, Status, policy } from "./orders";
+
+const labels = { open: "Åpen", paid: "Betalt" } satisfies Record<typeof Status.Type, string>;
+const orders = DataTable.define<typeof Order.Type>()({
+  getRowId: (order) => order.id,
+  columns: [
+    { id: "id", name: "Ordre", sortable: false },
+    { id: "status", name: "Status", sortable: false, accessor: (order) => labels[order.status] },
+    { id: "amount", name: "Beløp", header: DataTable.sortHeader, cell: DataTable.number() },
+  ],
+  sorting: { manual: true },
+  pagination: { manual: true },
+});
+const fields = DataTableFilter.fields<typeof Order.Type>()({
+  status: {
+    ...policy.status,
+    label: "Status",
+    options: policy.status.options.map(({ value }) => ({ value, label: labels[value] })),
+  },
+  amount: { ...policy.amount, label: "Beløp" },
+  large: { ...policy.large, label: "Over 10 000 kr" },
+});
+
+const request = (table: DataTable.State, filter: DataTableFilter.State) =>
+  Schema.encodeEffect(Query)({
+    pagination: table.pagination,
+    sorting: table.sorting,
+    filters: filter.filters,
+  });
+
+const show = (table: DataTable.State, page: typeof Page.Type) => ({
+  snapshot: DataTable.derive(orders, { data: page.data, total: page.total }, table),
+  filterProps: { fields, serverFacets: page.facets },
+});
+```
+
+Decode the response with `Schema.decodeUnknownEffect(Page)` before calling `show`. The row codec reads the wire amount as a string and supplies a number to the table. Pass `filterProps` to `DataTableFilter.view` alongside its state and message callback.

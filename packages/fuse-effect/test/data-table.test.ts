@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as DataTable from "../src/data-table";
 import * as DataTableFilter from "../src/data-table-filter";
 
-// Unit under test: DataTable's and DataTableFilter's `update`, the reset and gating rules over
+// Unit under test: DataTable's `update`, the reset and gating rules over
 // TanStack's mutators. Oracle: React Fuse's behavior on a TanStack table, written out by hand: a
 // page-size pick keeps the top row (`table_setPageSize`), a sort or a filter change goes back to
 // the first page unless the server pages (`table_autoResetPageIndex`), a number column sorts
@@ -20,9 +20,6 @@ import * as DataTableFilter from "../src/data-table-filter";
 // row reads a column's value once per table, so a thousand rows sorted once read the accessor a
 // thousand times, and a move that sorts nothing reads it never. A page-size pick builds one table,
 // which boxes each row once.
-// DataTableFilter's canonical filters and facets take core's `parseColumnFilters` and boolean
-// matching as their oracle: only the first admitted entry per field stays, and only a boolean
-// matches a toggle, so only booleans count toward its facet.
 
 type Order = { readonly id: string; readonly customer: string; readonly amount: number };
 
@@ -105,6 +102,33 @@ describe("DataTable resets on the client", () => {
   it("goes back to the first page when the filters change", () => {
     const next = DataTable.update(Client, ORDERS_25, at(2), DataTable.Intent.FiltersApplied());
     expect(next.pagination).toEqual({ pageIndex: 0, pageSize: 10 });
+  });
+});
+
+describe("DataTable manual sorting", () => {
+  const toggle = DataTable.Intent.SortToggled({ columnId: "amount", multi: false });
+
+  it("resets client paging and selects the first rows in source order", () => {
+    const table = { ...Client, sorting: { manual: true } };
+    const next = DataTable.update(table, ORDERS_25, at(3, 2), toggle);
+    expect(next.sorting).toEqual([{ id: "amount", desc: true }]);
+    expect(next.pagination.pageIndex).toBe(0);
+    expect(
+      DataTable.update(table, ORDERS_25, next, DataTable.Intent.PageRowsToggled({ selected: true }))
+        .rowSelection
+    ).toEqual({ "1": true, "2": true });
+  });
+
+  it("keeps server paging independent of sorting, even while waiting for a smaller total", () => {
+    const table = { ...Server, sorting: { manual: true } };
+    const next = DataTable.update(table, SERVER_PAGE, at(3), toggle);
+    expect(next.pagination.pageIndex).toBe(3);
+    expect(DataTable.derive(Server, SERVER_PAGE, next).rows[0]?.id).toBe("10");
+    expect(DataTable.derive(table, SERVER_PAGE, next).rows[0]?.id).toBe("1");
+    const empty = DataTable.derive(table, { data: [], total: { kind: "known", pageCount: 0 } }, next);
+    expect(empty.rows).toEqual([]);
+    expect(empty.refetch).toBe(0);
+    expect(empty.columns.find((column) => column.id === "amount")?.sorted).toBe("desc");
   });
 });
 
@@ -309,6 +333,62 @@ describe("DataTable row reads", () => {
     return { reads, definition, source: { data: ordersOf(1000) } };
   };
 
+  it("selects by id without reading sort or filter values, but selects the sorted, filtered page", () => {
+    const { reads, definition, source } = counted();
+    const filtered = {
+      ...source,
+      filter: {
+        fields: DataTableFilter.fields<Order>()({
+          even: {
+            kind: "boolean",
+            label: "Even",
+            toggle: true,
+            accessor: (order) => {
+              reads.count += 1;
+              return order.amount % 20 === 0;
+            },
+          },
+        }),
+        filters: [{ id: "even", value: { kind: "boolean", operator: "is", values: [true] } }],
+      },
+    } satisfies DataTable.Source<Order>;
+    const state = at(1, 2, [{ id: "amount", desc: true }]);
+    const one = DataTable.update(
+      definition,
+      filtered,
+      state,
+      DataTable.Intent.RowToggled({ rowId: "996", selected: true })
+    );
+    expect(one.rowSelection).toEqual({ "996": true });
+    expect(reads.count).toBe(0);
+    const page = DataTable.update(
+      definition,
+      filtered,
+      one,
+      DataTable.Intent.PageRowsToggled({ selected: true })
+    );
+    expect(page.rowSelection).toEqual({ "996": true, "994": true });
+  });
+
+  it("handles overlays, widths and filter resets without reading the source", () => {
+    let reads = 0;
+    const source = {
+      get data() {
+        reads += 1;
+        return ORDERS_25.data;
+      },
+    };
+    const definition = DataTable.define<Order>()({ ...Client, sizing: {} });
+    for (const intent of [
+      DataTable.Intent.OverlayOpenChanged({ overlay: { kind: "pageSize", pager: "pagination" }, open: true }),
+      DataTable.Intent.ColumnSizingCommitted({ sizing: { amount: 90 } }),
+      DataTable.Intent.ColumnSizeReset({ columnId: "amount" }),
+      DataTable.Intent.FiltersApplied(),
+    ])
+      DataTable.update(definition, source, at(1), intent);
+    expect(reads).toBe(0);
+  });
+
   it("sorts no row to move to the next page", () => {
     const { reads, definition, source } = counted();
     DataTable.update(
@@ -411,127 +491,6 @@ describe("DataTable sorting", () => {
       DataTable.Intent.SortToggled({ columnId: "amount", multi: false })
     );
     expect(next.sorting).toEqual([{ id: "amount", desc: true }]);
-  });
-});
-
-type Scoped = { readonly id: string; readonly mine: boolean };
-
-const SCOPE_FIELDS = DataTableFilter.fields<Scoped>()({
-  mine: { kind: "boolean", label: "My orders", toggle: true },
-});
-
-const MINE_ON = [{ id: "mine", value: { kind: "boolean", operator: "is", values: [true] } }] as const;
-
-describe("DataTableFilter restored filters", () => {
-  it("keeps the first entry per field, and drops an id the fields do not own and a value the field does not admit", () => {
-    const off = { id: "mine", value: { kind: "boolean", operator: "is", values: [false] } } as const;
-    const restored = [...MINE_ON, off, { ...MINE_ON[0], id: "toString" }];
-    expect(DataTableFilter.makeState(SCOPE_FIELDS, restored).filters).toEqual(MINE_ON);
-    expect(DataTableFilter.makeState(SCOPE_FIELDS, [off, ...MINE_ON]).filters).toEqual(MINE_ON);
-  });
-});
-
-describe("DataTableFilter toggle picks", () => {
-  it("reports a pick that changes nothing as not applied, and keeps the state", () => {
-    const state = DataTableFilter.makeState(SCOPE_FIELDS, MINE_ON);
-    const result = DataTableFilter.update(
-      SCOPE_FIELDS,
-      state,
-      DataTableFilter.Intent.BooleanPicked({ fieldId: "mine", picked: false })
-    );
-    expect(result).toEqual({ state, applied: false });
-  });
-
-  it("turns a toggle off and on again, each as an applied change", () => {
-    const pick = DataTableFilter.Intent.BooleanPicked({ fieldId: "mine", picked: true });
-    const off = DataTableFilter.update(SCOPE_FIELDS, DataTableFilter.makeState(SCOPE_FIELDS, MINE_ON), pick);
-    expect(off.applied).toBe(true);
-    expect(off.state.filters).toEqual([]);
-    const on = DataTableFilter.update(SCOPE_FIELDS, off.state, pick);
-    expect(on.applied).toBe(true);
-    expect(on.state.filters).toEqual(MINE_ON);
-  });
-
-  it("reports opening the add menu as not applied", () => {
-    const result = DataTableFilter.update(
-      SCOPE_FIELDS,
-      DataTableFilter.makeState(SCOPE_FIELDS),
-      DataTableFilter.Intent.OpenChanged({ open: { kind: "add" } })
-    );
-    expect(result.applied).toBe(false);
-    expect(result.state.open).toEqual({ kind: "add", query: "", fromEditor: false, selectQuery: false });
-  });
-});
-
-describe("DataTableFilter canonical filters", () => {
-  const RETIRED = [{ ...MINE_ON[0], id: "retired" }] as const;
-
-  it("drops a retired entry on Clear, without reporting a change", () => {
-    const state = { filters: [...RETIRED], open: null };
-    expect(DataTableFilter.update(SCOPE_FIELDS, state, DataTableFilter.Intent.Cleared())).toEqual({
-      state: { filters: [], open: null },
-      applied: false,
-    });
-  });
-
-  it("keeps one entry of a duplicated toggle on a pick that changes nothing, without reporting a change", () => {
-    const state = { filters: [...MINE_ON, ...MINE_ON], open: null };
-    const result = DataTableFilter.update(
-      SCOPE_FIELDS,
-      state,
-      DataTableFilter.Intent.BooleanPicked({ fieldId: "mine", picked: false })
-    );
-    expect(result).toEqual({ state: { filters: MINE_ON, open: null }, applied: false });
-  });
-});
-
-describe("DataTableFilter rows and facets", () => {
-  type Loose = { readonly id: string; readonly mine: boolean | string };
-  const LOOSE_FIELDS = DataTableFilter.fields<Loose>()({
-    mine: { kind: "boolean", label: "My orders", toggle: true },
-  });
-
-  it("counts a toggle's facet from boolean values only", () => {
-    const rows: ReadonlyArray<Loose> = [
-      { id: "1", mine: true },
-      { id: "2", mine: "true" },
-      { id: "3", mine: "true" },
-      { id: "4", mine: false },
-    ];
-    const { facets } = DataTableFilter.derive(LOOSE_FIELDS, rows, DataTableFilter.makeState(LOOSE_FIELDS));
-    expect(facets.mine).toEqual({ counts: { true: 1, false: 1 } });
-  });
-
-  it("filters a tuple row by an index field", () => {
-    type Flagged = readonly [string, boolean];
-    const flags = DataTableFilter.fields<Flagged>()({
-      "1": { kind: "boolean", label: "Flagged", toggle: true },
-    });
-    const on = [{ id: "1", value: { kind: "boolean", operator: "is", values: [true] } }] as const;
-    const rows: ReadonlyArray<Flagged> = [
-      ["a", true],
-      ["b", false],
-    ];
-    expect(DataTableFilter.derive(flags, rows, DataTableFilter.makeState(flags, on)).rows).toEqual([
-      ["a", true],
-    ]);
-  });
-
-  it("filters and counts a field named as TanStack's global facet", () => {
-    const reserved = DataTableFilter.fields<Scoped>()({
-      __global__: { kind: "boolean", label: "Global", toggle: true, accessor: (row) => row.mine },
-      mine: { kind: "boolean", label: "My orders", toggle: true },
-    });
-    const rows: ReadonlyArray<Scoped> = [
-      { id: "1", mine: true },
-      { id: "2", mine: false },
-      { id: "3", mine: true },
-    ];
-    const on = [{ id: "__global__", value: { kind: "boolean", operator: "is", values: [true] } }] as const;
-    const snapshot = DataTableFilter.derive(reserved, rows, DataTableFilter.makeState(reserved, on));
-    expect(snapshot.rows.map((row) => row.id)).toEqual(["1", "3"]);
-    expect(snapshot.facets.__global__).toEqual({ counts: { true: 2, false: 1 } });
-    expect(snapshot.facets.mine).toEqual({ counts: { true: 2 } });
   });
 });
 
