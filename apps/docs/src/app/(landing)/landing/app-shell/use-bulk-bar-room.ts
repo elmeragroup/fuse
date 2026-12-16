@@ -1,9 +1,12 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
 
+import { barClearance } from "../use-focus-below-bar";
+
 /**
- * Scrolls the window up just enough to leave `control`'s scroll margin below the landing's sticky
- * bar. `scrollIntoView` counts the strip behind the bar as in view.
+ * Scrolls the window up just enough to leave `barClearance` between `control` and the landing's
+ * sticky bar, as `useFocusBelowBar` does. `scrollIntoView` counts the strip behind the bar as in
+ * view.
  */
 function clearLandingBar(control: Element): void {
   // The Dashboard runs only on the landing, so it looks the bar up rather than taking a ref
@@ -12,13 +15,10 @@ function clearLandingBar(control: Element): void {
   if (bar === null) {
     return;
   }
-  const covered =
-    bar.getBoundingClientRect().bottom +
-    Number.parseFloat(getComputedStyle(control).scrollMarginTop) -
-    control.getBoundingClientRect().top;
+  const covered = bar.getBoundingClientRect().bottom + barClearance() - control.getBoundingClientRect().top;
   if (covered > 0) {
     // Rows sit on half pixels and the window can stop only on whole ones, so round up to keep the
-    // whole margin.
+    // whole clearance.
     window.scrollBy({ top: -Math.ceil(covered) });
   }
 }
