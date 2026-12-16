@@ -81,7 +81,10 @@ export const LIVE_SIZER = "data-chart-sizer";
 /** The private attribute that holds a sizer's scope, its locale and format. */
 export const LIVE_SCOPE = "data-chart-scope";
 
-/** The private attribute that marks a sizer's label printed now, not the widest one held. */
+/**
+ * The private attribute that marks each sizer label printed from the current feed. The widest label
+ * held carries it too when it is one of them.
+ */
 export const LIVE_NOW = "data-chart-now";
 
 /** The chart's words, compared by identity: the wrapper returns the same object for the same inputs. */
@@ -144,11 +147,8 @@ export const LiveCoreModel = Schema.Struct({
   reduced: Schema.Boolean,
   /** Whether the plot has been measured, which the marks draw in and the loader waits for. */
   measured: Schema.Boolean,
-  /** The widest label each hidden sizer has held, by its name, under the scope it printed in. */
-  widest: Schema.Record(
-    Schema.String,
-    Schema.Struct({ text: Schema.NullOr(Schema.String), scope: Schema.String })
-  ),
+  /** The widest label each hidden sizer has held, by its name, which carries its scope. */
+  widest: Schema.Record(Schema.String, Schema.String),
   /** The live status text and how often it was announced. */
   announcement: Schema.Struct({ text: Schema.String, count: Schema.Finite }),
   /** The table's disclosure and its shown page. */
@@ -173,8 +173,8 @@ export const LiveCoreMessage = UiSchema.TaggedEnum({
   /** The plot was measured. */
   Measured: {},
   ChangedMotion: { reduced: Schema.Boolean },
-  /** A hidden sizer's labels, printed in a scope, changed the widest label it holds. */
-  HeldWidest: { sizer: Schema.String, text: Schema.NullOr(Schema.String), scope: Schema.String },
+  /** A hidden sizer's labels changed the widest label it holds, or the view stopped drawing it. */
+  HeldWidest: { sizer: Schema.String, text: Schema.NullOr(Schema.String) },
   ToggledTable: {},
   ShowedPage: { key: Schema.Finite, status: Schema.String },
 });

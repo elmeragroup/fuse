@@ -57,7 +57,16 @@ const feeds = new Map<string, readonly LiveLineChartPoint[]>([
   ["empty", []],
 ]);
 
-const Body = Schema.Literals(["default", "readout", "axes", "own-formats", "formatted", "badge", "observed"]);
+const Body = Schema.Literals([
+  "default",
+  "readout",
+  "axes",
+  "own-formats",
+  "two-formats",
+  "formatted",
+  "badge",
+  "observed",
+]);
 type Body = typeof Body.Type;
 
 const SceneModel = Schema.Struct({
@@ -68,6 +77,7 @@ const SceneModel = Schema.Struct({
   curve: Schema.Literals(["linear", "step"]),
   area: Schema.Boolean,
   name: Schema.String,
+  lead: Schema.Literals(["none", "same", "other"]),
 });
 
 const Scene = UiSchema.TaggedEnum({
@@ -78,6 +88,7 @@ const Scene = UiSchema.TaggedEnum({
   SetStep: {},
   ShowArea: {},
   Renamed: {},
+  SetLead: { lead: Schema.Literals(["none", "same", "other"]) },
 });
 
 const SceneProps = Schema.Struct({
@@ -105,10 +116,14 @@ const ACTIONS = [
   ["value-7", Scene.SetValue({ value: 7 })],
   ["value-87", Scene.SetValue({ value: 87 })],
   ["value-none", Scene.SetValue({ value: null })],
+  ["digits-0", Scene.SetDigits({ digits: 0 })],
   ["digits-1", Scene.SetDigits({ digits: 1 })],
   ["curve-step", Scene.SetStep()],
   ["area-on", Scene.ShowArea()],
   ["rename", Scene.Renamed()],
+  ["lead-none", Scene.SetLead({ lead: "none" })],
+  ["lead-same", Scene.SetLead({ lead: "same" })],
+  ["lead-other", Scene.SetLead({ lead: "other" })],
 ] as const;
 
 /** A live line chart with no axes in Oslo, so its plot is its whole frame at 124 px tall, in Bokmål. */
@@ -126,6 +141,7 @@ const LiveScene = Html.component({
     curve: "linear" as const,
     area: false,
     name: "Pris",
+    lead: "none" as const,
   }),
   update: {
     SetData: ($, { data }) => $.evolve({ data: () => data }),
@@ -135,6 +151,7 @@ const LiveScene = Html.component({
     SetStep: ($) => $.evolve({ curve: () => "step" as const }),
     ShowArea: ($) => $.evolve({ area: () => true }),
     Renamed: ($) => $.evolve({ name: () => "Spot" }),
+    SetLead: ($, { lead }) => $.evolve({ lead: () => lead }),
   },
   view: (h, model) =>
     h.div.children(
@@ -178,6 +195,19 @@ const LiveScene = Html.component({
                       root,
                       live.yAxis({ format: { minimumFractionDigits: 1 } }),
                       live.xAxis({ format: { minute: "2-digit", second: "2-digit" } })
+                    );
+                  case "two-formats":
+                    // A hidden value axis before the shown one on its side, in Root's format or its
+                    // own, as a consumer swaps two axes at a breakpoint.
+                    return live.root(
+                      root,
+                      model.lead === "none"
+                        ? null
+                        : live.yAxis({
+                            element: h.div.attr("style", "display:none"),
+                            format: model.lead === "other" ? { minimumFractionDigits: 1 } : undefined,
+                          }),
+                      live.yAxis()
                     );
                   case "formatted":
                     return live.root(root, live.yAxis({ format: { maximumFractionDigits: 1 } }));
@@ -248,6 +278,17 @@ const focused = (): readonly [string | null, string | null, string | null] => {
   ];
 };
 
+/**
+ * Presses a walk key and waits for focus to land on the option the step mounts. Every option takes
+ * the active reading's name, and the runtime writes its position on the option it leaves, so only
+ * the focused element tells the new option from the old one.
+ */
+const walkTo = async (key: string, expected: ReturnType<typeof focused>) => {
+  const left = document.activeElement;
+  await userEvent.keyboard(key);
+  await expect.poll(() => (document.activeElement === left ? null : focused())).toEqual(expected);
+};
+
 const enterChart = async () => {
   await userEvent.click(page.getByRole("button", { name: "før" }));
   await tabIntoPlot();
@@ -299,6 +340,65 @@ describe("LiveLineChart", () => {
     await nextFrames(2);
     expect({ x: labels("x"), y: labels("y") }).toEqual(own);
   });
+
+  it("holds a value axis's widest label while axes before it on its side come and go, and starts over in another format", async () => {
+    // The domain [−12, 112] ticks every 20 from 0 to 100, and the shown axis's sizer prints those.
+    const host = mountLive({ body: "two-formats" });
+    const axes = () => [...host.querySelectorAll<HTMLElement>('[data-slot="chart-y-axis"]')];
+    const labels = (axis: Element | undefined) =>
+      new Set(
+        [...(axis?.querySelectorAll(':scope > [data-slot="chart-axis-sizer"] > *') ?? [])].map(
+          (label) => label.textContent
+        )
+      );
+    const shown = () => axes().at(-1);
+    const width = () => shown()?.getBoundingClientRect().width ?? Number.NaN;
+    await expect.poll(() => labels(shown())).toEqual(new Set(["0", "20", "40", "60", "80", "100"]));
+    const wide = width();
+    // The single reading of 7 widens by a tenth to the domain [6.3, 7.7], which ticks every 0.2 from
+    // 6.4 to 7.6, and Root's format rounds those to 6, 7 and 8. The axis still prints the 100 it held,
+    // so its column keeps its width.
+    const held = new Set(["6", "7", "8", "100"]);
+    press("data-moved");
+    press("run");
+    await expect.poll(() => labels(shown())).toEqual(held);
+    expect(width()).toBe(wide);
+    // A hidden axis in the same format arrives before it.
+    press("lead-same");
+    await expect.poll(() => axes()).toHaveLength(2);
+    expect(labels(shown())).toEqual(held);
+    expect(width()).toBe(wide);
+    // That axis takes a format of its own, so it prints the same ticks with one decimal.
+    press("lead-other");
+    await expect
+      .poll(() => labels(axes()[0]))
+      .toEqual(new Set(["6,4", "6,6", "6,8", "7,0", "7,2", "7,4", "7,6"]));
+    expect(labels(shown())).toEqual(held);
+    expect(width()).toBe(wide);
+    press("pause");
+    // The paused chart runs no frame, so once the sizers report, nothing renders it again. Two
+    // sizers that reset each other render it on every frame and never go quiet for ten.
+    let quiet = 0;
+    let seen = renders;
+    await pollFrames(() => {
+      quiet = renders === seen ? quiet + 1 : 0;
+      seen = renders;
+      return quiet >= 10;
+    }, true);
+    // The axis in another format goes.
+    press("lead-none");
+    await expect.poll(() => axes()).toHaveLength(1);
+    expect(labels(shown())).toEqual(held);
+    expect(width()).toBe(wide);
+    // Another format starts over from the labels it prints, and so does the first one when it returns.
+    press("digits-1");
+    await expect
+      .poll(() => labels(shown()))
+      .toEqual(new Set(["6,4", "6,6", "6,8", "7", "7,2", "7,4", "7,6"]));
+    press("digits-0");
+    await expect.poll(() => labels(shown())).toEqual(new Set(["6", "7", "8"]));
+    expect(width()).toBeLessThan(wide);
+  });
 });
 
 describe("the readout", () => {
@@ -308,18 +408,15 @@ describe("the readout", () => {
     await enterChart();
     expect(roleNamed("listbox", "Spotpris nå, datapunkter")).not.toBeNull();
     expect(focused()).toEqual([`kl.${NBSP}14:00:20, Pris: 100`, "3", "3"]);
-    await userEvent.keyboard("{ArrowLeft}");
-    expect(focused()).toEqual([`kl.${NBSP}14:00:10, Pris: 50`, "2", "3"]);
+    await walkTo("{ArrowLeft}", [`kl.${NBSP}14:00:10, Pris: 50`, "2", "3"]);
     await expect.poll(() => tooltipText(host)).toBe("14:00:10Pris50");
     // The paused chart runs no frame, and the step still draws the crosshair on the reading.
     expect(crosshairAt(host)).toBe("translate(200 62)");
-    await userEvent.keyboard("{Home}");
-    expect(focused()[1]).toBe("1");
+    await walkTo("{Home}", [`kl.${NBSP}14:00:00, Pris: 0`, "1", "3"]);
     // The walk stops at its ends.
     await userEvent.keyboard("{ArrowLeft}");
     expect(focused()[1]).toBe("1");
-    await userEvent.keyboard("{End}");
-    expect(focused()[1]).toBe("3");
+    await walkTo("{End}", [`kl.${NBSP}14:00:20, Pris: 100`, "3", "3"]);
     // The handoff draws the stepped option beside the one it leaves, and the focus that lands on
     // it prunes the old one in the next render.
     await expect.poll(() => page.getByRole("option").all()).toHaveLength(1);
@@ -347,7 +444,8 @@ describe("the readout", () => {
     const box = roleNamed("listbox", "Spotpris nå, datapunkter").getBoundingClientRect();
     await pointerAt(box.left + 160, box.top + 60);
     await expect.poll(() => crosshairAt(host)).toBe("translate(160 82)");
-    expect(tooltipText(host)).toBe("14:00:10Pris50");
+    // The mount draws the crosshair, and the tooltip prints in the render its report brings.
+    await expect.poll(() => tooltipText(host)).toBe("14:00:10Pris50");
     await pointerAt(box.left + 110, box.top + 60);
     await expect.poll(() => tooltipText(host)).toBe("14:00:00Pris0");
     await userEvent.hover(page.getByRole("button", { name: "før" }));
@@ -400,6 +498,11 @@ describe("live motion", () => {
     press("value-12345");
     await expect.poll(() => sizer()?.textContent).toBe(`12${NBSP}345`);
     const wide = width();
+    // Record the width after each batch of DOM changes so a temporary shrink cannot escape the
+    // final width check.
+    const widths = new Set<number>();
+    const commits = new MutationObserver(() => widths.add(width()));
+    commits.observe(host, { childList: true, subtree: true, characterData: true });
     press("value-7");
     await expect.poll(() => sizer()?.firstElementChild?.textContent).toBe("7");
     expect(width()).toBe(wide);
@@ -413,6 +516,8 @@ describe("live motion", () => {
     press("value-7");
     await expect.poll(() => sizer()?.firstElementChild?.textContent).toBe("7");
     expect(width()).toBe(wide);
+    commits.disconnect();
+    expect(widths).toEqual(new Set([wide]));
     press("digits-1");
     await expect.poll(() => sizer()?.textContent).toBe("7");
     expect(width()).toBeLessThan(wide);
@@ -450,7 +555,7 @@ describe("live motion", () => {
       subtree: true,
       childList: true,
       characterData: true,
-      attributeFilter: ["data-chart-curve", "data-chart-format", "data-chart-scope"],
+      attributeFilter: ["data-chart-curve", "data-chart-format", "data-chart-sizer"],
     });
     let written = 0;
     const writes = new MutationObserver((batch) => {
