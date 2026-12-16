@@ -1,9 +1,10 @@
+import { chromium, webkit } from "playwright";
 import type { Locator, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 
 import { DESKTOP_VIEWPORT } from "./demo-page";
 import { DASHBOARD_FIRST, dashboard, PHONE_VIEWPORT, row, searchTable } from "./landing-dashboard";
-import { collectPageErrors, launchLandingSuite, TARGET_FLOOR_PX } from "./landing-page";
+import { collectPageErrors, launchLandingSuite, settleFrames, TARGET_FLOOR_PX } from "./landing-page";
 import { decodePng } from "./png";
 import { box, isFocused } from "./studio/page";
 import type { Box } from "./studio/page";
@@ -141,9 +142,9 @@ type ClipEdge = "left" | "top" | "bottom";
 
 /**
  * How many pixels of `target` the scroller around it hides behind `edge`: the table's sideways
- * scroller for the left edge, Order search's own for the top and bottom. The count is negative
- * when the target sits clear of the edge. Given `panTo`, it first pans the scroller to hide that
- * many pixels, as near as a whole pixel of scroll gets.
+ * scroller for the left edge, Order search's or the queue's own for the top and bottom. The count
+ * is negative when the target sits clear of the edge. Given `panTo`, it first pans the scroller to
+ * hide that many pixels, as near as a whole pixel of scroll gets.
  */
 async function hiddenBehind(target: Locator, edge: ClipEdge, panTo?: number): Promise<number> {
   return target.evaluate(
@@ -212,21 +213,95 @@ async function reachClippedOrder(page: Page, { edge, key, order, from }: Clipped
 /** How far above the bottom edge of its list the bulk action bar floats, its `offset`. */
 const BAR_OFFSET_PX = 24;
 
+/** A window size and page size for Order search, and an order number `j` reaches from another. */
+type SearchStage = {
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly rowsPerPage: 10 | 25;
+  readonly from: string;
+  readonly target: string;
+};
+
+/** Ten rows on a phone are taller than the rows' pane. */
+const PHONE_SEARCH: SearchStage = {
+  viewport: PHONE_VIEWPORT,
+  rowsPerPage: 10,
+  from: "284127",
+  target: "284125",
+};
+
+/** On a desktop the pane holds ten rows whole, so the rows scroll only at 25 to a page. */
+const DESKTOP_SEARCH: SearchStage = {
+  viewport: DESKTOP_VIEWPORT,
+  rowsPerPage: 25,
+  from: "284102",
+  target: "284119",
+};
+
 /**
- * Opens Order search, resizes the window to a phone and focuses order 284127. The rows then show
- * 284125, the number `j` reaches from there, whole with its bottom edge where the bulk action
- * bar's would be. Returns 284125's opener and `hiddenBehind`'s count for it at the rows' bottom
- * edge.
+ * Opens Order search at `stage`'s window and page size and focuses its `from` order. The rows then
+ * show its `target`, the number `j` reaches from there, whole with its bottom edge where the bulk
+ * action bar's would be. Returns the target's opener and `hiddenBehind`'s count for it at the rows'
+ * bottom edge.
  */
-async function stageInBarRoom(page: Page): Promise<{ readonly target: Locator; readonly shown: number }> {
+async function stageInBarRoom(
+  page: Page,
+  stage: SearchStage = PHONE_SEARCH
+): Promise<{ readonly target: Locator; readonly shown: number }> {
   await openOrderSearch(page);
-  await page.setViewportSize(PHONE_VIEWPORT);
-  const target = searchOpener(page, "284125");
-  await focusByKeyboard(searchOpener(page, "284127"));
+  await page.setViewportSize(stage.viewport);
+  if (stage.rowsPerPage !== 10) {
+    const table = searchTable(dashboard(page));
+    await dashboard(page).getByRole("combobox", { name: "Rows per page" }).click();
+    await page.getByRole("option", { name: String(stage.rowsPerPage), exact: true }).click();
+    // The header row comes first.
+    await expect.poll(async () => table.getByRole("row").count()).toBe(stage.rowsPerPage + 1);
+  }
+  const target = searchOpener(page, stage.target);
+  // Script focus does not match `:focus-visible` in WebKit. Every caller moves focus on with a key.
+  await searchOpener(page, stage.from).focus();
   // The rows sit on half pixels down the table and a scroller moves by whole ones.
   const shown = await hiddenBehind(target, "bottom", -BAR_OFFSET_PX);
   expect(Math.abs(shown + BAR_OFFSET_PX)).toBeLessThan(1);
   return { target, shown };
+}
+
+/** How far `target`'s top edge sits below the landing's sticky bar, negative when the bar covers it. */
+async function belowBanner(target: Locator): Promise<number> {
+  const sticky = await box(target.page().getByRole("banner"));
+  return (await box(target)).y - (sticky.y + sticky.height);
+}
+
+/**
+ * Scrolls the window so `target`, which the staging left in the bulk action bar's room, starts 8px
+ * below the landing's sticky bar. The list moves it up by more than that once the bar opens, and
+ * the window counts a target under the sticky bar as in view. Then `j` focuses `target`, `x`
+ * checks its row, and the check is that `target` ends below the sticky bar, with `ring` pixels
+ * left for a focus ring drawn outside its box, and above the bulk action bar.
+ */
+async function checkBetweenBars(target: Locator, ring: number): Promise<void> {
+  const page = target.page();
+  const gap = await belowBanner(target);
+  await page.evaluate((top) => {
+    window.scrollBy({ top });
+  }, gap - 8);
+  await page.keyboard.press("j");
+  expect(await isFocused(target)).toBe(true);
+  // `target` shows whole, so the move of focus leaves it where it was. It sits on a half pixel and
+  // the window scrolls by whole ones.
+  expect(Math.abs((await belowBanner(target)) - 8)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press("x");
+  const bar = dashboard(page).getByRole("toolbar", { name: "Bulk actions" });
+  await bar.waitFor();
+  await expect
+    .poll(async () => {
+      const shown = await box(target);
+      return {
+        belowSticky: (await belowBanner(target)) >= ring,
+        aboveBulk: shown.y + shown.height <= (await box(bar)).y,
+      };
+    })
+    .toEqual({ belowSticky: true, aboveBulk: true });
 }
 
 /** A screenshot of a box and the margin around it, with where the box sits in the shot. */
@@ -718,34 +793,8 @@ describe("landing page", () => {
   it("keeps the focused order number between the landing's sticky bar and the bulk action bar when x checks a row on a phone", async () => {
     const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
     const { target } = await stageInBarRoom(page);
-    const banner = page.getByRole("banner");
-    const belowBanner = async (): Promise<number> => {
-      const sticky = await box(banner);
-      return (await box(target)).y - (sticky.y + sticky.height);
-    };
-    // The window scrolls 284125 to 8px below the sticky bar, less than the rows move it up to clear
-    // the bulk action bar. The window counts a number under the sticky bar as in view.
-    const gap = await belowBanner();
-    await page.evaluate((top) => {
-      window.scrollBy({ top });
-    }, gap - 8);
-    await page.keyboard.press("j");
-    expect(await isFocused(target)).toBe(true);
-    expect(await belowBanner()).toBeGreaterThanOrEqual(0);
-
-    await page.keyboard.press("x");
-    const bar = dashboard(page).getByRole("toolbar", { name: "Bulk actions" });
-    await bar.waitFor();
-    await expect
-      .poll(async () => {
-        const shown = await box(target);
-        return {
-          // The opener draws a 2px focus ring outside its box.
-          belowSticky: (await belowBanner()) >= 2,
-          aboveBulk: shown.y + shown.height <= (await box(bar)).y,
-        };
-      })
-      .toEqual({ belowSticky: true, aboveBulk: true });
+    // The opener draws a 2px focus ring outside its box.
+    await checkBetweenBars(target, 2);
     await page.context().close();
   });
 
@@ -819,6 +868,328 @@ describe("landing page", () => {
     await expect.poll(state).toBe("collapsed");
     const cookies = await page.context().cookies();
     expect(cookies.map((cookie) => cookie.name)).not.toContain("sidebar:state");
+    await page.context().close();
+  });
+});
+
+/**
+ * The second row of the queue's "Ready to send" group. The group's header sticks over it once the
+ * group's first row, Erlend Bø's, has scrolled above the queue.
+ */
+const GROUP_SECOND = "Ola Nordmann";
+
+/** The row after `GROUP_SECOND`, where Shift+Tab starts on its way back to that row's checkbox. */
+const GROUP_THIRD = "Tiril Aune";
+
+/**
+ * How far a queue checkbox's keyboard focus indicator reaches beyond its box. The ring is 2px
+ * wide. In forced colors the outline is 2px wide at a 2px offset.
+ */
+const CHECKBOX_RING_PX = { none: 2, active: 4 } as const satisfies Record<ForcedColors, number>;
+
+/** The checkbox beside a queue row. */
+function rowCheckbox(target: Locator): Locator {
+  return target.locator("xpath=..").getByRole("checkbox");
+}
+
+/** The sticky header of the group a queue row is in. */
+function groupHeader(target: Locator): Locator {
+  return target.locator("xpath=ancestor::ul[1]/preceding-sibling::div[1]");
+}
+
+/** How far `target`'s top edge sits below the bottom edge of `header`, negative when it covers it. */
+async function belowHeader(target: Locator, header: Locator): Promise<number> {
+  const stuck = await box(header);
+  return (await box(target)).y - (stuck.y + stuck.height);
+}
+
+/**
+ * Scrolls the window so the bottom edge of the queue that holds `target` meets the window's. The
+ * queue is shorter than the window, so all of it shows below the landing's sticky bar.
+ */
+async function showQueue(target: Locator): Promise<void> {
+  await target.evaluate((element) => {
+    element.closest("[data-slot=scroll-area-viewport]")?.scrollIntoView({ block: "end" });
+  });
+}
+
+/**
+ * Root font sizes for the queue checks: the browser default and a smaller one a visitor's font
+ * setting gives. Lengths in rem follow it and lengths in px do not, so a room or margin in rem
+ * stops matching a bar or a ring in px.
+ */
+const ROOT_FONT_SIZES = [16, 12] as const;
+
+type RootFontSize = (typeof ROOT_FONT_SIZES)[number];
+
+/**
+ * Gives the page `size` as its root font size. A browser's font setting sets the root's initial
+ * font size, and the landing's CSS sets none of its own, so a `:root` rule resolves every rem
+ * length as that setting does. The default needs no rule.
+ */
+async function setRootFontSize(page: Page, size: RootFontSize): Promise<void> {
+  if (size !== 16) {
+    await page.addStyleTag({ content: `:root { font-size: ${String(size)}px }` });
+  }
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+    `${String(size)}px`
+  );
+  await settleFrames(page);
+}
+
+/**
+ * Focuses Maja Johansen's row and scrolls the queue until the next row, Ida Hagen's, shows whole
+ * with its bottom edge where the bulk action bar's will be, the bar's `offset` above the queue's
+ * bottom edge, and shows the queue. Returns Ida Hagen's row and its count from `hiddenBehind`
+ * there.
+ */
+async function stageQueueInBarRoom(
+  page: Page
+): Promise<{ readonly target: Locator; readonly shown: number }> {
+  const app = dashboard(page);
+  const target = row(app, "Ida Hagen");
+  await row(app, "Maja Johansen").focus();
+  // The rows sit on quarter pixels at a smaller root font size, and the queue scrolls by whole ones.
+  const shown = await hiddenBehind(target, "bottom", -BAR_OFFSET_PX);
+  expect(Math.abs(shown + BAR_OFFSET_PX)).toBeLessThan(1);
+  await showQueue(target);
+  return { target, shown };
+}
+
+// Script focus does not match `:focus-visible` in WebKit, so each case moves focus with real keys.
+// It starts from a control focused by a script and reaches the control under test with Tab,
+// Shift+Tab or `j`. WebKit matches an emulated `forced-colors: active` but paints no forced
+// colors, so the forced-colors cases run in Chromium alone.
+describe.each([
+  ["Chromium", chromium, FORCED_COLORS],
+  ["WebKit", webkit, ["none"]],
+] as const)("keyboard focus in the Dashboard's scrollers in %s", (_, engine, forcedModes) => {
+  const { openLanding } = launchLandingSuite({ engine });
+
+  it("scrolls the queue checkbox Shift+Tab reaches under a group's sticky header to below the header", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+    const app = dashboard(page);
+    const second = row(app, GROUP_SECOND);
+    const checkbox = rowCheckbox(second);
+    const header = groupHeader(second);
+    await row(app, GROUP_THIRD).focus();
+    // The row starts at the queue's top edge, so the header stuck there covers the row's checkbox
+    // whole.
+    await hiddenBehind(second, "top", 0);
+    await showQueue(second);
+    expect(await belowBanner(header)).toBeGreaterThanOrEqual(0);
+    const cover = await box(header);
+    const covered = await box(checkbox);
+    expect(covered.y).toBeGreaterThanOrEqual(cover.y);
+    expect(covered.y + covered.height).toBeLessThanOrEqual(cover.y + cover.height);
+
+    // From the third row to its checkbox, to the second row, to the second row's checkbox.
+    for (let stop = 0; stop < 3; stop += 1) {
+      await page.keyboard.press("Shift+Tab");
+    }
+    expect(await isFocused(checkbox)).toBe(true);
+    await expect.poll(async () => belowHeader(checkbox, header)).toBeGreaterThanOrEqual(0);
+    await page.context().close();
+  });
+
+  it.each(forcedModes.flatMap((forcedColors) => ROOT_FONT_SIZES.map((root) => ({ forcedColors, root }))))(
+    "shows the full keyboard focus indicator on the queue checkbox Shift+Tab reaches partly under a group's sticky header on a phone (forced colors: $forcedColors, root font size: $root px)",
+    async ({ forcedColors, root }) => {
+      const page = await openLanding(PHONE_VIEWPORT, { search: DASHBOARD_FIRST });
+      await setRootFontSize(page, root);
+      await emulateForcedColors(page, forcedColors);
+      const app = dashboard(page);
+      const second = row(app, GROUP_SECOND);
+      const checkbox = rowCheckbox(second);
+      const header = groupHeader(second);
+      await second.focus();
+      // The checkbox sits partway down the row, so with the row this far below the queue's top
+      // edge the header covers the top 4px of the checkbox.
+      const inRow = (await box(checkbox)).y - (await box(second)).y;
+      await hiddenBehind(second, "top", inRow + 4 - (await box(header)).height);
+      await showQueue(second);
+      expect(await belowHeader(checkbox, header)).toBeLessThan(0);
+
+      await page.keyboard.press("Shift+Tab");
+      expect(await isFocused(checkbox)).toBe(true);
+      // The header is opaque, so the indicator shows whole only below it.
+      await expect
+        .poll(async () => belowHeader(checkbox, header))
+        .toBeGreaterThanOrEqual(CHECKBOX_RING_PX[forcedColors]);
+
+      // The pointer rests on the row in both shots, so its checkbox shows after the blur, and only
+      // the focus indicator tells the shots apart.
+      const shown = await box(second);
+      await page.mouse.move(shown.x + shown.width / 2, shown.y + shown.height / 2);
+      const focused = await frame(checkbox);
+      await checkbox.blur();
+      expect(
+        await checkbox.evaluate((element) => getComputedStyle(element.parentElement ?? element).opacity)
+      ).toBe("1");
+      const resting = await frame(checkbox, focused);
+      expect(strokedSides(resting, focused)).toEqual(ALL_SIDES);
+      await page.context().close();
+    }
+  );
+
+  it.each(ROOT_FONT_SIZES)(
+    "keeps the queue row j reaches in the bar's room where it is, and clear of the bulk action bar that x opens (root font size: %i px)",
+    async (root) => {
+      const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+      await setRootFontSize(page, root);
+      const { target, shown } = await stageQueueInBarRoom(page);
+
+      // With no row checked the row shows whole, so the move of focus leaves the queue where it was.
+      await page.keyboard.press("j");
+      expect(await isFocused(target)).toBe(true);
+      expect(await hiddenBehind(target, "bottom")).toBe(shown);
+
+      // `x` checks the focused row and focus stays on it, so no move of focus scrolls it out of the
+      // bar's room. The queue does once the bar has opened.
+      await page.keyboard.press("x");
+      const bar = dashboard(page).getByRole("toolbar", { name: "Bulk actions" });
+      await bar.waitFor();
+      expect(await isFocused(target)).toBe(true);
+      await expect
+        .poll(async () => {
+          const row = await box(target);
+          return row.y + row.height - (await box(bar)).y;
+        })
+        .toBeLessThanOrEqual(0);
+      await page.context().close();
+    }
+  );
+
+  it.each([
+    // A queue row draws its focus inside its box and takes no scroll margin.
+    { list: "the queue", stage: stageQueueInBarRoom, clear: 5 },
+    // An order number takes an 8px scroll margin while it has keyboard focus.
+    { list: "Order search's rows on a phone", stage: stageInBarRoom, clear: 13 },
+  ])(
+    "leaves $list and the window where they are as j reaches a control that clears the open bulk action bar",
+    async ({ stage, clear }) => {
+      const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+      const { target } = await stage(page);
+      // `x` checks the focused control's row, the one before the target's.
+      await page.keyboard.press("x");
+      const bar = dashboard(page).getByRole("toolbar", { name: "Bulk actions" });
+      await bar.waitFor();
+      await settleFrames(page);
+
+      // The list then shows the target clear of the bar by 5px more than its scroll margin, the
+      // room a scroll to it would leave. It sits on a half pixel and the list scrolls by whole ones.
+      const above = async (): Promise<number> => {
+        const shown = await box(target);
+        return (await box(bar)).y - (shown.y + shown.height);
+      };
+      await hiddenBehind(target, "bottom", (await hiddenBehind(target, "bottom")) + (await above()) - clear);
+      expect(Math.abs((await above()) - clear)).toBeLessThanOrEqual(1);
+      const before = await box(target);
+      const scrollY = await page.evaluate(() => window.scrollY);
+
+      await page.keyboard.press("j");
+      expect(await isFocused(target)).toBe(true);
+      await settleFrames(page);
+      expect(await box(target)).toEqual(before);
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+      await page.context().close();
+    }
+  );
+
+  it.each([
+    { list: "the queue", stage: stageQueueInBarRoom },
+    { list: "Order search's rows", stage: async (page: Page) => stageInBarRoom(page, DESKTOP_SEARCH) },
+  ])(
+    "keeps the control j reaches in $list clear of the open bulk action bar when the window narrows",
+    async ({ stage }) => {
+      const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+      const { target } = await stage(page);
+      await page.keyboard.press("j");
+      expect(await isFocused(target)).toBe(true);
+      await page.keyboard.press("x");
+      const bar = dashboard(page).getByRole("toolbar", { name: "Bulk actions" });
+      await bar.waitFor();
+      const above = async (): Promise<number> => {
+        const shown = await box(target);
+        return (await box(bar)).y - (shown.y + shown.height);
+      };
+      const paneHeight = async (): Promise<number> =>
+        target.evaluate((element) => element.closest("[data-slot=scroll-area-viewport]")?.clientHeight ?? 0);
+      await expect.poll(above).toBeGreaterThanOrEqual(0);
+      const clearance = await above();
+      const tall = await paneHeight();
+
+      await page.setViewportSize({ width: 640, height: DESKTOP_VIEWPORT.height });
+      // The list's pane loses more height than the target cleared the bar by, and the bar keeps its
+      // place above the pane's bottom edge, so the bar reaches the target unless the list scrolls.
+      expect(tall - (await paneHeight())).toBeGreaterThan(clearance);
+      await expect.poll(above).toBeGreaterThanOrEqual(0);
+      await page.context().close();
+    }
+  );
+
+  it("keeps the focused queue row between the landing's sticky bar and the bulk action bar when x checks it on a phone", async () => {
+    const page = await openLanding(PHONE_VIEWPORT, { search: DASHBOARD_FIRST });
+    const { target } = await stageQueueInBarRoom(page);
+    // The row draws its focus ring inside its box.
+    await checkBetweenBars(target, 0);
+    await page.context().close();
+  });
+
+  it("leaves the queue and the window where they are when a press checks a row in the bar's room", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+    const { target } = await stageQueueInBarRoom(page);
+    const checkbox = rowCheckbox(target);
+    const before = await box(target);
+    const scrollY = await page.evaluate(() => window.scrollY);
+
+    await checkbox.click();
+    await dashboard(page).getByRole("toolbar", { name: "Bulk actions" }).waitFor();
+    expect(await checkbox.isChecked()).toBe(true);
+    expect(await isFocused(checkbox)).toBe(true);
+    // The reveal would run in the frame after the bar opens.
+    await settleFrames(page);
+    expect(await box(target)).toEqual(before);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    await page.context().close();
+  });
+
+  it("scrolls the facet Tab reaches at the end of Order search's facet row on a phone into view and shows its full keyboard focus indicator", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+    await openOrderSearch(page);
+    await page.setViewportSize(PHONE_VIEWPORT);
+    const app = dashboard(page);
+    // The column headers share the facets' names, so the facets are found outside the table.
+    const facet = (name: string) =>
+      app.getByRole("button", { name, exact: true }).and(app.locator(":not(table *)"));
+    const before = facet("Product");
+    const target = facet("Price area");
+    // The facets share one row that scrolls sideways, and the last one starts inside its end.
+    const rail = await box(before.locator("xpath=.."));
+    const railEnd = rail.x + rail.width;
+    const clipped = await box(target);
+    expect(clipped.x).toBeLessThan(railEnd);
+    expect(clipped.x + clipped.width).toBeGreaterThan(railEnd);
+
+    await before.focus();
+    await page.keyboard.press("Tab");
+    expect(await isFocused(target)).toBe(true);
+    // The trigger draws a 2px focus ring outside its box, which the row clips at its end.
+    await expect
+      .poll(async () => {
+        const shown = await box(target);
+        return shown.x + shown.width + 2;
+      })
+      .toBeLessThanOrEqual(railEnd);
+
+    // `frame` scrolls a clipped element into view itself, so it must find the facet where the row
+    // left it.
+    const revealed = await box(target);
+    const focused = await frame(target);
+    expect(focused.box).toEqual(revealed);
+    await target.blur();
+    const resting = await frame(target, focused);
+    expect(strokedSides(resting, focused)).toEqual(ALL_SIDES);
     await page.context().close();
   });
 });

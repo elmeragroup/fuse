@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import type { ReactElement } from "react";
 
 import { Avatar } from "@elmeragroup/fuse/avatar";
@@ -17,6 +18,7 @@ import type { Order } from "./dashboard-orders";
 import { audienceOf, groupByStatus, visibleOrders } from "./dashboard-state";
 import type { Audience, StatusGroup } from "./dashboard-state";
 import { OrderStatusIcon } from "./order-status-icon";
+import { useBulkBarRoom } from "./use-bulk-bar-room";
 
 // The current row fills with accent, and muted text on it measures 4.43:1 in the neutral themes,
 // so a muted cell takes the accent foreground on that row through the row's `group/order`.
@@ -41,6 +43,11 @@ const orderList = tv({
     // A 40px column the checkbox sits in, shown on hover, focus or once anything is checked.
     check:
       "absolute inset-y-0 left-0 z-10 flex w-10 items-center justify-center opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-data-[checking=true]/list:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
+    // The scroll margin keeps the checkbox's focus ring clear of a group's header and of the
+    // scroller's edges after a scroll to the checkbox. The ring extends 2px beyond the checkbox. In
+    // forced colors the outline, 2px wide at a 2px offset, extends 4px. The margin is in px, as
+    // they are, so it matches them at any root font size.
+    checkbox: "scroll-my-[2px] forced-colors:scroll-my-[4px]",
     // The list clips its rows, so a row draws its focus inside its box. Forced colors drop the
     // current row's fill, so there it takes a Highlight bar 4px in, between the focus outline and
     // the checkbox. Presses pass through the bar.
@@ -69,6 +76,12 @@ const orderList = tv({
     skeletonDate: "ml-auto h-3 w-8",
     empty: "h-full",
   },
+  variants: {
+    // A group's header sticks over the rows that scroll under it, which the scroller counts as in
+    // view. Top scroll padding of the header's height stops a scroll to a focused row or checkbox
+    // below the header.
+    grouped: { true: { scroll: "[&_[data-slot=scroll-area-viewport]]:scroll-pt-9" } },
+  },
 });
 
 const styles = orderList();
@@ -84,6 +97,7 @@ function OrderRow({ order, audience }: { order: Order; audience: Audience }): Re
       <span className={styles.check()}>
         <Checkbox
           aria-label={`Select ${order.customer}`}
+          className={styles.checkbox()}
           checked={state.checked.includes(order.id)}
           onCheckedChange={() => {
             dispatch({ _tag: "Toggle", id: order.id });
@@ -202,12 +216,15 @@ export function OrderList(): ReactElement {
 
   const orders = visibleOrders(state);
   const audience = audienceOf(state.view);
+  const checking = state.checked.length > 0;
+  const list = useRef<HTMLUListElement>(null);
+  useBulkBarRoom(list, checking);
   const content = loading ? (
     <LoadingRows />
   ) : orders.length === 0 ? (
     <EmptyList />
   ) : (
-    <ul aria-label="Orders" data-checking={state.checked.length > 0} className={styles.list()}>
+    <ul ref={list} aria-label="Orders" data-checking={checking} className={styles.list()}>
       {state.grouping === "status" ? (
         groupByStatus(orders).map((group) => (
           <GroupSection key={group.status} group={group} audience={audience} />
@@ -226,7 +243,9 @@ export function OrderList(): ReactElement {
 
   return (
     <div className={styles.pane()}>
-      <ScrollArea.Root className={styles.scroll()}>{content}</ScrollArea.Root>
+      <ScrollArea.Root className={styles.scroll({ grouped: state.grouping === "status" })}>
+        {content}
+      </ScrollArea.Root>
     </div>
   );
 }

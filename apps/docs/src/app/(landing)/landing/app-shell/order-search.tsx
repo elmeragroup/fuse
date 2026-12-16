@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import {
@@ -46,6 +46,7 @@ import { searchOrders } from "./dashboard-state";
 import { EMPTY_QUERY, FACET_KEYS, FACETS, isNarrowed, optionCount, togglePick } from "./order-query";
 import type { FacetKey, OrderQuery } from "./order-query";
 import { OrderStatusIcon } from "./order-status-icon";
+import { useBulkBarRoom } from "./use-bulk-bar-room";
 
 const orderSearch = tv({
   slots: {
@@ -58,7 +59,9 @@ const orderSearch = tv({
     columns: "ml-auto",
     // One row of facets at every width; a narrow pane scrolls it sideways instead of stacking.
     // The scroller clips on both axes, so its block padding keeps a trigger's focus ring whole.
-    facets: "-mx-3 -my-1 flex items-center gap-2 overflow-x-auto px-3 py-1",
+    // Its inline scroll padding matches its inline padding, the room `revealKeyboardFocus` leaves
+    // beside a focused trigger, so the first and last triggers stop where they rest.
+    facets: "-mx-3 -my-1 flex scroll-px-3 items-center gap-2 overflow-x-auto px-3 py-1",
     facetCount: "tabular-nums",
     optionLabel: "min-w-0 flex-1 truncate",
     optionCount: "text-xs ml-auto pl-3 text-muted-foreground tabular-nums",
@@ -94,14 +97,6 @@ const orderSearch = tv({
     pageSize: "w-auto",
     pageStatus: "font-medium whitespace-nowrap tabular-nums",
     pageControls: "flex items-center gap-1",
-  },
-  variants: {
-    // While a row is checked, the rows' scroller keeps a focused control out of the room the bulk
-    // toolbar floats in. Its bottom scroll padding and the control's scroll margin add up to the
-    // padding under the rows, so the scroll to the last row ends where the rows do. It is scroll
-    // padding, which only this scroller honors, so the page does not scroll for it. With no row
-    // checked there is no bar to clear, so a row that shows whole stays where it is.
-    checking: { true: { scroll: "[&_[data-slot=scroll-area-viewport]]:scroll-pb-22" } },
   },
 });
 
@@ -238,7 +233,10 @@ function FacetMenu<K extends FacetKey>({ facetKey }: { facetKey: K }): ReactElem
   const [open, setOpen] = useSideOverlay(false);
   return (
     <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      {/* Chromium does not scroll the rail sideways to a trigger that is partly in view. The rail
+          does not take this handler, because focus in a portaled menu bubbles to it in React. */}
       <DropdownMenu.Trigger
+        onFocus={revealKeyboardFocus}
         render={
           <Button
             variant={picked.length === 0 ? "outline" : "secondary"}
@@ -397,28 +395,6 @@ function selectionOf(ids: readonly OrderId[]): RowSelectionState {
   return Object.fromEntries(ids.map((id) => [String(id), true]));
 }
 
-/**
- * Scrolls the window up just enough to leave `control`'s scroll margin below the landing's sticky
- * bar. `scrollIntoView` counts the strip behind the bar as in view.
- */
-function clearLandingBar(control: Element): void {
-  // The Dashboard runs only on the landing, so it looks the bar up rather than taking a ref
-  // through every layer from the nav. Without the bar nothing moves.
-  const bar = document.querySelector("[data-landing] > header");
-  if (bar === null) {
-    return;
-  }
-  const covered =
-    bar.getBoundingClientRect().bottom +
-    Number.parseFloat(getComputedStyle(control).scrollMarginTop) -
-    control.getBoundingClientRect().top;
-  if (covered > 0) {
-    // Rows sit on half pixels and the window can stop only on whole ones, so round up to keep the
-    // whole margin.
-    window.scrollBy({ top: -Math.ceil(covered) });
-  }
-}
-
 const NEWEST_FIRST: SortingState = [{ id: "created", desc: true }];
 
 const FIRST_PAGE: PaginationState = { pageIndex: 0, pageSize: 10 };
@@ -441,20 +417,8 @@ export function OrderSearch(): ReactElement {
   const rows = useMemo(() => searchOrders(orders, query), [orders, query]);
   const data = useMemo(() => (loading ? [] : [...rows]), [loading, rows]);
   const rowSelection = useMemo(() => selectionOf(checked), [checked]);
-  const checking = checked.length > 0;
   const body = useRef<HTMLDivElement>(null);
-  // `x` and Space check a row without moving focus, so the bulk toolbar can open over the
-  // keyboard-focused control and no move of focus scrolls it clear. This does, after the render
-  // that gave the rows' scroller the bar's room. The rows can move the control up under the
-  // landing's sticky bar, which `clearLandingBar` then clears. A press checks without
-  // `:focus-visible`, so nothing moves under the pointer.
-  useEffect(() => {
-    const focused = document.activeElement;
-    if (checking && focused?.matches(":focus-visible") === true && body.current?.contains(focused) === true) {
-      focused.scrollIntoView({ block: "nearest" });
-      clearLandingBar(focused);
-    }
-  }, [checking]);
+  useBulkBarRoom(body, checked.length > 0);
   const [sorting, setSorting] = useState(NEWEST_FIRST);
   const [paging, setPaging] = useState<Paging>({ query, pagination: FIRST_PAGE });
   // The page is owned here rather than reset by TanStack, which turns back to page one whenever
@@ -545,7 +509,7 @@ export function OrderSearch(): ReactElement {
       </div>
       <div className={styles.rows()}>
         <table.AppTable>
-          <ScrollArea.Root className={styles.scroll({ checking })}>
+          <ScrollArea.Root className={styles.scroll()}>
             <div ref={body} className={styles.body()} onFocus={revealKeyboardFocus}>
               <table.Content aria-label="Orders" loading={loading} empty={<NoMatches />}>
                 {(row) => (

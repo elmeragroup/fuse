@@ -1,4 +1,4 @@
-import type { ConsoleMessage, Locator, Page } from "playwright";
+import type { BrowserType, ConsoleMessage, Locator, Page } from "playwright";
 import { expect } from "vitest";
 
 import { docsBaseUrl } from "./docs-server";
@@ -47,11 +47,13 @@ type LandingSuite = {
  * at 4x CPU throttling, 0.1s with the marks refused), and only the shader tests look at a shader.
  *
  * `search` is the query every opening of this suite uses unless a test passes its own.
+ * `engine` is the browser the suite launches, Chromium unless named.
  */
 export function launchLandingSuite({
   search: suiteSearch = "",
-}: { readonly search?: string } = {}): LandingSuite {
-  const browser = launchSuiteBrowser();
+  engine,
+}: { readonly search?: string; readonly engine?: BrowserType } = {}): LandingSuite {
+  const browser = launchSuiteBrowser(engine);
   return {
     openLanding: async (
       viewport,
