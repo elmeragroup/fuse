@@ -636,3 +636,127 @@ describe("DataTableFilter facets and matching", () => {
     expect(DataTableFilter.derive(ZONED, rows, state).rows.map((row) => row.customer)).toEqual(["Acme"]);
   });
 });
+
+// DataTableFilter's canonical filters and facets take core's `parseColumnFilters` and boolean
+// matching as their oracle: only the first admitted entry per field stays, and only a boolean
+// matches a toggle, so only booleans count toward its facet.
+type Scoped = { readonly id: string; readonly mine: boolean };
+
+const SCOPE_FIELDS = DataTableFilter.fields<Scoped>()({
+  mine: { kind: "boolean", label: "My orders", toggle: true },
+});
+
+const MINE_ON = [{ id: "mine", value: { kind: "boolean", operator: "is", values: [true] } }] as const;
+
+describe("DataTableFilter restored filters", () => {
+  it("keeps the first entry per field, and drops an id the fields do not own and a value the field does not admit", () => {
+    const off = { id: "mine", value: { kind: "boolean", operator: "is", values: [false] } } as const;
+    const restored = [...MINE_ON, off, { ...MINE_ON[0], id: "toString" }];
+    expect(DataTableFilter.makeState(SCOPE_FIELDS, restored).filters).toEqual(MINE_ON);
+    expect(DataTableFilter.makeState(SCOPE_FIELDS, [off, ...MINE_ON]).filters).toEqual(MINE_ON);
+  });
+});
+
+describe("DataTableFilter toggle picks", () => {
+  it("reports a pick that changes nothing as not applied, and keeps the state", () => {
+    const state = DataTableFilter.makeState(SCOPE_FIELDS, MINE_ON);
+    const result = DataTableFilter.update(
+      SCOPE_FIELDS,
+      state,
+      DataTableFilter.Intent.BooleanPicked({ fieldId: "mine", picked: false })
+    );
+    expect(result).toEqual({ state, applied: false });
+  });
+
+  it("turns a toggle off and on again, each as an applied change", () => {
+    const pick = DataTableFilter.Intent.BooleanPicked({ fieldId: "mine", picked: true });
+    const off = DataTableFilter.update(SCOPE_FIELDS, DataTableFilter.makeState(SCOPE_FIELDS, MINE_ON), pick);
+    expect(off.applied).toBe(true);
+    expect(off.state.filters).toEqual([]);
+    const on = DataTableFilter.update(SCOPE_FIELDS, off.state, pick);
+    expect(on.applied).toBe(true);
+    expect(on.state.filters).toEqual(MINE_ON);
+  });
+
+  it("reports opening the add menu as not applied", () => {
+    const result = DataTableFilter.update(
+      SCOPE_FIELDS,
+      DataTableFilter.makeState(SCOPE_FIELDS),
+      DataTableFilter.Intent.OpenChanged({ open: { kind: "add" } })
+    );
+    expect(result.applied).toBe(false);
+    expect(result.state.open).toEqual({ kind: "add", query: "", fromEditor: false, selectQuery: false });
+  });
+});
+
+describe("DataTableFilter canonical filters", () => {
+  const RETIRED = [{ ...MINE_ON[0], id: "retired" }] as const;
+
+  it("drops a retired entry on Clear, without reporting a change", () => {
+    const state = { filters: [...RETIRED], open: null };
+    expect(DataTableFilter.update(SCOPE_FIELDS, state, DataTableFilter.Intent.Cleared())).toEqual({
+      state: { filters: [], open: null },
+      applied: false,
+    });
+  });
+
+  it("keeps one entry of a duplicated toggle on a pick that changes nothing, without reporting a change", () => {
+    const state = { filters: [...MINE_ON, ...MINE_ON], open: null };
+    const result = DataTableFilter.update(
+      SCOPE_FIELDS,
+      state,
+      DataTableFilter.Intent.BooleanPicked({ fieldId: "mine", picked: false })
+    );
+    expect(result).toEqual({ state: { filters: MINE_ON, open: null }, applied: false });
+  });
+});
+
+describe("DataTableFilter rows and facets", () => {
+  type Loose = { readonly id: string; readonly mine: boolean | string };
+  const LOOSE_FIELDS = DataTableFilter.fields<Loose>()({
+    mine: { kind: "boolean", label: "My orders", toggle: true },
+  });
+
+  it("counts a toggle's facet from boolean values only", () => {
+    const rows: ReadonlyArray<Loose> = [
+      { id: "1", mine: true },
+      { id: "2", mine: "true" },
+      { id: "3", mine: "true" },
+      { id: "4", mine: false },
+    ];
+    const { facets } = DataTableFilter.derive(LOOSE_FIELDS, rows, DataTableFilter.makeState(LOOSE_FIELDS));
+    expect(facets.mine).toEqual({ counts: { true: 1, false: 1 } });
+  });
+
+  it("filters a tuple row by an index field", () => {
+    type Flagged = readonly [string, boolean];
+    const flags = DataTableFilter.fields<Flagged>()({
+      "1": { kind: "boolean", label: "Flagged", toggle: true },
+    });
+    const on = [{ id: "1", value: { kind: "boolean", operator: "is", values: [true] } }] as const;
+    const rows: ReadonlyArray<Flagged> = [
+      ["a", true],
+      ["b", false],
+    ];
+    expect(DataTableFilter.derive(flags, rows, DataTableFilter.makeState(flags, on)).rows).toEqual([
+      ["a", true],
+    ]);
+  });
+
+  it("filters and counts a field named as TanStack's global facet", () => {
+    const reserved = DataTableFilter.fields<Scoped>()({
+      __global__: { kind: "boolean", label: "Global", toggle: true, accessor: (row) => row.mine },
+      mine: { kind: "boolean", label: "My orders", toggle: true },
+    });
+    const rows: ReadonlyArray<Scoped> = [
+      { id: "1", mine: true },
+      { id: "2", mine: false },
+      { id: "3", mine: true },
+    ];
+    const on = [{ id: "__global__", value: { kind: "boolean", operator: "is", values: [true] } }] as const;
+    const snapshot = DataTableFilter.derive(reserved, rows, DataTableFilter.makeState(reserved, on));
+    expect(snapshot.rows.map((row) => row.id)).toEqual(["1", "3"]);
+    expect(snapshot.facets.__global__).toEqual({ counts: { true: 2, false: 1 } });
+    expect(snapshot.facets.mine).toEqual({ counts: { true: 2 } });
+  });
+});

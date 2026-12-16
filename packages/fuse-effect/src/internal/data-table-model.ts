@@ -360,6 +360,25 @@ export const update = <Row>(
   state: State,
   intent: Intent
 ): State => {
+  switch (intent._tag) {
+    case "OverlayOpenChanged":
+      return opened(state, intent.overlay, intent.open);
+    case "ColumnSizingCommitted":
+      return definition.sizing === undefined ? state : committed(definition, state, intent);
+    case "ColumnSizeReset":
+      return definition.sizing === undefined ? state : withoutWidth(state, intent.columnId);
+    case "FiltersApplied":
+      return definition.pagination?.manual === true ? state : atPage(state, 0);
+    case "RowToggled": {
+      // TanStack looks up the row again through the sorted model. Only the core
+      // row and its eligibility matter here. Page selection needs the full model.
+      const input = engineInput(definition, { data: source.data }, { ...state, sorting: [] });
+      return changed(
+        state,
+        apply(input, { _tag: "toggleRow", rowId: intent.rowId, selected: intent.selected })
+      );
+    }
+  }
   const input = engineInput(definition, source, state);
   const { pageIndex } = state.pagination;
   switch (intent._tag) {
@@ -391,11 +410,6 @@ export const update = <Row>(
       // A top row past the largest safe page index has no page to land on.
       return isPageIndex(pagination.pageIndex) ? { ...state, pagination } : state;
     }
-    case "RowToggled":
-      return changed(
-        state,
-        apply(input, { _tag: "toggleRow", rowId: intent.rowId, selected: intent.selected })
-      );
     case "PageRowsToggled": {
       // A server-paged table that asks for its last page shows no rows to select.
       if (
@@ -421,14 +435,6 @@ export const update = <Row>(
         state,
         apply(input, { _tag: "toggleVisibility", columnId: intent.columnId, visible: intent.visible })
       );
-    case "OverlayOpenChanged":
-      return opened(state, intent.overlay, intent.open);
-    case "ColumnSizingCommitted":
-      return definition.sizing === undefined ? state : committed(definition, state, intent);
-    case "ColumnSizeReset":
-      return definition.sizing === undefined ? state : withoutWidth(state, intent.columnId);
-    case "FiltersApplied":
-      return input.paging === "manual" ? state : atPage(state, 0);
   }
 };
 
