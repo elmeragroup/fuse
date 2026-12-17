@@ -2254,10 +2254,6 @@
       {
         "part": "button-group",
         "className": "has-[>[data-slot=button-group]]:gap-2"
-      },
-      {
-        "part": "button-group",
-        "className": "has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md"
       }
     ],
     "card": [
@@ -5687,7 +5683,7 @@
       },
       {
         "part": "toggle",
-        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-md"
+        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-s-md"
       },
       {
         "part": "toggle",
@@ -5695,7 +5691,7 @@
       },
       {
         "part": "toggle",
-        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-md"
+        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-e-md"
       },
       {
         "part": "toggle",
@@ -5703,7 +5699,7 @@
       },
       {
         "part": "toggle",
-        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0"
+        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-s-0"
       },
       {
         "part": "toggle",
@@ -5711,7 +5707,7 @@
       },
       {
         "part": "toggle",
-        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l"
+        "className": "group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-s"
       },
       {
         "part": "toggle",

@@ -31,6 +31,8 @@ const GroupProps = Schema.Struct({
   style: Schema.NullOr(Schema.String),
   /** A second group drawn inside the first, after its items, with spacing 2. */
   nested: Schema.NullOr(Schema.String),
+  /** The text direction of the fixture's wrapper. */
+  dir: Schema.NullOr(Schema.Literal("rtl")),
 });
 
 type GroupOptions = typeof GroupProps.Type;
@@ -50,7 +52,7 @@ const Group = Html.component({
     const options = h.props;
     const items = options.values.map((value) => ({ value }));
     const nested = options.nested;
-    return h.div.children(
+    return (options.dir === null ? h.div : h.div.attr("dir", options.dir)).children(
       h.button.attr("type", "button").children("Before"),
       ToggleGroup(h, {
         props: { value: model.value, items, orientation: options.orientation },
@@ -90,6 +92,7 @@ const DEFAULTS: GroupOptions = {
   variant: null,
   style: null,
   nested: null,
+  dir: null,
 };
 
 /** Mounts the fixture and waits for its group to draw. */
@@ -161,6 +164,36 @@ describe("ToggleGroup", () => {
     expect(px(first.borderTopRightRadius)).toBe(0);
     expect(px(last.borderTopLeftRadius)).toBe(0);
     expect(px(last.borderTopRightRadius)).toBeGreaterThan(0);
+  });
+
+  it("rounds and borders a segmented group's outer ends right to left", async () => {
+    await mount({
+      label: "Segmented",
+      values: ["First", "Middle", "Last"],
+      spacing: 0,
+      variant: "outline",
+      dir: "rtl",
+    });
+    const firstItem = buttonNamed("First");
+    const lastItem = buttonNamed("Last");
+    // Right to left, the first item is the rightmost.
+    expect(firstItem.getBoundingClientRect().left).toBeGreaterThan(lastItem.getBoundingClientRect().left);
+    const first = getComputedStyle(firstItem);
+    expect(px(first.borderTopRightRadius)).toBeGreaterThan(0);
+    expect(px(first.borderBottomRightRadius)).toBeGreaterThan(0);
+    expect(px(first.borderTopLeftRadius)).toBe(0);
+    expect(px(first.borderBottomLeftRadius)).toBe(0);
+    const middle = getComputedStyle(buttonNamed("Middle"));
+    expect(px(middle.borderTopLeftRadius)).toBe(0);
+    expect(px(middle.borderTopRightRadius)).toBe(0);
+    expect(px(middle.borderBottomLeftRadius)).toBe(0);
+    expect(px(middle.borderBottomRightRadius)).toBe(0);
+    const last = getComputedStyle(lastItem);
+    expect(px(last.borderTopLeftRadius)).toBeGreaterThan(0);
+    expect(px(last.borderBottomLeftRadius)).toBeGreaterThan(0);
+    expect(px(last.borderTopRightRadius)).toBe(0);
+    expect(px(last.borderBottomRightRadius)).toBe(0);
+    expect(px(last.borderLeftWidth)).toBeGreaterThan(0);
   });
 
   it("keeps --gap beside the consumer's own inline style", async () => {
