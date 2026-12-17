@@ -52,7 +52,7 @@ export function readLineClamp(holder: Holder, label: LabelDefinition | undefined
 /**
  * Why a box's line clamp sets nothing where its display is not `-webkit-box`: `-webkit-line-clamp`
  * and `-webkit-box-orient` take effect only in a `-webkit-box` (CSS Overflow 4 §4.2), so a later
- * `display: flex` over a `line-clamp-*` leaves both inert, as Select's trigger leaves its value.
+ * `display: flex` over a `line-clamp-*` leaves both inert.
  *
  * @param style - The box's style.
  * @returns The reason, or undefined for a `-webkit-box`, which the clamp can take effect in.

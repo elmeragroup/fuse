@@ -64,6 +64,12 @@ export type SelectTriggerProps = ComponentProps<typeof SelectPrimitive.Trigger> 
   size?: "sm" | "default";
   /** The trigger's content, such as a `Select.Value`, which the caret follows. */
   children?: ComponentProps<typeof SelectPrimitive.Trigger>["children"];
+  /**
+   * CSS class applied to the element, or a function that returns a class based on the component's
+   * state. In a flex row beside other controls, add `min-w-0`, so a long value ends in an ellipsis
+   * instead of pushing the row wider.
+   */
+  className?: ComponentProps<typeof SelectPrimitive.Trigger>["className"];
 };
 
 /** The button that opens the popup and shows `Select.Value` beside a caret. */
@@ -87,11 +93,29 @@ export function SelectTrigger({
   );
 }
 
+type SelectValuePrimitiveProps = ComponentProps<typeof SelectPrimitive.Value>;
+
+/** Props for `Select.Value`. */
+type SelectValueProps = SelectValuePrimitiveProps & {
+  /**
+   * Accepts a function that returns a `ReactNode` to format the selected value. Treat the value as
+   * read-only: in `multiple` mode it may be a shared frozen array when nothing is selected. Text
+   * too long for the trigger ends in an ellipsis. A value with element children, such as an icon
+   * beside the label, lays them out in a row, centered and 6px apart. That row clips its text. To
+   * end the text in an ellipsis, put it in its own element with `truncate`.
+   */
+  children?: SelectValuePrimitiveProps["children"];
+  /**
+   * The placeholder value to display when no value is selected. This is overridden by `children`
+   * if specified, or by a null item's label in `items`. Text too long for the trigger ends in an
+   * ellipsis. A placeholder with element children lays them out in a row and clips its text, as
+   * `children` does.
+   */
+  placeholder?: SelectValuePrimitiveProps["placeholder"];
+};
+
 /** The selected option's label, or the placeholder while nothing is selected. */
-export function SelectValue({
-  className,
-  ...props
-}: ComponentProps<typeof SelectPrimitive.Value>): ReactElement {
+export function SelectValue({ className, ...props }: SelectValueProps): ReactElement {
   return (
     <SelectPrimitive.Value
       data-slot="select-value"
@@ -228,7 +252,13 @@ type SelectItemPrimitiveProps = ComponentProps<typeof SelectPrimitive.Item>;
 
 /** Props for `Select.Item`. */
 type SelectItemProps = SelectItemPrimitiveProps & {
-  /** The option's label, which the check mark follows while the option is selected. */
+  /**
+   * The option's label, which the check mark follows while the option is selected. A long label
+   * wraps inside the row. An element with content beside it, such as a dial code or an icon in a
+   * wrapper, shrinks once the label wraps, so give it `shrink-0`. An empty element, such as a
+   * color dot or an `<img>`, keeps its size, and so does an `<svg>`. A Fuse part beside the label
+   * other than `Span` or `Text`, such as a `Badge`, breaks only between words.
+   */
   children?: SelectItemPrimitiveProps["children"];
 };
 

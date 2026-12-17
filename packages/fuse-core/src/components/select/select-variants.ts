@@ -30,9 +30,15 @@ const selectScrollArrowClass = cn(
  *   is also disabled. Its `size` axis takes the md control size's label at `"default"` and
  *   the sm one at `"sm"`. The trigger has never mapped icon children onto the icon edge, so its
  *   label omits that part. Its row hugs the value and the caret and spaces them to its ends on one
- *   line, mutes the text while `data-placeholder` marks the placeholder, lays out the value, and
- *   sizes an `<svg>` without a size class to 16px.
- * - `value` grows to fill the row and sets its text at the left.
+ *   line. It never grows wider than its block container, whatever its width class. In a flex row
+ *   it keeps its value's width, up to the row's, and can push the controls beside it out of the
+ *   row, unless the consumer adds `min-w-0`. It mutes the text while `data-placeholder` marks the
+ *   placeholder, and sizes an `<svg>` without a size class to 16px.
+ * - `value` grows to fill the row and sets its text at its start on one line. Text too long for the
+ *   row ends in an ellipsis. The full text stays in the trigger's content, which assistive tech
+ *   reads as the combobox's value. A value with an element child, such as an icon or a flag, lays
+ *   out its children in a row, centered and 6px apart. That row clips text too long for it. To end
+ *   the text in an ellipsis, put it in its own element with `truncate`.
  * - `caret` draws CaretDown as the shared trigger caret (`triggerCaretClass`), and turns it half a
  *   turn while the trigger carries `data-popup-open`.
  */
@@ -45,7 +51,7 @@ export const selectTriggerVariants = tv({
       nativeStateFaceClass,
       dataStateFaceClass
     ),
-    value: "flex flex-1 text-left",
+    value: "block min-w-0 flex-1 truncate text-start has-[>*]:flex has-[>*]:items-center has-[>*]:gap-1.5",
     caret: [triggerCaretClass, "group-data-[popup-open]/select-trigger:rotate-180"],
   },
   variants: {
@@ -60,7 +66,7 @@ export const selectTriggerVariants = tv({
       slots: ["trigger"],
       class:
         // oxlint-disable-next-line elmera/no-local-focus-ring -- the shared adapter draws the ring instead
-        "group/select-trigger flex w-fit items-center justify-between whitespace-nowrap outline-none select-none data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group/select-trigger flex w-fit max-w-full items-center justify-between whitespace-nowrap outline-none select-none data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     },
   ],
   defaultVariants: {
@@ -88,11 +94,21 @@ export const selectTriggerVariants = tv({
  *   as tall as the arrow keeps each one out of the list's scroll height.
  * - `item` is the shared menu row with room for the trailing check, highlighted on `focus:`, which
  *   recolors its descendants. Its last span child, the indicator, lays out its glyph.
- * - `itemText` fills the row on one line.
+ * - `itemText` fills the row's room before the check, centers its children vertically, and wraps
+ *   its label there with `wrap-anywhere`, which breaks a word too wide for the row. A child element
+ *   without a `data-slot`, or with the `data-slot` of `Span` or `Text`, also takes `wrap-anywhere`,
+ *   so a label the consumer wraps in an element breaks like bare text. A wrap utility on that
+ *   element wins. A Fuse part beside the label other than `Span` or `Text`, such as a `Badge`, and
+ *   an `<svg>` or `<kbd>` take `wrap-break-word`, so they break only between words. An element with
+ *   content beside the label, such as a dial code or an icon in a wrapper, shrinks once the label
+ *   wraps, so give it `shrink-0`. An empty element, such as a color dot or an `<img>`, keeps its
+ *   size. So does an `<svg>`, since the row sets `shrink-0` on every one.
  * - `itemIndicator` is the shared trailing check slot at 16px.
  * - `group` is the Select group shell, which pads its rows, and keeps a 4px scroll margin.
  * - `label` is the shared group label.
- * - `separator` is the shared hairline, which ignores the pointer.
+ * - `separator` is the shared hairline, which ignores the pointer. It sits between groups in the
+ *   list, which has no padding, so it drops the hairline's negative inline margin and spans the
+ *   list without widening its scroll area.
  */
 export const selectContentVariants = tv({
   slots: {
@@ -112,10 +128,17 @@ export const selectContentVariants = tv({
       // oxlint-disable-next-line fuse/forced-state-arm -- Base UI sets `data-highlighted` on the focused row, where `menuItemClass` gives an enabled row its `forced-highlight`; a focused row that loses it to the scroll arrow, and a highlighted disabled row, draw its CanvasText outline.
       "w-full focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
     ],
-    itemText: "flex flex-1 shrink-0 gap-2 whitespace-nowrap",
+    itemText: [
+      "flex min-w-0 flex-1 items-center gap-2 wrap-anywhere",
+      // The first arm is the child selector of DropdownMenu's `itemClass`, which #1566 brings to
+      // the Combobox and Command rows. Every arm stays below a class's specificity, so a
+      // consumer's class on a child wins.
+      "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere",
+      "[:where(&>*)]:wrap-break-word [:where(&>:empty)]:shrink-0",
+    ],
     itemIndicator: menuItemIndicatorClass,
     group: [selectGroupShellClass, "scroll-my-1"],
     label: menuGroupLabelClass,
-    separator: [menuSeparatorClass, "pointer-events-none"],
+    separator: [menuSeparatorClass, "pointer-events-none mx-0"],
   },
 });

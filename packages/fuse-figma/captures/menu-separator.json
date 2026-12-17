@@ -140,7 +140,7 @@
     {"property":"border-width","value":"0","important":false,"longhands":["border-top-width","border-right-width","border-bottom-width","border-left-width"],"source":"fuse","layer":"base","selector":":where([data-slot])","className":"fuse.css base layer","owner":0},
     {"property":"padding","value":"0","important":false,"longhands":["padding-top","padding-right","padding-bottom","padding-left"],"source":"fuse","layer":"base","selector":":where([data-slot])","className":"fuse.css base layer","owner":0},
     {"property":"pointer-events","value":"none","important":false,"longhands":["pointer-events"],"source":"fuse","layer":"","selector":".pointer-events-none","className":"pointer-events-none","owner":0},
-    {"property":"margin-inline","value":"calc(var(--surface-pad-sm) * -1)","important":false,"longhands":["margin-left","margin-right"],"source":"fuse","layer":"","selector":".-mx-\\(--surface-pad-sm\\)","className":"-mx-(--surface-pad-sm)","owner":0},
+    {"property":"margin-inline","value":"0","important":false,"longhands":["margin-left","margin-right"],"source":"fuse","layer":"","selector":".mx-0","className":"mx-0","owner":0},
     {"property":"margin-block","value":".25rem","important":false,"longhands":["margin-top","margin-bottom"],"source":"fuse","layer":"","selector":".my-1","className":"my-1","owner":0},
     {"property":"height","value":"1px","important":false,"longhands":["height"],"source":"fuse","layer":"","selector":".h-px","className":"h-px","owner":0},
     {"property":"background-color","value":"var(--border)","important":false,"longhands":["background-color"],"source":"fuse","layer":"","selector":".mark-fill-border","className":"mark-fill-border","owner":0}
@@ -168,12 +168,12 @@
         "root": {
           "tag": "div",
           "attributes": {"data-orientation":"horizontal","data-slot":"select-separator","role":"presentation"},
-          "classes": ["-mx-(--surface-pad-sm)","my-1","h-px","mark-fill-border","pointer-events-none"],
+          "classes": ["my-1","h-px","mark-fill-border","pointer-events-none","mx-0"],
           "text": "",
           "declarations": [86,87,92,6,93,94,95,96,97,98,99,100,101],
-          "initial": [92,95,96],
+          "initial": [92,95,96,98],
           "pseudo": {},
-          "variables": {"--border":{"_tag":"theme"},"--surface-pad-sm":{"_tag":"element","up":4}},
+          "variables": {"--border":{"_tag":"theme"}},
           "unmatched": [],
           "measured": {"containerWidth":136},
           "children": []
