@@ -5,7 +5,8 @@ import { tv } from "../../styles/tv";
 import { dataWithinInvalidFocusRingClass, withinFocusRingClass } from "../../styles/utils";
 
 /**
- * The Slider parts, one slot each, with the orientation as the one axis.
+ * The Slider parts, one slot each, with two axes: the orientation, and `labeled` for a value
+ * beside a label.
  *
  * The root stacks the label row over the control with FieldFrame's content slot, and the
  * label row is FieldFrame's own, so the label sits 4px from the control as in every field.
@@ -33,12 +34,34 @@ import { dataWithinInvalidFocusRingClass, withinFocusRingClass } from "../../sty
  * The thumb also hosts the within-target focus ring for the range input Base UI nests in it,
  * and the focused invalid face, a solid `--error` line inside the halo, while the thumb is
  * invalid.
+ *
+ * `labelRow` is added to FieldFrame's label row, which holds the label and then the value. The
+ * row wraps, so a value too wide to sit beside the label moves onto a line of its own and ends at
+ * the row's end. A wrapping row breaks its lines on each item's full width, so an uncapped long
+ * label would fill its line and push even a short value below. The row caps every child but the
+ * last at the row less `min(6rem,50%)` and the gap, so a long label wraps beside a short value.
+ * The row's gap is `gap-x-2`, with no row gap, so a value that moves below sits flush under the
+ * label.
+ *
+ * `valueText` is one formatted value, an inline block that a line breaks around and not inside,
+ * so a range wraps only between its values. Each value but the last ends with the en dash, so a
+ * range wraps after a dash, and the next amount does not read as negative. A row too narrow for a
+ * value and its dash puts the dash on a line of its own. Only a value wider than the row breaks
+ * inside itself.
+ * `max-w-full` caps each value's box at the row, so a value wider than the row stays inside it
+ * and wraps anywhere. The value part's own `max-w-full` keeps it inside the row as well.
+ * Beside a label, the `labeled` value starts from the width of its values on one line and grows
+ * to the row's end. Its `min-w-0` lets a slider in a consumer's flex row or grid track shrink
+ * below that width.
  */
 export const sliderVariants = tv({
   slots: {
     frame: "",
     root: "",
-    value: cn("text-muted-foreground tabular-nums", labelTypeClass),
+    // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- main's fixed gap between the label and the value, moved here from both renderers
+    labelRow: "flex-wrap gap-x-2 [&>:not(:last-child)]:max-w-[calc(100%-min(6rem,50%)-var(--spacing)*2)]",
+    value: cn("max-w-full text-muted-foreground tabular-nums", labelTypeClass),
+    valueText: "inline-block max-w-full wrap-anywhere",
     control: "relative flex touch-none items-center select-none data-disabled:cursor-not-allowed",
     track:
       "relative grow overflow-hidden rounded-full bg-input forced-colors:outline forced-colors:outline-[CanvasText]",
@@ -68,8 +91,14 @@ export const sliderVariants = tv({
         indicator: "w-full",
       },
     },
+    labeled: {
+      true: {
+        value: "min-w-0 flex-auto text-end",
+      },
+    },
   },
   defaultVariants: {
     orientation: "horizontal",
+    labeled: false,
   },
 });

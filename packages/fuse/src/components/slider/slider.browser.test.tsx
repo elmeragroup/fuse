@@ -178,13 +178,13 @@ describe("Slider", () => {
         formatOptions={{ style: "percent" }}
       />
     );
-    const output = page.getByText("25%", { exact: true }).element();
-    expect(output.tagName).toBe("OUTPUT");
+    const output = page.getByText("25%", { exact: true }).element().closest("output");
+    expect(output?.dataset.slot).toBe("slider-value");
     expect(sliderNamed("Opacity").getAttribute("aria-valuetext")).toBe("25%");
 
     sliderNamed("Opacity").focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(output.textContent).toBe("30%");
+    expect(output?.textContent).toBe("30%");
     expect(sliderNamed("Opacity").getAttribute("aria-valuetext")).toBe("30%");
   });
 
@@ -480,52 +480,69 @@ describe("Slider native form reset", () => {
   });
 });
 
-// Unit under test: the label row of a slider with `showValue`. The value grows from a zero basis at
-// the row's end and breaks anywhere, so it wraps before the label, and the row's gap keeps the
-// value's box clear of the label. The value keeps a minimum width, so a long label wraps first. An
-// `nb-NO` amount joins its digit groups with no-break spaces, so without `anywhere` its whole width
-// would be its least width. Oracles: the rendered lines of the label's word and the value, read
-// through a DOM `Range`, and the label's right edge.
+// Unit under test: the label row of a slider with `showValue`. Each formatted value is one box that
+// a line breaks around and not inside. A value narrower than the room the label leaves sits beside
+// the label, and a wider one moves onto a line of its own. The label leaves the value a minimum
+// width, so a long label wraps first. An `nb-NO` amount joins its digit groups with no-break spaces
+// and stays whole. Each fixture clears its placement by 20px or more at both densities, in serif and
+// sans-serif text. Oracles: the rendered lines of the label's word and of one formatted value, read
+// through a DOM `Range`, and the label's edges.
 describe("Slider label row", () => {
   describe.each([
     [
-      "a USD range value",
+      "a short USD range value",
       "Budget",
+      "$20",
+      "beside",
       "en-US",
       <Slider
         key="range"
         label="Budget"
         showValue
         minValue={0}
-        maxValue={50000}
-        defaultValue={[10000, 20000]}
-        formatOptions={{ style: "currency", currency: "USD" }}
+        maxValue={100}
+        defaultValue={[10, 20]}
+        formatOptions={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }}
       />,
     ],
     [
-      "an nb-NO NOK amount",
+      "an nb-NO NOK amount wider than the room beside the label",
       "Totalbudsjett",
+      "5\u00a0000\u00a0000\u00a0000,00\u00a0NOK",
+      "below",
       "nb-NO",
       <Slider
         key="amount"
         label="Totalbudsjett"
         showValue
         minValue={0}
-        maxValue={5000000}
-        defaultValue={5000000}
+        maxValue={5000000000}
+        defaultValue={5000000000}
         formatOptions={{ style: "currency", currency: "NOK", currencyDisplay: "code" }}
       />,
     ],
-  ] as const)("beside %s", (_kind, word, locale, slider) => {
+  ] as const)("with %s", (_kind, word, amount, placement, locale, slider) => {
     it.each(DENSITIES)(
-      "keeps the label's word on one line and apart from the value in a 192px row at %s",
+      "keeps the label's word and one value each on one line, apart, in a 192px row at %s",
       (density) => {
         stampDensity(density);
         renderSlider(<div style={{ width: 192 }}>{slider}</div>, locale);
         const label = textNamed(word);
         expect(wordLineCount(label, word)).toBe(1);
         const value = label.parentElement?.querySelector("[data-slot=slider-value]");
-        expect(value?.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
+        if (!(value instanceof HTMLElement)) {
+          throw new Error("expected the slider value in the label row");
+        }
+        expect(wordLineCount(value, amount)).toBe(1);
+        const labelBox = label.getBoundingClientRect();
+        const valueBox = value.getBoundingClientRect();
+        const placed =
+          valueBox.left > labelBox.right
+            ? "beside"
+            : valueBox.top >= labelBox.bottom
+              ? "below"
+              : "overlapping";
+        expect(placed).toBe(placement);
       }
     );
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { Fragment, useCallback, useRef } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
@@ -182,7 +182,7 @@ export function Slider<Value extends SliderValue = number>({
 }: SliderProps<Value>): ReactElement {
   const { locale } = useLocale();
   const strings = useLocalizedStrings(sliderStrings);
-  const slots = sliderVariants({ orientation });
+  const slots = sliderVariants({ orientation, labeled: Boolean(label) });
   // The reset hook follows the range input of the thumb that last took focus, so a reset
   // that remounts the root hands focus back to the same thumb.
   const thumbInputs = useRef<(HTMLInputElement | null)[]>([]);
@@ -245,23 +245,23 @@ export function Slider<Value extends SliderValue = number>({
         {/* The label sits inside Slider.Root so the value beside it can read the slider's state;
             Field.Root above still owns the label id that names a single thumb. */}
         {label || showValue ? (
-          <div className={cn(frameSlots.labelRow(), "gap-2")}>
+          <div className={cn(frameSlots.labelRow(), slots.labelRow())}>
             {label ? <FieldLabel>{label}</FieldLabel> : null}
             {showValue ? (
-              <SliderPrimitive.Value
-                data-slot="slider-value"
-                // Beside a label, the value grows from a zero basis and ends at the row's end, so
-                // it wraps before the label does, and the row's gap keeps the two apart. Its
-                // minimum of 6rem, or half the row when that is less, makes a long label wrap
-                // before the value drops to a glyph per line. It breaks anywhere, since a formatted
-                // amount joins its groups with no-break spaces and would otherwise hold its whole
-                // width. Alone, it keeps the row's start.
-                className={cn(
-                  slots.value(),
-                  "wrap-anywhere",
-                  label && "min-w-[min(6rem,50%)] flex-1 text-end"
-                )}
-              />
+              <SliderPrimitive.Value data-slot="slider-value" className={slots.value()}>
+                {(formattedValues) =>
+                  formattedValues.map((formatted, index) => (
+                    // A value keeps its index for as long as the slider keeps its thumb count.
+                    <Fragment key={index}>
+                      {index > 0 ? " " : null}
+                      <span className={slots.valueText()}>
+                        {formatted}
+                        {index < formattedValues.length - 1 ? " –" : null}
+                      </span>
+                    </Fragment>
+                  ))
+                }
+              </SliderPrimitive.Value>
             ) : null}
           </div>
         ) : null}
