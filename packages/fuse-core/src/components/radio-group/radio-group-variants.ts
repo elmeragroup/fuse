@@ -78,15 +78,23 @@ export const radioVariants = tv({
  *
  * - `root` is the row's `Field.Item`.
  * - `label` styles Base UI's `Field.Label`, which wraps the circle and the content and renders
- *   without a Fuse `data-slot`. A click on it selects the option.
+ *   without a Fuse `data-slot`. A click on it selects the option. It aligns the circle to the
+ *   start and, beside content that is not empty, sets it 2px down, which centers the 16px circle on
+ *   the 20px `text-sm` first line of a wrapped label. Beside a badge taller than that line, such as
+ *   a default 22px Badge, the circle sits 1px above the text's center. A row with empty content
+ *   keeps the circle at the top.
  * - `content` keeps the label's flex row for its children, so text and a badge stay 8px apart and
- *   centered. It dims from the circle's `data-disabled` through `peer`, so the circle, which dims
- *   itself, is not dimmed twice.
+ *   centered. It takes `wrap-anywhere`, so a word wider than the row breaks inside it. A badge in it
+ *   keeps its own width, since `overflow-wrap` inherits and flex shrinking would otherwise wrap the
+ *   badge's text. It dims from the circle's `data-disabled` through `peer`, so the circle, which
+ *   dims itself, is not dimmed twice.
  */
 export const radioRowVariants = tv({
   slots: {
-    root: "flex",
-    label: "text-sm flex cursor-pointer items-center gap-2 has-disabled:cursor-not-allowed",
-    content: "flex items-center gap-2 peer-data-disabled:opacity-50",
+    root: "flex min-w-0",
+    label:
+      "text-sm flex min-w-0 cursor-pointer items-start gap-2 has-disabled:cursor-not-allowed has-[>:last-child:not(:empty)]:*:data-[slot=radio-group-item]:mt-0.5",
+    content:
+      "flex min-w-0 items-center gap-2 wrap-anywhere peer-data-disabled:opacity-50 *:data-[slot=badge]:shrink-0",
   },
 });

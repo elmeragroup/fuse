@@ -42,6 +42,7 @@ import { Select } from "../select";
 import { SelectField } from "../select-field/select-field";
 import { TextField } from "../text-field/text-field";
 import { TextareaField } from "../textarea-field/textarea-field";
+import { Textarea } from "../textarea/textarea";
 import { Field } from "./index";
 
 /** The `requiredMessage` the cases below give, worded by the consumer. */
@@ -805,10 +806,12 @@ describe("Field text follows density", () => {
   });
 });
 
-// Unit under test: the horizontal row beside a text control. Its heading wraps with
-// `break-word`, which keeps a whole word in its least width, and the row leaves the control's
-// sizing to the control. Oracles: the rendered lines of the label's word, read through a DOM
-// `Range`, and the width of a plain `div` with the same width class.
+// Unit under test: the horizontal row beside a text control. Without a message, its heading
+// wraps with `break-word`, which keeps a whole word in its least width. Beside a direct message,
+// an Input that keeps its recipe's `w-full` shares the label's line and the message takes the
+// next one, and an Input with its own width class keeps that width. Oracles: the rendered lines of
+// the label's word, read through a DOM `Range`, the rects of the label, the Input and the message,
+// and the width of a plain `div` with the same width class.
 describe("A horizontal Field.Root with an Input", () => {
   it.each(DENSITIES)("keeps a one-word label on one line in a 320px row at %s", (density) => {
     stampDensity(density);
@@ -823,12 +826,19 @@ describe("A horizontal Field.Root with an Input", () => {
     expect(wordLineCount(textNamed("Email"), "Email")).toBe(1);
   });
 
-  it("keeps the width an Input's own w-10 gives it", () => {
+  it.each([
+    ["alone", null],
+    [
+      "beside a direct Field.Description",
+      <Field.Description key="description">Four digits.</Field.Description>,
+    ],
+  ])("keeps the width an Input's own w-10 gives it %s", (_composition, message) => {
     renderThemed(
       <div style={{ width: 320 }}>
         <Field.Root orientation="horizontal">
           <Field.Label>Postal code</Field.Label>
           <Input className="w-10" />
+          {message}
         </Field.Root>
         <div data-testid="reference" className="w-10" />
       </div>
@@ -836,6 +846,49 @@ describe("A horizontal Field.Root with an Input", () => {
     expect(textboxNamed("Postal code").getBoundingClientRect().width).toBe(
       page.getByTestId("reference").element().getBoundingClientRect().width
     );
+  });
+
+  it("keeps an unsized Input on a short label's line and puts a direct Field.Description below it", () => {
+    renderThemed(
+      <div style={{ width: 320 }}>
+        <Field.Root orientation="horizontal">
+          <Field.Label>Email</Field.Label>
+          <Input />
+          <Field.Description>We reply within a day.</Field.Description>
+        </Field.Root>
+      </div>
+    );
+    const label = textNamed("Email").getBoundingClientRect();
+    const input = textboxNamed("Email").getBoundingClientRect();
+    const description = textNamed("We reply within a day.").getBoundingClientRect();
+    expect(label.top).toBeGreaterThanOrEqual(input.top);
+    expect(label.bottom).toBeLessThanOrEqual(input.bottom);
+    expect(description.top).toBeGreaterThanOrEqual(input.bottom);
+  });
+});
+
+// Unit under test: the basis of a Textarea beside a direct message in a horizontal row. A
+// Textarea sizes to its text, so a basis read from its width would follow the value. Oracle: the
+// rects of the label and the Textarea. The Textarea starts above the label's bottom only when the
+// two share a line.
+describe("A horizontal Field.Root with a Textarea beside a direct Field.Description", () => {
+  it.each([
+    ["a short value", "Late twice."],
+    ["a value wider than the row", "Great service, but the invoice was late twice this year."],
+  ])("keeps the Textarea on its label's line with %s", (_value, value) => {
+    renderThemed(
+      <div style={{ width: 320 }}>
+        <Field.Root orientation="horizontal">
+          <Field.Label>Comment</Field.Label>
+          <Field.Control render={<Textarea />} defaultValue={value} />
+          <Field.Description>Max 200 characters.</Field.Description>
+        </Field.Root>
+      </div>
+    );
+    const label = textNamed("Comment").getBoundingClientRect();
+    const textarea = textboxNamed("Comment").getBoundingClientRect();
+    expect(textarea.top).toBeLessThan(label.bottom);
+    expect(textarea.left).toBeGreaterThanOrEqual(label.right);
   });
 });
 

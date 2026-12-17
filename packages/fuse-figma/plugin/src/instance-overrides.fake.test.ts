@@ -932,7 +932,8 @@ describe("a padding inside an instance on an applied file", () => {
     if (variant?.type !== "COMPONENT") {
       throw new Error("the Radio row set holds no checked variant at its hugging width");
     }
-    const radio = childNamed(childNamed(variant, "FRAME", "label"), "INSTANCE", "radio-group-item");
+    const item = childNamed(childNamed(variant, "FRAME", "label"), "FRAME", "radio-group-item");
+    const radio = childNamed(item, "INSTANCE", "box");
     const indicator = childNamed(radio, "FRAME", "radio-group-indicator");
     indicator.paddingLeft = 3;
     file.reopen();
