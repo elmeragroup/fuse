@@ -52,6 +52,7 @@ function snapshot(checkout: string, renderer: string) {
           const render =
             renderer === "fuse" ? serverRenderer(directory, await load(manifest.name)) : undefined;
           // Node loads the package from its real path, which on macOS starts with /private.
+          // Mask it before the path as given, which it ends with.
           const real = realpathSync(directory);
           const files = new Map<string, string>();
           for (const [name, target] of Object.entries(manifest.exports)) {
