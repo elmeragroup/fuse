@@ -2,7 +2,15 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -43,6 +51,8 @@ function snapshot(checkout: string, renderer: string) {
           };
           const render =
             renderer === "fuse" ? serverRenderer(directory, await load(manifest.name)) : undefined;
+          // Node loads the package from its real path, which on macOS starts with /private.
+          const real = realpathSync(directory);
           const files = new Map<string, string>();
           for (const [name, target] of Object.entries(manifest.exports)) {
             if (Schema.is(Schema.String)(target)) continue;
@@ -51,7 +61,9 @@ function snapshot(checkout: string, renderer: string) {
             files.set(name, join(directory, target.types));
             if (render)
               for (const [part, text] of Object.entries(render(exports)))
-                result["markup " + name + "#" + part] = text.replaceAll(directory, "<package>");
+                result["markup " + name + "#" + part] = text
+                  .replaceAll(real, "<package>")
+                  .replaceAll(directory, "<package>");
           }
           // Keep export condition order, including new conditions outside the current schema.
           for (const field of [
