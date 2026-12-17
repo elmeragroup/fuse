@@ -42,6 +42,11 @@
  *   picker pads its range calendar, and draws them inside the popup; `pane`,
  *   `presets`, `preset` and `presetInput`, the preset group beside the calendar, as Fuse's
  *   DatePicker draws it; `startTimeField` and `endTimeField`, the time inputs under the calendar.
+ * - Format hint: an empty end shows the locale's date format as its `placeholder`, as Fuse's
+ *   DateField for Effect UI does, such as `mm/dd/yyyy` in en-US and `pp.kk.vvvv` in fi-FI. A
+ *   `placeholder` on the end's builder replaces it. The end is 0.3ch wider while a placeholder
+ *   shows, because letters run wider than digits, and narrows to its date once it holds text, as
+ *   React Fuse's segments change width with their text.
  * - Frame: the picker draws its own Fuse Field through FieldFrame, as React Fuse's composite draws
  *   its label, description and error: the label's press focuses the start input, and the error
  *   joins each end's message, in React Fuse's words: an end out of bounds or unavailable, and
@@ -123,9 +128,10 @@
  * - An empty required end's message shows while the consumer marks the picker `invalid`, the
  *   outcome of its own validation, as every Fuse field for Effect UI shows a missing value. React
  *   Fuse's Form shows it after a submit.
- * - At the dense density both ends fit the field box's 208px floor, so the end never wraps under
- *   the start there. Each end is one input as wide as its date, narrower than React Fuse's segment
- *   row.
+ * - Each end is one input as wide as its date, narrower than React Fuse's segment row. At the
+ *   dense density and 100% text in the system sans-serif, both filled ends stay on one line in a
+ *   field box 222px wide or wider. In that font, at the box's 208px floor, the end wraps under the
+ *   start.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import * as DateTime from "effect/DateTime";
@@ -145,7 +151,13 @@ import { editBuilt, toDay } from "./internal/calendar-grid";
 import type { MarkupPart } from "./internal/calendar-grid";
 import { dateBoxAttributes, dateValidation, flag, present, timeInputOf } from "./internal/date-entry";
 import type { TimeEntry, TimeInputBuilder } from "./internal/date-entry";
-import { DATE_ENTRY_RING, dateEntryInputClass, withDateWidth } from "./internal/date-entry-class";
+import {
+  DATE_ENTRY_RING,
+  dateEntryInputClass,
+  dateHintRoomClass,
+  withDateHint,
+  withDateWidth,
+} from "./internal/date-entry-class";
 import { describedByOf, drawTrigger, presetParts, triggerBuilder } from "./internal/date-picker-shell";
 import type { PresetParts } from "./internal/date-picker-shell";
 import {
@@ -303,15 +315,16 @@ export type DateRangePickerOptions<Msg, RV> = FieldFrameOptions<Msg> & {
 };
 
 const styles = datePickerVariants({ range: true });
-// Each end is as wide as its date, with one pixel for the caret, the field inset at the start and
-// the segment inset at the end, so the two dates stay together. When the row beside the trigger
-// is too narrow for that width, the start inset shrinks, down to the segment inset, before the
-// date clips.
+// Each end is as wide as its date, plus `--hint-room` while a placeholder shows, with one pixel for
+// the caret, the field inset at the start and the segment inset at the end, so the two dates stay
+// together. When the row beside the trigger is too narrow for that width, the start inset shrinks,
+// down to the segment inset, before the text clips.
 const endInputClass = cn(
   dateEntryInputClass,
   styles.input(),
-  "w-[calc(var(--date-width)+var(--field-px,var(--control-px-md))+--spacing(0.5)+1px)] pe-0.5",
-  "ps-[clamp(--spacing(0.5),100%-var(--field-inner,var(--control-h-sm))-var(--date-width)---spacing(0.5)-1px,var(--field-px,var(--control-px-md)))]"
+  dateHintRoomClass,
+  "w-[calc(var(--date-width)+var(--hint-room,0px)+var(--field-px,var(--control-px-md))+--spacing(0.5)+1px)] pe-0.5",
+  "ps-[clamp(--spacing(0.5),100%-var(--field-inner,var(--control-h-sm))-var(--date-width)-var(--hint-room,0px)---spacing(0.5)-1px,var(--field-px,var(--control-px-md)))]"
 );
 const popoverSlots = popoverVariants();
 
@@ -495,10 +508,13 @@ export const DateRangePicker = <Msg, RV = never>(
                   const endInvalid = invalid || messages[end] !== null;
                   // The field marks each member invalid while the picker is; React Fuse marks an end
                   // invalid by its own message, so the end before its start leaves the start valid.
-                  const member = editBuilt(frame.member(element), (built) => {
-                    const { "aria-invalid": _, ...attrs } = built.attrs;
-                    return { ...built, attrs: endInvalid ? { ...attrs, "aria-invalid": "true" } : attrs };
-                  });
+                  const member = editBuilt(
+                    frame.member(withDateHint(element, field.pattern, locale)),
+                    (built) => {
+                      const { "aria-invalid": _, ...attrs } = built.attrs;
+                      return { ...built, attrs: endInvalid ? { ...attrs, "aria-invalid": "true" } : attrs };
+                    }
+                  );
                   return core.validity(
                     field.input(
                       styled(withDateWidth(member, field.pattern), endInputClass, {

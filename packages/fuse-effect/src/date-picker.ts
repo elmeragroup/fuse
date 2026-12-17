@@ -45,6 +45,9 @@
  *   `focusWithin`, so focus moving from the input to the trigger or into the popup neither touches
  *   the field nor drops its focus. Without `label`, name the input with an `aria-label` on its
  *   builder.
+ * - Format hint: an empty input shows the locale's date format as its `placeholder`, as Fuse's
+ *   DateField for Effect UI does, such as `mm/dd/yyyy` in en-US and `pp.kk.vvvv` in fi-FI. A
+ *   `placeholder` on the input's builder replaces it.
  * - Bounds: `min` and `max` disable the days outside them, and `isDateUnavailable` marks days the
  *   user may focus but not pick. A value outside the bounds or on an unavailable day shows the
  *   field invalid with React Fuse's words, such as "Selected date unavailable.", and its day takes
@@ -362,6 +365,7 @@ export const DatePicker = <Msg, RV = never, RF = never>(
                             triggerId,
                             name,
                             size,
+                            locale,
                             value,
                             presetsName: strings.format("presets"),
                             open: kitParts.open,

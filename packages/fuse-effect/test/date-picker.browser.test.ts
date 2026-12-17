@@ -655,6 +655,12 @@ describe("DatePicker Field wiring", () => {
     await expect.element(page.getByRole("button", { name: "Kalender Moving date" })).toBeVisible();
   });
 
+  it("hints the provider's date format in an empty picker", async () => {
+    mount({ provider: "fi-FI", value: null });
+
+    await expect.element(input()).toHaveAttribute("placeholder", "pp.kk.vvvv");
+  });
+
   it("drops a draft rather than reading it in a locale that arrives before blur", async () => {
     // nb-NO reads 10.12.2021 as 10 December, where en-US reads it as 12 October.
     mount({ provider: "nb-NO" });

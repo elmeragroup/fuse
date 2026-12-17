@@ -53,6 +53,15 @@ describe("DateRangePicker wiring", () => {
     await expect.element(endInput()).toHaveValue("10/09/2026");
   });
 
+  it("hints the provider's date format in each empty end", async () => {
+    mount({ start: null, end: null, provider: "fi-FI" });
+
+    const ends = ["Alkamispäivä, Stay", "Päättymispäivä, Stay"].map((name) =>
+      page.getByRole("textbox", { name, exact: true })
+    );
+    for (const end of ends) await expect.element(end).toHaveAttribute("placeholder", "pp.kk.vvvv");
+  });
+
   it("holds a half-filled range and emits it once both ends hold a day", async () => {
     mount({ start: null, end: null });
     await typeInto(startInput(), "10/05/2026");

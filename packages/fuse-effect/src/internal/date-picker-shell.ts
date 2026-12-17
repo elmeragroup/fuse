@@ -14,12 +14,13 @@ import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picke
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popover-variants";
 import { CalendarBlank } from "@elmeragroup/fuse-core/icons/phosphor/calendar-blank";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { MarkupPart } from "./calendar-grid";
 import { dateBoxAttributes, flag, present } from "./date-entry";
 import type { DateBoxState } from "./date-entry";
-import { DATE_ENTRY_RING, dateEntryInputClass } from "./date-entry-class";
+import { DATE_ENTRY_RING, dateEntryInputClass, withDateHint } from "./date-entry-class";
 import type { DatePickerCoreParts } from "./date-picker-core";
 import type { FieldFrameParts } from "./field-frame";
 import { excludedLayer } from "./overlay-exclusion";
@@ -161,7 +162,10 @@ export type PickerShellParts<Msg> = PresetParts<Msg, { readonly date: DateTime.D
   readonly pickerRoot: MarkupPart<string>;
   /** The field box around the input and the trigger, `field-group`. */
   readonly group: MarkupPart<string>;
-  /** The kit's input, `date-picker-input`, in the box's row. */
+  /**
+   * The kit's input, `date-picker-input`, in the box's row. While empty, it shows the locale's date
+   * format hint as its `placeholder`, unless the builder sets one.
+   */
   readonly input: KitParts["input"];
   /** The kit's trigger, `date-picker-trigger`, with the `CalendarBlank` glyph unless the builder has children. */
   readonly trigger: KitParts["trigger"];
@@ -189,6 +193,8 @@ export type PickerShellContext<Msg> = {
   /** The trigger's and the popup's name, such as "Calendar Moving date". */
   readonly name: string;
   readonly size: "default" | "sm";
+  /** The picker's locale, whose letters the input's format hint shows. */
+  readonly locale: SupportedLocale;
   /** The value's day, or `null`. */
   readonly value: DateTime.Utc | null;
   /** The preset group's name. */
@@ -280,7 +286,7 @@ export const describedByOf = <Msg>(
  *
  * @param h - The consumer's view helper.
  * @param picker - The kit picker's parts.
- * @param context - The field, the positioner adapter, the ids, names, size, value and state.
+ * @param context - The field, the positioner adapter, the ids, names, size, value, state and locale.
  * @returns The parts.
  */
 export const pickerShellParts = <Msg>(
@@ -299,6 +305,7 @@ export const pickerShellParts = <Msg>(
     triggerId,
     name,
     size,
+    locale,
     value,
     presetsName,
     state,
@@ -336,12 +343,16 @@ export const pickerShellParts = <Msg>(
       <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
         validity(
           picker.input(
-            styled(frame.member(element), cn(dateEntryInputClass, styles.input()), {
-              id: inputId,
-              "data-slot": "date-picker-input",
-              "data-size": size,
-              ...DATE_ENTRY_RING,
-            })
+            styled(
+              frame.member(withDateHint(element, picker.pattern, locale)),
+              cn(dateEntryInputClass, styles.input()),
+              {
+                id: inputId,
+                "data-slot": "date-picker-input",
+                "data-size": size,
+                ...DATE_ENTRY_RING,
+              }
+            )
           ),
           failure
         )

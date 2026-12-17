@@ -39,6 +39,8 @@ const FixtureProps = Schema.Struct({
   readOnly: Schema.Boolean,
   setDisabled: Schema.Boolean,
   withTime: Schema.Boolean,
+  /** The placeholder the consumer sets on the date input, or none. */
+  placeholder: Schema.NullOr(Schema.String),
 });
 
 type FixtureOptions = typeof FixtureProps.Type;
@@ -56,6 +58,7 @@ const DEFAULTS: FixtureOptions = {
   readOnly: false,
   setDisabled: false,
   withTime: false,
+  placeholder: null,
 };
 
 const Message = UiSchema.TaggedEnum({
@@ -128,7 +131,10 @@ const Fixture = Html.component({
       view: (parts) =>
         parts
           .box(h.div)
-          .children(parts.input(h.input).attr("placeholder", parts.pattern), parts.timeField(h.input)),
+          .children(
+            parts.input(p.placeholder === null ? h.input : h.input.attr("placeholder", p.placeholder)),
+            parts.timeField(h.input)
+          ),
     });
     // The form never navigates, so Enter's implicit submission keeps the page.
     const body = h.form
@@ -171,7 +177,6 @@ describe("DateField names and value", () => {
     const { host } = mount();
 
     await expect.element(input()).toHaveValue("10/14/2021");
-    await expect.element(input()).toHaveAttribute("placeholder", "mm/dd/yyyy");
     await assertNoAxeViolations(host);
   });
 
@@ -430,6 +435,24 @@ describe("DateField locales", () => {
     mount({ provider });
 
     await expect.element(input()).toHaveValue(text);
+  });
+
+  // React Fuse's empty segments read these letters, React Aria's per language.
+  it.each([
+    ["en-US", "mm/dd/yyyy"],
+    ["nb-NO", "dd.mm.åååå"],
+    ["sv-SE", "åååå-mm-dd"],
+    ["fi-FI", "pp.kk.vvvv"],
+  ] as const)("hints the %s date format in an empty input", async (provider, hint) => {
+    mount({ provider, value: null });
+
+    await expect.element(input()).toHaveAttribute("placeholder", hint);
+  });
+
+  it("shows the consumer's placeholder in place of the format hint", async () => {
+    mount({ provider: "fi-FI", value: null, placeholder: "Pick a day" });
+
+    await expect.element(input()).toHaveAttribute("placeholder", "Pick a day");
   });
 
   it("writes the bound message in the provider's words", async () => {
