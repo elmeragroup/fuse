@@ -141,6 +141,8 @@ export type Holder = {
    * `width` does not map and the box hugs in its place.
    */
   readonly widthKnown: boolean;
+  /** The capture measured this wrapping box's items fitting on one flex line in every mode. */
+  readonly oneFlexLine: boolean;
 };
 
 /** A layer in a box's flow. */

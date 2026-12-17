@@ -657,6 +657,153 @@
       "className": "w-fit",
       "property": "width",
       "reason": "The `w-fit` Label instance holds `Stay` under the field text's `wrap-anywhere`, which lets CSS break the word at any character, so its min-content width is one character and `fit-content` sets it narrower than its one line wherever the column is narrower than the word (CSS Sizing 3 §5.2, CSS Text 3 §5.5). The build reads a hugging inner root as the fill its composite draws only under no `overflow-wrap`, so the composite's fill and the Label variant's hug stay apart. The 384px sample holds `Stay` on one line in every mode, and the instance draws the variant's hug."
+    },
+    {
+      "set": "select-item",
+      "part": "select-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "select-popup",
+      "part": "select-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "select-open",
+      "part": "select-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-item",
+      "part": "dropdown-menu-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-sub-trigger",
+      "part": "dropdown-menu-sub-trigger",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-popup",
+      "part": "dropdown-menu-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-popup",
+      "part": "dropdown-menu-item",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS lets the label shrink below the width of its longest word. Figma has no overflow-wrap setting. The captured label fits without breaking a word."
+    },
+    {
+      "set": "dropdown-menu-popup",
+      "part": "dropdown-menu-item",
+      "className": "has-[>[data-slot$=-shortcut]]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "CSS moves the shortcut to a new line when it cannot fit beside the label. The kit keeps both on one line, as they fit in the captured row."
+    },
+    {
+      "set": "dropdown-menu-popup",
+      "part": "dropdown-menu-sub-trigger",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-sub-content",
+      "part": "dropdown-menu-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-sub-content",
+      "part": "dropdown-menu-item",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS lets the label shrink below the width of its longest word. Figma has no overflow-wrap setting. The captured label fits without breaking a word."
+    },
+    {
+      "set": "dropdown-menu-open",
+      "part": "dropdown-menu-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-open",
+      "part": "dropdown-menu-item",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS lets the label shrink below the width of its longest word. Figma has no overflow-wrap setting. The captured label fits without breaking a word."
+    },
+    {
+      "set": "dropdown-menu-open",
+      "part": "dropdown-menu-item",
+      "className": "has-[>[data-slot$=-shortcut]]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "CSS moves the shortcut to a new line when it cannot fit beside the label. The kit keeps both on one line, as they fit in the captured row."
+    },
+    {
+      "set": "dropdown-menu-submenu-open",
+      "part": "dropdown-menu-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dropdown-menu-submenu-open",
+      "part": "dropdown-menu-item",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS lets the label shrink below the width of its longest word. Figma has no overflow-wrap setting. The captured label fits without breaking a word."
+    },
+    {
+      "set": "dropdown-menu-submenu-open",
+      "part": "dropdown-menu-sub-trigger",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "command-item",
+      "part": "command-item",
+      "className": "has-[>[data-slot$=-shortcut]]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "The kit keeps the label and shortcut on one flex line. A long label wraps beside the shortcut in Figma, where CSS would move the shortcut to the next line."
+    },
+    {
+      "set": "command-item",
+      "part": "command-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "command-list",
+      "part": "command-item",
+      "className": "has-[>[data-slot$=-shortcut]]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "The kit keeps the label and shortcut on one flex line. A long label wraps beside the shortcut in Figma, where CSS would move the shortcut to the next line."
+    },
+    {
+      "set": "command-list",
+      "part": "command-item",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
     }
   ],
   "unbound": [
@@ -1608,6 +1755,10 @@
       {
         "part": "dropdown-menu-checkbox-item",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      },
+      {
+        "part": "dropdown-menu-checkbox-item",
+        "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
       }
     ],
     "dropdown-menu-popup": [
@@ -1690,6 +1841,10 @@
       {
         "part": "dropdown-menu-radio-item",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      },
+      {
+        "part": "dropdown-menu-radio-item",
+        "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
       }
     ],
     "dropdown-menu-sub-trigger": [
@@ -1764,6 +1919,10 @@
       {
         "part": "dropdown-menu-sub-trigger",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      },
+      {
+        "part": "dropdown-menu-sub-trigger",
+        "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
       }
     ],
     "empty": [
@@ -6607,6 +6766,10 @@
       {
         "part": "select-item",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      },
+      {
+        "part": "select-item",
+        "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
       }
     ],
     "dropdown-menu-item": [
@@ -6707,6 +6870,10 @@
       {
         "part": "combobox-item",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      },
+      {
+        "part": "combobox-item",
+        "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
       }
     ],
     "command-item": [
