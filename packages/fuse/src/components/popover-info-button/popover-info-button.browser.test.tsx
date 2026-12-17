@@ -41,10 +41,13 @@ async function openInfo(name = "More information"): Promise<HTMLElement> {
   return mountedInfo();
 }
 
-/** Opens the popup and finishes its entry animation, whose scale would skew every measured box. */
+/**
+ * Opens the popup and finishes its entry animation, whose scale would skew every measured box, and
+ * the arrow's beside it in the positioner, whose slide would move the arrow.
+ */
 async function openSettled(name = "More information"): Promise<HTMLElement> {
   const dialog = await openInfo(name);
-  for (const animation of dialog.getAnimations()) {
+  for (const animation of (dialog.parentElement ?? dialog).getAnimations({ subtree: true })) {
     animation.finish();
   }
   return dialog;
@@ -222,10 +225,10 @@ describe("PopoverInfoButton", () => {
     expect(glyphBox.top + glyphBox.height / 2 - labelBox.top, "glyph center").toBeCloseTo(line / 2, 3);
   });
 
-  // Oracle: the trigger the popup opens beside. The arrow stays the popup's last child, after the
-  // body, and points at the trigger's center along the side the popup took. A narrow test viewport
-  // can flip the popup below the trigger, so the axis follows `data-side`.
-  it("keeps the arrow after the body, pointing at the trigger", async () => {
+  // Oracle: the trigger the popup opens beside. The arrow sits beside the popup, outside the body,
+  // and points at the trigger's center along the side the popup took. A narrow test viewport can
+  // flip the popup below the trigger, so the axis follows `data-side`.
+  it("draws the arrow beside the popup, pointing at the trigger", async () => {
     renderInfo(
       <div style={{ padding: 240 }}>
         <PopoverInfoButton>
@@ -236,8 +239,8 @@ describe("PopoverInfoButton", () => {
     );
     const dialog = await openSettled();
     const trigger = roleNamed("button", "More information").getBoundingClientRect();
-    // Base UI's arrow has no role or name; it is the popup's last element child.
-    const arrow = dialog.lastElementChild;
+    // Base UI's arrow has no role or name; it is the positioner's child beside the popup.
+    const arrow = dialog.parentElement?.querySelector(":scope > [data-side]:not([data-slot])") ?? null;
     if (arrow === null) {
       throw new Error("expected the arrow");
     }

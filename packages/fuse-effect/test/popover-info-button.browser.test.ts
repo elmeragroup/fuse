@@ -324,10 +324,10 @@ describe("PopoverInfoButton", () => {
   });
 
   // Oracle: the trigger the popup opens beside, read from the page. The popup opens on its right,
-  // 8px away and inside the 414px page, and the arrow is the
-  // popup's last child and points at the trigger's center, along the side the popup took.
+  // 8px away and inside the 414px page, and the arrow sits beside the popup, outside the body, and
+  // points at the trigger's center, along the side the popup took.
   it.each([["alone", false]] as const)(
-    "opens %s on the trigger's right, 8px away, with the arrow after the body pointing at the trigger",
+    "opens %s on the trigger's right, 8px away, with the arrow beside the popup pointing at the trigger",
     async (_, inLabel) => {
       mount({ inLabel });
       await userEvent.click(named("More information"));
@@ -337,7 +337,7 @@ describe("PopoverInfoButton", () => {
       const box = dialog.getBoundingClientRect();
       expect(box.left).toBeCloseTo(trigger.right + 8, 0);
       expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-      const arrow = dialog.lastElementChild;
+      const arrow = dialog.parentElement?.querySelector(":scope > [data-side]:not([data-slot])") ?? null;
       if (arrow === null) throw new Error("Expected the arrow");
       expect(arrow.getAttribute("aria-hidden")).toBe("true");
       expect(arrow.textContent).toBe("");

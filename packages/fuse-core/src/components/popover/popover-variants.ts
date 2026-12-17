@@ -17,11 +17,17 @@ import { overlayTimedPopupClass } from "../overlay/overlay-classes";
  *   `min-w-min`. A set width, such as `w-80`, does not narrow, so pair it with
  *   `max-w-(--available-width)`. Its height is at most the `--available-height` the positioner
  *   reports free on its side, and the popup scrolls its content past that. A `max-h-*` class
- *   replaces the cap. It stacks its parts 16px apart, and a part keeps its own height when the
- *   popup scrolls, unless a class on the part sets its `flex-shrink`. It breaks a word too long for
- *   its line, such as a URL, with `wrap-break-word`. An item of a consumer's flex row or grid
- *   inherits that but never shrinks below its longest word, so the row or grid keeps its values
- *   whole. A URL inside such an item scrolls the popup sideways unless the item has `min-w-0`.
+ *   replaces the cap. Its scroll padding matches its padding, so a control that takes focus by Tab
+ *   scrolls clear of the popup's edge with its focus ring. The scroll cuts a child's shadow, ring or
+ *   outline that lies past the popup's box. It is `relative`, so an `absolute` element in it, such
+ *   as an `sr-only` span, is placed from the popup and scrolls with it. The arrow sits beside it in
+ *   the positioner, outside the scroll, and reads its open and close state as its `peer`. It stacks
+ *   its parts 16px apart, and a part keeps its own size when the popup scrolls, unless a class on
+ *   the part sets its `flex-shrink`. In a popup made `flex-row`, a part neither shrinks nor wraps
+ *   unless it takes `shrink` or the popup takes `*:shrink`. It breaks a word too long for its line, such as a URL, with
+ *   `wrap-break-word`. An item of a consumer's flex row or grid inherits that but never shrinks
+ *   below its longest word, so the row or grid keeps its values whole. A URL inside such an item
+ *   scrolls the popup sideways unless the item has `min-w-0`.
  * - `header` stacks the title and description 4px apart at 14px.
  * - `title` is Medium weight and balances its lines.
  * - `description` is muted and avoids a short last line.
@@ -32,7 +38,7 @@ export const popoverVariants = tv({
       selfFocusRingClass,
       overlayTimedPopupClass,
       popoverShellClass,
-      "text-sm flex max-h-(--available-height) w-[min(18rem,var(--available-width,18rem))] flex-col gap-4 overflow-y-auto wrap-break-word [:where(&>*)]:shrink-0",
+      "peer text-sm relative flex max-h-(--available-height) w-[min(18rem,var(--available-width,18rem))] scroll-py-(--surface-pad-md) flex-col gap-4 overflow-y-auto wrap-break-word [:where(&>*)]:shrink-0",
     ],
     header: "text-sm flex flex-col gap-1",
     title: "font-medium text-balance",

@@ -150,13 +150,18 @@ const PHYSICAL_SIDE = {
  */
 const SLIDE_START_X = { left: 8, right: -8 } as const;
 
+/** The arrow, which the positioner draws beside the popup, or `null` without one. */
+function arrowOf(dialog: HTMLElement): Element | null {
+  return dialog.parentElement?.querySelector(":scope > [data-side]:not([data-slot])") ?? null;
+}
+
 /**
  * Where an open popup's arrow sits and how it turns: the popup's side of the trigger, the gap from
  * the popup's edge that faces the trigger to the arrow's far edge, the arrow's vertical center
  * against the trigger's, and its `rotate`.
  */
 function arrowFacing(dialog: HTMLElement) {
-  const arrow = dialog.querySelector("[data-side]");
+  const arrow = arrowOf(dialog);
   if (!(arrow instanceof HTMLElement)) throw new Error("Expected the arrow");
   const box = arrow.getBoundingClientRect();
   const popupBox = dialog.getBoundingClientRect();
@@ -317,12 +322,12 @@ describe("Popover", () => {
   it("omits the arrow by default, and draws it naming the popup's side with showArrow", async () => {
     const first = mount();
     const plain = await open();
-    expect(plain.querySelector("[data-side]")).toBeNull();
+    expect(arrowOf(plain)).toBeNull();
     await first.stop();
 
     mount({ showArrow: true, side: "top", at: "middle" });
     const dialog = await open();
-    const arrow = dialog.querySelector("[data-side]");
+    const arrow = arrowOf(dialog);
     expect(arrow?.getAttribute("aria-hidden")).toBe("true");
     expect(dialog.getAttribute("data-side")).toBe("top");
     expect(arrow?.getAttribute("data-side")).toBe("top");

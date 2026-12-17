@@ -12,7 +12,7 @@
  * - Parts: the trigger is a Fuse `Button`, `ghost` and `icon-inline` unless set, composed on
  *   Popover's trigger, so it keeps the `popover-trigger` slot, as React Fuse's does. It holds the
  *   `Info` glyph, hidden from assistive technology. The popup is `popover-content`, with the arrow
- *   after the body, and the body is `popover-info-button-body`.
+ *   beside it in the positioner, and the body is `popover-info-button-body`.
  * - Name: `label` names the trigger and the popup. Left out, the name is
  *   `popoverInfoButton.moreInformation` in the `locale` option, else in the nearest
  *   `LocaleProvider`'s locale, else in `en-US`. A `title` drawn in the body names the popup

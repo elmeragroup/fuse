@@ -20,11 +20,14 @@
  *   both axes and then the end of the other axis, match Base UI's. The popup flips and shifts to
  *   stay inside the viewport, and the arrow and the popup name the side and alignment they ended up
  *   on in `data-side` and `data-align`. The kit adds `sideOffset` as padding on the positioner's
- *   side facing the trigger, so the popup lands where Base UI's offset puts it. The popup is not
- *   positioned, as in React Fuse, so the arrow and any `absolute` element in the popup are placed
- *   from the positioner, and a popup that scrolls does not clip the arrow. Hold such an element in a
- *   `relative` element of its own to place it from the popup. The arrow takes a margin the size of
- *   the padding on that side, so it lands on the popup's edge, where React Fuse's does.
+ *   side facing the trigger, so the popup lands where Base UI's offset puts it. The positioner is
+ *   `content-box`, so that padding lies outside the room its width is capped to. The arrow is drawn
+ *   beside the popup, inside the positioner, as in React Fuse. A consumer who composes the parts
+ *   draws `parts.arrow` beside `parts.popup`, inside `parts.positioner`, because an arrow drawn
+ *   inside a popup that scrolls or moves is clipped or misplaced. The arrow takes a margin the size
+ *   of the padding on its side, so it lands on the popup's edge, where React Fuse's does. The popup
+ *   is `relative`, as in React Fuse, so an `absolute` element in it is placed from the popup and
+ *   scrolls with it.
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
  *   ancestor does not confine the popup, as in Fuse's Dialog for Effect UI. The positioner takes the
  *   shared overlay layer class, as in React Fuse. The portal is an empty box at the document's
@@ -79,11 +82,10 @@ import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popov
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { withOwnStyle } from "./internal/chart-style";
 import { failureBoundary } from "./internal/failure-boundary";
 import { popoverFrame } from "./internal/kit-overlay-frame";
 import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
-import { styled } from "./internal/styled";
+import { styled, withOwnStyle } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Popover");
@@ -134,11 +136,15 @@ export type PopoverContentOptions = {
    * to that room, such as a table or a fixed-width image, scrolls the whole popup sideways. Hold it
    * in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it. A set
    * width, such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`. The popup
-   * is at most as tall as the room on its side and scrolls its content past that, and a `max-h-*`
-   * class replaces the cap. A popup taller than the room above and below the trigger opens beside
-   * it, so pass `collisionAvoidance: { fallbackAxisSide: "none" }` in `props` to keep it above or
-   * below. A part in the popup keeps its own height, unless a class on it sets its
-   * `flex-shrink`.
+   * is at most as tall as the room on its side and scrolls its content past that. A `max-h-*` class
+   * replaces the cap, so fold the cap into it, as `max-h-[min(24rem,var(--available-height))]`
+   * does. A popup taller than the room above and below the trigger opens beside it, so pass
+   * `collisionAvoidance: { fallbackAxisSide: "none" }` in `props` to keep it above or below. The
+   * scroll cuts a child's shadow, ring or outline that lies past the popup's box. Add
+   * `overflow-visible` to keep it on a popup that never needs to scroll. The popup is `relative`,
+   * so an `absolute` element in it is placed from the popup and scrolls with it. A part in the
+   * popup keeps its own size, unless a class on it sets its `flex-shrink`. In a popup made
+   * `flex-row`, give a part `shrink`, or the popup `*:shrink`, so the parts narrow and wrap.
    */
   readonly class?: string | undefined;
   /**
@@ -170,9 +176,9 @@ export type PopoverParts<Msg> = KitPopoverParts & {
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
   readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /**
-   * The portal, the positioner and the popup around `body`, with the arrow after it when
-   * `showArrow` is set, or `undefined` while the popover is closed. It draws the `portal`,
-   * `positioner`, `popup` and `arrow` parts.
+   * The portal, the positioner and the popup around `body`, with the arrow beside the popup in the
+   * positioner when `showArrow` is set, or `undefined` while the popover is closed. It draws the
+   * `portal`, `positioner`, `popup` and `arrow` parts.
    */
   readonly content: <const C extends ReadonlyArray<View.Input<Msg, unknown>>>(
     options: PopoverContentOptions,
@@ -213,11 +219,10 @@ export const Popover = <Msg, RV = never, RF = never>(
             excluded,
             // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
             // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
-            // content's widest size instead, up to the room on its side.
-            positionerClass: cn(overlayPositionerClass, "w-max max-w-(--available-width)"),
+            // content's widest size instead, up to the room on its side. Its box is `content-box`,
+            // so the kit's `sideOffset` padding lies outside that room and the popup keeps its gap.
+            positionerClass: cn(overlayPositionerClass, "box-content w-max max-w-(--available-width)"),
             view: ({ positioner, portal }) => {
-              // The popup stays unpositioned, as React Fuse's, so the arrow is placed from the
-              // positioner and the popup's scrolling does not clip it.
               const popup: KitPopoverParts["popup"] = (element) =>
                 popover.popup(styled(element, slots.content(), { "data-slot": "popover-content" }));
               const arrow: KitPopoverParts["arrow"] = (element) =>
@@ -252,7 +257,8 @@ export const Popover = <Msg, RV = never, RF = never>(
                         .children(
                           parts
                             .popup(h.div.attr("aria-label", contentOptions.label).class(contentOptions.class))
-                            .children(...body, contentOptions.showArrow === true ? parts.arrow(h.div) : null)
+                            .children(...body),
+                          contentOptions.showArrow === true ? parts.arrow(h.div) : null
                         )
                     ),
               });

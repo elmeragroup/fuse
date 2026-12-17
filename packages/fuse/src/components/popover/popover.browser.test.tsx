@@ -87,13 +87,18 @@ async function openSettled(): Promise<HTMLElement> {
   return dialog;
 }
 
+/** The arrow, which the positioner draws beside the popup, or `null` without one. */
+function arrowOf(dialog: HTMLElement): Element | null {
+  return dialog.parentElement?.querySelector(":scope > [data-side]:not([data-slot])") ?? null;
+}
+
 /**
  * Where an open popup's arrow sits and how it turns: the popup's side of the trigger, the gap from
  * the popup's edge that faces the trigger to the arrow's far edge, the arrow's vertical center
  * against the trigger's, and its `rotate`.
  */
 function arrowFacing(dialog: HTMLElement) {
-  const arrow = dialog.querySelector("[data-side]");
+  const arrow = arrowOf(dialog);
   const trigger = page.getByRole("button", { name: "Details", exact: true }).element();
   if (!(arrow instanceof HTMLElement)) throw new Error("expected the arrow");
   const box = arrow.getBoundingClientRect();
@@ -180,7 +185,7 @@ describe("Popover", () => {
   it("omits the arrow by default and renders it with matching data-side when showArrow is set", async () => {
     const { rerender } = renderThemed(<BasicPopover />);
     const dialog = await openPopover();
-    expect(dialog.querySelector("[data-side]")).toBeNull();
+    expect(arrowOf(dialog)).toBeNull();
 
     rerender(
       <div style={{ padding: 240 }}>
@@ -188,7 +193,7 @@ describe("Popover", () => {
       </div>
     );
     const withArrow = await openPopover();
-    const arrow = withArrow.querySelector("[data-side]");
+    const arrow = arrowOf(withArrow);
     expect(arrow).not.toBeNull();
     expect(arrow?.getAttribute("data-side")).toBe(withArrow.getAttribute("data-side"));
     expect(withArrow.getAttribute("data-side")).toBe("top");

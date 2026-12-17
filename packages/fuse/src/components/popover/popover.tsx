@@ -55,8 +55,13 @@ export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Popup> 
      * sideways. Hold it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows
      * around it, as `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair
      * it with `max-w-(--available-width)`. The popup is at most as tall as the room on its side and
-     * scrolls its content past that, and a `max-h-*` class replaces the cap. A part in the popup
-     * keeps its own height, unless a class on it sets its `flex-shrink`.
+     * scrolls its content past that. A `max-h-*` class replaces the cap, so fold the cap into it, as
+     * `max-h-[min(24rem,var(--available-height))]` does. The scroll cuts a child's shadow, ring or
+     * outline that lies past the popup's box. Add `overflow-visible` to keep it on a popup that
+     * never needs to scroll. The popup is `relative`, so an `absolute` element in it is placed from
+     * the popup and scrolls with it. A part in the popup keeps its own size, unless a class on it
+     * sets its `flex-shrink`. In a popup made `flex-row`, give a part `shrink`, or the popup
+     * `*:shrink`, so the parts narrow and wrap.
      */
     className?: ComponentProps<typeof PopoverPrimitive.Popup>["className"];
     /**
@@ -122,8 +127,8 @@ export function PopoverContent({
           className={mergeClassName(className, popoverSlots.content())}
           {...props}>
           {children}
-          {showArrow ? <PopoverPrimitive.Arrow className={popoverArrowClass} /> : null}
         </PopoverPrimitive.Popup>
+        {showArrow ? <PopoverPrimitive.Arrow className={popoverArrowClass} /> : null}
       </PopoverPrimitive.Positioner>
     </OverlayPortal>
   );
