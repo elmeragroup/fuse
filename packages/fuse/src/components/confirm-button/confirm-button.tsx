@@ -8,7 +8,7 @@ import { guardImplicitSubmit } from "@elmeragroup/fuse-core/dom/implicit-submit"
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { isTextNode, isTextValueNode } from "../../internal/is-text-node";
-import type { ButtonProps } from "../button/button";
+import type { ButtonProps, LabelButtonProps } from "../button/button";
 import { Button } from "../button/button";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -50,7 +50,7 @@ export type ConfirmButtonProps = DistributiveOmit<
    * Without it, a string `armedChildren` is announced, then `aria-label`.
    */
   armedAriaLabel?: string;
-};
+} & Pick<LabelButtonProps, "wrap">;
 
 /**
  * The label's children with fragments and arrays flattened into one list. An element from inside
@@ -114,6 +114,7 @@ export function ConfirmButton({
   isVisuallyDisabled = false,
   variant = "default",
   size = "default",
+  wrap = false,
   className,
   children,
   "aria-label": ariaLabel,
@@ -161,6 +162,7 @@ export function ConfirmButton({
     ref: mergedRef,
     variant,
     size,
+    wrap,
     disabled,
     isPending,
     isVisuallyDisabled,

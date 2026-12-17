@@ -1322,6 +1322,342 @@
       "className": "wrap-anywhere",
       "property": "overflow-wrap",
       "reason": "CSS can break a long file name in the description at any character. Figma has no overflow-wrap setting. The captured description fits on one line."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "button-wrap:max-w-full",
+      "property": "max-width",
+      "reason": "In wrap mode a Button's `max-w-full` caps it at the width of its parent. Alert's actions box holds only this Button, and the Item row leaves the box its content width, so `100%` resolves to the Button's own width and the cap narrows nothing (CSS Sizing 3 §5.2.1). The capture measured the label on one line in each cell, and the kit draws the Button as wide as that line and its padding. An Item row too narrow for its actions would narrow the Button and wrap its label, and no captured cell has one."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "button-wrap:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "In wrap mode a Button's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). Figma has no overflow-wrap setting, and the builder measures no word. The capture measured each captured label on one line, so Chromium breaks no word, and the kit draws the same line."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "h-button",
+      "property": "--_button-py",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-top",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-bottom",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "dialog-footer",
+      "className": "flex",
+      "property": "align-items",
+      "reason": "The footer row leaves `align-items` at `normal`, which stretches a flex item of auto height to the height of the row's line (CSS Flexbox 1 §8.3). In wrap mode each Button's height is auto, but both Buttons of the row are one size and draw one line at `--button-h`, so the line is that tall and the stretch changes neither. The kit draws each Button fixed at `--button-h`."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "button-wrap:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "In wrap mode a Button's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). Figma has no overflow-wrap setting, and the builder measures no word. The capture measured each captured label on one line, so Chromium breaks no word, and the kit draws the same line."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "h-button",
+      "property": "--_button-py",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-top",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-bottom",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "dialog-footer",
+      "className": "flex",
+      "property": "align-items",
+      "reason": "The footer row leaves `align-items` at `normal`, which stretches a flex item of auto height to the height of the row's line (CSS Flexbox 1 §8.3). In wrap mode each Button's height is auto, but both Buttons of the row are one size and draw one line at `--button-h`, so the line is that tall and the stretch changes neither. The kit draws each Button fixed at `--button-h`."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "button-wrap:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "In wrap mode a Button's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). Figma has no overflow-wrap setting, and the builder measures no word. The capture measured each captured label on one line, so Chromium breaks no word, and the kit draws the same line."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "h-button",
+      "property": "--_button-py",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-top",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-bottom",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "dialog-footer",
+      "className": "flex",
+      "property": "align-items",
+      "reason": "The footer row leaves `align-items` at `normal`, which stretches a flex item of auto height to the height of the row's line (CSS Flexbox 1 §8.3). In wrap mode each Button's height is auto, but both Buttons of the row are one size and draw one line at `--button-h`, so the line is that tall and the stretch changes neither. The kit draws each Button fixed at `--button-h`."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "button-wrap:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "In wrap mode a Button's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). Figma has no overflow-wrap setting, and the builder measures no word. The capture measured each captured label on one line, so Chromium breaks no word, and the kit draws the same line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "h-button",
+      "property": "--_button-py",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-top",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "[--_button-border:var(--button-outline-width,1px)]",
+      "property": "--_button-border",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-bottom",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "dialog-footer",
+      "className": "flex",
+      "property": "align-items",
+      "reason": "The footer row leaves `align-items` at `normal`, which stretches a flex item of auto height to the height of the row's line (CSS Flexbox 1 §8.3). In wrap mode each Button's height is auto, but both Buttons of the row are one size and draw one line at `--button-h`, so the line is that tall and the stretch changes neither. The kit draws each Button fixed at `--button-h`."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "button-wrap:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "In wrap mode a Button's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). Figma has no overflow-wrap setting, and the builder measures no word. The capture measured each captured label on one line, so Chromium breaks no word, and the kit draws the same line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "h-button",
+      "property": "--_button-py",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-top",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "[--_button-border:var(--button-outline-width,1px)]",
+      "property": "--_button-border",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-bottom",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "h-button",
+      "property": "--_button-py",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-top",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "[--_button-border:var(--button-outline-width,1px)]",
+      "property": "--_button-border",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-bottom",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "h-button",
+      "property": "--_button-py",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-top",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "[--_button-border:var(--button-outline-width,1px)]",
+      "property": "--_button-border",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "py-[var(--_button-py,0px)]",
+      "property": "padding-bottom",
+      "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "",
+      "property": "sizing",
+      "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "h-button",
+      "property": "min-height",
+      "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "whitespace-button",
+      "property": "text-wrap-mode",
+      "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "",
+      "property": "sizing",
+      "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "h-button",
+      "property": "min-height",
+      "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "whitespace-button",
+      "property": "text-wrap-mode",
+      "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
     }
   ],
   "unbound": [
@@ -1745,6 +2081,26 @@
       {
         "part": "button",
         "className": "aria-expanded:text-secondary-foreground"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap-shares:[--_button-shrink:1]"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:[&>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:max-w-full"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:text-center"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:wrap-anywhere"
       }
     ],
     "button-group": [
@@ -2195,6 +2551,26 @@
       {
         "part": "button",
         "className": "data-[armed=true]:forced-highlight"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap-shares:[--_button-shrink:1]"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:[&>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:max-w-full"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:text-center"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:wrap-anywhere"
       }
     ],
     "dialog-content": [
@@ -2667,6 +3043,26 @@
       {
         "part": "button",
         "className": "aria-expanded:text-secondary-foreground"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap-shares:[--_button-shrink:1]"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:[&>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:max-w-full"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:text-center"
+      },
+      {
+        "part": "button",
+        "className": "button-wrap:wrap-anywhere"
       }
     ],
     "icon-toggle": [
@@ -3659,6 +4055,26 @@
       {
         "part": "pagination-edge",
         "className": "aria-[current=page]:forced-highlight"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "button-wrap-shares:[--_button-shrink:1]"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "button-wrap:[&>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "button-wrap:max-w-full"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "button-wrap:text-center"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "button-wrap:wrap-anywhere"
       }
     ],
     "pagination-link": [
@@ -3817,6 +4233,26 @@
       {
         "part": "pagination-link",
         "className": "aria-[current=page]:forced-highlight"
+      },
+      {
+        "part": "pagination-link",
+        "className": "button-wrap-shares:[--_button-shrink:1]"
+      },
+      {
+        "part": "pagination-link",
+        "className": "button-wrap:[&>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
+      },
+      {
+        "part": "pagination-link",
+        "className": "button-wrap:max-w-full"
+      },
+      {
+        "part": "pagination-link",
+        "className": "button-wrap:text-center"
+      },
+      {
+        "part": "pagination-link",
+        "className": "button-wrap:wrap-anywhere"
       }
     ],
     "pagination-row": [
@@ -10089,6 +10525,27 @@
         "attachment/size=xs,state=idle 0/root/1::after",
         "attachment/size=xs,state=processing 0/root/1::after",
         "attachment/size=xs,state=uploading 0/root/1::after"
+      ]
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button-pending-indicator",
+      "declarations": [
+        {
+          "className": "button-wrap:[&>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+          "property": "margin-block"
+        }
+      ],
+      "reason": "In wrap mode the pending indicator takes a negative block margin of half the gap between `--button-h` and one line, so an icon no taller than `--button-h` does not make the Button taller than one line. The indicator's 16px icon is shorter than the Button's 20px `text-sm` line, so the margin changes no height Chromium draws, and the kit draws the Button fixed at `--button-h` around the indicator.",
+      "at": [
+        "alert-dialog-content/variant=destructive,isPerformingAction=true 0/root/2/1/0",
+        "alert-dialog-content/variant=destructive,isPerformingAction=true,size=lg 0/root/2/1/0",
+        "alert-dialog-content/variant=destructive,isPerformingAction=true,size=sm 0/root/2/1/0",
+        "alert-dialog-content/variant=destructive,isPerformingAction=true,size=xl 0/root/2/1/0",
+        "alert-dialog-content/variant=neutral,isPerformingAction=true 0/root/2/1/0",
+        "alert-dialog-content/variant=neutral,isPerformingAction=true,size=lg 0/root/2/1/0",
+        "alert-dialog-content/variant=neutral,isPerformingAction=true,size=sm 0/root/2/1/0",
+        "alert-dialog-content/variant=neutral,isPerformingAction=true,size=xl 0/root/2/1/0"
       ]
     }
   ],

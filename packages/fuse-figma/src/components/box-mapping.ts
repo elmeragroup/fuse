@@ -126,6 +126,7 @@ import type {
 import type { PlacedLabel, TextPlacement } from "./label-alignment";
 import { labelElementHolder, mapLabel, readWithoutLabel, spaceBeforeLabel } from "./label-layout";
 import type { LabelScope } from "./label-layout";
+import { setsLineAfterBreak } from "./label-sizing";
 import { inertClamp, readLineClamp } from "./label-wrap";
 import { boxHeightBounds, fitsRoom, leastContentWidth, leastHugWidth } from "./layer-bounds";
 import type { CoverageNote, Feed, LayerStyle, SpecField } from "./layer-style";
@@ -393,14 +394,24 @@ const HEIGHT_PROPERTIES = [
   "max-block-size",
 ];
 
+/** {@link HEIGHT_PROPERTIES} other than the minimum, `min-height` and `min-block-size`. */
+const HEIGHT_PROPERTIES_BUT_MINIMUM = HEIGHT_PROPERTIES.filter(
+  (property) => property !== "min-height" && property !== "min-block-size"
+);
+
 /**
  * Whether a box declares a height or a height limit that can hold it taller or shorter than its
- * content: any of {@link HEIGHT_PROPERTIES} other than `auto`, `none` or 0. The declaration counts
- * whether or not Figma's sizing maps it, since an `h-[10vh]` with no viewport to read still holds the
- * box in the page. A box can take a Figma limit from elsewhere too, which the caller checks.
+ * content: any of `properties` other than `auto`, `none` or 0. The declaration counts whether or not
+ * Figma's sizing maps it, since an `h-[10vh]` with no viewport to read still holds the box in the
+ * page. A box can take a Figma limit from elsewhere too, which the caller checks.
+ *
+ * @param reader - The box's style.
+ * @param properties - The properties to read, {@link HEIGHT_PROPERTIES} unless the caller leaves
+ *   some out.
+ * @returns Whether any of them holds the box's height.
  */
-function declaresHeight(reader: LayerStyle): boolean {
-  return HEIGHT_PROPERTIES.some((property) => {
+function declaresHeight(reader: LayerStyle, properties: readonly string[] = HEIGHT_PROPERTIES): boolean {
+  return properties.some((property) => {
     const value = normalizeCss(reader.resolved(property) ?? "");
     return !["", "auto", "none"].includes(value) && evaluateLength(value) !== 0;
   });
@@ -599,7 +610,73 @@ export function mapBox(
   // A root, or an instance's inner root, takes no inner frame for its content box, so a content box
   // leaves its frame the content box's length.
   const contentBox = normalizeCss(cascade.style.resolved("box-sizing") ?? "") === "content-box";
-  return clip(mapped, contentBox ? "refused" : "border box");
+  const root = clip(mapped, contentBox ? "refused" : "border box");
+  return contentBox ? root : heldAtMinimum(root, cascade, scope);
+}
+
+/**
+ * A border box that hugs one line between a block padding of half the gap between that line and its
+ * `min-height`, less its border, draws at the minimum (CSS 2.1 §8.1 and §10.7). The check matches
+ * one spelling of that padding, `calc((<min-height> - 1lh) / 2 - <border>)`, which is `h-button`'s
+ * in `packages/fuse-core/src/styles/fuse.css` and pads a wrapping Button's label to `--button-h`. An
+ * equal value spelled otherwise leaves the box hugging. One line, both paddings and both borders add
+ * up to the minimum while the line with both borders is no taller than the minimum. The padding
+ * reads `1lh`, which no Figma field holds, so the box draws fixed at the minimum instead. A root
+ * that is not a horizontal row, a label that sets a second line after a kept break, as
+ * {@link setsLineAfterBreak} reads it, a declared height, or a line or icon that, with both borders,
+ * is taller than the minimum in some mode leaves the box hugging.
+ *
+ * For an instance's inner root whose text the capture measured on one line, such as a Button that
+ * fills Sheet's footer, the check reads the main's hugging label, since a filling text has no height
+ * bound.
+ *
+ * @param root - The box as mapped.
+ * @param cascade - Its cascade, for its style and what the capture measured.
+ * @param scope - The build context and the main the box is an instance's inner root of, if any.
+ * @returns The box fixed at its minimum height, or the box as mapped.
+ */
+function heldAtMinimum(root: BoxSpec, cascade: BoxCascade, scope: MapScope): BoxSpec {
+  const { style } = cascade;
+  const minHeight = root.limits.minHeight;
+  const minHeightCss = style.resolved("min-height");
+  const border = style.resolved("border-width");
+  if (
+    minHeight === undefined ||
+    minHeightCss === undefined ||
+    border === undefined ||
+    root.direction !== "HORIZONTAL" ||
+    root.sizing.vertical.kind !== "hug" ||
+    root.limits.maxHeight !== undefined ||
+    declaresHeight(style, HEIGHT_PROPERTIES_BUT_MINIMUM)
+  ) {
+    return root;
+  }
+  const centering = normalizeCss(`calc((${minHeightCss} - 1lh) / 2 - ${border})`);
+  if (
+    !["padding-top", "padding-bottom"].every(
+      (property) => normalizeCss(style.resolved(property) ?? "") === centering
+    ) ||
+    !root.children.every(
+      (child) =>
+        child.kind === "icon" || (child.kind === "text" && !setsLineAfterBreak(style, child.characters))
+    )
+  ) {
+    return root;
+  }
+  const oneLine = cascade.measured?.fitsOneLine !== undefined;
+  const bounded = root.children.map((child) => {
+    const mainLabel = scope.main?.children.find((layer) => layer.key === child.key);
+    return oneLine && child.kind === "text" && mainLabel?.kind === "text"
+      ? { ...child, sizing: mainLabel.sizing }
+      : child;
+  });
+  const limits = { ...root.limits, minHeight: undefined };
+  const tallest = boxHeightBounds({ ...root, limits, children: bounded }, scope.context.variables).max;
+  const leastMinHeight =
+    minHeight.kind === "literal" ? minHeight.value : scope.context.variables.minimum(minHeight.variable);
+  return tallest !== undefined && leastMinHeight !== undefined && tallest <= leastMinHeight
+    ? { ...root, limits, sizing: { ...root.sizing, vertical: { kind: "fixed", length: minHeight } } }
+    : root;
 }
 
 /**

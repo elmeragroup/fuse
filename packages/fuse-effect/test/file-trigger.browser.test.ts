@@ -37,6 +37,7 @@ const TriggerProps = Schema.Struct({
   disabled: Schema.Boolean,
   multiple: Schema.Boolean,
   withIcon: Schema.Boolean,
+  wrap: Schema.Boolean,
   size: Schema.Literals(["xs", "sm", "default", "lg"]),
   directory: Schema.Boolean,
   capture: Schema.optional(Schema.Literals(["user", "environment"])),
@@ -75,6 +76,7 @@ const Trigger = Html.component({
           },
           size: h.props.size,
           withIcon: h.props.withIcon,
+          wrap: h.props.wrap,
           view: ({ trigger }) => trigger(h.button).children("Attach files"),
         }),
         Button(h, { size: h.props.size }).children(
@@ -89,6 +91,7 @@ const DEFAULTS: typeof TriggerProps.Type = {
   disabled: false,
   multiple: true,
   withIcon: true,
+  wrap: false,
   size: "sm",
   directory: false,
 };
@@ -180,6 +183,13 @@ describe("FileTrigger", () => {
     const { host: plain } = mount({ withIcon: false });
     expect(plain.querySelector('[data-slot="file-trigger"] svg')).toBeNull();
     expect(host.querySelector('[data-slot="file-trigger"] svg path')).not.toBeNull();
+  });
+
+  // Oracle: the `wrap` JSDoc, which gives the trigger `wrap` on `Button`, so the trigger writes its
+  // `data-wrap`.
+  it("passes wrap to its Button", async () => {
+    mount({ wrap: true });
+    await expect.element(attach()).toHaveAttribute("data-wrap", "true");
   });
 
   it.each(["xs", "sm", "default", "lg"] as const)(

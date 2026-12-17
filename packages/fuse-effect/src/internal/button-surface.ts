@@ -126,18 +126,20 @@ export type ButtonLook = {
   readonly size: string;
   /** The state. */
   readonly status: ButtonStatus<unknown>;
+  /** Whether the label wraps, which writes `data-wrap`; see `wrap` on `Button`'s options. */
+  readonly wrap?: boolean | undefined;
 };
 
 /**
  * Draws Fuse's button look on the builder a part takes, whatever its builder class: the recipe,
- * `data-size`, `data-skeleton-part`, and while pending `data-pending`, `aria-busy` and, with an
- * indicator, `data-pending-indicator`. Without an indicator it removes a `data-pending-indicator`
- * the builder holds. It writes `data-slot="button"` unless the element has a slot
- * when it is built, so a part the button is composed on, such as `dialog.trigger`, keeps its own,
- * as under React Fuse's `render={<Button />}`. It writes no native state and no indicator.
+ * `data-size`, `data-skeleton-part`, `data-wrap` with `wrap`, and while pending `data-pending`,
+ * `aria-busy` and, with an indicator, `data-pending-indicator`. Without an indicator it removes a
+ * `data-pending-indicator` the builder holds. It writes `data-slot="button"` unless the element has
+ * a slot when it is built, so a part the button is composed on, such as `dialog.trigger`, keeps its
+ * own, as under React Fuse's `render={<Button />}`. It writes no native state and no indicator.
  *
  * @param element - The builder.
- * @param look - The recipe, the size and the state.
+ * @param look - The recipe, the size, the state and `wrap`.
  * @returns The builder, typed as its `attr` returns it.
  */
 export const drawButton = <B extends View.PartTarget<"button">>(
@@ -146,7 +148,9 @@ export const drawButton = <B extends View.PartTarget<"button">>(
 ): ReturnType<B["attr"]> => {
   const { status } = look;
   const marks = status._tag === "Pending" ? PENDING_MARKS[status.indicator._tag] : NO_INDICATOR;
-  const marked = attributed(element, { "data-size": look.size, "data-skeleton-part": "button", ...marks });
+  const drawn = attributed(element, { "data-size": look.size, "data-skeleton-part": "button", ...marks });
+  // Written only with `wrap`, so a consumer's own `data-wrap` stays otherwise.
+  const marked = look.wrap === true ? attributed(drawn, { "data-wrap": "true" }) : drawn;
   const slotted = withDefaults(marked, { "data-slot": "button" });
   // Written only while pending, so a consumer's own `aria-busy` stays otherwise.
   return styled(

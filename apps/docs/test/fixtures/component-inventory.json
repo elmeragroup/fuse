@@ -256,7 +256,8 @@
       "button-disabled.tsx",
       "button-visually-disabled.tsx",
       "button-predictive-intent.tsx",
-      "button-as-link.tsx"
+      "button-as-link.tsx",
+      "button-wrap.tsx"
     ],
     "guidelines": true
   },

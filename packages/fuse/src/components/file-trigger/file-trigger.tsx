@@ -17,7 +17,7 @@ import { FileUploadTrigger } from "../file-upload/file-upload-trigger";
 /**
  * Props for `FileTrigger`. It takes the picker props of `FileUpload`, which are `accept`,
  * `multiple`, `directory`, `capture`, `disabled`, `onSelect` and `onReject`. It also takes the
- * `variant` and `size` of `Button`, `withIcon`, and the props of a `button` element, which go to
+ * `variant`, `size` and `wrap` of `Button`, `withIcon`, and the props of a `button` element, which go to
  * the visible button.
  */
 export type FileTriggerProps = Omit<
@@ -55,6 +55,12 @@ export type FileTriggerProps = Omit<
     onReject?: FileUploadRootProps["onReject"];
     /** The button's size, as on `Button`. */
     size?: LabelButtonSize;
+    /**
+     * Whether the button's label wraps onto more lines when it is wider than its container, as
+     * `wrap` on `Button` does. Set it on a label that can be longer than its container, such as
+     * translated text.
+     */
+    wrap?: LabelButtonProps["wrap"];
     /**
      * Whether the button shows the leading icon: a camera with `capture`, a folder with `directory`
      * and a paperclip otherwise. The icon is decorative, so the children name the button.
@@ -99,6 +105,7 @@ export function FileTrigger({
   withIcon = true,
   variant = "default",
   size = "sm",
+  wrap = false,
   children,
   ...props
 }: FileTriggerProps): ReactElement {
@@ -108,7 +115,7 @@ export function FileTrigger({
       render={childrenOnly}
       {...definedProps({ accept, multiple, directory, capture, disabled, onSelect, onReject })}>
       <FileUploadTrigger
-        render={<Button variant={variant} size={size} />}
+        render={<Button variant={variant} size={size} wrap={wrap} />}
         data-slot="file-trigger"
         {...props}>
         {withIcon ? <Icon data-icon="inline-start" aria-hidden /> : null}

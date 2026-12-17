@@ -876,6 +876,89 @@
     }
   }
 }
+/* The two line modes of a label Button, which `buttonVariants` in
+   components/button/button-variants.ts draws. `button-wrap` matches a Button in wrap mode:
+   - a Button with `data-wrap`, which the `wrap` prop writes;
+   - a Button that is itself `toast-action`, Toast's action;
+   - a direct child of `dialog-footer`, the Dialog and AlertDialog footer;
+   - a direct child of `sheet-footer`, the Sheet footer;
+   - a direct child of `item-actions`, `Item.Actions`, which Alert's action,
+     `CheckboxItem.Actions` and `RadioItem.Actions` share.
+   The footers and the toast take their width from the overlay or the toast. The Item row is
+   `flex-wrap` beside a `flex-1` content, so its actions move to a line of their own before a
+   Button in them wraps. Everywhere else a label stays on one line. A wrapping label's
+   min-content width is about one character. Where the container takes its width from the
+   Button, such as a content-sized wrapper or an `auto` grid track, or with a negative margin on
+   the Button, the label would shrink to a letter per line.
+   `button-wrap` and `button-wrap-shares` put `&` inside :where(), so their rules weigh nothing
+   and a consumer's class wins. `button-one-line` is the exact complement of `button-wrap` and
+   keeps the class's weight, (0,1,0), so a host's `button` rule cannot change a one-line Button
+   under the unlayered standalone sheet.
+   `button-wrap-shares` matches a direct child of one of those footers or of `item-actions` whose
+   element children are all buttons or links. There the Button shrinks, so two long labels share
+   the row where the part lays its Buttons in a row, as the Dialog footer does from `sm` up, and in
+   `item-actions`. Sheet's footer is a column, where shrink changes nothing. Beside any other
+   element the Button keeps its width, so a text sibling wraps first and a short label does not
+   break inside a word. The gate sees element children only, so text beside the buttons needs an
+   element around it. The `:has()` sits on those parts, so Chromium tests it only there. Toast's
+   action is matched by its own slot, not as a row's child, so it keeps its width. A `data-wrap`
+   Button keeps its width outside those parts, and inside a footer row of buttons it shares the
+   row like any other. */
+@custom-variant button-wrap {
+  :where(&:is([data-wrap], [data-slot="toast-action"])),
+  :where(:is([data-slot="dialog-footer"], [data-slot="sheet-footer"], [data-slot="item-actions"]) > &) {
+    @slot;
+  }
+}
+@custom-variant button-one-line {
+  &:where(
+    :not(
+      [data-wrap],
+      [data-slot="toast-action"],
+      :is([data-slot="dialog-footer"], [data-slot="sheet-footer"], [data-slot="item-actions"]) > *
+    )
+  ) {
+    @slot;
+  }
+}
+@custom-variant button-wrap-shares {
+  :where(
+    :is([data-slot="dialog-footer"], [data-slot="sheet-footer"], [data-slot="item-actions"]):not(
+        :has(> :not(button, a))
+      )
+      > &
+  ) {
+    @slot;
+  }
+}
+/* A label Button's height. In one-line mode it is `--button-h`, the size's control height. In
+   wrap mode the lines set it, with `--button-h` as the minimum, and `--_button-py`, which the
+   recipe's block padding reads, is half the gap between `--button-h` and one line, less the
+   border `--_button-border`, so a one-line label keeps the one-line height. `heldAtMinimum`, in
+   packages/fuse-figma/src/components/box-mapping.ts, matches this padding formula, so the Figma
+   kit draws such a Button at its minimum; change both together. tailwind-merge files the class
+   with `h-*`, so a consumer's unprefixed `h-*` or `size-*` replaces it and the minimum and the
+   padding go with it. */
+@utility h-button {
+  @variant button-one-line {
+    height: var(--button-h);
+  }
+  @variant button-wrap {
+    min-height: var(--button-h);
+    --_button-py: calc((var(--button-h) - 1lh) / 2 - var(--_button-border, 1px));
+  }
+}
+/* A label Button's white space, `nowrap` in one-line mode and `normal` in wrap mode.
+   tailwind-merge files the class with `whitespace-*`, so a consumer's `whitespace-*` replaces it.
+   A consumer's `truncate` beats the wrap rule, which weighs nothing. */
+@utility whitespace-button {
+  @variant button-one-line {
+    white-space: nowrap;
+  }
+  @variant button-wrap {
+    white-space: normal;
+  }
+}
 
 @utility hit-area-* {
   position: relative;

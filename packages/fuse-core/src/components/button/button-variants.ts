@@ -4,6 +4,36 @@ import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-fac
 import { tv } from "../../styles/tv";
 import { restUnderlineClass, selfFocusRingClass } from "../../styles/utils";
 
+// The line modes' classes, which base carries so a size a consumer adds through `tv({ extend })`
+// gets them too. Flex shrink and block padding are plain utilities that read `--_button-shrink`
+// and `--_button-py`, so a host's `button` rule cannot change them and a consumer's `shrink*`,
+// `p-*` or `py-*` replaces them. One-line mode sets neither property, which leaves no shrink and
+// no block padding. Wrap mode sets `--_button-py` through `h-button`, and `button-wrap-shares` in
+// fuse.css says where it sets `--_button-shrink`. A wrapping label breaks inside a word wider than
+// the button, centers its lines and is never wider than its container. An icon or the pending
+// indicator takes a negative block margin of half the gap between `--button-h` and one line, so an
+// icon no taller than `--button-h` does not make the button taller than one line.
+const lineModeClass = cn(
+  "shrink-[var(--_button-shrink,0)] p-0 py-[var(--_button-py,0px)] whitespace-button",
+  "button-wrap:max-w-full button-wrap:text-center button-wrap:wrap-anywhere button-wrap-shares:[--_button-shrink:1]",
+  "button-wrap:[&>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
+);
+
+// The square `icon*` sizes never wrap, since an icon-only button has no label to break. Their
+// plain utilities replace base's flex shrink, padding and white space through tailwind-merge.
+const squareClass = cn("shrink-0 p-0 whitespace-nowrap");
+
+/**
+ * A label size: `controlSize`'s `label` fit with `h-button`, the size's height and its own classes
+ * merged over it. `h-button` replaces the fit's height, so `height` sets `--button-h` to that
+ * height, which the line modes read as a value. For xs that is `max(var(--control-h-xs),24px)`, the
+ * height `controlMetrics` gives xs.
+ */
+function labelSize(size: "xs" | "sm" | "md" | "lg", height: `[--button-h:${string}]`, own: string): string {
+  // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- `h-button` reads `--button-h`, which each size sets from `--control-h-*`
+  return controlSize({ size, fit: "label", class: cn("h-button", height, own) });
+}
+
 // Runtime-free recipe so other components can borrow it without Button's client graph.
 // The state face composes two targets. `native` covers a native <button> that borrows
 // the recipe, and `data` covers Base UI roots that never match `:disabled`, such as
@@ -15,13 +45,13 @@ import { restUnderlineClass, selfFocusRingClass } from "../../styles/utils";
 // fuse.css, so a disabled root never changes fill, border, text or position under the
 // pointer. `aria-expanded:` follows an open popup, not the pointer, so it has no gate.
 // The text and icon sizes take their box from the control-size recipe: `default` is the md
-// label, and the `icon*` sizes are the squares. The labels replace the control inset with Button's own,
-// `--control-px-button-*`, which comfortable density widens to the customer-facing
-// reference's side padding while fields, Select and Toggle keep the control inset. The icon
-// edge follows it: `--control-px-button-icon-*` replaces the control icon edge, so a leading
-// or trailing icon does not sit tight against one end of a wide button. The xs
-// glyph size and `icon-inline`, a square as tall as the surrounding line that follows no
-// density and inherits that line's type, stay local.
+// label, and the `icon*` sizes are the squares. A label's height is `h-button` from fuse.css.
+// The labels replace the control inset with Button's own, `--control-px-button-*`, which
+// comfortable density widens to the customer-facing reference's side padding while fields, Select
+// and Toggle keep the control inset. The icon edge follows it: `--control-px-button-icon-*`
+// replaces the control icon edge, so a leading or trailing icon does not sit tight against one end
+// of a wide button. The xs glyph size and `icon-inline`, a square as tall as the surrounding line
+// that follows no density and inherits that line's type, stay local.
 // A label edge takes at least the identity's `--button-label-px-min`, which the corner rules in
 // themes.css declare on every theme element (`theme/corners/corners.ts`): 12px for a branded
 // theme, whose button often rounds as a pill, and 0px for a neutral one, so a neutral scope in a
@@ -76,7 +106,8 @@ import { restUnderlineClass, selfFocusRingClass } from "../../styles/utils";
 // icon or the pending spinner, so an icon-only button shows none.
 export const buttonVariants = tv({
   base: cn(
-    "group/button font-medium box-border inline-flex shrink-0 cursor-pointer items-center justify-center rounded-(--radius-button) border border-transparent p-0 whitespace-nowrap transition-[color,background-color,border-color,box-shadow,translate,opacity] select-none [--button-px-floor:var(--button-label-px-min,0px)] in-data-[slot=button-group]:rounded-md in-data-[slot=button-group]:[--button-px-floor:0px] enabled-active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden",
+    "group/button font-medium box-border inline-flex cursor-pointer items-center justify-center rounded-(--radius-button) border border-transparent transition-[color,background-color,border-color,box-shadow,translate,opacity] select-none [--button-px-floor:var(--button-label-px-min,0px)] in-data-[slot=button-group]:rounded-md in-data-[slot=button-group]:[--button-px-floor:0px] enabled-active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden",
+    lineModeClass,
     selfFocusRingClass,
     nativeStateFaceClass,
     dataStateFaceClass
@@ -85,8 +116,9 @@ export const buttonVariants = tv({
     variant: {
       default: "bg-primary text-primary-foreground enabled-hover:bg-primary/80",
       outline:
+        // `--_button-border` repeats the outline's border width, which `h-button`'s wrap padding subtracts.
         // oxlint-disable-next-line fuse/forced-state-arm -- the open popup shows the expanded state
-        "border-[length:var(--button-outline-width,1px)] border-button-outline bg-transparent shadow-[0_1px_max(0px,4px-2*var(--button-outline-width,1px))_min(0px,2px-2*var(--button-outline-width,1px))_rgb(0_0_0/0.05)] aria-expanded:bg-muted aria-expanded:text-foreground enabled-hover:bg-muted enabled-hover:text-foreground",
+        "border-[length:var(--button-outline-width,1px)] border-button-outline bg-transparent shadow-[0_1px_max(0px,4px-2*var(--button-outline-width,1px))_min(0px,2px-2*var(--button-outline-width,1px))_rgb(0_0_0/0.05)] [--_button-border:var(--button-outline-width,1px)] aria-expanded:bg-muted aria-expanded:text-foreground enabled-hover:bg-muted enabled-hover:text-foreground",
       secondary:
         // oxlint-disable-next-line fuse/forced-state-arm -- the open popup shows the expanded state
         "bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground enabled-hover:bg-secondary-hover",
@@ -100,33 +132,32 @@ export const buttonVariants = tv({
       link: cn("text-primary underline-offset-4", restUnderlineClass),
     },
     size: {
-      default: controlSize({
-        size: "md",
-        fit: "label",
-        class:
-          "px-[max(var(--control-px-button-md),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-md) has-data-[icon=inline-start]:pl-(--control-px-button-icon-md)",
-      }),
-      xs: controlSize({
-        size: "xs",
-        fit: "label",
-        class:
-          "px-[max(var(--control-px-button-xs),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-xs) has-data-[icon=inline-start]:pl-(--control-px-button-icon-xs) [&_svg:not([class*='size-'])]:size-3",
-      }),
-      sm: controlSize({
-        size: "sm",
-        fit: "label",
-        class:
-          "px-[max(var(--control-px-button-sm),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-sm) has-data-[icon=inline-start]:pl-(--control-px-button-icon-sm)",
-      }),
-      lg: controlSize({
-        size: "lg",
-        fit: "label",
-        class:
-          "px-[max(var(--control-px-button-lg),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-lg) has-data-[icon=inline-start]:pl-(--control-px-button-icon-lg)",
-      }),
-      icon: controlSize({ size: "md", fit: "square" }),
-      "icon-xs": controlSize({ size: "xs", fit: "square", class: "[&_svg:not([class*='size-'])]:size-3" }),
-      "icon-sm": controlSize({ size: "sm", fit: "square" }),
+      default: labelSize(
+        "md",
+        "[--button-h:var(--control-h-md)]",
+        "px-[max(var(--control-px-button-md),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-md) has-data-[icon=inline-start]:pl-(--control-px-button-icon-md)"
+      ),
+      xs: labelSize(
+        "xs",
+        "[--button-h:max(var(--control-h-xs),24px)]",
+        "px-[max(var(--control-px-button-xs),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-xs) has-data-[icon=inline-start]:pl-(--control-px-button-icon-xs) [&_svg:not([class*='size-'])]:size-3"
+      ),
+      sm: labelSize(
+        "sm",
+        "[--button-h:var(--control-h-sm)]",
+        "px-[max(var(--control-px-button-sm),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-sm) has-data-[icon=inline-start]:pl-(--control-px-button-icon-sm)"
+      ),
+      lg: labelSize(
+        "lg",
+        "[--button-h:var(--control-h-lg)]",
+        "px-[max(var(--control-px-button-lg),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-lg) has-data-[icon=inline-start]:pl-(--control-px-button-icon-lg)"
+      ),
+      icon: cn(squareClass, controlSize({ size: "md", fit: "square" })),
+      "icon-xs": cn(
+        squareClass,
+        controlSize({ size: "xs", fit: "square", class: "[&_svg:not([class*='size-'])]:size-3" })
+      ),
+      "icon-sm": cn(squareClass, controlSize({ size: "sm", fit: "square" })),
       // `1lh` resolves against the button's own line height, so the square inherits the line's
       // font, its family, weight, size and line height, and `1lh` matches the line, under
       // `line-height: normal` too, where the face's metrics set it. Italic and condensed faces
@@ -139,9 +170,11 @@ export const buttonVariants = tv({
       // or as far as the fixed 24px target needs. `100%` in an inset is that padding box, so
       // the border, of any variant or width, and a short line under a small host root cannot
       // take the target under 24px.
-      "icon-inline":
-        "hit-area-[max(0.25rem,calc((24px_-_100%)/2))] aspect-square h-lh w-auto align-top font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-[weight:inherit]",
-      "icon-lg": controlSize({ size: "lg", fit: "square" }),
+      "icon-inline": cn(
+        squareClass,
+        "hit-area-[max(0.25rem,calc((24px_-_100%)/2))] aspect-square h-lh w-auto align-top font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-[weight:inherit]"
+      ),
+      "icon-lg": cn(squareClass, controlSize({ size: "lg", fit: "square" })),
     },
   },
   defaultVariants: {

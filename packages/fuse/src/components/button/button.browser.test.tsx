@@ -1,4 +1,5 @@
 import { createRef } from "react";
+import type { ReactElement } from "react";
 
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -6,6 +7,7 @@ import { page, userEvent } from "vitest/browser";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
+import { withLocale } from "../../../test/locale-matrix";
 import { dispatchPredictedPointer } from "../../../test/predicted-pointer";
 import {
   cssVarColor,
@@ -19,6 +21,9 @@ import {
   stampDocumentTheme,
 } from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme/theme-scope";
+import { Dialog } from "../dialog";
+import { Item } from "../item";
+import { Sheet } from "../sheet";
 import { Tooltip } from "../tooltip";
 import { Button } from "./button";
 
@@ -110,6 +115,137 @@ describe("Button", () => {
   ] as const)("resolves aria-disabled for a %s button", (_label, button, expected) => {
     renderThemed(button);
     expect(roleNamed("button", "Probe").getAttribute("aria-disabled")).toBe(expected);
+  });
+
+  // Oracle: the `wrap` JSDoc. A long label wraps inside `Dialog.Footer`, `Sheet.Footer` and
+  // `Item.Actions`, as `Toast.Action`, and with `wrap` in any container: the button grows taller
+  // than one line and its right edge stays inside the 160px container. In a plain container it keeps
+  // one line and runs past the edge. `Toast.Action` is a Button that carries `data-slot="toast-action"`.
+  it.each([
+    [
+      "Dialog.Footer",
+      (button: ReactElement) => <Dialog.Footer style={{ width: 160 }}>{button}</Dialog.Footer>,
+      {},
+      true,
+    ],
+    [
+      "Sheet.Footer",
+      (button: ReactElement) => <Sheet.Footer style={{ width: 160 }}>{button}</Sheet.Footer>,
+      {},
+      true,
+    ],
+    [
+      "Item.Actions",
+      (button: ReactElement) => <Item.Actions style={{ width: 160 }}>{button}</Item.Actions>,
+      {},
+      true,
+    ],
+    [
+      "a Button with Toast.Action's slot",
+      (button: ReactElement) => <div style={{ width: 160 }}>{button}</div>,
+      { "data-slot": "toast-action" },
+      true,
+    ],
+    [
+      "a plain div with wrap",
+      (button: ReactElement) => <div style={{ width: 160 }}>{button}</div>,
+      { wrap: true },
+      true,
+    ],
+    ["a plain div", (button: ReactElement) => <div style={{ width: 160 }}>{button}</div>, {}, false],
+  ] as const)("lays out a long label in %s", (_label, frame, props, wraps) => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <>
+          <Button>Save</Button>
+          {frame(<Button {...props}>Download the annual consumption report</Button>)}
+        </>
+      )
+    );
+    const oneLine = roleNamed("button", "Save").getBoundingClientRect().height;
+    const button = roleNamed("button", "Download the annual consumption report");
+    const box = button.getBoundingClientRect();
+    const container = button.parentElement?.getBoundingClientRect();
+    expect([box.height > oneLine, box.right <= (container?.right ?? 0) + 0.5]).toEqual([wraps, wraps]);
+  });
+
+  // Oracle: the changeset. In `Item.Actions` a Button shrinks to share the row only when every other
+  // element child is a button or a link. Two long labels in a 300px row both wrap and both stay
+  // inside it. Beside a text note, "Cancel" keeps its one line.
+  it.each([
+    [
+      "two long labels",
+      [
+        <Button key="a">Download the annual consumption report</Button>,
+        <Button key="b">Export every meter reading</Button>,
+      ],
+      ["Download the annual consumption report", "Export every meter reading"],
+      true,
+    ],
+    [
+      "a note beside Cancel",
+      [
+        <span key="a">Changes to this agreement apply from the next billing period</span>,
+        <Button key="b">Cancel</Button>,
+      ],
+      ["Cancel"],
+      false,
+    ],
+  ] as const)("lays out %s in a 300px Item.Actions", (_label, children, names, wraps) => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <>
+          <Button>Save</Button>
+          <Item.Actions style={{ width: 300 }}>{children}</Item.Actions>
+        </>
+      )
+    );
+    const oneLine = roleNamed("button", "Save").getBoundingClientRect().height;
+    const laid = names.map((name) => {
+      const button = roleNamed("button", name);
+      const box = button.getBoundingClientRect();
+      const row = button.parentElement?.getBoundingClientRect();
+      return [
+        box.height > oneLine,
+        box.left >= (row?.left ?? 0) - 0.5 && box.right <= (row?.right ?? 0) + 0.5,
+      ];
+    });
+    expect(laid).toEqual(names.map(() => [wraps, true]));
+  });
+
+  // Oracle: the `wrap` JSDoc. A consumer's class beats wrap mode in `Sheet.Footer`. With `truncate`
+  // the long label keeps one line: the button is as tall as the one-line "Close" outside. With
+  // `min-h-0`, which the JSDoc gives for a height below the size's, the button's minimum height is
+  // 0px.
+  it.each([
+    [
+      "truncate",
+      "Download the annual consumption report",
+      (button: HTMLElement) => ({ height: button.getBoundingClientRect().height }),
+      (oneLine: number) => ({ height: oneLine }),
+    ],
+    [
+      "min-h-0",
+      "Save",
+      (button: HTMLElement) => ({ minHeight: getComputedStyle(button).minHeight }),
+      () => ({ minHeight: "0px" }),
+    ],
+  ] as const)("keeps a consumer's %s in Sheet.Footer", (className, label, measure, expected) => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <>
+          <Button>Close</Button>
+          <Sheet.Footer style={{ width: 160 }}>
+            <Button className={className}>{label}</Button>
+          </Sheet.Footer>
+        </>
+      )
+    );
+    const oneLine = roleNamed("button", "Close").getBoundingClientRect().height;
+    expect(measure(roleNamed("button", label))).toEqual(expected(oneLine));
   });
 
   describe("pending", () => {
