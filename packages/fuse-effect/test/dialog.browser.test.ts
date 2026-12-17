@@ -1,8 +1,12 @@
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Component from "effect/ui/Component";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
@@ -18,22 +22,48 @@ import { mountEffect } from "./mount";
 
 const DialogMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } });
 
+const FocusAccept = Mount.make("Test.FocusAccept", {}, (button: HTMLButtonElement) =>
+  Effect.sync(() => {
+    queueMicrotask(() => button.focus({ preventScroll: true }));
+    return Component.noop;
+  })
+);
+
+const clauses = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => `Clause ${String(index + 1)} applies for the full term of the agreement.`
+  );
+
+const TermsMessage = UiSchema.TaggedEnum({
+  Requested: { open: Schema.Boolean },
+  Settled: { open: Schema.Boolean },
+});
+
 const Terms = Html.component({
   name: "Terms",
-  model: Schema.Struct({ open: Schema.Boolean }),
-  message: DialogMessage,
+  props: Schema.Struct({
+    paragraphs: Schema.Finite,
+    focusAccept: Schema.optional(Schema.Boolean),
+    focusOnSettled: Schema.optional(Schema.Boolean),
+  }),
+  model: Schema.Struct({ open: Schema.Boolean, settledOpen: Schema.Boolean }),
+  message: TermsMessage,
 }).make({
-  init: () => ({ open: false }),
-  update: { Requested: ($, { open }) => $.evolve({ open }) },
+  init: () => ({ open: false, settledOpen: false }),
+  update: {
+    Requested: ($, { open }) => $.evolve({ open }),
+    Settled: ($, { open }) => $.evolve({ settledOpen: open }),
+  },
   view: (h, model) =>
     h.div.children(
       h.button.attr("type", "button").children("Behind"),
       Dialog(h, {
-        props: { open: model.open },
+        props: { open: model.open, initialFocus: h.props.focusOnSettled ? model.settledOpen : undefined },
         onEmit: {
-          RequestedOpen: () => DialogMessage.Requested({ open: true }),
-          RequestedClose: () => DialogMessage.Requested({ open: false }),
-          Settled: () => undefined,
+          RequestedOpen: () => TermsMessage.Requested({ open: true }),
+          RequestedClose: () => TermsMessage.Requested({ open: false }),
+          Settled: ({ open }) => (h.props.focusOnSettled ? TermsMessage.Settled({ open }) : undefined),
         },
         view: (dialog) =>
           h.div.children(
@@ -46,14 +76,17 @@ const Terms = Html.component({
                   dialog.title(h.h2).children("Contract terms"),
                   dialog.description(h.p).children("Read before you sign.")
                 ),
-              dialog.close(h.button).children("Decline")
+              ...clauses(h.props.paragraphs).map((text) => h.p.children(text)),
+              dialog.close(h.button).children("Decline"),
+              h.props.focusAccept ? h.button.onMount(FocusAccept()).children("Accept") : undefined
             )
           ),
       })
     ),
 });
 
-const mount = () => mountEffect((container, key) => BrowserHost.mount(Terms, {}, container, { key }));
+const mount = (paragraphs = 0) =>
+  mountEffect((container, key) => BrowserHost.mount(Terms, { paragraphs }, container, { key }));
 
 /**
  * The terms dialog drawn through `content` or composed from the parts `content` draws, with the
@@ -61,7 +94,12 @@ const mount = () => mountEffect((container, key) => BrowserHost.mount(Terms, {},
  */
 const Drawn = Html.component({
   name: "DrawnTerms",
-  props: Schema.Struct({ via: Schema.Literals(["content", "parts"]), blur: Schema.Boolean }),
+  props: Schema.Struct({
+    via: Schema.Literals(["content", "parts"]),
+    blur: Schema.Boolean,
+    paragraphs: Schema.optional(Schema.Finite),
+    holdExit: Schema.optional(Schema.Boolean),
+  }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: DialogMessage,
 }).make({
@@ -69,7 +107,7 @@ const Drawn = Html.component({
   update: { Requested: ($, { open }) => $.evolve({ open }) },
   view: (h, model) =>
     Dialog(h, {
-      props: { open: model.open },
+      props: { open: model.open, holdExit: h.props.holdExit },
       onEmit: {
         RequestedOpen: () => DialogMessage.Requested({ open: true }),
         RequestedClose: () => DialogMessage.Requested({ open: false }),
@@ -79,6 +117,7 @@ const Drawn = Html.component({
         const body = [
           dialog.title(h.h2).children("Contract terms"),
           dialog.description(h.p).children("Read before you sign."),
+          ...clauses(h.props.paragraphs ?? 0).map((text) => h.p.children(text)),
         ];
         return h.div.children(
           dialog.trigger(h.button).children("Open terms"),
@@ -187,6 +226,34 @@ async function open(): Promise<HTMLElement> {
   return element;
 }
 
+async function smallViewport() {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(375, 640);
+}
+
+async function openWithKeyboard() {
+  page.getByRole("button", { name: "Open terms" }).element().focus();
+  await userEvent.keyboard("{Enter}");
+}
+
+async function expectDeclineInView() {
+  const decline = page.getByRole("button", { name: "Decline" });
+  await expect.element(decline).toHaveFocus();
+  const popup = page.getByRole("dialog", { name: "Contract terms" }).element();
+  await expect
+    .poll(() => {
+      const button = decline.element().getBoundingClientRect();
+      const bounds = popup.getBoundingClientRect();
+      return Math.max(
+        Math.max(0, bounds.top) - button.top,
+        button.bottom - Math.min(window.innerHeight, bounds.bottom)
+      );
+    })
+    .toBeLessThanOrEqual(0);
+  return popup;
+}
+
 describe("Dialog", () => {
   it.each([
     ["content", true, true],
@@ -232,6 +299,59 @@ describe("Dialog", () => {
     await expect.element(page.getByRole("dialog")).toHaveAccessibleDescription("Read before you sign.");
     await assertNoAxeViolations(host);
     await assertNoAxeViolations(dialog);
+  });
+
+  it("scrolls the first focused button into view when the keyboard opens a long dialog", async () => {
+    await smallViewport();
+    mount(18);
+    await openWithKeyboard();
+    await expectDeclineInView();
+  });
+
+  it("reveals the first button when initial focus moves from the popup as the dialog settles", async () => {
+    await smallViewport();
+    mountEffect((container, key) =>
+      BrowserHost.mount(Terms, { paragraphs: 18, focusOnSettled: true }, container, { key })
+    );
+    await openWithKeyboard();
+    await expectDeclineInView();
+  });
+
+  it("reveals opening focus while an ancestor layer is still loading", async () => {
+    await smallViewport();
+    const PendingTerms = Component.provide(Terms, Layer.effectDiscard(Effect.never));
+    mountEffect((container, key) => BrowserHost.mount(PendingTerms, { paragraphs: 18 }, container, { key }));
+    await openWithKeyboard();
+    await expectDeclineInView();
+  });
+
+  it("reveals opening focus when the keyboard reopens a composed popup during exit", async () => {
+    await smallViewport();
+    mountEffect((container, key) =>
+      BrowserHost.mount(Drawn, { via: "parts", blur: true, paragraphs: 18, holdExit: true }, container, {
+        key,
+      })
+    );
+    await openWithKeyboard();
+    const popup = await expectDeclineInView();
+    await expect.element(page.getByRole("dialog")).not.toHaveAttribute("data-starting-style");
+    popup.scrollTop = 0;
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("button", { name: "Open terms" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(await expectDeclineInView()).toBe(popup);
+  });
+
+  it("keeps the scroll position when a child takes focus on mount with preventScroll", async () => {
+    await smallViewport();
+    mountEffect((container, key) =>
+      BrowserHost.mount(Terms, { paragraphs: 18, focusAccept: true }, container, { key })
+    );
+    await openWithKeyboard();
+    const popup = page.getByRole("dialog");
+    await expect.element(page.getByRole("button", { name: "Accept" })).toHaveFocus();
+    await expect.element(popup).not.toHaveAttribute("data-starting-style");
+    expect(popup.element().scrollTop).toBe(0);
   });
 
   it("keeps Tab inside while open, and returns focus to the trigger on Escape", async () => {

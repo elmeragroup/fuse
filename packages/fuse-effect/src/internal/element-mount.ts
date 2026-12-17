@@ -82,15 +82,17 @@ export const onceMount = <const Name extends string>(name: Name, run: (host: HTM
  *
  * @param name - The mount's name.
  * @param install - Starts the behavior on the host and returns what stops it.
+ * @param options - Set `beforeCommit` to start before the host shows popovers or waits for ancestor layers.
  * @returns The mount's factory.
  */
 export const listenerMount = <const Name extends string>(
   name: Name,
-  install: (host: HTMLElement) => () => void
+  install: (host: HTMLElement) => () => void,
+  options: { readonly beforeCommit?: boolean } = {}
 ) =>
   Mount.makeStream(
     name,
-    {},
+    options,
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
     (host: unknown) =>
       isHTMLElement(host)
