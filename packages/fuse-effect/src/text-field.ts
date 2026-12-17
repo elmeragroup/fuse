@@ -41,6 +41,9 @@
  * - No `ref`: the kit's views hold no element references.
  * - `errorMessage` shows only while `invalid` is set, and no `Form` error reaches the field by
  *   `name`, as Fuse's FieldFrame records.
+ * - An enabled, empty field with `invalid` and `props.required` set and no `errorMessage` shows
+ *   `requiredMessage` or the locale's missing-value message at once. React Fuse shows the message
+ *   only after Base UI validates the field, such as on submit or blur.
  */
 import type * as Html from "effect/ui/html/Html";
 import type { InputElement } from "effect/ui/kit";
