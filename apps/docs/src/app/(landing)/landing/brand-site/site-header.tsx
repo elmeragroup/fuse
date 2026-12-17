@@ -84,12 +84,14 @@ type HeaderStyles = ReturnType<typeof siteHeader>;
 type HeaderFit = { readonly _tag: "Fits" } | { readonly _tag: "Overflows"; readonly needs: number };
 
 /**
- * Folds the header into its menu Sheet whenever a row's content is wider than the row, measured
- * rather than keyed to a width: the copy's width depends on the font the platform draws, and
- * before Roboto loads, or in a host that loads none, the fallback is wider on Linux than on macOS.
- * It measures before the first paint, then again whenever the header or a row's part resizes, as
- * when a web font swaps in. A folded header unfolds once the header is as wide as it measured it
- * needs.
+ * Folds the header into its menu Sheet whenever a row's content is wider than the row, or the nav's
+ * items are wider than its bar. It measures rather than keys to a width, because the copy's width
+ * depends on the font the platform draws, and before Roboto loads, or in a host that loads none, the
+ * fallback is wider on Linux than on macOS. The nav's bar shrinks with its row and scrolls its items
+ * in its own box, so the row does not overflow when the nav does, and the check reads the bar's own
+ * overflow too. It measures before the first paint, then again whenever the header, a row's part or an
+ * item of the bar resizes, as when a web font swaps in. A folded header unfolds once the header is as
+ * wide as it measured it needs.
  */
 function useHeaderFit(header: RefObject<HTMLElement | null>): HeaderFit {
   const [fit, setFit] = useState<HeaderFit>({ _tag: "Fits" });
@@ -100,19 +102,22 @@ function useHeaderFit(header: RefObject<HTMLElement | null>): HeaderFit {
       return undefined;
     }
     const rows = [...element.querySelectorAll<HTMLElement>("[data-header-row]")];
+    const bars = rows.flatMap((row) => [
+      ...row.querySelectorAll<HTMLElement>('[data-slot="navigation-menu-list"]'),
+    ]);
     const measure = () => {
       const width = element.clientWidth;
       setFit((current) => {
         if (current._tag === "Overflows") {
           return width >= current.needs ? { _tag: "Fits" } : current;
         }
-        const overflow = Math.max(0, ...rows.map((row) => row.scrollWidth - row.clientWidth));
+        const overflow = Math.max(0, ...[...rows, ...bars].map((box) => box.scrollWidth - box.clientWidth));
         return overflow > 0 ? { _tag: "Overflows", needs: width + overflow } : current;
       });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const part of rows.flatMap((row) => [...row.children])) {
+    for (const part of [...rows, ...bars].flatMap((box) => [...box.children])) {
       observer.observe(part);
     }
     return () => {
@@ -311,8 +316,8 @@ function MenuSheet({ header, styles }: { header: SiteHeaderConfig; styles: Heade
  * The site's header: an optional utility row with the audience tabs, then the logo, the nav and
  * the actions. A `stacked` header gives the nav a row of its own, as Fjordkraft's does. A header
  * with a utility row signs in from that row, as Telinet's does, which leaves the bar room for the
- * nav, search and the call to action at every window width. A header whose copy overflows a row,
- * in a wider font, folds into the menu Sheet as a narrow window's does.
+ * nav, search and the call to action at every window width. A header whose copy overflows a row or
+ * the nav's bar, in a wider font, folds into the menu Sheet as a narrow window's does.
  */
 export function SiteHeader({ site }: { site: Site }): ReactElement {
   const { header } = site;

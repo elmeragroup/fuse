@@ -6,7 +6,9 @@ import { page, userEvent } from "vitest/browser";
 import "../../../dist/styles.css";
 // Role tokens live in themes.css only; the dark highlight test reads them.
 import "../../../dist/themes.css";
+import { nextTaskAfterFrame } from "../../../test/animation-frames";
 import { render } from "../../../test/browser-render";
+import { expectInside } from "../../../test/date-row-reach";
 import {
   expectFocusInsideFill,
   expectStateFill,
@@ -574,5 +576,281 @@ describe("NavigationMenu vertical trigger in forced-colors mode", () => {
         0.05
       );
     });
+  });
+});
+
+describe("NavigationMenu bar wider than its box", () => {
+  const LABELS = [
+    "Overview",
+    "Electricity prices",
+    "Gas and district heating",
+    "Customer service",
+    "Careers",
+  ];
+
+  /** A bar of links wider than 240px, one per label, with `active` marking one of them. */
+  function Bar({
+    active,
+    labels = LABELS,
+    listRef,
+  }: {
+    readonly active: string;
+    readonly labels?: ReadonlyArray<string>;
+    readonly listRef?: (list: HTMLUListElement | null) => void;
+  }) {
+    return (
+      <NavigationMenu.Root aria-label="Site">
+        <NavigationMenu.List {...(listRef && { ref: listRef })}>
+          {labels.map((label) => (
+            <NavigationMenu.Item key={label}>
+              <NavigationMenu.Link href={`#${label}`} active={label === active}>
+                {label}
+              </NavigationMenu.Link>
+            </NavigationMenu.Item>
+          ))}
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
+    );
+  }
+
+  /**
+   * A 240px scroll box whose top 300px is a spacer, so the bar sits below the box's visible area,
+   * holding a bar of links wider than the box, with `active` marking one of them.
+   */
+  function NarrowBar({ active, dir }: { readonly active: string; readonly dir?: "ltr" | "rtl" }) {
+    return (
+      <div dir={dir} data-testid="box" style={{ width: 240, height: 120, overflow: "auto" }}>
+        <div style={{ height: 300 }} />
+        <Bar active={active} />
+      </div>
+    );
+  }
+
+  /**
+   * The same box, 200px from the viewport's start, holding a bar of three triggers and two links, the
+   * last link active. Base UI's focus guards beside an open trigger sit fixed at the viewport's
+   * start, before the bar's start, so a bar that scrolled to show a guard would move.
+   */
+  function NarrowMenu() {
+    return (
+      <div data-testid="box" style={{ width: 240, height: 120, overflow: "auto", marginInlineStart: 200 }}>
+        <div style={{ height: 300 }} />
+        <NavigationMenu.Root aria-label="Site">
+          <NavigationMenu.List>
+            {["Products and services", "Customer service", "Sustainability report"].map((label) => (
+              <NavigationMenu.Item key={label} value={label}>
+                <NavigationMenu.Trigger>{label}</NavigationMenu.Trigger>
+                <NavigationMenu.Content>
+                  <NavigationMenu.Link href={`#${label}-overview`}>Overview</NavigationMenu.Link>
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+            ))}
+            <NavigationMenu.Item>
+              <NavigationMenu.Link href="#about">About us</NavigationMenu.Link>
+            </NavigationMenu.Item>
+            <NavigationMenu.Item>
+              <NavigationMenu.Link href="#careers" active>
+                Careers
+              </NavigationMenu.Link>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+        </NavigationMenu.Root>
+      </div>
+    );
+  }
+
+  function box(): HTMLElement {
+    const element = page.getByTestId("box").element();
+    if (!(element instanceof HTMLElement)) throw new Error("Expected the box");
+    return element;
+  }
+
+  function list(): HTMLElement {
+    const element = document.querySelector('[data-slot="navigation-menu-list"]');
+    if (!(element instanceof HTMLElement)) throw new Error("Expected the bar's list");
+    return element;
+  }
+
+  /** Asserts that the link named `name` lies whole inside the bar's list. */
+  function expectLinkShows(name: string, scale = 1): void {
+    expectInside(roleNamed("link", name), list(), `${name} in the bar`, scale);
+  }
+
+  /** Scrolls the list back to its start as the user would, and waits for its `scroll` event. */
+  async function scrollListToStart(): Promise<void> {
+    const scrolled = new Promise((resolve) => {
+      list().addEventListener("scroll", resolve, { once: true });
+    });
+    list().scrollLeft = 0;
+    await scrolled;
+  }
+
+  it.each(["ltr", "rtl"] as const)(
+    "scrolls the active link of a %s bar into view at load, and only the bar",
+    async (dir) => {
+      renderThemed(<NarrowBar active="Careers" dir={dir} />);
+      await nextTaskAfterFrame();
+      expectLinkShows("Careers");
+      expect([box().scrollTop, box().scrollLeft]).toEqual([0, 0]);
+    }
+  );
+
+  it("brings the newly active link into view when the active link changes", async () => {
+    const { rerender } = renderThemed(<NarrowBar active="Careers" />);
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers");
+    rerender(<NarrowBar active="Overview" />);
+    await nextTaskAfterFrame();
+    expectLinkShows("Overview");
+    expect(box().scrollTop).toBe(0);
+  });
+
+  it("scrolls the active link whole into view under a scaled ancestor", async () => {
+    renderThemed(
+      <div style={{ width: 240, transform: "scale(0.75)", transformOrigin: "0 0" }}>
+        <Bar active="Careers" />
+      </div>
+    );
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers", 0.75);
+  });
+
+  it("scrolls the active link into view once a bar hidden at load shows", async () => {
+    const hidden = (shown: boolean) => (
+      <div style={{ width: 240, display: shown ? "block" : "none" }}>
+        <Bar active="Careers" />
+      </div>
+    );
+    const { rerender } = renderThemed(hidden(false));
+    await nextTaskAfterFrame();
+    rerender(hidden(true));
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers");
+  });
+
+  it("keeps a bar the user scrolled where the user left it as its box narrows", async () => {
+    const sized = (width: number) => (
+      <div style={{ width }}>
+        <Bar active="Careers" />
+      </div>
+    );
+    const { rerender } = renderThemed(sized(240));
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers");
+    await scrollListToStart();
+    rerender(sized(200));
+    await nextTaskAfterFrame();
+    expect(list().scrollLeft).toBe(0);
+  });
+
+  it("keeps a bar the user scrolled where the user left it after an item is removed", async () => {
+    const sized = (width: number, labels: ReadonlyArray<string>) => (
+      <div style={{ width }}>
+        <Bar active="Gas and district heating" labels={labels} />
+      </div>
+    );
+    const { rerender } = renderThemed(sized(240, [...LABELS, "Contact"]));
+    await nextTaskAfterFrame();
+    expectLinkShows("Gas and district heating");
+    const revealed = list().scrollLeft;
+    // Removing the last item shortens the bar's scroll range and leaves its scroll position.
+    rerender(sized(240, LABELS));
+    await nextTaskAfterFrame();
+    expect(list().scrollLeft).toBe(revealed);
+    await scrollListToStart();
+    rerender(sized(230, LABELS));
+    await nextTaskAfterFrame();
+    expect(list().scrollLeft).toBe(0);
+  });
+
+  it("shows the active link whole again after an item before it is removed", async () => {
+    const sized = (labels: ReadonlyArray<string>) => (
+      <div style={{ width: 240 }}>
+        <Bar active="Gas and district heating" labels={labels} />
+      </div>
+    );
+    const { rerender } = renderThemed(sized(LABELS));
+    await nextTaskAfterFrame();
+    expectLinkShows("Gas and district heating");
+    // The removal moves the link toward the bar's start edge while the scroll position stays, until
+    // the bar reveals the link again.
+    rerender(sized(LABELS.filter((label) => label !== "Electricity prices")));
+    await nextTaskAfterFrame();
+    expectLinkShows("Gas and district heating");
+  });
+
+  it("keeps following the active link after the browser clamps the bar's scroll on a widening", async () => {
+    renderThemed(
+      <div data-testid="box" style={{ width: 240 }}>
+        <Bar active="Careers" />
+      </div>
+    );
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers");
+    box().style.width = "2000px";
+    // The layout read clamps the bar, which now fits, to its start. WebKit fires the clamp's `scroll`
+    // before the resize callback. Chromium may not here, so the dispatch stands for it.
+    expect(list().scrollLeft).toBe(0);
+    list().dispatchEvent(new Event("scroll"));
+    await nextTaskAfterFrame();
+    box().style.width = "240px";
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers");
+  });
+
+  it("keeps a bar the user scrolled where the user left it as its parent renders again", async () => {
+    function Page() {
+      const [renders, setRenders] = useState(0);
+      return (
+        <div style={{ width: 240 }}>
+          <button type="button" onClick={() => setRenders((count) => count + 1)}>
+            Rendered {renders}
+          </button>
+          {/* A consumer's inline callback ref, a new function on every render. */}
+          <Bar active="Careers" listRef={(element) => void element} />
+        </div>
+      );
+    }
+    renderThemed(<Page />);
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers");
+    await scrollListToStart();
+    await userEvent.click(page.getByRole("button", { name: "Rendered 0" }));
+    await expect.element(page.getByRole("button", { name: "Rendered 1" })).toBeInTheDocument();
+    await nextTaskAfterFrame();
+    expect(list().scrollLeft).toBe(0);
+  });
+
+  it("scrolls each item whole into view as Shift+Tab moves focus back along the bar", async () => {
+    renderThemed(<NarrowMenu />);
+    await nextTaskAfterFrame();
+    expectLinkShows("Careers");
+    roleNamed("link", "Careers").focus();
+    const visited: Array<string | null> = [];
+    for (let step = 0; step < 4; step += 1) {
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      const focused = document.activeElement ?? document.body;
+      visited.push(focused.textContent);
+      expectInside(focused, list(), `${String(focused.textContent)} in the bar`);
+    }
+    expect(visited).toEqual([
+      "About us",
+      "Sustainability report",
+      "Customer service",
+      "Products and services",
+    ]);
+  });
+
+  it("keeps an open trigger in view as Tab moves focus from it into its content", async () => {
+    renderThemed(<NarrowMenu />);
+    await nextTaskAfterFrame();
+    const trigger = roleNamed("button", "Sustainability report");
+    trigger.focus();
+    expectInside(trigger, list(), "the focused trigger in the bar");
+    await userEvent.keyboard("{Enter}");
+    await openedLink("Overview");
+    await userEvent.keyboard("{Tab}");
+    await expect.element(page.getByRole("link", { name: "Overview", exact: true })).toHaveFocus();
+    expectInside(trigger, list(), "the open trigger in the bar");
   });
 });
