@@ -131,8 +131,9 @@ export function SelectionItemTitle({ className, ...props }: ComponentProps<typeo
  * A selection row's trailing content, such as a price or a badge, in `CheckboxItem.Actions` and
  * `RadioItem.Actions`. Its box is at least one first line of the row tall, the line the control
  * centers on, and its text takes that line height, so one line of text or a badge up to a line
- * tall centers on the title's first line. Wrapped text keeps its first line there and grows the
- * row, and content taller than a line tops flush with the title.
+ * tall centers on the title's first line when it sits beside the title, and content taller than a
+ * line tops flush with the title. A value too wide for the row moves below the content and wraps
+ * at spaces.
  */
 export function SelectionItemActions({
   className,

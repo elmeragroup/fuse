@@ -286,13 +286,13 @@
             {
               "tag": "fieldset",
               "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
-              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
+              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "text": "",
               "declarations": [189,88,6,89,90,91,124,93,102,187,190,191],
               "initial": [88,91,124,93],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--surface-gap-md":{"_tag":"element","up":5}},
-              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)"],
+              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "children": [
                 {
                   "tag": "div",
@@ -603,13 +603,13 @@
             {
               "tag": "fieldset",
               "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
-              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
+              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "text": "",
               "declarations": [189,88,6,89,90,91,124,93,102,187,190,191],
               "initial": [88,91,124,93],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--surface-gap-md":{"_tag":"element","up":5}},
-              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)"],
+              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "children": [
                 {
                   "tag": "div",
@@ -920,13 +920,13 @@
             {
               "tag": "fieldset",
               "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
-              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
+              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "text": "",
               "declarations": [189,88,6,89,90,91,124,93,102,187,190,191],
               "initial": [88,91,124,93],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--surface-gap-md":{"_tag":"element","up":5}},
-              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)"],
+              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "children": [
                 {
                   "tag": "div",
@@ -1250,13 +1250,13 @@
             {
               "tag": "fieldset",
               "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
-              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
+              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "text": "",
               "declarations": [189,88,6,89,90,91,124,93,102,187,190,191],
               "initial": [88,91,124,93],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--surface-gap-md":{"_tag":"element","up":5}},
-              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)"],
+              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "children": [
                 {
                   "tag": "div",
@@ -1568,13 +1568,13 @@
             {
               "tag": "fieldset",
               "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
-              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
+              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "text": "",
               "declarations": [189,88,6,89,90,91,124,93,102,187,190,191],
               "initial": [88,91,124,93],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--surface-gap-md":{"_tag":"element","up":5}},
-              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)"],
+              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "children": [
                 {
                   "tag": "div",
@@ -1886,13 +1886,13 @@
             {
               "tag": "fieldset",
               "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
-              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
+              "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "text": "",
               "declarations": [189,88,6,89,90,91,124,93,102,187,190,191],
               "initial": [88,91,124,93],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--surface-gap-md":{"_tag":"element","up":5}},
-              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)"],
+              "unmatched": ["has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid","has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"],
               "children": [
                 {
                   "tag": "div",

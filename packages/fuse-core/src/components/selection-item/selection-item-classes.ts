@@ -89,16 +89,27 @@ export const shellBoxClass = cn(
   "relative isolate box-border grid items-stretch gap-0 gap-x-2.5 border-selection-border py-0 transition-colors has-[>label>[data-slot=selection-item-control]_[data-checked]]:border-selection-checked-border"
 );
 
-/** The shell's columns, by where the control sits. */
+/**
+ * The shell's columns, by where the control sits. In a card that is a direct child of a
+ * horizontal group or list, the label column's percentage minimum acts as auto while the group
+ * measures each card, so the longest word counts toward the line break. Once the card has a
+ * width, 0% lets the label shrink beside the control even when a word is wider than the line.
+ * Every other shell keeps a 0 minimum, so a card nested in a SubSection shrinks to its parent.
+ */
 export const shellColumnsClass = {
-  start: cn("grid-cols-[auto_minmax(0,1fr)]"),
-  end: cn("grid-cols-[minmax(0,1fr)_auto]"),
+  start: cn(
+    "grid-cols-[auto_minmax(0,1fr)] [:where([data-direction=horizontal])>&]:grid-cols-[auto_minmax(0%,1fr)]"
+  ),
+  end: cn(
+    "grid-cols-[minmax(0,1fr)_auto] [:where([data-direction=horizontal])>&]:grid-cols-[minmax(0%,1fr)_auto]"
+  ),
 } as const;
 
-// Item's root is `w-full`, so in a horizontal group each card would wrap onto a line of its
-// own. `flex-1` starts every card at zero width and grows them equally, so the cards share
-// the line and wrap only below their content's narrowest width.
-export const ownCardClass = cn("flex-1 rounded-lg");
+/**
+ * Direct children of a horizontal group or list share the line equally down to each card's
+ * minimum width. A card in a SubSection sits in a column and keeps its natural height.
+ */
+export const ownCardClass = cn("rounded-lg [:where([data-direction=horizontal]>&)]:flex-1");
 
 /**
  * The inset of the label row's two cells. A row with a SubSection leaves the bottom inset to the
@@ -116,13 +127,19 @@ export const rowCellClass = (hasSubSection: boolean): string =>
 // Item.Description alike.
 export const controlSlotClass = cn("box-content h-(--selection-first-line)");
 
-/** The label row's content beside the control. */
-export const rowClusterClass = cn("flex min-w-0 items-start gap-2.5");
+/**
+ * The content column keeps its longest word when the row decides whether Actions fits
+ * beside it. The column can take the whole row when Actions moves below it.
+ */
+export const rowClusterClass = cn(
+  "flex flex-wrap items-start gap-2.5 wrap-anywhere [:where(&>[data-slot=item-content])]:max-w-full",
+  "not-has-[*]:block not-has-[*]:wrap-break-word"
+);
 
 // The band ignores pointers until a footer shows, so the cluster takes them back: content in
 // a SubSection that `subSections` passes inside a wrapper stays clickable. A hidden footer
 // turns them off for itself.
-export const subClusterClass = cn("pointer-events-auto min-w-0");
+export const subClusterClass = cn("pointer-events-auto min-w-0 wrap-anywhere");
 
 /** The list of rows inside a CheckboxItemGroup or a RadioItemGroup, beside the orientation recipe's `list`. */
 export const selectionListClass = cn("select-none");
@@ -131,13 +148,21 @@ export const selectionListClass = cn("select-none");
 // because a separate `leading-snug` before it would fall to tailwind-merge, and the theme's
 // `--selection-title-weight`.
 export const selectionTitleClass = cn(
+  // A flex title gives anonymous text a minimum of one word even after the card shrinks.
+  // Grid keeps the gap and alignment for icons and lets that word break inside the title.
+  "grid max-w-full auto-cols-[minmax(0%,auto)] grid-flow-col wrap-break-word",
   "text-(length:--label-text)/snug font-[number:var(--selection-title-weight,400)]"
 );
 
 // A selection row's Actions box is at least one first line of the row tall, and its text takes
-// that line height, so one line of text or a badge centers on the title's first line.
-export const selectionActionsClass = cn("min-h-(--selection-first-line) leading-(--selection-first-line)");
+// that line height, so one line of text or a badge centers on the title's first line when it
+// sits beside the title.
+// Count the full value when the group measures each card. Actions keeps that width beside
+// the title or on the next line. A value wider than the row wraps at spaces.
+export const selectionActionsClass = cn(
+  "min-h-(--selection-first-line) w-max max-w-full shrink-0 flex-wrap leading-(--selection-first-line)"
+);
 
 // A selection row's description takes the label text size, with `leading-normal` as the size's
 // `/normal` modifier, and no line clamp.
-export const selectionDescriptionClass = cn("text-(length:--label-text)/normal");
+export const selectionDescriptionClass = cn("text-(length:--label-text)/normal wrap-break-word");
