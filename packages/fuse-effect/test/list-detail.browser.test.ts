@@ -11,6 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { pollFrames } from "../../fuse/test/animation-frames.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { AlertDialog } from "../src/alert-dialog";
@@ -767,6 +768,9 @@ describe("ListDetail", () => {
       await userEvent.click(named("button", "Cancel order"));
       const confirm = page.getByRole("alertdialog", { name: "Cancel order 4012?" });
       await expect.element(confirm).toBeVisible();
+      // A narrowing opens the Sheet only while focus is in the detail, and a dialog takes focus
+      // after it shows.
+      await pollFrames(() => confirm.element().contains(document.activeElement), true);
 
       resize(SPLIT_PX - 1);
 
@@ -796,6 +800,7 @@ describe("ListDetail", () => {
         await userEvent.click(named("button", "Earlier notes"));
         const earlier = page.getByRole("dialog", { name: "Earlier notes on order 4012" });
         await expect.element(earlier).toBeVisible();
+        await pollFrames(() => earlier.element().contains(document.activeElement), true);
 
         resize(SPLIT_PX - 1);
 
@@ -821,6 +826,7 @@ describe("ListDetail", () => {
       await userEvent.click(named("button", "Earlier notes"));
       const earlier = page.getByRole("dialog", { name: "Earlier notes on order 4012" });
       await expect.element(earlier).toBeVisible();
+      await pollFrames(() => earlier.element().contains(document.activeElement), true);
 
       resize(SPLIT_PX - 1);
 
