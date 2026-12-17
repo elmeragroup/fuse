@@ -323,6 +323,20 @@
       "reason": "The solid title fill matches the resting shimmer within the pixel tolerance tested for #857, except for color glyphs such as emoji."
     },
     {
+      "set": "attachment",
+      "part": "attachment",
+      "className": "flex-wrap",
+      "property": "flex-wrap",
+      "reason": "CSS wraps the row where the media and the actions leave the name less than its 4rem basis. A Figma row never wraps. The capture measured the 448px row on one line, as the kit draws it."
+    },
+    {
+      "set": "attachment",
+      "part": "attachment-content",
+      "className": "group-data-[orientation=horizontal]/attachment:basis-[4rem]",
+      "property": "flex-basis",
+      "reason": "Figma has no flex basis. On one line the name fills the room the media and the actions leave, whatever its basis, so the basis changes the layout only where CSS wraps the row."
+    },
+    {
       "set": "toggle",
       "part": "toggle",
       "className": "focus-visible:z-10",
@@ -9424,6 +9438,34 @@
         "combobox-chips/size=sm,state=focus 0/root/2::placeholder",
         "combobox-chips/size=sm,state=invalid 0/root/2::placeholder",
         "combobox-chips/size=sm,state=rest 0/root/2::placeholder"
+      ]
+    },
+    {
+      "set": "attachment",
+      "part": "attachment-content",
+      "declarations": [
+        {
+          "className": "tailwind preflight",
+          "property": "border"
+        }
+      ],
+      "reason": "Tailwind's preflight sets `border: 0 solid` on every element and pseudo-element, which here wins only the `border-image` longhands, each at its initial value, or a zero width that paints no border and takes no room.",
+      "at": [
+        "attachment/size=default,state=done 0/root/1::after",
+        "attachment/size=default,state=error 0/root/1::after",
+        "attachment/size=default,state=idle 0/root/1::after",
+        "attachment/size=default,state=processing 0/root/1::after",
+        "attachment/size=default,state=uploading 0/root/1::after",
+        "attachment/size=sm,state=done 0/root/1::after",
+        "attachment/size=sm,state=error 0/root/1::after",
+        "attachment/size=sm,state=idle 0/root/1::after",
+        "attachment/size=sm,state=processing 0/root/1::after",
+        "attachment/size=sm,state=uploading 0/root/1::after",
+        "attachment/size=xs,state=done 0/root/1::after",
+        "attachment/size=xs,state=error 0/root/1::after",
+        "attachment/size=xs,state=idle 0/root/1::after",
+        "attachment/size=xs,state=processing 0/root/1::after",
+        "attachment/size=xs,state=uploading 0/root/1::after"
       ]
     }
   ],
