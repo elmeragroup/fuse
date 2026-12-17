@@ -16,6 +16,9 @@ export const toastVariants = tv({
       // layered beneath newer ones. `box-border` keeps the padding inside
       // the column when the host ships no preflight.
       "shadow-lg absolute right-0 bottom-0 left-auto z-[calc(1000-var(--toast-index))] mr-0 box-border h-[var(--height)] w-full origin-bottom select-none",
+      // Leave room for both gutters and, when expanded, the toasts and gaps in front.
+      // Keep at least one line and the shell padding when the stack runs off screen.
+      "flex max-h-(--toast-space) flex-col [--toast-space:calc(100dvh-2rem)] data-[expanded]:max-h-[max(4rem,var(--toast-space)-var(--toast-offset-y)-var(--toast-index)*var(--gap))] sm:[--toast-space:calc(100dvh-4rem)]",
       // The stack's variables. `--side` is the sign of the vertical math, and `1` stacks upward
       // from a bottom edge. Collapsed toasts shrink by `--scale` and show `--peek` past the one in
       // front. Expanded toasts sit `--gap` apart at Base UI's measured `--toast-offset-y`.
@@ -23,7 +26,7 @@ export const toastVariants = tv({
       // A collapsed toast follows the swipe, then lifts by the peek and the height lost to
       // scaling, toward the far side of the stack.
       "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--side)*((var(--toast-index)*var(--peek))+(var(--shrink)*var(--height))))))_scale(var(--scale))] [transition:transform_0.2s_cubic-bezier(0.22,1,0.36,1),opacity_0.2s]",
-      // An expanded toast has its full height at the measured offset. The `after:` strip covers
+      // An expanded toast takes its measured height up to the cap. The `after:` strip covers
       // the gap to the next toast, so a pointer that crosses the gap does not collapse the stack.
       "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-[''] data-[expanded]:h-[var(--toast-height)] data-[expanded]:[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--offset-y)))]",
       // A toast slides in from beyond the anchored edge and fades out. A toast pushed past the
@@ -37,8 +40,10 @@ export const toastVariants = tv({
       // inset, the scale origin and the hover strip. Below `sm` they keep the bottom stack.
       "sm:data-[placement^=top]:top-0 sm:data-[placement^=top]:bottom-auto sm:data-[placement^=top]:origin-top sm:data-[placement^=top]:[--side:-1] sm:data-[placement^=top]:after:top-auto sm:data-[placement^=top]:after:bottom-full",
     ],
+    // Scroll inside the root so its hover strip stays outside. Borrow 2px of shell padding
+    // on each side for the action's focus ring. The root still positions the close button.
     content:
-      "isolate flex flex-col gap-1 transition-opacity [transition-duration:250ms] data-[behind]:pointer-events-none data-[behind]:opacity-0 data-[expanded]:pointer-events-auto data-[expanded]:opacity-100",
+      "isolate -m-[2px] flex flex-col gap-1 overflow-y-auto p-[2px] transition-opacity [transition-duration:250ms] data-[behind]:pointer-events-none data-[behind]:opacity-0 data-[expanded]:pointer-events-auto data-[expanded]:opacity-100",
     title: "font-medium leading-5",
     // The root sets `--toast-copy` per status, and the fallback keeps the neutral and
     // loading copy on `muted-foreground`. A consumer className still merges over
@@ -87,12 +92,13 @@ export const toastVariants = tv({
 
 /**
  * Module-private viewport recipe. Below `sm` the viewport sits at the bottom and spans the
- * screen minus a 1rem gutter whatever the placement; `placement` only moves the 340px
+ * screen minus a 1rem gutter whatever the placement; `placement` only moves the 21.25rem
  * column from `sm` up. Toast roots stack from the viewport's edge, so the root mirrors its
  * vertical math for a top placement, as `toastVariants` describes.
  */
 export const toastViewportVariants = tv({
-  base: "sm:w-[340px] fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)]",
+  base:
+    "fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)] sm:w-[min(21.25rem,100%-4rem)]",
   variants: {
     // With both horizontal insets set, `mx-auto` centers the fixed-width column. A left
     // placement frees the right inset that the narrow layout sets.

@@ -66,11 +66,13 @@ export const TOAST_SM_UP_MEDIA_QUERY = "(width >= 40rem)";
 /** The toast's close button: in its top-right corner, 8px in from each edge, in the muted color. */
 export const toastCloseClass = cn("absolute top-2 right-2 text-muted-foreground");
 
-/** The toast's action button, below the description and as wide as its label. */
-export const toastActionClass = cn("mt-2 w-fit");
+/** The action keeps its single line. A wide label scrolls from its start inside the button. */
+export const toastActionClass = cn(
+  "mt-2 w-fit max-w-full overflow-x-auto data-[slot=toast-action]:justify-start"
+);
 
 /** The built-in toast's row: the status icon beside the text, clear of the close button. */
 export const toastRowClass = cn("flex items-start gap-2 pr-8");
 
 /** The built-in toast's text column: the title, the description and the action. */
-export const toastTextClass = cn("flex min-w-0 flex-col gap-1 overflow-hidden");
+export const toastTextClass = cn("flex min-w-0 flex-col gap-1 wrap-anywhere");
