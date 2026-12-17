@@ -21,7 +21,9 @@ export type SheetSide = keyof typeof SIDE_TO_SWIPE_DIRECTION;
  * The recipe for the sheet panel, with its width axis. Each `data-side` pins the panel to its edge,
  * slides it in from there, and follows the drawer's swipe variables while a swipe runs. A top or
  * bottom panel also rests at the drawer's `--drawer-snap-point-offset`, as Base UI's Drawer docs
- * apply it, so a sheet with `snapPoints` shows only its snap point's height.
+ * apply it, so a sheet with `snapPoints` shows only its snap point's height. A top or bottom panel
+ * grows with its content up to the viewport's height. Past that the body scrolls, and the whole
+ * column scrolls once the header, the footer and the body's minimum height don't fit.
  */
 export const sheetContentVariants = tv({
   base: cn(
@@ -31,7 +33,8 @@ export const sheetContentVariants = tv({
     "data-[side=left]:sm:max-w-(--overlay-width) data-[side=right]:sm:max-w-(--overlay-width)",
     // A grid measures the full column before resolving its percentage height. The column can
     // then fit the visible part without changing the height the drawer measures for snapping.
-    "data-[side=bottom]:grid data-[side=top]:grid",
+    // The row must shrink with a capped panel or the footer can still fall below a snap point.
+    "max-h-full grid-rows-[minmax(0,1fr)] data-[side=bottom]:grid data-[side=top]:grid",
     "data-[side=bottom]:[--sheet-hidden-height:var(--drawer-snap-point-offset,0px)]",
     // Base UI registers `--drawer-snap-point-offset` without inheritance, so a top panel copies
     // its size into a variable its children read, as the kit's Drawer docs alias its variables.
@@ -70,8 +73,8 @@ export const sheetViewportClass = cn("pointer-events-none fixed inset-0");
 
 /** The panel's inner column, which stacks the header, body and footer. */
 export const sheetContentInnerClass = cn(
-  "flex h-full w-full flex-col gap-(--surface-gap-lg)",
-  "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))] [:is([data-side=top],[data-side=bottom])>&]:overflow-y-auto [[data-side=top]>&]:self-end"
+  "flex h-full w-full flex-col gap-(--surface-gap-lg) overflow-y-auto",
+  "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))] [[data-side=top]>&]:self-end"
 );
 
 /** The header that stacks the title and description at the top of the panel. */
@@ -80,9 +83,10 @@ export const sheetHeaderClass = cn("flex flex-col gap-1.5 px-(--surface-pad-lg) 
 
 /** The scrolling body, which takes the height the header and footer leave. */
 export const sheetBodyClass = cn(
-  // At a small snap the header and footer can take the entire column. Keep room for a
-  // focused control and let the column scroll. At full height the hidden portion is zero.
-  "min-h-[min(var(--control-h-lg),var(--sheet-hidden-height,0px))] flex-1 space-y-(--surface-gap-xl) overflow-y-auto px-(--surface-pad-lg)"
+  // Large text or a small snap point can leave the header and footer no room for the body. It
+  // keeps room for a focused large control, and the column scrolls instead. An empty body can
+  // shrink to nothing.
+  "min-h-(--control-h-lg) flex-1 space-y-(--surface-gap-xl) overflow-y-auto px-(--surface-pad-lg) empty:min-h-0"
 );
 
 /** The footer that stacks the actions at the bottom of the panel. */

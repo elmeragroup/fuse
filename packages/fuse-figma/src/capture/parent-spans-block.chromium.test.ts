@@ -135,6 +135,31 @@ describe("the absolute elements the page records as placed by a block their pare
     });
   });
 
+  // Oracle: CSS 2.1 §11.1.1 and Chromium. A column that clips does not clip or scroll the close, whose
+  // containing block is the block above it, so its frame draws the close as CSS does wherever the
+  // close lies inside the column's padding box and paints nothing past its border box.
+  it.each([
+    ["scrolls", "overflow-y: auto"],
+    ["hides its overflow", "overflow: hidden"],
+  ])("records the close of a column that %s, 16px inside the column's corner", async (_case, overflow) => {
+    expect(await measure({ column: `${COLUMN}; ${overflow}` })).toMatchObject({
+      spans: ["0/1"],
+      insets: { top: 16, right: 16 },
+      edge: "close",
+      center: "close",
+      restored: true,
+    });
+  });
+
+  it.each([
+    ["a close the column's top edge would cut", { close: "top: -8px" }],
+    ["a close whose shadow the column would cut", { close: "box-shadow: 0 0 8px black" }],
+    ["a close whose outline the column would cut", { close: "outline: 4px solid black" }],
+  ])("records nothing for %s, where the column scrolls", async (_case, options) => {
+    const measured = await measure({ ...options, column: `${COLUMN}; overflow-y: auto` });
+    expect([measured.spans, measured.restored]).toEqual([[], true]);
+  });
+
   it.each([
     [
       "a padded block, as Toast's root pads its content",

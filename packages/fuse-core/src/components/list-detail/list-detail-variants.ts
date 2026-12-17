@@ -16,7 +16,7 @@ export const listDetailVariants = tv({
     list: "flex min-w-0 flex-1 flex-col",
     // `hidden` until the root is wide enough, so a server-rendered pane never shows in a root
     // too narrow for it before the client takes over and swaps it for the Sheet.
-    pane: "hidden min-h-0 w-88 shrink-0 flex-col border-s border-border bg-right-panel text-right-panel-foreground",
+    pane: "hidden min-h-0 w-88 shrink-0 flex-col overflow-y-auto border-s border-border bg-right-panel text-right-panel-foreground",
     // A box only while the container query matches: the client observes it appear and vanish,
     // so the layout follows the query itself, at the root's layout width and current rem.
     probe: "pointer-events-none invisible absolute hidden size-px",
