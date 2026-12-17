@@ -1,8 +1,10 @@
 /**
  * AUTO-GENERATED FILE. DO NOT EDIT DIRECTLY. `pnpm --filter @elmeragroup/fuse generate:theme-values`
- * writes it from `resolveThemeCatalog()`, and the test beside it fails when it is stale.
+ * writes it from `resolveThemeCatalog()` and `DENSE_HEADINGS`, and the test beside it fails when
+ * it is stale.
  *
- * Every legal theme's role tokens in the light scheme, and every density metric at both densities.
+ * Every legal theme's role tokens in the light scheme, every density metric at both densities, and
+ * the dense type of every heading level.
  * A color is `#RRGGBB` in capitals with a separate alpha, a dimension and a metric are px at the
  * 16px root, and a font weight is the CSS number. `buttonLabelPxMin` is the identity's Button label
  * floor in px. The `theme-values` entry reads this table, so its published code imports neither the
@@ -248,6 +250,9 @@ const DENSITY_METRIC_KEYS = [
   "surface_gap_xl",
 ] as const;
 
+/** Every heading level, in `DENSE_HEADINGS` order. */
+const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+
 /** A table key, the name it spells with `-` restored. */
 export type KeyName<Key extends string> = Key extends `${infer Head}_${infer Tail}`
   ? `${Head}-${KeyName<Tail>}`
@@ -277,6 +282,9 @@ export type FontWeightRole = KeyName<FontWeightKey>;
 /** A density metric, such as the md control height. */
 export type DensityMetric = KeyName<DensityMetricKey>;
 
+/** A heading level, `1` to `6`. */
+export type HeadingLevel = (typeof HEADING_LEVELS)[number];
+
 /** One theme's light-scheme values, keyed by table key. */
 type LightThemeRecord = {
   /** Every color role as `#RRGGBB` in capitals and an alpha from 0 to 1. */
@@ -297,6 +305,15 @@ type LightThemeTable = { readonly [S in ThemeSlug]: LightThemeRecord };
 
 /** Every density metric in px at the 16px root, per density. */
 type DensityValueTable = { readonly [D in Density]: { readonly [K in DensityMetricKey]: number } };
+
+/** Every heading level's dense type, in px at the 16px root, with its weight as the CSS number. */
+type DenseHeadingTable = {
+  readonly [L in HeadingLevel]: {
+    readonly fontSize: number;
+    readonly lineHeight: number;
+    readonly fontWeight: number;
+  };
+};
 
 /** The light-scheme values of neutral-fkas-private, and of every theme with equal values. */
 const NEUTRAL_FKAS_PRIVATE: LightThemeRecord = {
@@ -3029,4 +3046,18 @@ export const DENSITY_VALUES: DensityValueTable = {
     surface_gap_lg: 24,
     surface_gap_xl: 32,
   },
+};
+
+/**
+ * Every heading level's dense type, in px at the 16px root, with its weight as the CSS number.
+ * `fuse.css` sets it on a dense document. A comfortable document resets it, so its headings read
+ * the theme's heading roles.
+ */
+export const DENSE_HEADING_VALUES: DenseHeadingTable = {
+  1: { fontSize: 24, lineHeight: 32, fontWeight: 500 },
+  2: { fontSize: 20, lineHeight: 28, fontWeight: 500 },
+  3: { fontSize: 18, lineHeight: 24, fontWeight: 500 },
+  4: { fontSize: 16, lineHeight: 24, fontWeight: 500 },
+  5: { fontSize: 14, lineHeight: 20, fontWeight: 500 },
+  6: { fontSize: 14, lineHeight: 20, fontWeight: 500 },
 };

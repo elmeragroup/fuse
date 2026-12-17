@@ -12,8 +12,15 @@ import { themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
 import type { ThemeInput, ThemeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
 import { validateTheme } from "@elmeragroup/fuse-core/theme/validate-theme";
 
-import { DENSITY_VALUES, LIGHT_THEME_VALUES } from "./light-theme-values";
-import type { ColorRole, DensityMetric, DimensionRole, FontWeightRole, KeyName } from "./light-theme-values";
+import { DENSE_HEADING_VALUES, DENSITY_VALUES, LIGHT_THEME_VALUES } from "./light-theme-values";
+import type {
+  ColorRole,
+  DensityMetric,
+  DimensionRole,
+  FontWeightRole,
+  HeadingLevel,
+  KeyName,
+} from "./light-theme-values";
 
 /** A resolved color in sRGB. */
 export type ColorValue = {
@@ -104,6 +111,29 @@ export type ButtonValues = {
   readonly foreground: ColorValue;
 };
 
+/** The theme and density `headingValues` resolves the default Heading for. */
+export type HeadingValuesInput = {
+  /** The theme the Heading renders in. */
+  readonly theme: ThemeInput;
+
+  /** The density of the document the Heading renders in. */
+  readonly density: Density;
+};
+
+/** The default Heading at each level `1` to `6`, as the web draws it, keyed by level. */
+export type HeadingValues = {
+  readonly [L in HeadingLevel]: {
+    /** The font size in px at the 16px root. */
+    readonly fontSize: number;
+
+    /** The line height in px at the 16px root. */
+    readonly lineHeight: number;
+
+    /** The font weight as the CSS number. */
+    readonly fontWeight: number;
+  };
+};
+
 /** The Button recipe's `border`, a 1px transparent border on every edge. */
 const BUTTON_BORDER_PX = 1;
 
@@ -116,9 +146,14 @@ function lightThemeRow(theme: ThemeInput) {
   return { slug, row: LIGHT_THEME_VALUES[slug] };
 }
 
+/** A density, after the same check `documentAttributes` makes. */
+function checkedDensity(density: Density): Density {
+  return densityAttributes(density)["data-density"];
+}
+
 /** The table row of a density, after the same check `documentAttributes` makes. */
 function densityRow(density: Density) {
-  return DENSITY_VALUES[densityAttributes(density)["data-density"]];
+  return DENSITY_VALUES[checkedDensity(density)];
 }
 
 /** A color from the table, as a record of its own. */
@@ -182,4 +217,29 @@ export function buttonValues({ theme, density }: ButtonValuesInput): ButtonValue
     background: colorValue(row.color.primary),
     foreground: colorValue(row.color.primary_foreground),
   };
+}
+
+/**
+ * The default Heading at each level in a theme and density, as `styles.css` and `themes.css` draw
+ * it in the light scheme. A dense document takes the dense type of each level in every theme, and
+ * a comfortable document takes the theme's heading roles. It checks the theme and the density as
+ * `documentAttributes` does. In production, a segment the pinned brand does not span is coerced to
+ * the brand's segment with a `console.warn`.
+ *
+ * @param input - The theme and the density.
+ * @returns The font size, line height and font weight of each level `1` to `6`.
+ * @throws When the theme has an unknown or missing axis, or when the density is unknown. In
+ *   development, it also throws for a segment the pinned brand does not span.
+ */
+export function headingValues({ theme, density }: HeadingValuesInput): HeadingValues {
+  const { row } = lightThemeRow(theme);
+  const level =
+    checkedDensity(density) === "dense"
+      ? (n: HeadingLevel) => ({ ...DENSE_HEADING_VALUES[n] })
+      : (n: HeadingLevel) => ({
+          fontSize: row.dimension[`heading_${n}_size`],
+          lineHeight: row.dimension[`heading_${n}_leading`],
+          fontWeight: row.fontWeight[`heading_${n}_weight`],
+        });
+  return { 1: level(1), 2: level(2), 3: level(3), 4: level(4), 5: level(5), 6: level(6) };
 }
