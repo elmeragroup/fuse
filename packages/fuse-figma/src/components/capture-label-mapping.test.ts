@@ -148,6 +148,78 @@ describe("a block box that holds only its label", () => {
   });
 });
 
+// Oracle: CSS 2.1 §8.1 and §10.7. A border box's height is its content's plus its block padding and
+// borders, and `min-height` raises it to the floor. One 20px line, padded by half of what a 32px floor
+// leaves around it less the 1px border, is 20 + 2 × 5 + 2 × 1 = 32px tall, the floor itself.
+describe("a box whose block padding centers one line at its minimum height", () => {
+  it("draws at the minimum", async () => {
+    const { variant } = await buildLabelled(
+      "flex items-center border min-h-[32px] py-[calc((32px-1lh)/2-1px)]"
+    );
+    expect([variant?.root.sizing.vertical, variant?.root.limits.minHeight]).toEqual([
+      { kind: "fixed", length: literal(32) },
+      undefined,
+    ]);
+  });
+
+  // Oracle: CSS 2.1 §10.7. `min-height` only raises a box, so under a 16px floor the 20px line and
+  // both 1px borders, 22px, set the height, and the box hugs its content.
+  it("hugs a line and borders taller than the minimum", async () => {
+    const { variant } = await buildLabelled(
+      "flex items-center border min-h-[16px] py-[calc((16px-1lh)/2-1px)]"
+    );
+    expect([variant?.root.sizing.vertical.kind, variant?.root.limits.minHeight]).toEqual([
+      "hug",
+      literal(16),
+    ]);
+  });
+
+  // Oracle: CSS Text 4 §3.1. `pre-line` keeps a line break, so a break mid-text sets a second line,
+  // which the one-line padding does not center at the minimum, and the box hugs its content.
+  it("hugs a label that sets a line after a kept break", async () => {
+    const { variant } = await buildLabelled(
+      "flex items-center border min-h-[32px] py-[calc((32px-1lh)/2-1px)] whitespace-pre-line",
+      {},
+      { ...LABEL, characters: "Line one\nLine two" }
+    );
+    expect([variant?.root.sizing.vertical.kind, variant?.root.limits.minHeight]).toEqual([
+      "hug",
+      literal(32),
+    ]);
+  });
+
+  // Oracle: CSS Flexbox 1 §9.4 and CSS 2.1 §10.7. A column stacks its icon over its line, so the
+  // 16px icon, the 20px line, both 13px paddings and both 1px borders are 64px, above the 48px floor,
+  // and the box hugs its content. The kit's box holds one label, so the icon is the second layer.
+  it("hugs an icon and a line stacked in a column", async () => {
+    const { variant } = await buildCaptured(
+      chip({ label: LABEL, iconsFor: () => [ICON] }),
+      rest({
+        slot: "chip",
+        classes: `${TEXT_STYLE} flex flex-col border min-h-[48px] py-[calc((48px-1lh)/2-1px)]`,
+        text: "Label",
+        textIndex: 1,
+        children: [{ tag: "svg", classes: "size-[16px]" }],
+      }),
+      FONT_SANS
+    );
+    expect([variant?.root.sizing.vertical.kind, variant?.root.limits.minHeight]).toEqual([
+      "hug",
+      literal(48),
+    ]);
+  });
+
+  // Oracle: CSS 2.1 §10.7. A block padding of half a line is 10px on each side of the 20px line, so
+  // with both 1px borders the box is 42px, above the 32px floor, and hugs its content.
+  it("hugs a line between paddings of another formula", async () => {
+    const { variant } = await buildLabelled("flex items-center border min-h-[32px] py-[calc(1lh/2)]");
+    expect([variant?.root.sizing.vertical.kind, variant?.root.limits.minHeight]).toEqual([
+      "hug",
+      literal(32),
+    ]);
+  });
+});
+
 /** A `direction: rtl` an element around the root writes, which the root inherits. */
 const RIGHT_TO_LEFT = {
   className: "inline style",

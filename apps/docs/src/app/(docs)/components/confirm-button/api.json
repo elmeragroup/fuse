@@ -219,6 +219,15 @@
             "secondary",
             "success"
           ]
+        },
+        {
+          "name": "wrap",
+          "origin": "declared",
+          "type": "boolean | undefined",
+          "shortType": null,
+          "defaultValue": "false",
+          "description": "Whether the label wraps onto more lines when it is wider than its container, as a translated or user-supplied label can be. The button grows taller, with its one-line height as the minimum. It writes `data-wrap`. Leave it off where the container takes its width from the button, such as a content-sized wrapper or an `auto` grid track, or with a negative margin on the Button. There a wrapping label shrinks to a letter per line. A square `icon*` size stays on one line. A Button wraps without it as a direct child of `Dialog.Footer`, an AlertDialog footer, `Sheet.Footer` or `Item.Actions`, and as `Toast.Action` and Alert's action. The Button stays no wider than its container. `whitespace-nowrap` keeps one line, and a label wider than the container runs past the Button's edges. Use `truncate` to keep one line and clip it. A `min-h-*` class sets the minimum height, and an unprefixed `h-*` or `size-*` class a fixed height with no minimum. A prefixed height below the size's, such as `sm:h-8`, needs `min-h-0` under the same prefix, or a `size` no taller than that height at either density.",
+          "required": false
         }
       ]
     }

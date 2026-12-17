@@ -11,7 +11,13 @@ export const twMergeConfig = {
     theme: { radius: ["inner"] },
     // tailwind-merge passes the part after `mark-fill-`, without an opacity modifier. Tailwind
     // emits the class only for a `--color-*` theme name, so any value belongs to the group.
-    classGroups: { "bg-color": [{ "mark-fill": [(value: string) => value !== ""] }] },
+    // `h-button` and `whitespace-button` are Button's line-mode utilities in fuse.css. Filing them
+    // with `h-*` and `whitespace-*` lets a consumer's height, `size-*` or white space replace them.
+    classGroups: {
+      "bg-color": [{ "mark-fill": [(value: string) => value !== ""] }],
+      h: [{ h: ["button"] }],
+      whitespace: [{ whitespace: ["button"] }],
+    },
     // The control type contract in `control-size-md.ts` needs a consumer's font-size utility to
     // remove the recipe's `leading-*`. Tailwind v4 keeps a line height set apart from the size, and
     // tailwind-merge 3.7.1 followed it. 3.7.2 restores the conflict only until its next major

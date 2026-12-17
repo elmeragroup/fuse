@@ -243,6 +243,14 @@ describe("FileTrigger", () => {
     expect(button.dataset.slot).toBe("file-trigger");
   });
 
+  // Oracle: the `wrap` JSDoc, which gives the trigger `wrap` on `Button`, so the trigger writes its
+  // `data-wrap`.
+  it("passes wrap to its Button", () => {
+    renderThemed(<FileTrigger wrap>Attach files</FileTrigger>);
+    const button = roleNamed("button", "Attach files");
+    expect(button.hasAttribute("data-wrap")).toBe(true);
+  });
+
   it("selects a distinct decorative icon per mode, and omits the icon when withIcon is false", () => {
     renderThemed(
       <>

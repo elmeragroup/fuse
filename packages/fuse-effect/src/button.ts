@@ -10,6 +10,9 @@
  * - Parts: `button`, with `data-size` and `data-skeleton-part`, as React Fuse writes them, and
  *   `button-pending-indicator` while pending. Composed on another part, such as `dialog.trigger`,
  *   the button keeps that part's slot, as React Fuse's `render={<Button />}` does.
+ * - Wrap: `wrap` is React Fuse's `wrap` prop and writes the same `data-wrap`, so the label wraps
+ *   in the same parts, where Effect has them. Effect Dialog has no footer part yet (#1556), so
+ *   among the dialogs only AlertDialog's footer wraps a Button without it.
  * - Forms: `type` is `"button"` unless `props.type` says otherwise, as in React Fuse.
  * - Focus: `focusableWhenDisabled` keeps a disabled button in the tab order with `aria-disabled`.
  * - Pending: `pending` is React Fuse's `isPending`, drawn with the kit's own pending pattern, a
@@ -48,7 +51,10 @@ export type ButtonVariant = NonNullable<ButtonRecipe["variant"]>;
 /** Fuse's button size, `xs` to `lg`, and the square icon sizes. */
 export type ButtonSize = NonNullable<ButtonRecipe["size"]>;
 
-/** Options for `Button`: the kit's options, Fuse's `variant` and `size`, and the pending state. */
+/**
+ * Options for `Button`: the kit's options, Fuse's `variant`, `size` and `wrap`, and the pending
+ * state.
+ */
 export type ButtonOptions<Msg, R> = NonNullable<Parameters<typeof KitButton<Msg, R>>[1]> & {
   /**
    * The style. The theme sets the `"outline"` border. The `"outline"` variant sets no fill at rest,
@@ -63,6 +69,21 @@ export type ButtonOptions<Msg, R> = NonNullable<Parameters<typeof KitButton<Msg,
   readonly variant?: ButtonVariant | undefined;
   /** The size. `default` when left out. */
   readonly size?: ButtonSize | undefined;
+  /**
+   * Whether the label wraps onto more lines when it is wider than its container, as a translated or
+   * user-supplied label can be. The button grows taller, with its one-line height as the minimum. It
+   * writes `data-wrap`. Leave it off where the container takes its width from the button, such as a
+   * content-sized wrapper or an `auto` grid track, or with a negative margin on the Button. There a
+   * wrapping label shrinks to a letter per line. A square `icon*` size stays on one line. A Button
+   * wraps without it as a direct child of AlertDialog's footer, Sheet's footer or `Item.Actions`,
+   * and as Toast's and Alert's actions. The Button stays no wider than its container.
+   * `whitespace-nowrap` keeps one line, and a label wider than the container runs past the Button's
+   * edges. Use `truncate` to keep one line and clip it. A `min-h-*` class sets the minimum height,
+   * and an unprefixed `h-*` or `size-*` class a fixed height with no minimum. A prefixed height
+   * below the size's, such as `sm:h-8`, needs `min-h-0` under the same prefix, or a `size` no
+   * taller than that height at either density.
+   */
+  readonly wrap?: boolean | undefined;
   /**
    * Whether an action is in flight. A pending button sends no press, dims, and writes
    * `data-pending` and `aria-busy`. It stays in the tab order, so a keyboard user is still on it
@@ -88,15 +109,15 @@ export type ButtonOptions<Msg, R> = NonNullable<Parameters<typeof KitButton<Msg,
  * @template Msg - The message a press sends.
  * @template R - The element's requirements.
  * @param h - The consumer's view helper.
- * @param options - The kit's options, `variant`, `size` and the pending state. All are optional,
- *   as the kit's are.
+ * @param options - The kit's options, `variant`, `size`, `wrap` and the pending state. All are
+ *   optional, as the kit's are.
  * @returns The `<button>` builder.
  */
 export const Button = <Msg, R = never>(
   h: Html.H<Msg>,
   options: ButtonOptions<Msg, R> = {}
 ): ButtonElement<Msg, R> => {
-  const { variant, size, pending, pendingIndicator, element, props, ...kit } = options;
+  const { variant, size, wrap, pending, pendingIndicator, element, props, ...kit } = options;
   const resolvedSize = size ?? "default";
   const status = buttonStatus({ ...props, pending, pendingIndicator });
   const indicator = pendingIndicatorOf(h, status);
@@ -117,6 +138,7 @@ export const Button = <Msg, R = never>(
         recipe: buttonVariants({ variant: variant ?? "default", size: resolvedSize }),
         size: resolvedSize,
         status,
+        wrap,
       }
     ),
   });

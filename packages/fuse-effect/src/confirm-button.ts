@@ -199,6 +199,7 @@ export const ConfirmButton = <Msg, R = never>(h: Html.H<Msg>, options: ConfirmBu
     element,
     variant = "default",
     size = "default",
+    wrap,
     pending = false,
     pendingIndicator,
     props = {},
@@ -229,6 +230,7 @@ export const ConfirmButton = <Msg, R = never>(h: Html.H<Msg>, options: ConfirmBu
               recipe: cn(buttonVariants({ variant, size }), confirmButtonVariants({ variant })),
               size,
               status,
+              wrap,
             }),
             () => ({ attrs: nativeButtonAttributes(status, props.type ?? "button") })
           ),

@@ -39,6 +39,8 @@ const ConfirmProps = Schema.Struct({
   inDialog: Schema.Boolean,
   /** What a press on Block turns on. The model keeps `armed` as it is, to show the derived state. */
   block: Schema.Literals(["disabled", "pending"]),
+  /** Button's `wrap`, passed through. */
+  wrap: Schema.Boolean,
 });
 
 type ConfirmOptions = typeof ConfirmProps.Type;
@@ -49,6 +51,7 @@ const DEFAULTS: ConfirmOptions = {
   ariaLabel: null,
   inDialog: false,
   block: "disabled",
+  wrap: false,
 };
 
 const Confirm = Html.component({
@@ -81,6 +84,7 @@ const Confirm = Html.component({
       onConfirm: ConfirmMessage.Confirmed(),
       onDisarm: ConfirmMessage.Disarmed(),
       variant: "destructive",
+      wrap: props.wrap,
       pending: props.block === "pending" && model.blocked,
       props: { disabled: props.block === "disabled" && model.blocked },
       children: "Delete",
@@ -283,6 +287,14 @@ const Layered = Html.component({
 });
 
 describe("ConfirmButton", () => {
+  // Oracle: the `wrap` JSDoc on Button's options, which ConfirmButton's options take, so the
+  // button writes its `data-wrap`.
+  it("passes wrap to its Button", async () => {
+    mount({ wrap: true });
+    const button = await buttonNamed("Delete");
+    expect(button.getAttribute("data-wrap")).toBe("true");
+  });
+
   it.each([
     ["the pointer", (button: HTMLElement) => userEvent.click(button)],
     [

@@ -96,6 +96,21 @@ type ButtonSharedProps = ButtonPrimitiveProps & {
 export type LabelButtonProps = ButtonSharedProps & {
   /** The height and padding. Use small sizes for dense rows. The square `icon*` sizes require an `aria-label`. */
   size?: LabelButtonSize;
+  /**
+   * Whether the label wraps onto more lines when it is wider than its container, as a translated or
+   * user-supplied label can be. The button grows taller, with its one-line height as the minimum. It
+   * writes `data-wrap`. Leave it off where the container takes its width from the button, such as a
+   * content-sized wrapper or an `auto` grid track, or with a negative margin on the Button. There a
+   * wrapping label shrinks to a letter per line. A square `icon*` size stays on one line. A Button
+   * wraps without it as a direct child of `Dialog.Footer`, an AlertDialog footer, `Sheet.Footer` or
+   * `Item.Actions`, and as `Toast.Action` and Alert's action. The Button stays no wider than its
+   * container. `whitespace-nowrap` keeps one line, and a label wider than the container runs past
+   * the Button's edges. Use `truncate` to keep one line and clip it. A `min-h-*` class sets the
+   * minimum height, and an unprefixed `h-*` or `size-*` class a fixed height with no minimum. A
+   * prefixed height below the size's, such as `sm:h-8`, needs `min-h-0` under the same prefix, or
+   * a `size` no taller than that height at either density.
+   */
+  wrap?: boolean;
 };
 
 /** Props for a square icon-only `Button`: an `icon*` size and the `aria-label` that names it. */
@@ -114,6 +129,13 @@ export type IconButtonProps = ButtonSharedProps & {
 export type ButtonProps = LabelButtonProps | IconButtonProps;
 
 /**
+ * The props `Button` takes: {@link ButtonProps}, and `wrap` at an icon size too, which the square
+ * ignores. A part with an icon size, such as `Sidebar.Trigger`, types its props from
+ * {@link LabelButtonProps} and passes `wrap` through.
+ */
+type ButtonParameters = LabelButtonProps | (IconButtonProps & Pick<LabelButtonProps, "wrap">);
+
+/**
  * A button that triggers an action. `children` lists the icon rules. To render a link, pass
  * `render={<a href="…" />}` and `nativeButton={false}`.
  */
@@ -126,6 +148,7 @@ export function Button({
   isVisuallyDisabled = false,
   disabled = false,
   isPending = false,
+  wrap = false,
   pendingIndicator,
   predictionZoneSize = 30,
   onIntent,
@@ -133,7 +156,7 @@ export function Button({
   children,
   ref,
   ...props
-}: ButtonProps): ReactElement {
+}: ButtonParameters): ReactElement {
   const { ref: predictedRef } = usePredictedEvents({
     predictionZoneSize,
     onIntent,
@@ -149,6 +172,8 @@ export function Button({
       data-slot="button"
       data-size={size}
       data-pending={isPending || undefined}
+      // Present only with `wrap`. The recipe's wrap mode selects on it.
+      data-wrap={wrap || undefined}
       // Present only while an indicator renders. The recipe's icon swap selects on it, so a
       // `null` indicator hides nothing.
       data-pending-indicator={showsIndicator || undefined}

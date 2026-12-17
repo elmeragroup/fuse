@@ -83,7 +83,9 @@ type InputGroupButtonSize = NonNullable<VariantProps<typeof inputGroupButtonVari
 type IconInputGroupButtonSize = Extract<InputGroupButtonSize, `icon${string}`>;
 type LabelInputGroupButtonSize = Exclude<InputGroupButtonSize, IconInputGroupButtonSize>;
 
-type InputGroupButtonBase = Omit<ComponentProps<typeof Button>, "size" | "type"> & {
+// No `wrap`: the addon sizes' heights replace Button's `h-button`, so a wrapping label would run
+// out of a box that cannot grow.
+type InputGroupButtonBase = Omit<ComponentProps<typeof Button>, "size" | "type" | "wrap"> & {
   /**
    * The native button type. An addon button submits the surrounding form only when it is
    * `submit`.

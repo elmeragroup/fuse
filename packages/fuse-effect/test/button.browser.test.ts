@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import { Button } from "../src/button";
+import { Item } from "../src/item";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's button.browser.test.tsx: a plain button that does not submit
@@ -85,6 +86,50 @@ const BusyRegion = Html.component({
 it("keeps the consumer's aria-busy while the button is not pending", async () => {
   mountEffect((container, key) => BrowserHost.mount(BusyRegion, {}, container, { key }));
   await expect.element(page.getByRole("button", { name: "Refresh" })).toHaveAttribute("aria-busy", "true");
+});
+
+const LONG_LABEL = "Download the annual consumption report";
+
+const LineModesProps = Schema.Struct({
+  /** Whether the long label's container is `Item.Actions` or a plain `div`. */
+  frame: Schema.Literals(["item-actions", "div"]),
+  /** The long label's `wrap`. */
+  wrap: Schema.Boolean,
+});
+
+/** A one-line Save button, and a long-label button in a 160px container. */
+const LineModes = Html.component({
+  name: "LineModes",
+  props: LineModesProps,
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => {
+    const frame = h.props.frame === "item-actions" ? Item.Actions(h.div) : h.div;
+    return h.div.children(
+      Button(h).children("Save"),
+      frame.attr("style", "width: 160px").children(Button(h, { wrap: h.props.wrap }).children(LONG_LABEL))
+    );
+  },
+});
+
+// Oracle: the `wrap` JSDoc. A long label wraps inside `Item.Actions`, and inside any container with
+// `wrap`: the button grows taller than one line and its right edge stays inside the 160px container.
+// In a plain container it keeps one line and runs past the edge.
+it.each([
+  ["Item.Actions", "item-actions", false, true],
+  ["a plain div with wrap", "div", true, true],
+  ["a plain div", "div", false, false],
+] as const)("lays out a long label in %s", async (_label, frame, wrap, wraps) => {
+  mountEffect((container, key) => BrowserHost.mount(LineModes, { frame, wrap }, container, { key }));
+  await expect.element(page.getByRole("button", { name: LONG_LABEL })).toBeInTheDocument();
+  const oneLine = page.getByRole("button", { name: "Save" }).element().getBoundingClientRect().height;
+  const button = page.getByRole("button", { name: LONG_LABEL }).element();
+  const box = button.getBoundingClientRect();
+  const container = button.parentElement?.getBoundingClientRect();
+  expect([box.height > oneLine, box.right <= (container?.right ?? 0) + 0.5]).toEqual([wraps, wraps]);
 });
 
 const SaverMessage = UiSchema.TaggedEnum({ Pressed: {}, Finished: {} });

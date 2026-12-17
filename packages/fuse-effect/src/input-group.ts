@@ -140,12 +140,14 @@ export type InputGroupAddonOptions = {
 };
 
 /**
- * Options for `InputGroup.Button`: Fuse Button's options, with the addon sizes in place of Button's.
+ * Options for `InputGroup.Button`: Fuse Button's options, with the addon sizes in place of Button's
+ * and no `wrap`. The addon sizes' heights replace Button's `h-button`, so a wrapping label would
+ * run out of a box that cannot grow.
  *
  * @template Msg - The message a press sends.
  * @template R - The element's requirements.
  */
-export type InputGroupButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "size"> & {
+export type InputGroupButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "size" | "wrap"> & {
   /** The addon size. `xs` when left out. An icon size needs `aria-label` on the builder. */
   readonly size?: InputGroupButtonSize | undefined;
 };

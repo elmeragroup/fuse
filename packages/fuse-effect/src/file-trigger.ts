@@ -11,10 +11,10 @@
  *   `trigger(h.button).children("Attach files")`. The kit's `FileDrop` is not drawn, because its
  *   trigger opens a picker without `capture` or a folder, and its click cannot be replaced.
  * - Parts: one `<button>` with `data-slot="file-trigger"`, drawn as a Fuse `Button` of the given
- *   `variant` and `size` (`sm` when left out) with a decorative leading icon: a camera with
- *   `capture`, a folder with `directory` and a paperclip otherwise. No root element is drawn, so the
- *   button is a child of the surrounding element and joins a `ButtonGroup` as a `Button` does, and
- *   it takes no paste.
+ *   `variant`, `size` (`sm` when left out) and `wrap`, with a decorative leading icon: a camera
+ *   with `capture`, a folder with `directory` and a paperclip otherwise. No root element is drawn,
+ *   so the button is a child of the surrounding element and joins a `ButtonGroup` as a `Button`
+ *   does, and it takes no paste.
  * - Forms: none, as in React Fuse. The consumer's model holds the files.
  * - Focus: the button is a native `<button type="button">` with Fuse's button focus ring, which
  *   Enter and Space press. A disabled trigger is natively disabled.
@@ -91,6 +91,12 @@ export type FileTriggerOptions<Msg, RV, RF> = Omit<
   /** The button size. `sm` when left out, as in React Fuse. */
   readonly size?: FileTriggerSize | undefined;
   /**
+   * Whether the button's label wraps onto more lines when it is wider than its container, as
+   * `wrap` on `Button` does. Set it on a label that can be longer than its container, such as
+   * translated text.
+   */
+  readonly wrap?: boolean | undefined;
+  /**
    * Whether the button shows the leading icon: a camera with `capture`, a folder with `directory`
    * and a paperclip otherwise. `true` when left out.
    */
@@ -106,14 +112,14 @@ export type FileTriggerOptions<Msg, RV, RF> = Omit<
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
- * @param options - The intake's options, `variant`, `size`, `withIcon` and the `view`.
+ * @param options - The intake's options, `variant`, `size`, `wrap`, `withIcon` and the `view`.
  * @returns The file intake.
  */
 export const FileTrigger = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
   options: FileTriggerOptions<Msg, RV, RF>
 ) => {
-  const { variant = "default", size = "sm", withIcon = true, view, onEmit, ...intake } = options;
+  const { variant = "default", size = "sm", wrap, withIcon = true, view, onEmit, ...intake } = options;
   const icon =
     intake.props?.capture !== undefined
       ? icons.camera
@@ -132,6 +138,7 @@ export const FileTrigger = <Msg, RV = never, RF = never>(
               element: element.attrs({ "data-slot": "file-trigger" }),
               variant,
               size,
+              wrap,
               props: { disabled: taker.disabled },
             })
           );

@@ -137,6 +137,15 @@
           "defaultValue": "true",
           "description": "Whether the button shows the leading icon: a camera with `capture`, a folder with `directory` and a paperclip otherwise. The icon is decorative, so the children name the button.",
           "required": false
+        },
+        {
+          "name": "wrap",
+          "origin": "declared",
+          "type": "boolean | undefined",
+          "shortType": null,
+          "defaultValue": "false",
+          "description": "Whether the button's label wraps onto more lines when it is wider than its container, as `wrap` on `Button` does. Set it on a label that can be longer than its container, such as translated text.",
+          "required": false
         }
       ]
     }

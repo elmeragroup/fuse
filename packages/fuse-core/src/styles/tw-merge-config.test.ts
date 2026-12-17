@@ -21,3 +21,15 @@ describe("the Fuse merge extension", () => {
     expect(twMerge("text-sm", "leading-5")).toBe("text-sm leading-5");
   });
 });
+
+// Oracle: the `h-button` and `whitespace-button` comments in fuse.css. A consumer's height, `size-*`
+// or white space replaces Button's line-mode utility.
+describe("Button's line-mode utilities", () => {
+  it.each([
+    ["h-button", "h-6", "h-6"],
+    ["h-button", "size-6", "size-6"],
+    ["whitespace-button", "whitespace-normal", "whitespace-normal"],
+  ])("merges %s with a consumer %s into %s", (recipe, consumer, merged) => {
+    expect(twMerge(recipe, consumer)).toBe(merged);
+  });
+});
