@@ -1387,6 +1387,10 @@
       {
         "part": "dialog-title",
         "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]"
+      },
+      {
+        "part": "dialog-footer",
+        "className": "sm:not-supports-[justify-content:safe_flex-end]:[:where(&)]:justify-end"
       }
     ],
     "alert": [
@@ -2093,6 +2097,10 @@
       {
         "part": "dialog-title",
         "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
+      },
+      {
+        "part": "dialog-footer",
+        "className": "sm:not-supports-[justify-content:safe_flex-end]:[:where(&)]:justify-end"
       }
     ],
     "dropdown-menu-checkbox-item": [

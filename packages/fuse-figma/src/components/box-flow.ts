@@ -9,7 +9,7 @@ import type { ChildSpacing } from "./box-cascade";
 import { usedLength } from "./box-limits";
 import { listNames } from "./coverage";
 import { movedAcross, selfAlignment, stretchesItems } from "./cross-alignment";
-import { describeNumber, evaluateLength, normalizeCss, readNumber } from "./css-values";
+import { canonicalCss, describeNumber, evaluateLength, normalizeCss, readNumber } from "./css-values";
 import type { ModeView, VariableIndex } from "./css-values";
 import { gapReach, makesColumns } from "./gap-reach";
 import { planGrid } from "./grid-layout";
@@ -60,10 +60,14 @@ const COLUMN_ALIGNMENTS = new Map<string, { readonly align: CounterAlignSpec; re
 
 /**
  * Where `justify-content` places a box's children along its direction. `space-between` puts the
- * first and last child flush with the ends and the spare room between the children.
+ * first and last child flush with the ends and the spare room between the children. `safe flex-end`,
+ * as `justify-end-safe` compiles, places them as `flex-end` does until they overflow the box, and
+ * then at its start (CSS Box Alignment 3 §4.4). A Figma frame at MAX overflows at its start instead,
+ * so the two draw alike only while the children fit.
  */
 const PRIMARY_ALIGNMENTS = new Map<string, { readonly align: PrimaryAlignSpec; readonly where: string }>([
   ...ALIGNMENTS,
+  ["safe flex-end", { align: "MAX", where: "while they fit, at the end of" }],
   ["space-between", { align: "SPACE_BETWEEN", where: "spaced out between the ends of" }],
 ]);
 
@@ -443,16 +447,31 @@ export const HUGGING_ROWS_DETAIL =
   "the grid's height hugs its rows, so each row is its one item's height and leaves the item nowhere to move";
 
 /**
- * The one `grid-template-columns` a grid in one column may set: a single `100%` track, as the date
+ * A `grid-template-columns` a grid in one column may set: a single `100%` track, as the date
  * pickers' Root sets. In layout the track is the grid's content width (CSS Grid 1 §7.2.1), and while
  * the grid's own width depends on its content the track sizes as `auto`, so it draws as the `auto`
  * column does wherever the capture measured `trackFits`.
  */
 const FULL_WIDTH_COLUMN = "100%";
 
-/** Why a grid in one column drops a `grid-template-columns` of {@link FULL_WIDTH_COLUMN}. */
+/**
+ * The other templates a grid in one column may set, as {@link canonicalCss} spells them: a single
+ * `minmax(0, 1fr)` track, alone or as `grid-cols-1` compiles it, `repeat(1, minmax(0, 1fr))`, as the
+ * Dialog popup sets. Inside a definite grid width the flexible track takes all the free space
+ * (CSS Grid 1 §11.7), and its `0` floor keeps an item's least width from widening it, where a bare
+ * `1fr` keeps an `auto` floor that does (§12.5). Chromium and WebKit lay a 256px grid whose item holds
+ * a 400px box out with a 256px column under either template. While the grid's own width depends on
+ * its content, the track takes its items' width, so it too draws as the `auto` column does wherever
+ * the capture measured `trackFits`.
+ */
+const FLEXIBLE_FULL_COLUMNS: ReadonlySet<string> = new Set(["minmax(0,1fr)", "repeat(1,minmax(0,1fr))"]);
+
+/**
+ * Why a grid in one column drops a `grid-template-columns` of {@link FULL_WIDTH_COLUMN} or
+ * {@link FLEXIBLE_FULL_COLUMNS}.
+ */
 export const FULL_WIDTH_COLUMN_DETAIL =
-  "the grid's one column is its content box's width, as its `100%` track sets";
+  "the grid's one column is its content box's width, as its `100%` or `minmax(0, 1fr)` track sets";
 
 /**
  * Whether a grid puts every item in one column, one row each, in one of two shapes. It sets no
@@ -461,8 +480,8 @@ export const FULL_WIDTH_COLUMN_DETAIL =
  * item's least width (§11.5), so {@link readFlow} takes the grid as a column only where the capture
  * measured that width inside the grid (`trackFits`). Each item stretches across the column (CSS Box
  * Alignment 3 §6.1), and each row takes its item's height. Where the grid's height hugs its rows, a
- * property of {@link HUGGING_ROWS} at a value it lists keeps that so. The one template it may set is
- * {@link FULL_WIDTH_COLUMN}.
+ * property of {@link HUGGING_ROWS} at a value it lists keeps that so. The templates it may set are
+ * {@link FULL_WIDTH_COLUMN} and {@link FLEXIBLE_FULL_COLUMNS}.
  *
  * - A column of parts: the grid flows its items in rows, which is the default, and holds only parts
  *   that set no placement.
@@ -483,7 +502,7 @@ function placesInOneColumn(reader: LayerStyle, flow: FlowLayers, rowsHug: boolea
   const keeps = (property: string): boolean => {
     const value = normalizeCss(reader.raw(property) ?? "");
     if (property === "grid-template-columns") {
-      return value === FULL_WIDTH_COLUMN;
+      return value === FULL_WIDTH_COLUMN || FLEXIBLE_FULL_COLUMNS.has(canonicalCss(value));
     }
     if (property === "grid-auto-columns") {
       return ownTextAlone;
