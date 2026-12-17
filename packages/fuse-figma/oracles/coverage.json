@@ -860,6 +860,118 @@
       "className": "wrap-anywhere",
       "property": "overflow-wrap",
       "reason": "CSS can break a long name within a word. The kit has no overflow-wrap setting and hugs the title. Henrik Aasen fits on one line."
+    },
+    {
+      "set": "input-group",
+      "part": "input-group",
+      "className": "has-[>[data-align^=inline]>:not(:is(svg,[data-slot=input-group-text],[data-slot=field-description]):only-child)]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "CSS wraps the field where its rails leave the input less than its 4rem minimum. A Figma row never wraps. The capture measured the 384px field on one line, as the kit draws it."
+    },
+    {
+      "set": "input-group",
+      "part": "input-group-control",
+      "className": "min-w-[min(var(--input-group-min),100%)]",
+      "property": "min-width",
+      "reason": "Figma's minimum width takes one length and cannot read `min(4rem, 100%)`. CSS uses the minimum to decide where the field wraps, and a Figma row never wraps."
+    },
+    {
+      "set": "input-group",
+      "part": "input-group",
+      "className": "[--input-group-min:4rem]",
+      "property": "--input-group-min",
+      "reason": "The property sets the 4rem in the input's `min(4rem, 100%)` minimum width and in the width of a rail that holds only a label, which no captured cell shows. No Figma field reads the minimum."
+    },
+    {
+      "set": "input-group",
+      "part": "input-group-addon",
+      "className": "has-[>:is(button,[data-slot=button],kbd)]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "CSS lets the rail break between a label and its button or shortcut where the field is narrow. A Figma row never wraps, and each captured rail holds one icon button."
+    },
+    {
+      "set": "input-group",
+      "part": "input-group-addon",
+      "className": "[&>:is(button,[data-slot=button])]:max-w-full",
+      "property": "max-width",
+      "reason": "CSS caps a rail's button at the rail's width so a long label can truncate. The kit draws the button at its own width, and each captured rail holds one icon button."
+    },
+    {
+      "set": "combobox-open",
+      "part": "input-group",
+      "className": "has-[>[data-align^=inline]>:not(:is(svg,[data-slot=input-group-text],[data-slot=field-description]):only-child)]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "CSS wraps the field where its rails leave the input less than its 4rem minimum. A Figma row never wraps. The capture measured the 384px field on one line, as the kit draws it."
+    },
+    {
+      "set": "combobox-open",
+      "part": "input-group-control",
+      "className": "min-w-[min(var(--input-group-min),100%)]",
+      "property": "min-width",
+      "reason": "Figma's minimum width takes one length and cannot read `min(4rem, 100%)`. CSS uses the minimum to decide where the field wraps, and a Figma row never wraps."
+    },
+    {
+      "set": "combobox-open",
+      "part": "input-group",
+      "className": "[--input-group-min:4rem]",
+      "property": "--input-group-min",
+      "reason": "The property sets the 4rem in the input's `min(4rem, 100%)` minimum width and in the width of a rail that holds only a label, which no captured cell shows. No Figma field reads the minimum."
+    },
+    {
+      "set": "combobox-open",
+      "part": "input-group-addon",
+      "className": "has-[>:is(button,[data-slot=button],kbd)]:flex-wrap",
+      "property": "flex-wrap",
+      "reason": "CSS lets the rail break between a label and its button or shortcut where the field is narrow. A Figma row never wraps, and each captured rail holds one icon button."
+    },
+    {
+      "set": "combobox-open",
+      "part": "input-group-addon",
+      "className": "[&>:is(button,[data-slot=button])]:max-w-full",
+      "property": "max-width",
+      "reason": "CSS caps a rail's button at the rail's width so a long label can truncate. The kit draws the button at its own width, and each captured rail holds one icon button."
+    },
+    {
+      "set": "input-group",
+      "part": "input-group-control",
+      "className": "max-h-full",
+      "property": "max-height",
+      "reason": "A rail that holds a button, as the caret and clear forms' do, lets the field grow to its content, so the field's height is auto and CSS resolves the input's `max-height: 100%` to none. The input's own height sets the row, as the kit draws it."
+    },
+    {
+      "set": "combobox-open",
+      "part": "input-group-control",
+      "className": "max-h-full",
+      "property": "max-height",
+      "reason": "The combobox's caret button lets the field grow to its content, so the field's height is auto and CSS resolves the input's `max-height: 100%` to none. The input's own height sets the row, as the kit draws it."
+    },
+    {
+      "set": "command-dialog-open",
+      "part": "input-group-control",
+      "className": "min-w-[min(var(--input-group-min),100%)]",
+      "property": "min-width",
+      "reason": "Figma's minimum width takes one length and cannot read `min(4rem, 100%)`. CSS uses the minimum to decide where the field wraps, and a Figma row never wraps."
+    },
+    {
+      "set": "command-dialog-open",
+      "part": "input-group",
+      "className": "[--input-group-min:4rem]",
+      "property": "--input-group-min",
+      "reason": "The property sets the 4rem in the input's `min(4rem, 100%)` minimum width and in the width of a rail that holds only a label, which no captured cell shows. No Figma field reads the minimum."
+    },
+    {
+      "set": "command-palette",
+      "part": "input-group-control",
+      "className": "min-w-[min(var(--input-group-min),100%)]",
+      "property": "min-width",
+      "reason": "Figma's minimum width takes one length and cannot read `min(4rem, 100%)`. CSS uses the minimum to decide where the field wraps, and a Figma row never wraps."
+    },
+    {
+      "set": "command-palette",
+      "part": "input-group",
+      "className": "[--input-group-min:4rem]",
+      "property": "--input-group-min",
+      "reason": "The property sets the 4rem in the input's `min(4rem, 100%)` minimum width and in the width of a rail that holds only a label, which no captured cell shows. No Figma field reads the minimum."
     }
   ],
   "unbound": [
@@ -2439,6 +2551,50 @@
       {
         "part": "button",
         "className": "group-has-data-[slot=combobox-clear]/input-group:hidden"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>[data-slot=kbd-group]]:max-w-full"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>[data-slot=kbd-group]]:flex-wrap"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>[data-slot=input-group-text]]:block"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>:is([data-slot=input-group-text],[data-slot=field-description])]:truncate"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>[data-slot=input-group-text]>svg]:inline"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>[data-slot=input-group-text]>svg]:align-middle"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>[data-slot=input-group-text]>svg:not([data-icon=inline-end])]:me-2"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>[data-slot=input-group-text]>svg[data-icon=inline-end]]:ms-2"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "group-not-has-[>[data-align^=block]]/input-group:has-[>:is([data-slot=input-group-text],[data-slot=field-description]):only-child]:w-[min(var(--input-group-min),(100%-var(--input-group-min))/2)]"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "group-not-has-[>[data-align^=block]]/input-group:has-[>:is([data-slot=input-group-text],[data-slot=field-description]):only-child]:basis-[min-content]"
+      },
+      {
+        "part": "input-group-addon",
+        "className": "[&>:is(button,[data-slot=button])[data-size=sm]]:-my-px"
       }
     ],
     "input": [
