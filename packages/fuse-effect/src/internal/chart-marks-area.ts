@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 
 import { PATH_GLOW } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import { areaRamp } from "@elmeragroup/fuse-core/components/chart/layout/area-ramp";
 import type { PlotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 
 import { LinePlaceSchema, MARK, pathPaint, valueGlowFilter } from "./chart-marks";
@@ -48,29 +49,30 @@ const pattern = (id: string, size: number, turned: boolean, tile: ReturnType<typ
 
 /**
  * The paint servers of an Area's looks, as React Fuse's `AreaMasks` draws them. Each look is a mask
- * over the series paint: a ramp along the value axis for the gradients, and a texture for the
- * patterned fills and for the hatched twin that marks estimated, bridged and projected spans.
+ * over the series paint: a ramp along the value axis for the gradients, split at the zero line, and a
+ * texture for the patterned fills and for the hatched twin that marks estimated, bridged and
+ * projected spans.
  */
 const areaMasks = (prefix: string, frame: PlotFrame, variant: AreaVariant) => {
-  const { width, height } = frame.box;
-  const vertical = frame.orientation === "vertical";
   const look = variant === "gradient" || variant === "gradient-reverse" ? "ramp" : variant;
+  const ramp = look === "ramp" ? areaRamp(frame) : null;
   return [
-    look === "ramp"
-      ? svg("linearGradient")
+    ramp === null
+      ? null
+      : svg("linearGradient")
           .attrs({
             id: `${prefix}-ramp`,
             gradientUnits: "userSpaceOnUse",
-            x1: String(vertical ? 0 : width),
-            y1: "0",
-            x2: "0",
-            y2: String(vertical ? height : 0),
+            x1: String(ramp.x1),
+            y1: String(ramp.y1),
+            x2: String(ramp.x2),
+            y2: String(ramp.y2),
           })
           .children(
-            svg("stop").attrs({ offset: "0", "data-part": "near" }),
-            svg("stop").attrs({ offset: "1", "data-part": "far" })
-          )
-      : null,
+            ...ramp.stops.map(({ offset, part }) =>
+              svg("stop").attrs({ offset: String(offset), "data-part": part })
+            )
+          ),
     look === "dotted"
       ? pattern(`${prefix}-texture`, 6, false, svg("circle").attrs({ cx: "3", cy: "3", r: "1" }))
       : null,
