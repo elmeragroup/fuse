@@ -16,6 +16,11 @@ export const toastVariants = tv({
       // layered beneath newer ones. `box-border` keeps the padding inside
       // the column when the host ships no preflight.
       "shadow-lg absolute right-0 bottom-0 left-auto z-[calc(1000-var(--toast-index))] mr-0 box-border h-[var(--height)] w-full origin-bottom select-none",
+      // The dialog is already a tab stop. Scroll it when it reaches the gutters, including
+      // when the consumer draws parts directly under the root. The kit sets touch-action inline.
+      "max-h-(--toast-space) data-[scrollable]:touch-pan-y! data-[scrollable]:scroll-py-1 data-[scrollable]:overflow-y-auto",
+      // Keep the ring inside the root, clear of the scrolling viewport's clip.
+      "data-[scrollable]:focus-visible:outline-2 data-[scrollable]:focus-visible:-outline-offset-2 data-[scrollable]:focus-visible:outline-ring",
       // The stack's variables. `--side` is the sign of the vertical math, and `1` stacks upward
       // from a bottom edge. Collapsed toasts shrink by `--scale` and show `--peek` past the one in
       // front. Expanded toasts sit `--gap` apart at Base UI's measured `--toast-offset-y`.
@@ -23,9 +28,12 @@ export const toastVariants = tv({
       // A collapsed toast follows the swipe, then lifts by the peek and the height lost to
       // scaling, toward the far side of the stack.
       "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--side)*((var(--toast-index)*var(--peek))+(var(--shrink)*var(--height))))))_scale(var(--scale))] [transition:transform_0.2s_cubic-bezier(0.22,1,0.36,1),opacity_0.2s]",
-      // An expanded toast has its full height at the measured offset. The `after:` strip covers
-      // the gap to the next toast, so a pointer that crosses the gap does not collapse the stack.
-      "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-[''] data-[expanded]:h-[var(--toast-height)] data-[expanded]:[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--offset-y)))]",
+      // Bridge the gap above the toast for hover. A strip below would add to scrollHeight.
+      "after:absolute after:bottom-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-[''] group-data-[scroll-stack]/toasts:after:hidden",
+      // Let a toast grow again after a resize. When the stack needs to scroll, flex layout
+      // places the roots instead of the measured offsets, so both edges can scroll into view.
+      "data-[expanded]:h-auto data-[expanded]:[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--offset-y)))] data-[front]:h-auto",
+      "group-data-[scroll-stack]/toasts:relative group-data-[scroll-stack]/toasts:shrink-0 group-data-[scroll-stack]/toasts:[--offset-y:var(--toast-swipe-movement-y)] group-data-[scroll-stack]/toasts:data-[ending-style]:absolute group-data-[scroll-stack]/toasts:data-[limited]:hidden",
       // A toast slides in from beyond the anchored edge and fades out. A toast pushed past the
       // limit fades, and a dismissal without a swipe slides back out the way it came.
       "data-[ending-style]:opacity-0 data-[limited]:opacity-0 data-[starting-style]:[transform:translateY(calc(var(--side)*150%))] [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transform:translateY(calc(var(--side)*150%))]",
@@ -34,8 +42,8 @@ export const toastVariants = tv({
       "data-[ending-style]:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+150%))] data-[expanded]:data-[ending-style]:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+150%))] data-[ending-style]:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))] data-[expanded]:data-[ending-style]:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))] data-[ending-style]:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))] data-[expanded]:data-[ending-style]:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))] data-[ending-style]:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-150%))] data-[expanded]:data-[ending-style]:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-150%))]",
       // Top placements from `sm` up, as the viewport places them. `--side:-1` mirrors the stack
       // math and the enter and exit slide. This string flips what a sign cannot: the anchored
-      // inset, the scale origin and the hover strip. Below `sm` they keep the bottom stack.
-      "sm:data-[placement^=top]:top-0 sm:data-[placement^=top]:bottom-auto sm:data-[placement^=top]:origin-top sm:data-[placement^=top]:[--side:-1] sm:data-[placement^=top]:after:top-auto sm:data-[placement^=top]:after:bottom-full",
+      // inset and the scale origin. Below `sm` they keep the bottom stack.
+      "sm:data-[placement^=top]:top-0 sm:data-[placement^=top]:bottom-auto sm:data-[placement^=top]:origin-top sm:data-[placement^=top]:[--side:-1]",
     ],
     content:
       "isolate flex flex-col gap-1 transition-opacity [transition-duration:250ms] data-[behind]:pointer-events-none data-[behind]:opacity-0 data-[expanded]:pointer-events-auto data-[expanded]:opacity-100",
@@ -94,14 +102,18 @@ export const toastVariants = tv({
  * vertical math for a top placement, as `toastVariants` describes.
  */
 export const toastViewportVariants = tv({
-  base: "sm:w-[min(21.25rem,100%-4rem)] fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)]",
+  base: [
+    "sm:w-[min(21.25rem,100%-4rem)] fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)]",
+    // A stack that outgrows the screen scrolls from its anchored edge.
+    "group/toasts sm:[--toast-space:calc(100dvh-4rem)] max-h-(--toast-space) flex-col-reverse gap-3 [--toast-space:calc(100dvh-2rem)] data-[scroll-stack]:scroll-py-(--surface-pad-md) data-[scroll-stack]:overflow-y-auto",
+  ],
   variants: {
     // With both horizontal insets set, `mx-auto` centers the fixed-width column. A left
     // placement frees the right inset that the narrow layout sets.
     placement: {
-      "top-left": "sm:top-8 sm:bottom-auto sm:left-8 sm:right-auto",
-      "top-center": "sm:top-8 sm:bottom-auto sm:inset-x-0",
-      "top-right": "sm:top-8 sm:bottom-auto sm:right-8",
+      "top-left": "sm:flex-col sm:top-8 sm:bottom-auto sm:left-8 sm:right-auto",
+      "top-center": "sm:flex-col sm:top-8 sm:bottom-auto sm:inset-x-0",
+      "top-right": "sm:flex-col sm:top-8 sm:bottom-auto sm:right-8",
       "bottom-left": "sm:bottom-8 sm:left-8 sm:right-auto",
       "bottom-center": "sm:bottom-8 sm:inset-x-0",
       "bottom-right": "sm:bottom-8 sm:right-8",

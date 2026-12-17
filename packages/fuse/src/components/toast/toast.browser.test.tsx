@@ -350,6 +350,18 @@ describe("Toast manager", () => {
 });
 
 describe("Toast chrome", () => {
+  it("scrolls a tall toast with PageDown while its dialog has focus", async () => {
+    const description = "The meter failed to respond. ".repeat(300);
+    const { manager } = renderToast();
+    manager.add({ title: "Offline", description });
+    const root = await waitForToast("Offline");
+    await expandViewport();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(page.getByRole("dialog", { name: "Offline" })).toHaveFocus();
+    await userEvent.keyboard("{PageDown}");
+    await expect.poll(() => root.scrollTop).toBeGreaterThan(0);
+  });
+
   it("renders actionProps as a button and Close dismisses under en-US", async () => {
     const onAction = vi.fn();
     const { manager } = renderToast();

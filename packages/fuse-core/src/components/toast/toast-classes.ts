@@ -74,3 +74,37 @@ export const toastRowClass = cn("flex items-start gap-2 pr-8");
 
 /** The built-in toast's text column: the title, the description and the action. */
 export const toastTextClass = cn("flex min-w-0 flex-col gap-1");
+
+/** The heights of one toast before the stack's transforms scale it. */
+type ToastBox = {
+  readonly offsetHeight: number;
+  readonly clientHeight: number;
+  readonly scrollHeight: number;
+};
+
+/**
+ * The toasts that need native scrolling and whether the expanded stack needs it too.
+ * A collapsed toast behind the first borrows its height and hides its content, so ignore
+ * overflow there until the stack expands. A lone tall toast scrolls only in its own box.
+ *
+ * @param roots - The shown toasts in stack order.
+ * @param expanded - Whether the stack has expanded.
+ * @param style - The viewport's computed gap and height limit in pixels.
+ * @returns The scroll state of the stack and each toast.
+ */
+export function toastScrollLayout<T extends ToastBox>(
+  roots: ReadonlyArray<T>,
+  expanded: boolean,
+  style: { readonly rowGap: string; readonly maxHeight: string }
+) {
+  const gap = Number.parseFloat(style.rowGap);
+  const height = roots.reduce((sum, root) => sum + root.offsetHeight + gap, -gap);
+  return {
+    scrollStack: expanded && roots.length > 1 && height > Number.parseFloat(style.maxHeight),
+    items: roots.map((root, index) => ({
+      root,
+      front: index === 0,
+      scrollable: (expanded || index === 0) && root.scrollHeight > root.clientHeight,
+    })),
+  };
+}

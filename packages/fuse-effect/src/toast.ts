@@ -44,7 +44,8 @@
  *   inside a `<form>` belongs to it; the kit's action and close parts are `type="button"`, so a press
  *   on them submits nothing. React Fuse portals the viewport out of any form.
  * - Focus: F6 moves focus into the viewport and back, Tab moves through the toasts and their
- *   buttons, and Escape closes the focused toast, as in Base UI.
+ *   buttons, and Escape closes the focused toast, as in Base UI. A tall toast scrolls on its
+ *   existing tab stop. A drag on it scrolls the toast.
  * - Dismissal: the close parts, Escape, a swipe toward a `swipeDirections` direction and the
  *   timeout close a toast, and the provider emits `Dismissed`. A `RequestedClose` emits nothing.
  * - Strings: the viewport's name is the consumer's `aria-label`, else `notifications` in the
@@ -97,6 +98,7 @@ import {
   toastActionClass,
   toastCloseClass,
   toastRowClass,
+  toastScrollLayout,
   toastStatusOf,
   toastSwipeDirectionsFor,
   toastTextClass,
@@ -107,6 +109,7 @@ import type {
   ToastStatus,
 } from "@elmeragroup/fuse-core/components/toast/toast-classes";
 import { toastVariants, toastViewportVariants } from "@elmeragroup/fuse-core/components/toast/toast-variants";
+import { isHTMLElement, windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { CheckCircle } from "@elmeragroup/fuse-core/icons/phosphor/check-circle";
 import { Info } from "@elmeragroup/fuse-core/icons/phosphor/info";
 import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
@@ -119,6 +122,8 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 import type { ButtonVariant } from "./button";
 import type { SvgBuilder } from "./internal/bespoke-svg";
 import { ENABLED, drawButton, nativeButtonAttributes } from "./internal/button-surface";
+import { elementMount, mountPart } from "./internal/element-mount";
+import { failureBoundary } from "./internal/failure-boundary";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { cornerCloseLeaf } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
@@ -144,6 +149,64 @@ export type {
   ToastUpdateRequest,
 } from "./internal/toast-requests";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
+
+function watchToastStack(viewport: HTMLElement): () => void {
+  const win = windowOf(viewport);
+  const owned = new WeakSet<HTMLElement>();
+  const measure = (): void => {
+    const roots = Array.from(
+      viewport.querySelectorAll<HTMLElement>("[data-toast-item]:not([data-limited]):not([data-ending-style])")
+    );
+    const expanded = viewport.hasAttribute("data-expanded");
+    const { scrollStack, items } = toastScrollLayout(roots, expanded, win.getComputedStyle(viewport));
+    viewport.toggleAttribute("data-scroll-stack", scrollStack);
+    for (const { root, front, scrollable } of items) {
+      root.toggleAttribute("data-front", front);
+      root.toggleAttribute("data-scrollable", scrollable);
+      // Leave a consumer's own swipe exclusion in place when the toast shrinks.
+      if (scrollable && !root.hasAttribute("data-swipe-ignore")) {
+        root.setAttribute("data-swipe-ignore", "");
+        owned.add(root);
+      } else if (!scrollable && owned.delete(root)) {
+        root.removeAttribute("data-swipe-ignore");
+      }
+    }
+  };
+  const sizes = new win.ResizeObserver(measure);
+  const observe = (): void => {
+    sizes.disconnect();
+    for (const root of viewport.querySelectorAll("[data-toast-item]")) sizes.observe(root);
+    measure();
+  };
+  const changes = new win.MutationObserver(observe);
+  changes.observe(viewport, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributeFilter: ["data-expanded", "data-limited", "data-ending-style"],
+  });
+  // WebKit defers the native focus scroll until after the focus event.
+  const reveal = (event: FocusEvent): void => {
+    if (
+      viewport.hasAttribute("data-scroll-stack") &&
+      isHTMLElement(event.target) &&
+      event.target !== viewport
+    ) {
+      event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+  viewport.addEventListener("focusin", reveal);
+  win.addEventListener("resize", measure);
+  observe();
+  return () => {
+    win.removeEventListener("resize", measure);
+    viewport.removeEventListener("focusin", reveal);
+    changes.disconnect();
+    sizes.disconnect();
+  };
+}
+
+const ToastStack = mountPart("FuseToastStack", elementMount("Fuse.WatchToastStack", watchToastStack));
 
 const LocaleReader = makeLocaleReader("Toast");
 
@@ -173,12 +236,10 @@ const STATUS_ICONS = {
 } satisfies Record<ToastRecipeStatus, ReturnType<typeof phosphorIcon> | undefined>;
 
 /**
- * The browser's popover box, which the viewport would otherwise keep: its padding, border,
- * scrolling and canvas colors. The recipe sets the viewport's position and width, so those stay
- * with its classes.
+ * The popover's padding, border, canvas colors and width limit. The viewport classes set its
+ * position, width, height limit and overflow.
  */
-const VIEWPORT_BOX_RESET =
-  "padding:0;border:0;overflow:visible;background:transparent;color:inherit;max-width:none;max-height:none";
+const VIEWPORT_BOX_RESET = "padding:0;border:0;background:transparent;color:inherit;max-width:none";
 
 /**
  * Base UI writes the swipe offsets on every toast, 0px at rest. The kit writes them only during a
@@ -284,14 +345,26 @@ export const Toast = <Msg, RV = never, RF = never>(
       // stays hidden, so no second region shows the toasts.
       OverlayExclusionReader(h, {
         view: ({ excluded }) =>
-          KitToastProvider<Msg, RV, RF>(h, {
+          KitToastProvider<Msg, RV | RF, RF>(h, {
             ...kit,
             props: {
               ...props,
               swipeDirections: props?.swipeDirections ?? toastSwipeDirectionsFor(placement, true),
             },
             view: (provider) =>
-              view(toastParts(h, provider, placement, locale ?? reader.locale ?? DEFAULT_LOCALE, excluded)),
+              ToastStack(h, {
+                ...failureBoundary(kit),
+                view: (stack) =>
+                  view(
+                    toastParts(
+                      h,
+                      { ...provider, viewport: (element) => provider.viewport(stack.root(element)) },
+                      placement,
+                      locale ?? reader.locale ?? DEFAULT_LOCALE,
+                      excluded
+                    )
+                  ),
+              }),
           }),
       }),
   });
@@ -347,7 +420,7 @@ const toastParts = <Msg>(
         })),
         // The browser's popover sets `inset: 0`. Every placement sets `top`, `right` and `bottom`,
         // and from `sm` up a left or centered one sets `left`, so `left-auto` restores the rest.
-        cn("left-auto", toastViewportVariants({ placement }), toastLayer, selfFocusRingClass)
+        cn("left-auto overflow-visible", toastViewportVariants({ placement }), toastLayer, selfFocusRingClass)
       )
     );
   };
@@ -356,6 +429,7 @@ const toastParts = <Msg>(
     return provider.root({
       element: styled(
         attributed(element, {
+          "data-toast-item": "",
           "data-slot": "toast-root",
           "data-status": status,
           "data-placement": placement,

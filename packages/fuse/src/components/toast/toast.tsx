@@ -19,6 +19,7 @@ import {
   toastActionClass,
   toastCloseClass,
   toastRowClass,
+  toastScrollLayout,
   toastStatusOf,
   toastSwipeDirectionsFor,
   toastTextClass,
@@ -29,11 +30,13 @@ import {
   withUpdatedToastPriority,
 } from "@elmeragroup/fuse-core/components/toast/toast-priority";
 import { toastVariants, toastViewportVariants } from "@elmeragroup/fuse-core/components/toast/toast-variants";
+import { isHTMLElement, windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMediaQuery } from "../../hooks/use-media-query";
+import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CheckCircle } from "../../icons/generated/check-circle";
 import { Info } from "../../icons/generated/info";
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
@@ -453,6 +456,63 @@ function swipeDirectionFor(placement: ToastPlacement, isSmUp: boolean): ToastSwi
   return toastSwipeDirectionsFor(placement, isSmUp) as ToastSwipeDirection;
 }
 
+function attachToastStack(viewport: HTMLElement | null): (() => void) | undefined {
+  if (viewport === null) return undefined;
+  const win = windowOf(viewport);
+  const owned = new WeakSet<HTMLElement>();
+  const measure = (): void => {
+    const roots = Array.from(
+      viewport.querySelectorAll<HTMLElement>("[data-toast-item]:not([data-limited]):not([data-ending-style])")
+    );
+    const expanded = viewport.hasAttribute("data-expanded");
+    const { scrollStack, items } = toastScrollLayout(roots, expanded, win.getComputedStyle(viewport));
+    viewport.toggleAttribute("data-scroll-stack", scrollStack);
+    for (const { root, front, scrollable } of items) {
+      root.toggleAttribute("data-front", front);
+      root.toggleAttribute("data-scrollable", scrollable);
+      // Leave a consumer's own swipe exclusion in place when the toast shrinks.
+      if (scrollable && !root.hasAttribute("data-base-ui-swipe-ignore")) {
+        root.setAttribute("data-base-ui-swipe-ignore", "");
+        owned.add(root);
+      } else if (!scrollable && owned.delete(root)) {
+        root.removeAttribute("data-base-ui-swipe-ignore");
+      }
+    }
+  };
+  const sizes = new win.ResizeObserver(measure);
+  const observe = (): void => {
+    sizes.disconnect();
+    for (const root of viewport.querySelectorAll("[data-toast-item]")) sizes.observe(root);
+    measure();
+  };
+  const changes = new win.MutationObserver(observe);
+  changes.observe(viewport, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributeFilter: ["data-expanded", "data-limited", "data-ending-style"],
+  });
+  // WebKit defers the native focus scroll until after the focus event.
+  const reveal = (event: FocusEvent): void => {
+    if (
+      viewport.hasAttribute("data-scroll-stack") &&
+      isHTMLElement(event.target) &&
+      event.target !== viewport
+    ) {
+      event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+  viewport.addEventListener("focusin", reveal);
+  win.addEventListener("resize", measure);
+  observe();
+  return () => {
+    win.removeEventListener("resize", measure);
+    viewport.removeEventListener("focusin", reveal);
+    changes.disconnect();
+    sizes.disconnect();
+  };
+}
+
 type ToastPlacementContextValue = {
   readonly placement: ToastPlacement;
   readonly swipeDirection: ToastSwipeDirection;
@@ -483,6 +543,7 @@ export type ToastViewportProps = ComponentProps<typeof ToastPrimitive.Viewport> 
  * children.
  */
 export function ToastViewport({
+  ref,
   className,
   container,
   placement = "bottom-right",
@@ -490,6 +551,7 @@ export function ToastViewport({
   ...props
 }: ToastViewportProps): ReactElement | null {
   const strings = useLocalizedStrings(toastStrings);
+  const viewportRef = useMergedRefs(ref, attachToastStack);
   const isSmUp = useMediaQuery(TOAST_SM_UP_MEDIA_QUERY);
   const swipeDirection = swipeDirectionFor(placement, isSmUp);
   const placementContext = useMemo(() => ({ placement, swipeDirection }), [placement, swipeDirection]);
@@ -499,6 +561,7 @@ export function ToastViewport({
     <ToastPlacementContext value={placementContext}>
       <OverlayPortal portal={ToastPrimitive.Portal} container={container}>
         <ToastPrimitive.Viewport
+          ref={viewportRef}
           data-slot="toast-viewport"
           // Base UI hard-codes the English "Notifications"; a consumer `aria-label` still wins
           // through the later spread, which drops undefined keys so a wrapper's unset label
@@ -521,7 +584,8 @@ export function ToastViewport({
 /**
  * One toast. Inside `Toast.Viewport` it stacks and swipes for the viewport's `placement`;
  * an explicit `swipeDirection` replaces the placement default. It publishes `--inner-corner`,
- * its corner less its padding, for parts that round with `rounded-inner`.
+ * its corner less its padding, for parts that round with `rounded-inner`. A toast taller than
+ * the available space scrolls on its existing tab stop. A drag on it scrolls the toast.
  */
 export function ToastRoot({
   className,
@@ -533,6 +597,7 @@ export function ToastRoot({
   const { root } = STATUS_SLOTS[status];
   return (
     <ToastPrimitive.Root
+      data-toast-item=""
       data-slot="toast-root"
       data-status={status}
       data-placement={placement}

@@ -407,6 +407,19 @@ describe("Toast", () => {
     expect(front.querySelector('[data-slot="toast-content"]')?.hasAttribute("data-behind")).toBe(false);
   });
 
+  it("scrolls a tall toast with PageDown while its dialog has focus", async () => {
+    const description = "The meter failed to respond. ".repeat(300);
+    await page.viewport(800, 896);
+    onTestFinished(() => page.viewport(414, 896));
+    await post({ toasts: [{ id: "offline", title: "Offline", description }] });
+    const root = rootOf("Offline");
+    await userEvent.keyboard("{F6}");
+    await userEvent.keyboard("{Tab}");
+    await expect.element(page.getByRole("dialog", { name: "Offline" })).toHaveFocus();
+    await userEvent.keyboard("{PageDown}");
+    await expect.poll(() => root.scrollTop).toBeGreaterThan(0);
+  });
+
   it("takes focus in with F6, closes the focused toast with Escape and gives focus back to the page", async () => {
     await post({ toasts: [{ id: "synced", title: "Synced" }] });
     const pageButton = page.getByRole("button", { name: "Page", exact: true });
