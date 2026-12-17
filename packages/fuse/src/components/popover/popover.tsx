@@ -51,10 +51,12 @@ export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Popup> 
      * Classes for the popup, merged after its recipe, so a conflicting one wins. The default width
      * narrows to the room on the popup's side, and a width class replaces it. An auto width, such
      * as `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot
-     * narrow to that room, such as a table or a fixed-width image, runs past the popup's edge. Hold
-     * it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it, as
-     * `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair it with
-     * `max-w-(--available-width)`.
+     * narrow to that room, such as a table or a fixed-width image, scrolls the whole popup
+     * sideways. Hold it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows
+     * around it, as `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair
+     * it with `max-w-(--available-width)`. The popup is at most as tall as the room on its side and
+     * scrolls its content past that, and a `max-h-*` class replaces the cap. A part in the popup
+     * keeps its own height, unless a class on it sets its `flex-shrink`.
      */
     className?: ComponentProps<typeof PopoverPrimitive.Popup>["className"];
     /**
