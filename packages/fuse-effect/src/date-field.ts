@@ -8,8 +8,8 @@
  *   `DateTime` or `null` for an empty field, and stores the `date` of `Committed`, which the kit
  *   emits on blur or Enter when the typed text parses to another day. Empty text commits `null`,
  *   and text that does not parse reverts on blur. The parts also expose the kit's `value`,
- *   `inputValue`, `pattern` (such as `"mm/dd/yyyy"`, for a placeholder), `disabled`, `readOnly`
- *   and `required`.
+ *   `inputValue`, `pattern`, `disabled`, `readOnly` and `required`. The kit writes `pattern` in the
+ *   same English letters in every locale, such as `"mm/dd/yyyy"`.
  * - Values: the kit's `DateTime`. `Committed` carries a `DateTime.Utc` at midnight UTC, which
  *   denotes a civil day, not an instant. Read its day with `DateTime.getPartUtc`. A
  *   `DateTime.Zoned` value counts as its calendar day in its own zone.
@@ -41,6 +41,11 @@
  *   carries the field inset as its start padding, and the time input runs from it to the box's
  *   end border. For another inset, set `--field-px` on `box`, such as with the class
  *   `[--field-px:--spacing(4)]`.
+ * - Format hint: an empty input shows the locale's date format as its `placeholder`, in the letters
+ *   React Fuse's empty segments show: `mm/dd/yyyy` in en-US, `dd.mm.åååå` in nb-NO, `åååå-mm-dd`
+ *   in sv-SE and `pp.kk.vvvv` in fi-FI. It is the kit's `pattern` with each unit in the locale's
+ *   letters, in muted italic as React Fuse's empty segments draw them. A `placeholder` on the
+ *   input's builder replaces it.
  * - Locale: `props.locale`, else the nearest provider's, else `en-US`. It decides the text's order
  *   and separators, and the language of the messages. The kit date field is keyed by it: a
  *   `locale` that arrives later and names the locale already in use keeps the input, its focus and
@@ -57,7 +62,8 @@
  * - One text input instead of segments, as the kit draws it: one tab stop, no per-unit arrow
  *   stepping or typing that moves from unit to unit, and no spinbutton roles. The box is no
  *   `group`: its one input carries the label's name. React Fuse's hidden "Selected Date" note is
- *   absent, since the input's own text is read.
+ *   absent, since the input's own text is read. Once the user types, the whole format hint goes,
+ *   where React Fuse's untouched segments keep their letters.
  * - No `PlainDateTime` or `ZonedDateTime` value kinds, no `granularity`, `hourCycle` on the date,
  *   `hideTimeZone` or `timeZone`: the value is the kit's civil day, and a time is a separate
  *   `TimeOfDay` in its own input.
@@ -69,6 +75,10 @@
  * - `errorMessage` shows only while the field is invalid, as Fuse's FieldFrame records, so React
  *   Fuse's `isErrorMessageAlwaysShown` has no counterpart.
  * - Two framed fields in one view each need a `key`, as two kit Fields do.
+ * - Format hint beside a time: the date input keeps its date's width, so the time keeps its room,
+ *   where a React Fuse segment is never narrower than its letters. A hint wider than the date's
+ *   digits clips there, by up to 4px at 200% text in Times New Roman, Arial and Verdana, and by
+ *   15px for `mm/dd/yyyy` in Trebuchet MS. The hint fits in the system sans-serif.
  * - Inset beside a time: a `px-*` class on `box` adds to the date input's start padding. In React
  *   Fuse it replaces the box's inset. Here the date input carries the inset, so the inset can
  *   shrink before the time clips. In a narrow box the start padding shrinks to 2px.
@@ -87,7 +97,12 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import type { MarkupPart } from "./internal/calendar-grid";
 import { dateBoxAttributes, dateValidation, flag, present, timeInputOf } from "./internal/date-entry";
 import type { DateBounds, TimeEntry, TimeInputBuilder } from "./internal/date-entry";
-import { DATE_ENTRY_RING, dateEntryInputClass, withDateWidth } from "./internal/date-entry-class";
+import {
+  DATE_ENTRY_RING,
+  dateEntryInputClass,
+  withDateHint,
+  withDateWidth,
+} from "./internal/date-entry-class";
 import { DateValidity } from "./internal/date-validity";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
@@ -114,7 +129,8 @@ const dateTimeBoxClass = cn(
 // The date input before the time is as wide as its date, so the two read as one run. Its start
 // padding replaces the box's inset. It is the field inset plus 2px while the row has room, and
 // shrinks to 2px before the time clips. While it shrinks, it equals the space after a time of
-// `--time-width`.
+// `--time-width`. It takes no room for the format hint. At 200% text that room would cut off the
+// time, so a hint wider than the date's digits clips instead.
 const dateBeforeTimeClass = cn(
   dateEntryInputClass,
   "box-content w-(--date-width) min-w-[24px] flex-initial",
@@ -256,13 +272,12 @@ export const DateField = <Msg, RV = never, RF = never>(
                   // validity, so the form refuses the value the field shows invalid.
                   const input: KitParts["input"] = View.wrapPart(
                     field.input,
-                    <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-                      validity(
+                    <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> => {
+                      const control = frame.control(withDateHint(element, field.pattern, locale));
+                      return validity(
                         field.input(
                           styled(
-                            time === undefined
-                              ? frame.control(element)
-                              : withDateWidth(frame.control(element), field.pattern),
+                            time === undefined ? control : withDateWidth(control, field.pattern),
                             inputClass,
                             {
                               "data-slot": "date-field-input",
@@ -271,7 +286,8 @@ export const DateField = <Msg, RV = never, RF = never>(
                           )
                         ),
                         failure ?? ""
-                      )
+                      );
+                    }
                   );
                   const box: MarkupPart<string> = (element) =>
                     styled(

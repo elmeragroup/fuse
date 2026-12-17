@@ -26,7 +26,7 @@
  *   value blocks the submit with the locale's message for a missing value.
  * - In a box: with `inBox`, the input draws no field box of its own and fills a row of the box
  *   drawn around it, as DateField's time input does in its date box. The box rings while the input
- *   has keyboard focus.
+ *   has keyboard focus. Its placeholder shows in muted italic, as React Fuse draws an empty segment.
  */
 import type * as Html from "effect/ui/html/Html";
 import { TimeField as KitTimeField } from "effect/ui/kit";
