@@ -617,6 +617,13 @@
       "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The legend instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured legend is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
     },
     {
+      "set": "radio-group",
+      "part": "content",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The option content's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The row instances fill the group's column in the vertical cells and hug their text side by side in the horizontal ones, and in both the group's width bounds the width CSS gives the text, so CSS can set a line narrower than a word. The builder measures no word. Each captured option is one short word, `Fixed`, `Spot` or `Hourly`, that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
       "set": "text-field",
       "part": "field-label",
       "className": "wrap-anywhere",
@@ -3040,6 +3047,14 @@
       {
         "part": "field-label",
         "className": "has-[>[data-slot=checkbox]]:items-center"
+      },
+      {
+        "part": "field-label",
+        "className": "has-[>[data-slot=checkbox]]:not-has-[>.sr-only]:items-start"
+      },
+      {
+        "part": "field-label",
+        "className": "not-has-[>.sr-only]:*:data-[slot=checkbox]:translate-y-[calc(var(--label-leading)/2-50%)]"
       }
     ],
     "link": [
@@ -3733,6 +3748,14 @@
       },
       {
         "part": "field-label",
+        "className": "has-[>[data-slot=checkbox]]:not-has-[>.sr-only]:items-start"
+      },
+      {
+        "part": "field-label",
+        "className": "not-has-[>.sr-only]:*:data-[slot=checkbox]:translate-y-[calc(var(--label-leading)/2-50%)]"
+      },
+      {
+        "part": "field-label",
         "className": "group-data-disabled/field:opacity-50"
       },
       {
@@ -3846,6 +3869,12 @@
       {
         "part": "radio-icon-button",
         "className": "data-checked:forced-highlight"
+      }
+    ],
+    "radio-row": [
+      {
+        "part": "content",
+        "className": "*:data-[slot=badge]:shrink-0"
       }
     ],
     "select-field": [

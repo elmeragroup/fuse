@@ -563,6 +563,51 @@ describe("CheckboxDescription", () => {
   });
 });
 
+// Unit under test: the `Field.Label` around a CheckboxGroup member's Checkbox, when the label is
+// taller than its text. A two-column grid stretches each row to its tallest cell, so a one-line
+// member beside a wrapped one gets a label taller than its line. Oracle: the vertical center of the
+// label text's line, read through a DOM `Range`.
+describe("A CheckboxGroup member in a grid row that a wrapped neighbor makes taller", () => {
+  it("keeps the Checkbox level with its one-line label", () => {
+    renderThemed(
+      <div data-testid="toppings" style={{ width: 300 }}>
+        <style>
+          {
+            "[data-testid=toppings] [data-slot=checkbox-group] { display: grid; grid-template-columns: 1fr 1fr; }"
+          }
+        </style>
+        <CheckboxGroup label="Toppings">
+          <Field.Item className="flex">
+            <Field.Label>
+              <Checkbox value="pepperoni" />
+              Pepperoni
+            </Field.Label>
+          </Field.Item>
+          <Field.Item className="flex">
+            <Field.Label>
+              <Checkbox value="mushroom" />
+              Mushroom with extra cheese and a long name that wraps
+            </Field.Label>
+          </Field.Item>
+        </CheckboxGroup>
+      </div>
+    );
+    const text = [...textNamed("Pepperoni").childNodes].find(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() === "Pepperoni"
+    );
+    if (text === undefined) {
+      throw new Error("expected the label's text node");
+    }
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const lines = [...range.getClientRects()];
+    expect(lines).toHaveLength(1);
+    const line = range.getBoundingClientRect();
+    const box = checkboxNamed("Pepperoni").getBoundingClientRect();
+    expect(Math.abs(box.top + box.height / 2 - (line.top + line.height / 2))).toBeLessThanOrEqual(1);
+  });
+});
+
 // Unit under test: the horizontal row's heading wrap for a choice control. A Checkbox beside its
 // `Field.Label` or inside it, at any depth, keeps `overflow-wrap: anywhere`, so a long word breaks and the row fits
 // a content-sized parent in a clipping panel. Oracles: the rendered lines of the word, read through
