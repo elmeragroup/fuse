@@ -414,6 +414,14 @@ describe("lifecycle", () => {
   });
 
   describe("SkeletonReveal under Suspense and Activity", () => {
+    /**
+     * Waits until the reveal's root has `aria-busy` set to `busy`, inside a hidden Activity too.
+     * React renders a hidden Activity's updates after visible work, and a later update can replace
+     * one before it renders. A refetch the reveal never rendered reports nothing.
+     */
+    const committedBusy = (busy: boolean) =>
+      pollFrames(() => slot("skeleton-reveal").getAttribute("aria-busy"), String(busy));
+
     it("finishes a reveal that Suspense hid mid-fade once the boundary shows again, and calls onReveal once", async () => {
       let revealed = 0;
       const { Suspender, release } = createSuspender();
@@ -508,7 +516,7 @@ describe("lifecycle", () => {
       rerender(view(LONG, true));
       await nextFrames(2);
       rerender(view(LONG, true, true));
-      await nextFrames(2);
+      await committedBusy(true);
       rerender(view(LONG, false, true));
       await nextFrames(3);
       expect(slot("skeleton-reveal").getAttribute("aria-busy")).toBe("true");
@@ -564,8 +572,9 @@ describe("lifecycle", () => {
       await nextFrames(2);
       // A whole refetch while hidden: the skeleton went up and the content came back over it.
       rerender(view(true, true));
-      await nextFrames(2);
+      await committedBusy(true);
       rerender(view(false, true));
+      await committedBusy(false);
       await nextFrames(2);
       expect(revealed).toBe(0);
       rerender(view(false, false));
@@ -617,9 +626,9 @@ describe("lifecycle", () => {
           rerender(view(false, true));
           await nextFrames(2);
           rerender(view(true, true));
-          await nextFrames(2);
+          await committedBusy(true);
           rerender(view(false, true));
-          await nextFrames(2);
+          await committedBusy(false);
           rerender(view(false, false));
         } else {
           // `together` always fades, so waiting past the smart hold changes nothing here.
