@@ -33,9 +33,10 @@
  *   a day the user can reach. Each cell takes the flags of the day it holds for its date, found by
  *   date whatever else the consumer draws in it, so an `unavailable` passed to `day` reaches the
  *   cell; a cell drawn without its day takes the kit's day for its date. The cell's `aria-selected` is present only on the selected
- *   day, as in React Fuse. A selected day that is
- *   unavailable or out of bounds is invalid: its day takes `aria-invalid` and the error face, and
- *   the root `data-invalid`.
+ *   day, as in React Fuse. A selected unavailable day takes `aria-invalid` and the error face.
+ *   The root takes `data-invalid` when `isDateUnavailable` marks the value unavailable. If the
+ *   value falls out of bounds, only the root takes `data-invalid`. The day stays disabled with
+ *   no selection flags.
  * - Unavailable days: `isDateUnavailable` marks days unless the `day` part sets its own `unavailable`.
  *   As in React Fuse, neither marks a day unavailable if the calendar is disabled, the day is out
  *   of bounds or it belongs to a neighboring month. An unavailable day takes focus, is

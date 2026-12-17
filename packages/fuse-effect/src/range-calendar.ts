@@ -19,18 +19,22 @@
  *   selecting date range" or "Click to finish selecting date range" in en-US, with an id the
  *   calendar owns, which the tab-stop day's `aria-describedby` points at while the user can pick
  *   it.
- * - Names: a day is named as `Calendar`'s, and an end of the value, while no range is in progress,
- *   starts with the range's description, as in "Selected Range: Monday, October 5 to Friday,
- *   October 9, 2026, Monday, October 5, 2026 selected".
+ * - Names: a day is named as `Calendar`'s. When no range is in progress, the name of each
+ *   reachable end of the value includes the range's description, as in "Selected Range: Monday,
+ *   October 5 to Friday, October 9, 2026, Monday, October 5, 2026 selected".
  * - States: the recipe styles React Fuse's range attributes, so the wrapper maps the kit's to them
  *   on each day and its cell. The shown range, the one in progress or else the value, takes
  *   `data-selected` and `data-in-range`, its ends `data-selection-start` and
  *   `data-selection-end` from the kit's `data-range-start` and `data-range-end`, and a range in
- *   progress `data-highlighted`. A value with an end out of bounds or unavailable is invalid: its
- *   days take `data-invalid`, `aria-invalid` and the error face, and the root `data-invalid`. An
- *   unavailable day inside a valid range holds no flags, so the band breaks there, as in React
- *   Fuse. The root takes `data-selecting` while a range is in progress. A cell's `aria-selected`
- *   follows the shown range, as React Fuse's does, where the kit's follows the value.
+ *   progress `data-highlighted`. Disabled days, including days out of bounds, take no Fuse
+ *   selection flags. A disabled end keeps the kit's `data-range-start` or `data-range-end`.
+ *   When no range is in progress, the root takes `data-invalid` if either end of the value falls
+ *   out of bounds or `isDateUnavailable` marks it unavailable. In an invalid range, each
+ *   reachable day takes `data-invalid` and `aria-invalid`. Its cell shows the error band, and
+ *   each reachable end shows the error face. An unavailable day inside a valid range takes no
+ *   selection flags, so the band breaks there, as in React Fuse. The root takes `data-selecting`
+ *   while a range is in progress. A cell's `aria-selected` follows the shown range, as React
+ *   Fuse's does, where the kit's follows the value.
  * - Unavailable days: as in React Fuse, the `day` part never marks a day unavailable if the
  *   calendar is disabled, the day is out of bounds or it belongs to a neighboring month.
  * - Field: as `Calendar`'s.
