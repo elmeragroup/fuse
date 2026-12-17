@@ -2233,6 +2233,10 @@
     "button-group": [
       {
         "part": "button-group",
+        "className": "*:data-[slot=button-group-text]:whitespace-normal"
+      },
+      {
+        "part": "button-group",
         "className": "*:focus-visible:relative"
       },
       {

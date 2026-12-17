@@ -99,8 +99,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 280,
+      "forwardedCount": 279,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The segment's text, such as a unit or a prefix. In a horizontal group it stays on one line, so keep it short, because beside a field a long text takes the field's room. Pass `whitespace-normal` in `className` to let it wrap. In a vertical group it wraps.",
+          "required": false
+        },
         {
           "name": "render",
           "origin": {
