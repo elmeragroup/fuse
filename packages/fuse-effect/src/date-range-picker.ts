@@ -145,7 +145,7 @@ import { editBuilt, toDay } from "./internal/calendar-grid";
 import type { MarkupPart } from "./internal/calendar-grid";
 import { dateBoxAttributes, dateValidation, flag, present, timeInputOf } from "./internal/date-entry";
 import type { TimeEntry, TimeInputBuilder } from "./internal/date-entry";
-import { DATE_ENTRY_RING, dateEntryInputClass } from "./internal/date-entry-class";
+import { DATE_ENTRY_RING, dateEntryInputClass, withDateWidth } from "./internal/date-entry-class";
 import { describedByOf, drawTrigger, presetParts, triggerBuilder } from "./internal/date-picker-shell";
 import type { PresetParts } from "./internal/date-picker-shell";
 import {
@@ -303,6 +303,16 @@ export type DateRangePickerOptions<Msg, RV> = FieldFrameOptions<Msg> & {
 };
 
 const styles = datePickerVariants({ range: true });
+// Each end is as wide as its date, with one pixel for the caret, the field inset at the start and
+// the segment inset at the end, so the two dates stay together. When the row beside the trigger
+// is too narrow for that width, the start inset shrinks, down to the segment inset, before the
+// date clips.
+const endInputClass = cn(
+  dateEntryInputClass,
+  styles.input(),
+  "w-[calc(var(--date-width)+var(--field-px,var(--control-px-md))+--spacing(0.5)+1px)] pe-0.5",
+  "ps-[clamp(--spacing(0.5),100%-var(--field-inner,var(--control-h-sm))-var(--date-width)---spacing(0.5)-1px,var(--field-px,var(--control-px-md)))]"
+);
 const popoverSlots = popoverVariants();
 
 /** How the picker's positioner is drawn: inside the kit popover's portal, rounded, guarded in a label. */
@@ -491,14 +501,11 @@ export const DateRangePicker = <Msg, RV = never>(
                   });
                   return core.validity(
                     field.input(
-                      styled(member, cn(dateEntryInputClass, styles.input()), {
+                      styled(withDateWidth(member, field.pattern), endInputClass, {
                         id: end === "start" ? inputId : `${inputId}-end`,
                         "data-slot": "date-picker-input",
                         "data-size": size,
                         "aria-label": named(strings.format(end === "start" ? "startDate" : "endDate")),
-                        // An input is 20 characters wide by default; each end is as wide as its date,
-                        // as React Fuse's segment row is, so both ends and the trigger share a line.
-                        size: String(field.pattern.length),
                         ...DATE_ENTRY_RING,
                       })
                     ),

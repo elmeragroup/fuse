@@ -16,9 +16,10 @@
  * - Parts: `box`, the field box React Fuse's DateField paints, `field-group`, with `data-size` and
  *   the state React Fuse writes on it (`data-invalid="true"`, `data-disabled`, `data-readonly`,
  *   `data-required`, `data-empty`, `aria-disabled`). `input`, `date-field-input`, is the kit's
- *   input inside it, with the segments' tabular figures and their 2px inset, and the
- *   `date-segment` focus-ring marker, so the box rings while the input has keyboard focus, as it
- *   rings for a focused segment. `timeField` draws a time input after it, see "Time".
+ *   input inside it, with the segments' tabular figures and the `date-segment` focus-ring marker,
+ *   so the box rings while the input has keyboard focus, as it rings for a focused segment. In a
+ *   date-only field it also takes the segments' 2px inset. `timeField` draws a time input after
+ *   it, see "Time".
  * - Frame: the date field draws its own Fuse Field through Fuse's FieldFrame, as React Fuse's
  *   draws its `FieldFrame`: `label` names the input, `description` and the shown error describe
  *   it, and `pending` and `success` show the spinner and the check in the label row. Without
@@ -36,6 +37,10 @@
  *   Here a date with a time composes the kit's `TimeField`: give `time` its value and its
  *   `Committed` handler, and draw `timeField(h.input)` in the box after `input`. The time input is
  *   named "Time, " and the label, as React Fuse names a time segment by its unit and the label.
+ *   Beside a time the box draws no inline padding. The date input is as wide as its date and
+ *   carries the field inset as its start padding, and the time input runs from it to the box's
+ *   end border. For another inset, set `--field-px` on `box`, such as with the class
+ *   `[--field-px:--spacing(4)]`.
  * - Locale: `props.locale`, else the nearest provider's, else `en-US`. It decides the text's order
  *   and separators, and the language of the messages. The kit date field is keyed by it: a
  *   `locale` that arrives later and names the locale already in use keeps the input, its focus and
@@ -64,6 +69,9 @@
  * - `errorMessage` shows only while the field is invalid, as Fuse's FieldFrame records, so React
  *   Fuse's `isErrorMessageAlwaysShown` has no counterpart.
  * - Two framed fields in one view each need a `key`, as two kit Fields do.
+ * - Inset beside a time: a `px-*` class on `box` adds to the date input's start padding. In React
+ *   Fuse it replaces the box's inset. Here the date input carries the inset, so the inset can
+ *   shrink before the time clips. In a narrow box the start padding shrinks to 2px.
  */
 import * as DateTime from "effect/DateTime";
 import type * as Component from "effect/ui/Component";
@@ -74,11 +82,12 @@ import * as View from "effect/ui/View";
 
 import { dateInputVariants } from "@elmeragroup/fuse-core/components/date-field/date-input-variants";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { MarkupPart } from "./internal/calendar-grid";
 import { dateBoxAttributes, dateValidation, flag, present, timeInputOf } from "./internal/date-entry";
 import type { DateBounds, TimeEntry, TimeInputBuilder } from "./internal/date-entry";
-import { DATE_ENTRY_RING, dateEntryInputClass } from "./internal/date-entry-class";
+import { DATE_ENTRY_RING, dateEntryInputClass, withDateWidth } from "./internal/date-entry-class";
 import { DateValidity } from "./internal/date-validity";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
@@ -86,6 +95,31 @@ import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("DateField");
+
+// Beside a time, the box draws no inline inset and sets `--time-width` to 12ch plus the time
+// input's two 2px insets. 12ch covers nb-NO's 12-hour `11:59:59 p.m.`, the longest time, at
+// 11.1ch in Times, 11.6ch in Verdana and 12ch in Trebuchet MS. Every `ch` resolves in the input's
+// own font. The time input's preferred width is `--time-width` plus two field insets, so it adds
+// that, not a native input's 20 characters, to the box's min-content and max-content. A box sized
+// to its content, such as in a `fit-content` parent or a grid track at its minimum, then has room
+// for the date's full start inset and the same space after a time of `--time-width`. The input
+// grows from a 0 basis, so in a row of set width the two insets change nothing. A monospace font
+// needs 13ch. In a box sized to its content the extra 1ch uses the field inset left after the
+// time, and in a narrower box the time clips by up to 1ch.
+const dateTimeBoxClass = cn(
+  "px-0 [--time-width:calc(12ch+--spacing(1))]",
+  "**:data-[slot=time-field-input]:w-[calc(var(--time-width)+2*var(--field-px,var(--control-px-md)))]"
+);
+
+// The date input before the time is as wide as its date, so the two read as one run. Its start
+// padding replaces the box's inset. It is the field inset plus 2px while the row has room, and
+// shrinks to 2px before the time clips. While it shrinks, it equals the space after a time of
+// `--time-width`.
+const dateBeforeTimeClass = cn(
+  dateEntryInputClass,
+  "box-content w-(--date-width) min-w-[24px] flex-initial",
+  "ps-[clamp(--spacing(0.5),(100%-var(--date-width)-var(--time-width))/2,var(--field-px,var(--control-px-md))+--spacing(0.5))]"
+);
 
 export type { DateBounds, TimeEntry } from "./internal/date-entry";
 
@@ -206,7 +240,8 @@ export const DateField = <Msg, RV = never, RF = never>(
         const disabled = frame.disabled;
         // The field's `disabled` covers a disabled `FieldSet` around it.
         const kitProps: KitDateFieldProps = { ...props, locale, disabled };
-        const slots = dateInputVariants({ size });
+        const inputClass = time === undefined ? dateEntryInputClass : dateBeforeTimeClass;
+        const boxClass = dateInputVariants({ size }).root({ class: time !== undefined && dateTimeBoxClass });
         return frame.draw(
           DateValidity(h, {
             view: ({ validity }) =>
@@ -224,10 +259,16 @@ export const DateField = <Msg, RV = never, RF = never>(
                     <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
                       validity(
                         field.input(
-                          styled(frame.control(element), dateEntryInputClass, {
-                            "data-slot": "date-field-input",
-                            ...DATE_ENTRY_RING,
-                          })
+                          styled(
+                            time === undefined
+                              ? frame.control(element)
+                              : withDateWidth(frame.control(element), field.pattern),
+                            inputClass,
+                            {
+                              "data-slot": "date-field-input",
+                              ...DATE_ENTRY_RING,
+                            }
+                          )
                         ),
                         failure ?? ""
                       )
@@ -235,7 +276,7 @@ export const DateField = <Msg, RV = never, RF = never>(
                   const box: MarkupPart<string> = (element) =>
                     styled(
                       element,
-                      slots.root(),
+                      boxClass,
                       present({
                         "data-slot": "field-group",
                         "data-size": size,
