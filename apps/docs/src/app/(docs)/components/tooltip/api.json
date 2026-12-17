@@ -330,7 +330,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 274,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "align",
@@ -353,6 +353,15 @@
           "shortType": "Union",
           "defaultValue": "0",
           "description": "The popup's shift along the side it opens on, in pixels.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The popup's content. Hold text and the inline elements among it, such as a `<kbd>` or `<strong>`, in one `<span>`, as in `<span>Copy <strong>…</strong> to the clipboard</span>`, so its words wrap at spaces. The popup breaks a word too long for its line anywhere, and lays out each bare text run beside an element as its own item, which may then split a short word.",
           "required": false
         },
         {

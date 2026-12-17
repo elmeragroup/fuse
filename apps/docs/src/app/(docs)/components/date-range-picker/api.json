@@ -735,13 +735,11 @@
         },
         {
           "name": "className",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "string | ((state: PopoverPopupState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "description": "Classes for the popup, merged after its recipe, so a conflicting one wins. The popup is at least as wide as its calendar, and grows past the room on its side, such as at 200% text on a phone, rather than squeeze the calendar. A width or `max-w-*` class cannot make it narrower than the calendar. A `min-w-*` class replaces that floor, so keep it at least as wide as the calendar.",
           "required": false
         },
         {
