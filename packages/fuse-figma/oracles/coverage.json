@@ -1616,6 +1616,12 @@
         "className": "data-closed:overflow-hidden"
       }
     ],
+    "dropdown-menu-sub-content": [
+      {
+        "part": "dropdown-menu-sub-content",
+        "className": "data-closed:overflow-hidden"
+      }
+    ],
     "dropdown-menu-radio-item": [
       {
         "part": "dropdown-menu-radio-item",
