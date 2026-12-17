@@ -119,8 +119,18 @@ const overlayPopupVariants = tv({
      * `text-dialog-foreground` in Dialog and Sheet. Every title is a heading element, so `m-0`
      * resets the block margins a host without Tailwind's preflight would otherwise keep.
      * `titleLine` is one line of this type, so change both together.
+     *
+     * `wrap-anywhere` lets Dialog's grid shrink below the width of a long word.
+     * Match only the popup's own title, directly inside it or in its header.
+     * `overlayCornerCloseClass` gives the corner close `absolute`, so in-flow actions take no room here.
+     * Leave 0.5rem before the button, which sits 1rem from the right edge even in RTL.
+     * Dialog and Sheet's header already supply `--surface-pad-lg` of that space.
      */
-    title: "text-xl font-medium m-0 font-heading text-balance",
+    title: [
+      "text-xl font-medium m-0 font-heading text-balance wrap-anywhere",
+      "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]",
+      "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]",
+    ],
     /**
      * One title line beside the title, for the glyph AlertDialog sets in its header row: as tall
      * as `text-xl`'s line, with the glyph centered on it. It sets no font size, so an icon sized in
@@ -128,6 +138,7 @@ const overlayPopupVariants = tv({
      */
     titleLine: "flex h-[calc(var(--text-xl)*var(--text-xl--line-height))] shrink-0 items-center empty:hidden",
     /** The Dialog footer's action row. */
+    // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- the 0.5rem space between actions is independent of each control's internal gap
     footer: "sm:flex-row sm:justify-end flex flex-col-reverse gap-2",
     /**
      * The positioner face of every anchored overlay: one stacking context and the single

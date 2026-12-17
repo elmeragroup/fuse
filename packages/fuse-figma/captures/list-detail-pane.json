@@ -169,6 +169,7 @@
     {"property":"--tw-font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["--tw-font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
     {"property":"font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
     {"property":"text-wrap","value":"balance","important":false,"longhands":["text-wrap-mode","text-wrap-style"],"source":"fuse","layer":"","selector":".text-balance","className":"text-balance","owner":0},
+    {"property":"overflow-wrap","value":"anywhere","important":false,"longhands":["overflow-wrap"],"source":"fuse","layer":"","selector":".wrap-anywhere","className":"wrap-anywhere","owner":0},
     {"property":"align-items","value":"center","important":false,"longhands":["align-items"],"source":"fuse","layer":"","selector":".items-center","className":"items-center","owner":0},
     {"property":"gap","value":".5rem","important":false,"longhands":["row-gap","column-gap"],"source":"fuse","layer":"","selector":".gap-2","className":"gap-2","owner":0},
     {"property":"padding","value":"1rem","important":false,"longhands":["padding-top","padding-right","padding-bottom","padding-left"],"source":"fuse","layer":"","selector":".p-4","className":"p-4","owner":0}
@@ -283,7 +284,7 @@
               "attributes": {},
               "classes": ["flex","flex-col","gap-2","p-4"],
               "text": "",
-              "declarations": [87,2,3,5,6,88,111,128,129],
+              "declarations": [87,2,3,5,6,88,111,129,130],
               "initial": [3],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"}},
@@ -294,7 +295,7 @@
                   "attributes": {},
                   "classes": ["flex","items-center","gap-2"],
                   "text": "",
-                  "declarations": [87,2,3,4,5,6,88,127,128],
+                  "declarations": [87,2,3,4,5,6,88,128,129],
                   "initial": [3,4],
                   "pseudo": {},
                   "variables": {"--border":{"_tag":"theme"}},
@@ -303,14 +304,14 @@
                     {
                       "tag": "h2",
                       "attributes": {"data-slot":"list-detail-title","id":"_R_2p_"},
-                      "classes": ["text-xl","font-medium","m-0","font-heading","text-balance"],
+                      "classes": ["text-xl","font-medium","m-0","font-heading","text-balance","wrap-anywhere","[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]","[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]"],
                       "text": "Henrik Aasen",
                       "textIndex": 0,
-                      "declarations": [118,119,89,6,90,91,92,94,120,121,122,123,124,125,126],
+                      "declarations": [118,119,89,6,90,91,92,94,120,121,122,123,124,125,126,127],
                       "initial": [89,92,94,120],
                       "pseudo": {},
                       "variables": {"--border":{"_tag":"theme"},"--font-heading":{"_tag":"element","up":7},"--font-weight-medium":{"_tag":"theme"},"--text-xl":{"_tag":"theme"},"--text-xl--line-height":{"_tag":"theme"},"--tw-leading":{"_tag":"unset"}},
-                      "unmatched": [],
+                      "unmatched": ["[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]","[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]"],
                       "children": []
                     }
                   ]

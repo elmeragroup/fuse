@@ -804,6 +804,48 @@
       "className": "[:where(&>*)]:wrap-break-word",
       "property": "overflow-wrap",
       "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "dialog-content",
+      "part": "dialog-title",
+      "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]",
+      "property": "padding-right",
+      "reason": "CSS reserves room for the corner close button. The control height plus 1.5rem less the header padding gives 40px at dense and 36px at comfortable. No synced variable holds that inset. The captured title fits on one line at the left edge either way. A longer title could run under the close button in the kit."
+    },
+    {
+      "set": "dialog-open",
+      "part": "dialog-title",
+      "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]",
+      "property": "padding-right",
+      "reason": "CSS reserves room for the corner close button. The control height plus 1.5rem less the header padding gives 40px at dense and 36px at comfortable. No synced variable holds that inset. The captured title fits on one line at the left edge either way. A longer title could run under the close button in the kit."
+    },
+    {
+      "set": "sheet-content",
+      "part": "sheet-title",
+      "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]",
+      "property": "padding-right",
+      "reason": "CSS reserves room for the corner close button. The control height plus 1.5rem less the header padding gives 40px at dense and 36px at comfortable. No synced variable holds that inset. The captured title fits on one line at the left edge either way. A longer title could run under the close button in the kit."
+    },
+    {
+      "set": "sheet-open",
+      "part": "sheet-title",
+      "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]",
+      "property": "padding-right",
+      "reason": "CSS reserves room for the corner close button. The control height plus 1.5rem less the header padding gives 40px at dense and 36px at comfortable. No synced variable holds that inset. The captured title fits on one line at the left edge either way. A longer title could run under the close button in the kit."
+    },
+    {
+      "set": "list-detail-sheet",
+      "part": "list-detail-title",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a long name within a word. The kit has no overflow-wrap setting and hugs the title. Henrik Aasen fits on one line."
+    },
+    {
+      "set": "list-detail-open",
+      "part": "list-detail-title",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a long name within a word. The kit has no overflow-wrap setting and hugs the title. Henrik Aasen fits on one line."
     }
   ],
   "unbound": [
@@ -987,6 +1029,14 @@
       {
         "part": "dialog-description",
         "className": "*:[a]:hover:text-foreground"
+      },
+      {
+        "part": "dialog-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
+      },
+      {
+        "part": "dialog-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]"
       }
     ],
     "alert": [
@@ -1381,6 +1431,10 @@
       {
         "part": "sheet-content-inner",
         "className": "[[data-side=top]>&]:self-end"
+      },
+      {
+        "part": "sheet-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
       }
     ],
     "calendar-day": [
@@ -1685,6 +1739,10 @@
       {
         "part": "dialog-description",
         "className": "*:[a]:hover:text-foreground"
+      },
+      {
+        "part": "dialog-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
       }
     ],
     "dropdown-menu-checkbox-item": [
@@ -5790,6 +5848,14 @@
       {
         "part": "list-detail-detail",
         "className": "focus-visible:outline-hidden"
+      },
+      {
+        "part": "list-detail-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
+      },
+      {
+        "part": "list-detail-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]"
       }
     ],
     "data-table-filter-bar": [
@@ -6652,6 +6718,14 @@
       {
         "part": "sheet-content-inner",
         "className": "[[data-side=top]>&]:self-end"
+      },
+      {
+        "part": "list-detail-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
+      },
+      {
+        "part": "list-detail-title",
+        "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]"
       }
     ],
     "frame-table-cell": [
