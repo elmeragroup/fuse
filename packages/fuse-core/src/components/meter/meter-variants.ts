@@ -10,13 +10,19 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
 export const meterVariants = tv({
   base: "",
   slots: {
-    root: "flex flex-col gap-1",
-    labelContainer: "flex justify-between gap-2",
-    label: "text-sm font-medium w-fit",
-    labelValue: "text-sm",
+    root: "flex min-w-0 flex-col gap-1 whitespace-normal",
+    // Both parts start at their fitted widths. The percentages cap their automatic
+    // minimum widths so a long word on either side can break without crowding out the other.
+    labelContainer:
+      "flex justify-between gap-2 [--meter-basis:fit-content] [--meter-label-width:25%] [--meter-value-width:calc(75%-var(--spacing)*2)]",
+    label:
+      "text-sm font-medium w-[var(--meter-label-width,fit-content)] basis-[var(--meter-basis,auto)] wrap-break-word",
+    // Keep space for the icon even when the value text is empty.
+    labelValue:
+      "text-sm relative w-[var(--meter-value-width,auto)] basis-[var(--meter-basis,auto)] wrap-break-word has-[>svg.absolute.start-0]:min-h-5 has-[>svg.absolute.start-0]:ps-5",
     // Called after `labelValue`, so the value span keeps its class order.
     value: "tabular-nums",
-    icon: "inline-block size-4 align-text-bottom",
+    icon: "absolute start-0 top-0.5 size-4",
     bar: "relative h-1.5 w-full rounded-full bg-muted outline outline-1 -outline-offset-1 outline-transparent",
     barFill:
       "absolute top-0 left-0 h-full rounded-full transition-[width,background-color] forced-colors:bg-[Highlight]",
@@ -29,7 +35,7 @@ export const meterVariants = tv({
       },
       warning: {
         barFill: "bg-warning",
-        labelValue: "text-warning-foreground",
+        labelValue: "text-warning",
       },
       error: {
         barFill: "bg-error",
