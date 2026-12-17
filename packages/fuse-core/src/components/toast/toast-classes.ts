@@ -73,4 +73,4 @@ export const toastActionClass = cn("mt-2 w-fit");
 export const toastRowClass = cn("flex items-start gap-2 pr-8");
 
 /** The built-in toast's text column: the title, the description and the action. */
-export const toastTextClass = cn("flex min-w-0 flex-col gap-1 overflow-hidden");
+export const toastTextClass = cn("flex min-w-0 flex-col gap-1");

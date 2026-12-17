@@ -39,11 +39,13 @@ export const toastVariants = tv({
     ],
     content:
       "isolate flex flex-col gap-1 transition-opacity [transition-duration:250ms] data-[behind]:pointer-events-none data-[behind]:opacity-0 data-[expanded]:pointer-events-auto data-[expanded]:opacity-100",
-    title: "font-medium leading-5",
+    // The title and description break a word too long for the line, such as an error code or a
+    // URL, so it wraps inside the toast instead of running past it.
+    title: "font-medium leading-5 wrap-anywhere",
     // The root sets `--toast-copy` per status, and the fallback keeps the neutral and
     // loading copy on `muted-foreground`. A consumer className still merges over
     // this slot, unlike an internal descendant selector.
-    description: "leading-5 text-[var(--toast-copy,var(--muted-foreground))]",
+    description: "leading-5 wrap-anywhere text-[var(--toast-copy,var(--muted-foreground))]",
     icon: "mt-0.5 size-4 shrink-0",
   },
   variants: {
@@ -87,12 +89,12 @@ export const toastVariants = tv({
 
 /**
  * Module-private viewport recipe. Below `sm` the viewport sits at the bottom and spans the
- * screen minus a 1rem gutter whatever the placement; `placement` only moves the 340px
- * column from `sm` up. Toast roots stack from the viewport's edge, so the root mirrors its
+ * screen minus a 1rem gutter whatever the placement; `placement` only moves the column, up to
+ * 21.25rem wide, from `sm` up. Toast roots stack from the viewport's edge, so the root mirrors its
  * vertical math for a top placement, as `toastVariants` describes.
  */
 export const toastViewportVariants = tv({
-  base: "sm:w-[340px] fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)]",
+  base: "sm:w-[min(21.25rem,100%-4rem)] fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)]",
   variants: {
     // With both horizontal insets set, `mx-auto` centers the fixed-width column. A left
     // placement frees the right inset that the narrow layout sets.
