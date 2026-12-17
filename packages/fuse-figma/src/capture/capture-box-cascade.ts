@@ -626,6 +626,7 @@ export class CaptureBoxCascade implements BoxCascade {
           };
     return {
       style,
+      boxStyle: this.style,
       drawnAt: place === undefined ? undefined : { place, slot: svg?.attributes["data-slot"] },
       beside,
     };

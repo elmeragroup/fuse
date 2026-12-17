@@ -455,29 +455,43 @@ export const FULL_WIDTH_COLUMN_DETAIL =
   "the grid's one column is its content box's width, as its `100%` track sets";
 
 /**
- * Whether a grid puts every item in one column, one row each: it sets no track, template or alignment
- * of its own, flows its items in rows, which is the default, and holds only parts that set no
- * placement. Its one `auto` column then stretches to a definite grid width (CSS Grid 1 §7.1, §8.5,
- * §11.8), but no narrower than its widest item's least width (§11.5), so {@link readFlow} takes the
- * grid as a column only where the capture measured that width inside the grid (`trackFits`). Each
- * item stretches across the column (CSS Box Alignment 3 §6.1), and each row takes its item's
- * height. Where the grid's height hugs its rows, a property of {@link HUGGING_ROWS} at a value it
- * lists keeps that so. The one template it may set is {@link FULL_WIDTH_COLUMN}. A box, icon or
- * label that is no part may sit in the grid as an anonymous item, which the rule does not model.
+ * Whether a grid puts every item in one column, one row each, in one of two shapes. It sets no
+ * track, template or alignment of its own beyond the ones below, and its one `auto` column then
+ * stretches to a definite grid width (CSS Grid 1 §7.1, §8.5, §11.8), but no narrower than its widest
+ * item's least width (§11.5), so {@link readFlow} takes the grid as a column only where the capture
+ * measured that width inside the grid (`trackFits`). Each item stretches across the column (CSS Box
+ * Alignment 3 §6.1), and each row takes its item's height. Where the grid's height hugs its rows, a
+ * property of {@link HUGGING_ROWS} at a value it lists keeps that so. The one template it may set is
+ * {@link FULL_WIDTH_COLUMN}.
+ *
+ * - A column of parts: the grid flows its items in rows, which is the default, and holds only parts
+ *   that set no placement.
+ * - A lone text: the grid holds only its own text, with no part or icon, which makes the text its one
+ *   anonymous item (CSS Grid 1 §6.1), as Selection item's title does. One item takes one cell
+ *   whichever way the grid flows it, and that cell's column is the grid's only one, so the grid may
+ *   also set `grid-auto-flow` and size the column with `grid-auto-columns`. The item stretches across
+ *   the column `trackFits` measured, so its text sets its lines across the column by its
+ *   `text-align`, as a text that fills the column does.
+ *
+ * Any other box, icon or label that is no part may sit in the grid as an anonymous item, which the
+ * rule does not model.
  */
 function placesInOneColumn(reader: LayerStyle, flow: FlowLayers, rowsHug: boolean): boolean {
   const autoFlow = normalizeCss(reader.raw("grid-auto-flow") ?? "row");
+  const columnOfParts = flow.parts.length > 0 && flow.others.length === 0 && autoFlow === "row";
+  const ownTextAlone = flow.parts.length === 0 && flow.icons.length === 0 && flow.others.length === 1;
   const keeps = (property: string): boolean => {
     const value = normalizeCss(reader.raw(property) ?? "");
     if (property === "grid-template-columns") {
       return value === FULL_WIDTH_COLUMN;
     }
+    if (property === "grid-auto-columns") {
+      return ownTextAlone;
+    }
     return rowsHug && HUGGING_ROWS.get(property)?.(value) === true;
   };
   return (
-    flow.parts.length > 0 &&
-    flow.others.length === 0 &&
-    autoFlow === "row" &&
+    (columnOfParts || ownTextAlone) &&
     GRID_TRACKS.every((property) => !reader.has(property) || keeps(property)) &&
     flow.parts.every(({ style }) => ITEM_PLACEMENT.every((property) => !style.has(property)))
   );

@@ -59,8 +59,9 @@ export type IconSlot = {
    */
   readonly optional?: BooleanPropertySpec;
   /**
-   * Where the icon sits outside its box's auto layout, as its kit module declares it, absent for an
-   * icon the auto layout places. Only Accordion item's `infodropdown` caret has one.
+   * Where the icon sits outside its box's auto layout, as its kit module declares it.
+   * {@link DeclaredIconPlace} lists the icons that have one. The place applies where the captured
+   * icon is absolute, and a static icon maps in its box's flow.
    */
   readonly placed?: DeclaredIconPlace;
 };

@@ -43,13 +43,15 @@ export type PartElement = {
 };
 
 /**
- * The cascade of an icon: its `<svg>`'s computed style, the place and `data-slot` of the `<svg>`,
- * whose box the icon layer draws, and what its box paints beside it. A wrapper around it, as a
- * pending Button's spinner sits in a slotted span, draws no layer of its own. `drawnAt` and
- * `beside` are undefined where the icon's element is not in the cell's own capture.
+ * The cascade of an icon: its `<svg>`'s computed style, the computed style of its box (`boxStyle`),
+ * the place and `data-slot` of the `<svg>`, whose box the icon layer draws, and what its box paints
+ * beside it. A wrapper around it, as a pending Button's spinner sits in a slotted span, draws no
+ * layer of its own. `drawnAt` and `beside` are undefined where the icon's element is not in the
+ * cell's own capture.
  */
 export type IconCascade = {
   readonly style: LayerStyle;
+  readonly boxStyle: LayerStyle;
   readonly drawnAt: DrawnAt | undefined;
   readonly beside: PaintedBeside | undefined;
 };

@@ -296,11 +296,11 @@ function checkPlacedLengths(set: ComponentSetSpec): void {
  * half-turned layer's box in its auto layout slot (PR), and a 20 × 10 frame at -90 made its hugging
  * row 10 × 20 (PQ). So the kit takes a half turn on any layer and a quarter turn only on a layer
  * with two equal fixed sides, whose box the turn keeps. The plugin places an absolute frame by its
- * `x` and `y`, which a turn moves (PR), so an absolute frame cannot turn. The one absolute icon,
- * Accordion item's `infodropdown` caret (`declared-icon-place.ts`), can: its box is square, so its
- * half turn keeps it, and the plugin places the box after the turn (`placing.ts`). A frame placed by its
- * centre (`pivot`) can take any turn: it sits outside the flow, and the plugin writes its turn before
- * its place, which it reads from the turned box's centre.
+ * `x` and `y`, which a turn moves (PR), so an absolute frame cannot turn. An absolute icon whose
+ * place its kit module declares (`DeclaredIconPlace`), as Accordion item's `infodropdown` caret,
+ * can: its box is square, so its half turn keeps it, and the plugin places the box after the turn
+ * (`placing.ts`). A frame placed by its centre (`pivot`) can take any turn: it sits outside the
+ * flow, and the plugin writes its turn before its place, which it reads from the turned box's centre.
  */
 function checkRotations(set: ComponentSetSpec): void {
   for (const variant of set.variants) {

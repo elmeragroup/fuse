@@ -25,6 +25,7 @@ import type {
   PreviewLength,
 } from "../components/component-spec.ts";
 import type { Viewport } from "../components/css-values.ts";
+import { placeRefusal } from "../components/declared-icon-place.ts";
 import type { DeclaredIconPlace } from "../components/declared-icon-place.ts";
 import type { AxisSpec, BooleanPropertySpec, IconWeight, SwapPropertySpec } from "../components/kit-spec.ts";
 
@@ -247,8 +248,8 @@ export const MANIFEST_FIELDS = {
  * The definition the mapper walks for a manifest box's label and icons: the root of the set the key
  * names where `part` is undefined, else the part of that key.
  *
- * @throws When an icon declares a place anywhere but the icon, the part and the variant's cells of
- *   the set its declaration names, a defect in the kit module (`declared-icon-place.ts`).
+ * @throws When an icon declares a place anywhere but the icon, the part and the cells of the set its
+ *   declaration names, a defect in the kit module (`declared-icon-place.ts`).
  */
 function boxDefinition(box: BoxManifest, set: string, part: string | undefined) {
   return {
@@ -257,16 +258,12 @@ function boxDefinition(box: BoxManifest, set: string, part: string | undefined) 
     iconsFor: (cell: Cell): readonly IconSlot[] => {
       const icons = box.iconsFor(cell);
       for (const { key, icon, placed } of icons) {
-        const owned =
-          placed === undefined ||
-          (placed.set === set &&
-            placed.part === part &&
-            placed.icon === icon &&
-            placed.variant === cell.variant);
-        if (!owned) {
-          throw new Error(
-            `${set}: the ${icon} icon ${key} of ${part ?? "the root"} declares a place at variant ${cell.variant ?? "none"}, which only the ${placed.icon} icon of ${placed.set}'s ${placed.part} takes, in its ${placed.variant} cells`
-          );
+        const refusal =
+          placed === undefined
+            ? undefined
+            : placeRefusal(placed, { set, part, key, icon, variant: cell.variant });
+        if (refusal !== undefined) {
+          throw new Error(refusal);
         }
       }
       return icons;
