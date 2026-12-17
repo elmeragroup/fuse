@@ -49,7 +49,7 @@ export function TourFooter({ className, ...props }: ComponentProps<"div">): Reac
 export function TourProgress({ className, ...props }: ComponentProps<"div">): ReactElement | null {
   const popup = useTourPopup();
   const strings = useLocalizedStrings(tourStrings);
-  if (popup === null || popup.view.mode === "step") {
+  if (popup === null || popup.view.mode === "step" || popup.view.count === 1) {
     return null;
   }
   const { index, count } = popup.view;

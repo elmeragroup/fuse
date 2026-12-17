@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { assert, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { nextTaskAfterFrame, pollFrames, recordFrames } from "../../fuse/test/animation-frames.ts";
@@ -22,6 +22,18 @@ import {
 // and described by its description, Next, Back, Skip, Close, Escape and the Arrow keys move or end
 // the run with the statuses core's session writes, focus moves in and back, a step whose element
 // never appears is skipped, and the storage's records follow the run.
+
+function expectCloseAtEnd(popup: HTMLElement, close: HTMLElement): void {
+  // Unit under test: Close without Progress. Oracle: the header's inline end, on the right in LTR.
+  const header = popup.querySelector('[data-slot="tour-header"]');
+  assert.isNotNull(header);
+  const style = getComputedStyle(header);
+  const contentRight =
+    header.getBoundingClientRect().right -
+    Number.parseFloat(style.borderRightWidth) -
+    Number.parseFloat(style.paddingRight);
+  expect(Math.abs(close.getBoundingClientRect().right - contentRight)).toBeLessThanOrEqual(1);
+}
 
 describe("Tour run", () => {
   it("keeps both completions when two Tours write to one storage", async () => {
@@ -353,7 +365,35 @@ describe("Tour run", () => {
     });
   });
 
-  it("fades out beside the element it pointed at when the run ends", async () => {
+  it("keeps the visible close button at the end of a one-step header across breakpoints", async () => {
+    const solo = defineTour({
+      id: "solo",
+      steps: ["usage"],
+      content: { usage: { title: "Usage", placement: "center" } },
+    });
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    const style = document.head.appendChild(document.createElement("style"));
+    onTestFinished(() => style.remove());
+    style.textContent = `
+      @media (width < 640px) { [aria-label="Dismiss"] { display: none } }
+      @media (width >= 640px) { [aria-label="Close"] { display: none } }
+    `;
+    mountTour({ tours: [solo], welcomeTargets: false, extras: "twoCloses" });
+    await userEvent.click(roleNamed("button", "Start solo"));
+    const popup = await dialogNamed("Usage");
+
+    for (const [width, name] of [
+      [414, "Close"],
+      [800, "Dismiss"],
+    ] as const) {
+      await page.viewport(width, innerHeight);
+      await expect.element(page.getByRole("button", { name })).toBeVisible();
+      expectCloseAtEnd(popup, roleNamed("button", name));
+    }
+  });
+
+  it("omits progress for a one-step tour and fades out beside its target", async () => {
     const solo = defineTour({
       id: "solo",
       steps: ["usage"],
@@ -368,6 +408,13 @@ describe("Tour run", () => {
     });
     await userEvent.click(roleNamed("button", "Start solo"));
     const popup = await dialogNamed("Usage");
+    expect(page.getByText("Step 1 of 1", { exact: true }).query()).toBeNull();
+    expect(page.getByText("1 of 1", { exact: true }).query()).toBeNull();
+    expect(popup.querySelector('[data-slot="tour-progress"]')).toBeNull();
+
+    const close = roleNamed("button", "Close");
+    expectCloseAtEnd(popup, close);
+
     // Unit under test: where a closing popup sits. Oracle: it fades out where it was, beside its
     // element, so it never moves farther than its own height and never takes the centered placement.
     const before = popup.getBoundingClientRect();
@@ -378,7 +425,7 @@ describe("Tour run", () => {
           : null,
       () => !popup.isConnected
     );
-    await userEvent.click(roleNamed("button", "Close"));
+    await userEvent.click(close);
     await expectNoDialog();
     const frames = (await recording).filter((frame) => frame !== null);
     const farthest = Math.max(0, ...frames.map((frame) => Math.abs(frame.top - before.top)));

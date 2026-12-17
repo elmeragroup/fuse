@@ -968,6 +968,13 @@
     },
     {
       "set": "tour-popup",
+      "part": "tour-title",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The title's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). Close's `ms-auto` takes the header's free space, so the title hugs its text, and the header's width bounds the width CSS gives it. CSS can set a line narrower than a word there, where a Figma text that hugs never wraps and runs a word past the header. The builder measures no word. The captured `Export your readings` fits its line, so Chromium breaks no word."
+    },
+    {
+      "set": "tour-popup",
       "part": "tour-footer",
       "className": "flex-wrap",
       "property": "flex-wrap",
