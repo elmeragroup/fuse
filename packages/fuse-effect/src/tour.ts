@@ -54,7 +54,10 @@
  * - Top layer: the kit's portal is a manual popover in the top layer. The spotlight's backdrop and
  *   the ring follow the step's element every frame, through core's `followTourHighlight`, and the
  *   popup glides between steps through core's `glideTourPopup`, unless the user asks for reduced
- *   motion. React Fuse's parts call the same two functions.
+ *   motion. Each step opens at the popup's top, as does a tour restarted while its popup fades out.
+ *   Core's `keepTourFocusInView` scrolls the popup to keep the keyboard-focused control in view
+ *   until the step changes or the user scrolls the popup. React Fuse's parts call the same three
+ *   functions and reset the scroll on the same changes.
  * - Failures: a part of the popup that throws ends the run as `error`, and the `Tour` emits `Failed`
  *   with the source `part`. The popup then draws nothing until another step shows, so a part that
  *   throws on every draw cannot loop, as in React Fuse.

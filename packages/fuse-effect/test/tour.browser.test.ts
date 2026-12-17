@@ -1,7 +1,8 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { pollFrames, recordFrames } from "../../fuse/test/animation-frames.ts";
+import { nextTaskAfterFrame, pollFrames, recordFrames } from "../../fuse/test/animation-frames.ts";
+import { emulateReducedMotion } from "../../fuse/test/reduced-motion.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { defineTour, localTourStorage, memoryTourStorage, remoteTourStorage } from "../src/tour";
@@ -71,6 +72,181 @@ describe("Tour run", () => {
     });
     expect(eventsOf().at(-1)).toMatchObject({ _tag: "Ended", reason: "completed", status: "completed" });
     expect(roleNamed("status", "welcome state")).toHaveTextContent("completed");
+  });
+
+  const longDescription = "Your electricity usage for the past year. ".repeat(100);
+
+  /** Starts a tour whose steps after the short `intro` scroll in the capped popup. */
+  async function startScrollingTour(
+    steps: ReadonlyArray<"intro" | "monthly" | "daily"> = ["intro", "monthly", "daily"]
+  ) {
+    const tour = defineTour({
+      id: "details",
+      steps,
+      content: {
+        intro: { title: "Overview", placement: "center" },
+        monthly: { title: "Monthly", description: longDescription, placement: "center" },
+        daily: { title: "Daily", description: longDescription, placement: "center" },
+      },
+    });
+    mountTour({ tours: [tour], welcomeTargets: false });
+    await userEvent.click(roleNamed("button", "Start details"));
+    return dialogNamed(steps[0] === "intro" ? "Overview" : "Monthly");
+  }
+
+  /** Whether `control` and its 2px focus ring show inside the popup's box. */
+  function showsWithRing(popup: HTMLElement, control: HTMLElement): boolean {
+    const box = popup.getBoundingClientRect();
+    const rect = control.getBoundingClientRect();
+    return rect.top - 2 >= box.top - 0.5 && rect.bottom + 2 <= box.bottom + 0.5;
+  }
+
+  it("keeps the focused Next button and its ring in view when Enter opens a longer step and the popup shrinks later", async () => {
+    const popup = await startScrollingTour();
+    const next = roleNamed("button", "Next");
+    next.focus();
+    await userEvent.keyboard("{Enter}");
+    await dialogNamed("Monthly");
+    await expect.poll(() => showsWithRing(popup, next)).toBe(true);
+
+    // The positioner shrinks the popup after the step change when the page scrolls to the step.
+    const height = popup.getBoundingClientRect().height;
+    popup.style.maxHeight = `${height / 2}px`;
+    await expect.poll(() => popup.getBoundingClientRect().height).toBeLessThan(height);
+    await expect.poll(() => showsWithRing(popup, next)).toBe(true);
+    expect(next).toHaveFocus();
+  });
+
+  /** Resolves at the first end of a scroll that leaves the popup's `scrollTop` where `reached` holds. */
+  function scrollEnds(popup: HTMLElement, reached: (top: number) => boolean): Promise<void> {
+    return new Promise((resolve) => {
+      const ended = (): void => {
+        if (reached(popup.scrollTop)) {
+          popup.removeEventListener("scrollend", ended);
+          resolve();
+        }
+      };
+      popup.addEventListener("scrollend", ended);
+    });
+  }
+
+  /** Halves the popup's height, as its positioner can after the user scrolled, and waits for its resize report. */
+  async function shrinkPopup(popup: HTMLElement): Promise<void> {
+    const height = popup.getBoundingClientRect().height;
+    popup.style.maxHeight = `${height / 2}px`;
+    await expect.poll(() => popup.getBoundingClientRect().height).toBeLessThan(height);
+    await nextTaskAfterFrame();
+  }
+
+  it("leaves the popup where PageUp from the focused Next button scrolled it when the popup shrinks later", async () => {
+    const popup = await startScrollingTour();
+    const next = roleNamed("button", "Next");
+    next.focus();
+    await userEvent.keyboard("{Enter}");
+    await dialogNamed("Monthly");
+    await expect.poll(() => showsWithRing(popup, next)).toBe(true);
+    const revealed = popup.scrollTop;
+
+    const scrolled = scrollEnds(popup, (top) => top < revealed);
+    await userEvent.keyboard("{PageUp}");
+    await scrolled;
+    const top = popup.scrollTop;
+
+    await shrinkPopup(popup);
+    expect(popup.scrollTop).toBe(top);
+  });
+
+  it("leaves the popup where Space from a link in the description scrolled it when the popup shrinks later", async () => {
+    const popup = await startScrollingTour(["monthly", "daily"]);
+    const link = document.createElement("a");
+    link.href = "#usage";
+    link.textContent = "Learn more";
+    popup.querySelector('[data-slot="tour-description"]')?.prepend(link);
+    link.focus({ focusVisible: true });
+    expect(link.matches(":focus-visible")).toBe(true);
+
+    const scrolled = scrollEnds(popup, (top) => top > 0);
+    await userEvent.keyboard(" ");
+    await scrolled;
+    const top = popup.scrollTop;
+
+    await shrinkPopup(popup);
+    expect(popup.scrollTop).toBe(top);
+  });
+
+  it("keeps the first step's inert Back button in view after Space on it when the popup shrinks later", async () => {
+    const popup = await startScrollingTour(["monthly", "daily"]);
+    const back = roleNamed("button", "Back");
+    back.focus({ focusVisible: true });
+    await expect.poll(() => showsWithRing(popup, back)).toBe(true);
+
+    // Space presses the button, which does nothing on the first step, and scrolls nothing.
+    await userEvent.keyboard(" ");
+    await dialogNamed("Monthly");
+
+    await shrinkPopup(popup);
+    await expect.poll(() => showsWithRing(popup, back)).toBe(true);
+    expect(back).toHaveFocus();
+  });
+
+  it("keeps the button the popup focuses when opened by keyboard in view, with no Close drawn", async () => {
+    const title = longDescription.trim();
+    const tour = defineTour({ id: "corner", steps: ["details"], content: { details: { title } } });
+    mountTour({
+      tours: [tour],
+      welcomeTargets: false,
+      minimal: true,
+      plain: [{ step: "corner.details", text: "Details", style: "position: fixed; bottom: 0; right: 0" }],
+    });
+    roleNamed("button", "Start corner").focus();
+    await userEvent.keyboard("{Enter}");
+    const popup = await dialogNamed(title);
+    const done = roleNamed("button", "Done");
+
+    await expect.poll(() => document.activeElement).toBe(done);
+    await expect.poll(() => showsWithRing(popup, done)).toBe(true);
+  });
+
+  it("opens a tour restarted during its closing fade at the top of its first step", async () => {
+    const popup = await startScrollingTour(["monthly", "daily"]);
+    await userEvent.click(roleNamed("button", "Next"));
+    await dialogNamed("Daily");
+    popup.scrollTop = popup.scrollHeight;
+    expect(popup.scrollTop).toBeGreaterThan(0);
+
+    const start = roleNamed("button", "Start details");
+    const restarted = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (popup.hasAttribute("data-ending-style")) {
+          observer.disconnect();
+          start.click();
+          resolve();
+        }
+      });
+      observer.observe(popup, { attributes: true, attributeFilter: ["data-ending-style"] });
+    });
+    roleNamed("button", "Done").click();
+    await restarted;
+
+    // The restart reuses the fading popup, which kept the last step's scroll.
+    await expect.poll(() => roleNamed("dialog", "Monthly")).toBe(popup);
+    await expect.poll(() => popup.scrollTop).toBe(0);
+  });
+
+  it("shows the top of the previous step after a click on Back in a scrolled popup with reduced motion", async () => {
+    await emulateReducedMotion("reduce");
+    onTestFinished(() => emulateReducedMotion("no-preference"));
+    const popup = await startScrollingTour();
+    await userEvent.click(roleNamed("button", "Next"));
+    await dialogNamed("Monthly");
+    await userEvent.click(roleNamed("button", "Next"));
+    await dialogNamed("Daily");
+    popup.scrollTop = popup.scrollHeight;
+    expect(popup.scrollTop).toBeGreaterThan(0);
+
+    await userEvent.click(roleNamed("button", "Back"));
+    await dialogNamed("Monthly");
+    await expect.poll(() => popup.scrollTop).toBe(0);
   });
 
   it("moves between steps with the Arrow keys while focus is in the popup", async () => {

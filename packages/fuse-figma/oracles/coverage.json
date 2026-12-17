@@ -897,6 +897,27 @@
       "reason": "CSS can break a long name within a word. The kit has no overflow-wrap setting and hugs the title. Henrik Aasen fits on one line."
     },
     {
+      "set": "tour-popup",
+      "part": "tour-footer",
+      "className": "flex-wrap",
+      "property": "flex-wrap",
+      "reason": "The footer wraps Skip, Prev and Next onto a new line where they don't fit the popup's width, and a Figma row never wraps. Chromium sets them on one line in every captured cell (`oneFlexLine`), and the build draws that one line. The footer's height follows its lines, so the wrap does not drop as it does in a row of a fixed height, and no measurement proves a longer label never breaks the line."
+    },
+    {
+      "set": "tour-popup",
+      "part": "tour-popup",
+      "className": "max-h-[max(var(--available-height),var(--control-h-sm))]",
+      "property": "max-height",
+      "reason": "The popup's maximum height is the larger of Base UI's available height and `--control-h-sm`, so a popup taller than the room scrolls. The kit draws a popup with room, so the available height never caps it, but the build reads no length in a `max()` around that room. The capture measured the popup under its maximum in every cell (`underMaxHeight`)."
+    },
+    {
+      "set": "tour-step",
+      "part": "tour-popup",
+      "className": "max-h-[max(var(--available-height),var(--control-h-sm))]",
+      "property": "max-height",
+      "reason": "The popup's maximum height is the larger of Base UI's available height and `--control-h-sm`, so a popup taller than the room scrolls. The kit draws a popup with room, so the available height never caps it, but the build reads no length in a `max()` around that room. The capture measured the popup under its maximum in every cell (`underMaxHeight`)."
+    },
+    {
       "set": "input-group",
       "part": "input-group",
       "className": "has-[>[data-align^=inline]>:not(:is(svg,[data-slot=input-group-text],[data-slot=field-description]):only-child)]:flex-wrap",

@@ -12,8 +12,10 @@ import {
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
 import type { TourDefinition } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import { CENTER_COLLISION_AVOIDANCE } from "@elmeragroup/fuse-core/components/tour/tour-popup";
 import type { TourShownStep } from "@elmeragroup/fuse-core/components/tour/tour-session";
 import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
+import { keepTourFocusInView } from "@elmeragroup/fuse-core/dom/tour/tour-focus";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
@@ -170,7 +172,10 @@ export type TourPopupProps = ComponentProps<typeof PopoverPrimitive.Popup> & {
    * `{ top: 64 }`, to clear a sticky header. Defaults to Base UI's `5`.
    */
   collisionPadding?: ComponentProps<typeof PopoverPrimitive.Positioner>["collisionPadding"];
-  /** How the popup avoids the viewport edge: whether it flips or shifts, per axis. */
+  /**
+   * How the popup avoids the viewport edge, whether it flips or shifts on each axis.
+   * By default, a centered step shifts on both axes.
+   */
   collisionAvoidance?: ComponentProps<typeof PopoverPrimitive.Positioner>["collisionAvoidance"];
   /** The popup's parts, such as `Tour.Title`, `Tour.Description` and `Tour.Footer`. */
   children?: ReactNode;
@@ -248,7 +253,19 @@ function TourPopupRoot({
   const centered = anchor !== null && anchor.contextElement === undefined;
   const [popup, setPopup] = useState<HTMLElement | null>(null);
   const popupRef = useMergedRefs<HTMLElement>(setPopup, ref);
-  useTourGlide(popup, shown === null ? "" : tourStepKey(shown.tourId, shown.stepId), useReducedMotion());
+  const stepKey = shown === null ? "" : tourStepKey(shown.tourId, shown.stepId);
+  useTourGlide(popup, stepKey, useReducedMotion());
+  // Each step opens at its top. A tour restarted while the popup fades out reuses the popup, which
+  // still holds the last step's scroll.
+  useLayoutEffect(() => {
+    if (popup !== null && stepKey !== "") {
+      popup.scrollTo(0, 0);
+    }
+  }, [popup, stepKey]);
+  useLayoutEffect(
+    () => (popup === null || stepKey === "" ? undefined : keepTourFocusInView(popup)),
+    [popup, stepKey]
+  );
 
   const onKeyDown: NonNullable<TourPopupProps["onKeyDown"]> = (event) => {
     consumerKeyDown?.(event);
@@ -338,7 +355,10 @@ function TourPopupRoot({
             side={side}
             sideOffset={centered ? 0 : sideOffset}
             anchor={anchor}
-            {...definedProps({ collisionPadding, collisionAvoidance })}
+            {...definedProps({
+              collisionPadding,
+              collisionAvoidance: collisionAvoidance ?? (centered ? CENTER_COLLISION_AVOIDANCE : undefined),
+            })}
             className={overlayPositionerClass}>
             <PopoverPrimitive.Popup
               ref={popupRef}
