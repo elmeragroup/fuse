@@ -1081,7 +1081,7 @@
           "type": "\"bottom\" | \"end\" | \"start\" | \"top\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"bottom\"",
-          "description": "Where the legend sits around the plot. In a polar chart narrower than 30rem, a `\"start\"` or `\"end\"` legend moves under the dial, so the dial keeps its size.",
+          "description": "Where the legend sits around the plot. In a polar chart narrower than 30rem, a `\"start\"` or `\"end\"` legend moves under the dial, so the dial keeps its size. In a pie or radar chart whose outside labels need more room than the default gutter, a `\"start\"` or `\"end\"` legend moves under the dial at any width.",
           "required": false,
           "values": [
             "bottom",
@@ -1298,7 +1298,7 @@
           "type": "\"bottom\" | \"end\" | \"start\" | \"top\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"bottom\"",
-          "description": "Where the group sits around the plot.",
+          "description": "Where the group sits around the plot. In a pie or radar chart whose outside labels need more room than the default gutter, a `\"start\"` or `\"end\"` group moves under the dial.",
           "required": false,
           "values": [
             "bottom",

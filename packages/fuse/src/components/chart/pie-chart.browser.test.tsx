@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
-import { nextFrames, pollFrames, useFakeFrames } from "../../../test/animation-frames";
+import { nextFrames, pollFrames, recordFrames, useFakeFrames } from "../../../test/animation-frames";
 import { pressOnOption, runningTransitions, transitionStarts } from "../../../test/chart/marks";
 import {
   activeSlice,
@@ -13,6 +13,7 @@ import {
   dialPoint,
   hoverAt,
   pieSvg,
+  polarFigure,
   sectors,
 } from "../../../test/chart/pie";
 import { renderThemed } from "../../../test/themed-browser-render";
@@ -269,6 +270,94 @@ describe("a slice that leaves a folding pie", () => {
     expect(first[1]).toBeGreaterThan(last[1]);
     expect(Math.abs(last[0] - SEAM)).toBeLessThan(6);
     expect(Math.abs(last[1] - SEAM)).toBeLessThan(6);
+  });
+});
+
+/** Six slices whose labels are too long for the default gutter beside the dial. */
+const LONG = {
+  a: { label: "Nettleie, energiledd og fastledd inkludert forbruksavgift", color: "chart-1" },
+  b: { label: "Sähköverkkopalvelumaksu (siirtomaksu)", color: "chart-2" },
+  c: { label: "Bartholomew Fitzgerald – Northwind Industries Holdings", color: "chart-3" },
+  d: { label: "Strømstøtte (kreditt) for husholdninger", color: "chart-4" },
+  e: { label: "Avgift til Enova og andre offentlige avgifter", color: "chart-5" },
+  f: { label: "Øvrige kostnader og gebyrer", color: "chart-6" },
+} as const satisfies ChartConfig;
+
+const LONG_ROWS = Object.keys(LONG).map((part, index) => ({ part, kr: 60 - index * 8 }));
+
+describe("long outside labels through the entrance", () => {
+  // At 340 px each label is too long for its gutter, so each wraps. A label follows the arc its
+  // slice draws in each frame, so it hides exactly while that arc is empty.
+
+  /** The arcs each slice draws and the labels that hide, frame by frame until every arc draws. */
+  const entrance = async () => {
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 340 }}>
+          <PieChart.Root data={LONG_ROWS} config={LONG} nameKey="part" valueKey="kr" aria-label="Regning">
+            <PieChart.Pie />
+            <PieChart.Labels position="outside" />
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    // Each frame reads the arcs and the labels the frames before it left, resize observers
+    // included.
+    return recordFrames(
+      () => ({
+        arcs: sectors(host).map((sector) => (sector.getAttribute("d") ?? "") !== ""),
+        hidden: [...host.querySelectorAll<HTMLElement>('[data-slot="pie-chart-label"]')].map((label) =>
+          label.hasAttribute("data-empty")
+        ),
+      }),
+      () => sectors(host).every((sector) => (sector.getAttribute("d") ?? "") !== "")
+    );
+  };
+
+  it("hides each label while its slice draws no arc, in every frame of the sweep", async () => {
+    const sweeping = (await entrance()).filter(({ arcs }) => arcs.includes(true) && arcs.includes(false));
+    expect(sweeping.length).toBeGreaterThan(0);
+    for (const { arcs, hidden } of sweeping) expect(hidden).toEqual(arcs.map((drawn) => !drawn));
+  });
+
+  it("hides every label in the frames before the first arc draws", async () => {
+    const waiting = (await entrance()).filter(({ arcs }) => !arcs.includes(true));
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const { hidden } of waiting) expect(hidden).toEqual([true, true, true, true, true, true]);
+  });
+});
+
+describe("a LegendToggleGroup beside long outside labels", () => {
+  // At 560 px the labels ask for more than the default gutter, so a start or end group moves under
+  // the dial, as a start or end Legend does, and spans the dial's columns.
+  const chart = (side?: "start" | "end") =>
+    renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 560 }}>
+          <PieChart.Root data={LONG_ROWS} config={LONG} nameKey="part" valueKey="kr" aria-label="Regning">
+            <PieChart.Pie />
+            <PieChart.Labels position="outside" />
+            {side === undefined ? null : <PieChart.LegendToggleGroup side={side} />}
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    ).host;
+
+  it.each(["start", "end"] as const)("moves a %s group under a dial as wide as with no group", (side) => {
+    const alone = pieSvg(chart()).getBoundingClientRect();
+    const host = chart(side);
+    const dial = pieSvg(host).getBoundingClientRect();
+    const figure = polarFigure(host).getBoundingClientRect();
+    const toggles = [...host.querySelectorAll('[data-slot="chart-legend-toggle"]')].map((toggle) =>
+      toggle.getBoundingClientRect()
+    );
+    expect(dial.width).toBe(alone.width);
+    expect(toggles).toHaveLength(6);
+    for (const toggle of toggles) {
+      expect(toggle.top).toBeGreaterThanOrEqual(dial.bottom);
+      expect(toggle.left).toBeGreaterThanOrEqual(figure.left);
+      expect(toggle.right).toBeLessThanOrEqual(figure.right);
+    }
   });
 });
 

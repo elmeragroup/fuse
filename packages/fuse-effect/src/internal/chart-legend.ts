@@ -84,7 +84,12 @@ export type ChartLegendEntry<Msg> = {
 export type ChartLegendOptions<Msg, R, K extends string> = {
   /** The list element, a `ul`. */
   readonly element?: TagBuilder<Msg, R, "ul"> | undefined;
-  /** Where the legend sits around the plot. Defaults to `"bottom"`, where Figma's `Chart` places it. */
+  /**
+   * Where the legend sits around the plot. Defaults to `"bottom"`, where Figma's `Chart` places it.
+   * In a polar chart narrower than 30rem, a `"start"` or `"end"` legend moves under the dial, so
+   * the dial keeps its size. In a pie or radar chart whose outside labels need more room than the
+   * default gutter, a `"start"` or `"end"` legend moves under the dial at any width.
+   */
   readonly side?: ChartLegendSide | undefined;
   /**
    * The series the legend lists, in order. Defaults to every config key. An unknown key throws
@@ -108,7 +113,11 @@ export type ChartLegendToggleGroupOptions<Msg, R, K extends string> = {
   readonly element?: TagBuilder<Msg, R, "div"> | undefined;
   /** The group's name. Defaults to the dictionary's word for the series, such as `Series`. */
   readonly label?: string | undefined;
-  /** Where the group sits around the plot. Defaults to `"bottom"`. */
+  /**
+   * Where the group sits around the plot. Defaults to `"bottom"`. In a pie or radar chart whose
+   * outside labels need more room than the default gutter, a `"start"` or `"end"` group moves
+   * under the dial.
+   */
   readonly side?: ChartLegendSide | undefined;
   /**
    * The series the group toggles, in order. Defaults to every config key. An unknown key throws

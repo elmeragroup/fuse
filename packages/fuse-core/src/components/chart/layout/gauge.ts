@@ -9,8 +9,11 @@
 import { tickIncrement } from "d3-array";
 
 import { arcPath } from "./arc-path";
-import { isFullTurn, toDegrees, toRadians } from "./polar-angle";
+import { labelBound } from "./label-bound";
+import { isFullTurn, sweepBox, toDegrees, toRadians } from "./polar-angle";
 import type { Sweep } from "./polar-angle";
+import { LABEL_ROOMS, POLAR_ROOM_CAP } from "./polar-labels";
+import type { LabelRoom } from "./polar-labels";
 import { leastArc } from "./rings";
 
 /**
@@ -250,6 +253,155 @@ export function rulerTicks(domain: GaugeDomain, sweep: Sweep, spacing: RulerSpac
       major: index % every === 0,
     };
   });
+}
+
+/** The gutter beside a gauge's dial while an outside Ruler shows, in rem. */
+export const RULER_LABEL_ROOM = 2.25;
+
+/** How far an outside ruler label stands off its anchor on the rim, in CSS pixels. */
+const RULER_LABEL_GAP = 4;
+
+/**
+ * A gauge's `--chart-polar-size` in `chart.css`, in rem, the widest its dial draws. The ruler's
+ * fit reads this size and not a consumer's own `--chart-polar-size`, so a smaller dial on an uneven
+ * sweep, such as 0 to 90°, can draw a label nearer the figure's edge than the fit allows for.
+ */
+export const GAUGE_POLAR_SIZE = 15;
+
+/**
+ * The figure widths, in CSS pixels at a 16 px root, from which an outside ruler label may show.
+ * `chart.css` holds two `polar-figure` container rules per width. In a narrower figure, one hides a
+ * label whose `data-min` names the width. The other drops the gutter of a ruler whose
+ * `data-room-from` names the width back to the ruler's own.
+ */
+export const RULER_FIGURE_WIDTHS = [120, 160, 200, 240, 280, 320, 360, 400, 480, 640, 800, 960] as const;
+
+/** One of {@link RULER_FIGURE_WIDTHS}. */
+export type RulerFigureWidth = (typeof RULER_FIGURE_WIDTHS)[number];
+
+/** The gutter an outside Ruler's labels ask for, and the figure each of its labels needs. */
+export type RulerLabelFit = {
+  /**
+   * The widest gutter any label asks for, in rem. It is undefined while no label asks for one. That
+   * happens when the ruler's own gutter holds every label, or when no listed gutter holds a label in
+   * a narrower figure, and that label then shows from the figure where the ruler's own gutter holds
+   * it.
+   */
+  readonly room: LabelRoom | undefined;
+  /**
+   * The narrowest figure that keeps `room`, in CSS pixels at a 16 px root. A narrower figure shows
+   * no label that asks for a gutter and keeps the ruler's own. Undefined while every figure keeps
+   * `room`. One gutter serves every figure from here up, so a figure can keep a gutter for a label
+   * it hides. Currency ±1,000,000 on the default sweep asks for 5 rem for −500,000.00, which shows
+   * from 320 px. A 280 px figure then draws a 123 px dial, where 4.5 rem would hold its shown labels
+   * beside a 136 px dial.
+   */
+  readonly roomFrom: RulerFigureWidth | undefined;
+  /**
+   * Each tick's narrowest figure that holds its label beside the dial, in CSS pixels at a 16 px
+   * root, by the tick's index. A minor tick, which has no label, maps to undefined. A label that no
+   * listed figure holds still shows from the widest, 960 px. A label shows from a listed figure,
+   * never from a width between two. On a 0 to 90° sweep, −1,000,000.00 at 0° would fit a 170 px
+   * figure with the gutter at its cap of 47.6 px, and it shows from 200 px.
+   */
+  readonly shownFrom: readonly (RulerFigureWidth | undefined)[];
+};
+
+/** How far a label reaches from its anchor toward each side, or how far the dial runs past it. */
+type Sides = { readonly start: number; readonly end: number };
+
+/**
+ * Where an outside Ruler's labels fit, by each label's bound, the widest any common face draws it.
+ * A label reads away from its anchor on the rim, 4 px off, so a label of width w at `x = sin θ`
+ * reaches `(1 + x) / 2 · w + 4x` toward the end side and `(1 − x) / 2 · w − 4x` toward the start
+ * side. The cell's edge on a side lies `r · e` past the anchor, r the dial's radius and e the
+ * sweep's extent past `x` on that side. A label shows in a figure only where it stays inside the
+ * figure on both sides. Each label asks for the least gutter that holds it in the listed figure
+ * just below the first one where the ruler's own gutter holds it. It then shows at least one listed
+ * figure sooner, beside a dial narrowed by that gutter. The gutter grows to the widest of these, up
+ * to {@link POLAR_ROOM_CAP} of the figure. Below the narrowest figure that shows a label asking for
+ * the gutter, the gutter drops back to the ruler's own. Above it, the one gutter holds even where
+ * the label that asked for it hides. A label hides whole rather than lose its sign or its first
+ * digits.
+ *
+ * @param sweep - The sweep.
+ * @param marks - The ruler's ticks.
+ * @param text - Prints a major tick's label.
+ * @returns The gutter, the narrowest figure that keeps it, and each label's narrowest figure.
+ */
+export function rulerLabelFit(
+  sweep: Sweep,
+  marks: readonly RulerTick[],
+  text: (mark: RulerTick) => string
+): RulerLabelFit {
+  const box = sweepBox(sweep);
+  const across = box.right - box.left;
+  // The frame gives each side its gutter and centers a dial up to the polar size between them.
+  const holds = (width: number, room: LabelRoom | undefined, label: Label): boolean => {
+    const gutter = Math.min(Math.max(RULER_LABEL_ROOM, room ?? 0) * 16, width * POLAR_ROOM_CAP);
+    const dial = Math.min(GAUGE_POLAR_SIZE * 16, width - 2 * gutter);
+    const side = (width - dial) / 2;
+    const radius = dial / across;
+    return (
+      side + radius * label.past.start >= label.reach.start &&
+      side + radius * label.past.end >= label.reach.end
+    );
+  };
+  // The least gutter that holds a label in the listed figure below the first one the ruler's own
+  // gutter holds it in. A label that no gutter holds there shows from that first figure. One that
+  // no listed figure holds asks for none, because the widest figure's full dial leaves the same
+  // space whatever the gutter.
+  const roomOf = (label: Label): LabelRoom | undefined => {
+    const first = RULER_FIGURE_WIDTHS.findIndex((width) => holds(width, undefined, label));
+    const below = first > 0 ? RULER_FIGURE_WIDTHS[first - 1] : undefined;
+    return below === undefined
+      ? undefined
+      : LABEL_ROOMS.find((candidate) => candidate > RULER_LABEL_ROOM && holds(below, candidate, label));
+  };
+  type Label = { readonly index: number; readonly past: Sides; readonly reach: Sides };
+  const majors: Label[] = [];
+  marks.forEach((mark, index) => {
+    if (!mark.major) return;
+    const x = Math.sin(toRadians(gaugeAngle(sweep, mark.offset)));
+    const width = labelBound(text(mark));
+    majors.push({
+      index,
+      past: { start: x - box.left, end: box.right - x },
+      reach: {
+        start: ((1 - x) / 2) * width - RULER_LABEL_GAP * x,
+        end: ((1 + x) / 2) * width + RULER_LABEL_GAP * x,
+      },
+    });
+  });
+  const rooms = new Map(majors.map((label) => [label.index, roomOf(label)]));
+  const asks = (label: Label): boolean => rooms.get(label.index) !== undefined;
+  const room = majors.reduce<LabelRoom | undefined>((widest, label) => {
+    const own = rooms.get(label.index);
+    return own === undefined || (widest !== undefined && widest >= own) ? widest : own;
+  }, undefined);
+  let roomFrom: RulerFigureWidth | undefined;
+  let kept = room;
+  let shown = majors;
+  const shownFrom = new Map<number, RulerFigureWidth>();
+  let wider: RulerFigureWidth | undefined;
+  // From the widest figure in, each width shows the labels the next wider one showed that still
+  // fit. The widest shows every label, so a label that no listed figure holds still shows there.
+  for (const width of [...RULER_FIGURE_WIDTHS].reverse()) {
+    let next = wider === undefined ? shown : shown.filter((label) => holds(width, kept, label));
+    if (wider !== undefined && kept !== undefined && !next.some(asks)) {
+      roomFrom = wider;
+      kept = undefined;
+      next = next.filter((label) => holds(width, undefined, label));
+    }
+    for (const label of next) shownFrom.set(label.index, width);
+    shown = next;
+    wider = width;
+  }
+  return {
+    room,
+    roomFrom,
+    shownFrom: marks.map((mark, index) => (mark.major ? shownFrom.get(index) : undefined)),
+  };
 }
 
 /**
