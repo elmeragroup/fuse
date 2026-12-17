@@ -27,9 +27,10 @@ export function isTextNode(node: ReactNode): node is string {
  * This is a different question from {@link isTextNode}, so it is a second helper on purpose.
  * `isTextNode` answers "is this the documented string arm of a `string | ReactNode` prop", where
  * the number case is not part of the contract. This one answers "can I read this node's label
- * without rendering it". Combobox's chip label, `isChipText`, is the caller that needs the wider
- * narrowing. Widening `isTextNode` instead would pull numbers into Checkbox's `describedBy` and
- * ConfirmButton's announcement chain, a behavior change their specs do not ask for.
+ * without rendering it". Combobox's chip label, `chipLabelText` in `combobox.tsx`, is one of the
+ * callers that need the wider narrowing. Widening `isTextNode` instead would pull numbers into
+ * Checkbox's `describedBy` and ConfirmButton's announcement chain, a behavior change their specs do
+ * not ask for.
  */
 export function isTextValueNode(node: ReactNode): node is string | number {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- consumer-owned ReactNode I/O: "renders as its own text" is a documented public contract, not an internal type guess

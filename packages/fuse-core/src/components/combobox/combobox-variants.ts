@@ -80,7 +80,19 @@ export const comboboxVariants = tv({
  *   in its height with `box-border`, as every field box chrome does, in a preflight-free host too.
  *   Its row gap keeps the remove buttons' 24px targets on wrapped rows apart. It writes `--chip-h`,
  *   the one chip height, which `chip` reads and the sm padding subtracts.
- * - `chip` is one chip, `--chip-h` tall.
+ * - `chip` is one chip, `--chip-h` tall, with its label at its start. It is never wider than the
+ *   chips box, and it clips nothing, so the remove button's 24px target and its focus ring reach
+ *   past the chip's edge. A composed label's text truncates when it has the `truncate` class, on
+ *   an element directly in the chip or inside a flex wrapper that is the chip's first child: that
+ *   wrapper can shrink below its content. Every other child, such as a badge beside the label,
+ *   keeps its width. An icon, an image and an empty element, such as a color dot, keep their size,
+ *   in the chip and in each of its children. Text written bare beside an element can't shrink, so a long
+ *   one pushes the remove button past the chips box. The cap and the children's sizing are
+ *   `:where()` defaults, so a consumer's class wins. The chip keeps its content-based minimum, so in a
+ *   consumer's one-line scrolling chips box a short chip keeps its label.
+ * - `chipLabel` is a text label inside a chip. It fills a chip given a width, so the remove button
+ *   stays at the chip's end, and truncates with an ellipsis when the chip reaches the chips box's
+ *   width.
  *
  * `size` is `"default"`, the md control size, or `"sm"`, the sm control size. The default box
  * keeps the row padding of its shell. An sm box is too short for that padding around a chip, so
@@ -112,9 +124,15 @@ export const comboboxChipsVariants = tv({
     ],
     // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- moved as-is from combobox.tsx, where the rule did not reach it; the chip's density role is `fixed`
     chip: [
-      "text-xs font-medium flex h-(--chip-h) w-fit items-center justify-center gap-1 bg-muted px-1.5 whitespace-nowrap text-foreground",
+      "text-xs font-medium flex h-(--chip-h) w-fit items-center gap-1 bg-muted px-1.5 whitespace-nowrap text-foreground",
+      // The chip asks `:has()` of itself, never of an element it does not own. A rule whose subject
+      // is a bare `:has()` is tested on every element of the page, so a node mounting anywhere,
+      // such as a chart tick, restyles its ancestors (`chart-restyle.browser.test.tsx`).
+      "[:where(&)]:max-w-full [:where(&:has(>:first-child_.truncate)>:first-child)]:min-w-0",
+      "[:where(&>*>:is(svg,img,:empty))]:shrink-0 [:where(&>:is(svg,img,:empty))]:shrink-0",
       chipShellClass,
     ],
+    chipLabel: "min-w-0 grow truncate",
   },
   variants: {
     size: {

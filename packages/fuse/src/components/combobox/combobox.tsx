@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState } from "react";
+import { Children, createContext, useContext, useRef, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 // Subpath import (`@base-ui/react/combobox`) type-checks but crashes at runtime with a
@@ -494,8 +494,27 @@ export function ComboboxChips({ className, size = "default", ...props }: Combobo
   );
 }
 
+// The chip's label text when its children are only strings and numbers, such as
+// `{first} {last}`, or `undefined` when they hold the consumer's markup. Text truncates in Fuse's
+// label span and names the remove button. Markup renders as passed.
+function chipLabelText(children: ReactNode): string | undefined {
+  const parts = Children.toArray(children);
+  return parts.length > 0 && parts.every(isTextValueNode) ? parts.join("") : undefined;
+}
+
 /** Props for {@link ComboboxChip}. */
 export type ComboboxChipProps = ComponentProps<typeof ComboboxPrimitive.Chip> & {
+  /**
+   * The chip's label. A label of strings and numbers truncates with an ellipsis when the chip
+   * reaches the width of `Combobox.Chips`, and the remove button's default name includes all of
+   * it. Other content renders as passed. Give its text the `truncate` class, on an element
+   * directly in the chip or inside a flex wrapper at the chip's start, where the chip finds the text
+   * by that class.
+   * Other elements beside it, such as a `Badge` or an icon, keep their width. Text written bare
+   * beside an element can't shrink, so a long one, such as an email after an avatar, pushes the
+   * remove button past `Combobox.Chips`.
+   */
+  children?: ComponentProps<typeof ComboboxPrimitive.Chip>["children"];
   /** Whether the chip renders its remove button, an `X`. */
   showRemove?: boolean;
   /**
@@ -505,13 +524,6 @@ export type ComboboxChipProps = ComponentProps<typeof ComboboxPrimitive.Chip> & 
    */
   removeLabel?: string;
 };
-
-function chipItemName(children: ReactNode): string {
-  if (!isTextValueNode(children)) {
-    return "";
-  }
-  return children.toString().trim();
-}
 
 function chipValueAt(selected: ReactNode, index: number): ReactNode {
   if (!Array.isArray(selected)) {
@@ -529,7 +541,8 @@ function stringifyChipValue(value: ReactNode, itemToStringLabel?: ComboboxItemLa
   if (itemToStringLabel !== undefined) {
     return itemToStringLabel(value).trim();
   }
-  return chipItemName(value);
+  // An object item has no text of its own, and `Children.toArray` throws on one.
+  return isTextValueNode(value) ? String(value).trim() : "";
 }
 
 /** One selected item in `Combobox.Chips`, with a remove button. */
@@ -543,15 +556,22 @@ export function ComboboxChip({
 }: ComboboxChipProps): ReactElement {
   const { ref: indexRef, index } = useChipIndex();
   const mergedRef = useMergedRefs(ref, indexRef);
+  const labelText = chipLabelText(children);
   return (
     <ComboboxPrimitive.Chip
       ref={mergedRef}
       data-slot="combobox-chip"
       className={mergeClassName(className, chipsSlots.chip())}
       {...props}>
-      {children}
+      {labelText === undefined ? (
+        children
+      ) : (
+        <span data-slot="combobox-chip-label" className={chipsSlots.chipLabel()}>
+          {children}
+        </span>
+      )}
       {showRemove ? (
-        <ComboboxChipRemoveLabel removeLabel={removeLabel} chipChildren={children} index={index} />
+        <ComboboxChipRemoveLabel removeLabel={removeLabel} labelText={labelText} index={index} />
       ) : null}
     </ComboboxPrimitive.Chip>
   );
@@ -559,11 +579,11 @@ export function ComboboxChip({
 
 function ComboboxChipRemoveLabel({
   removeLabel,
-  chipChildren,
+  labelText,
   index,
 }: {
   removeLabel?: string;
-  chipChildren: ReactNode;
+  labelText: string | undefined;
   index: number;
 }): ReactElement {
   const strings = useLocalizedStrings(comboboxStrings);
@@ -571,7 +591,7 @@ function ComboboxChipRemoveLabel({
   return (
     <ComboboxPrimitive.Value>
       {(selected: ReactNode) => {
-        const fromChildren = chipItemName(chipChildren);
+        const fromChildren = labelText?.trim() ?? "";
         const item = fromChildren || stringifyChipValue(chipValueAt(selected, index), itemToStringLabel);
         const accessibleName = removeLabel ?? strings.format("removeItem", { item });
         return <ComboboxChipRemove label={accessibleName} />;

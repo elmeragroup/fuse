@@ -31,7 +31,8 @@
  *   `Combobox.Content`, the positioner and the popup, `itemRow` is `Combobox.Item` with its check,
  *   `emptyRow` is `Combobox.Empty` with the locale's "No results.", `chipRow` is `Combobox.Chip`
  *   with its remove button, named "Remove" and the chip's label, and `chipsInput` is
- *   `Combobox.ChipsInput`.
+ *   `Combobox.ChipsInput`. A `chipRow` label of strings sits in a `combobox-chip-label` span that
+ *   truncates it, and that text names the remove button, as React Fuse's text chip label does.
  * - Field and forms: in a `Field`, draw the input as `combobox.input(field.control(h.input))`, as
  *   the kit's Combobox documents. With `name`, `required` or `autoComplete` the kit submits the
  *   selected value from a hidden input, never the input's text, as React Fuse does.
@@ -82,6 +83,7 @@
  *   it to word an empty required choice; here the consumer's `Validation` rule words it.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
@@ -188,7 +190,11 @@ export type ComboboxChipOptions<V extends string> = {
   readonly value: V;
   /** Whether the chip draws its remove button. `true` when left out. */
   readonly showRemove?: boolean | undefined;
-  /** The remove button's name. The locale's "Remove" and the chip's label when left out. */
+  /**
+   * The remove button's name. When left out, it is the locale's "Remove" and the chip's text
+   * label, as React Fuse names it from `children`. A label of markup, or a blank one, gives way to
+   * the value's label in `items`.
+   */
   readonly removeLabel?: string | undefined;
 };
 
@@ -238,7 +244,17 @@ export type ComboboxParts<Msg, V extends string = string> = KitParts<V> & {
     element: TagBuilder<Msg, R, "div">,
     ...message: C
   ) => TagBuilder<Msg, R | View.Requirements<C[number]>, "div">;
-  /** The consumer's `h.div`, drawn as a selected value's chip with its label and its remove button. */
+  /**
+   * The consumer's `h.div`, drawn as a selected value's chip with its label and its remove button.
+   * The label is `label`, or the value's label in `items` when left out. A label of strings
+   * truncates with an ellipsis when the chip reaches the chips box's width, and names the remove
+   * button by default, as React Fuse's `children` does. A blank one names it with the value's
+   * label in `items`. Other content renders as passed. Give its text the `truncate` class, on an
+   * element directly in the chip or inside a flex wrapper at the chip's start, where the chip finds
+   * the text by that class. Other elements beside it, such as a badge or an icon, keep their width. Text written
+   * bare beside an element can't shrink, so a long one, such as an email after an avatar, pushes
+   * the remove button past the chips box.
+   */
   readonly chipRow: <R = never, const C extends ReadonlyArray<View.Input<Msg, unknown>> = []>(
     options: ComboboxChipOptions<V> & { readonly element: TagBuilder<Msg, R, "div"> },
     ...label: C
@@ -268,6 +284,15 @@ export type ComboboxOptions<V extends string, Msg, RV, RF> = View.Child.Options<
   /** The field box's and the chips box's size, written as `data-size`. `default` when left out. */
   readonly size?: ComboboxSize | undefined;
   readonly view: (parts: ComboboxParts<Msg, V>) => View.Content<NoInfer<Msg>, RV>;
+};
+
+// A chip label's text, or `undefined` when the label holds the consumer's markup. The label is
+// text when, after its arrays are flattened and its `false` and nullish parts dropped, it is
+// non-empty and all strings. A text label goes in Fuse's truncating span and names the remove
+// button, as React Fuse's `chipLabelText` does.
+const chipLabelText = (label: ReadonlyArray<unknown>): string | undefined => {
+  const parts = label.flat().filter((part) => part !== false && Predicate.isNotNullish(part));
+  return parts.length > 0 && parts.every(Predicate.isString) ? parts.join("") : undefined;
 };
 
 /**
@@ -472,13 +497,24 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
                   empty(element).children(...(message.length === 0 ? [strings.format("empty")] : message)),
                 chipRow: ({ element, value: chipValue, showRemove = true, removeLabel }, ...label) => {
                   const text = labels.get(chipValue) ?? chipValue;
+                  const content = label.length === 0 ? [text] : label;
+                  const labelText = chipLabelText(content);
+                  const labelName = labelText?.trim() ?? "";
                   return chip({ element, value: chipValue }).children(
-                    ...(label.length === 0 ? [text] : label),
+                    ...(labelText === undefined
+                      ? content
+                      : [
+                          h.span
+                            .attrs({ "data-slot": "combobox-chip-label" })
+                            .class(chipSlots.chipLabel())
+                            .children(...content),
+                        ]),
                     showRemove
                       ? chipRemove({
                           element: h.button.attr(
                             "aria-label",
-                            removeLabel ?? strings.format("removeItem", { item: text })
+                            removeLabel ??
+                              strings.format("removeItem", { item: labelName === "" ? text : labelName })
                           ),
                           value: chipValue,
                         }).children(X(h, { element: h.svg.class("pointer-events-none size-3") }))
