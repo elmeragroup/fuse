@@ -558,9 +558,8 @@ export type IconLayerSpec = {
   readonly visibleProperty?: string;
   /**
    * Where the icon sits outside its parent's auto layout, absent for one the auto layout places. It
-   * keeps its own size, so it takes the places an instance takes. The build places one icon this
-   * way, Accordion item's `infodropdown` caret, where `accordion-kit.ts` declares it
-   * (`declared-icon-place.ts`).
+   * keeps its own size, so it takes the places an instance takes. The build places an icon this way
+   * where its kit module declares it (`DeclaredIconPlace` in `declared-icon-place.ts`).
    */
   readonly placement?: EdgePlacementSpec<InstanceAxisPlacementSpec>;
 };

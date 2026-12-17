@@ -1,9 +1,11 @@
 /**
  * Unit under test: `manifestDefinition`'s refusal of an icon that declares a place it does not own.
- * Oracle: the kit's rule that only Accordion item's `infodropdown` caret takes a declared place
- * (`components/declared-icon-place.ts`): the CaretDown icon of the set's trigger, in the cells of its
- * `infodropdown` variant. An icon anywhere else that carries the place is a defect in its kit module,
- * at another set's root or part, as another icon of the trigger, or in another variant's cells.
+ * Oracle: the kit's rule that a declared place belongs to the icon, the part and the set it names
+ * (`components/declared-icon-place.ts`): Accordion item's `infodropdown` caret is the CaretDown icon
+ * of the set's trigger, in the cells of its `infodropdown` variant, and Meter's status icon is the
+ * Warning or CheckCircle icon of the set's value, in any of its cells. An icon anywhere else that
+ * carries a place is a defect in its kit module, at another set's root or part, at its own set's
+ * root, as another icon of the part, or in another variant's cells.
  */
 import { describe, expect, it } from "vitest";
 
@@ -22,6 +24,16 @@ const CARET_PLACE: DeclaredIconPlace = {
   end: 0,
   size: 16,
   turn: 0,
+};
+
+/** Meter's status icon's place, as `meter-kit.ts` declares it for its Warning glyph. */
+const STATUS_PLACE: DeclaredIconPlace = {
+  set: "meter",
+  part: "value",
+  icon: "Warning",
+  start: 0,
+  top: 2,
+  size: 16,
 };
 
 /** The fixtures' Plus icon, carrying the caret's place. */
@@ -77,6 +89,14 @@ describe("an icon that declares a place it does not own", () => {
     const trigger = nestedPart(accordionItem(CARET).parts);
     expect(() => trigger.iconsFor({ state: "rest", variant: "default" })).toThrow(
       "accordion-item: the CaretDown icon caret of trigger declares a place at variant default, which only the CaretDown icon of accordion-item's trigger takes, in its infodropdown cells"
+    );
+  });
+
+  it("fails Meter's root where its status icon declares the place its value holds", () => {
+    const status: IconManifest = { ...ICON, key: "status", icon: "Warning", placed: STATUS_PLACE };
+    const definition = manifestDefinition(chip({ key: "meter", iconsFor: () => [status] }));
+    expect(() => definition.iconsFor({ state: "rest" })).toThrow(
+      "meter: the Warning icon status of the root declares a place at variant none, which only the Warning icon of meter's value takes, in any of its cells"
     );
   });
 });

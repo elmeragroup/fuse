@@ -16,6 +16,7 @@ import { METER_CONSTANTS, meterToneCell } from "@elmeragroup/fuse/recipe-catalog
 
 import type { IconManifest, LabelManifest, PartManifest, SetManifest } from "../capture/manifest";
 import type { Cell } from "./component-spec";
+import type { StatusIconPlace } from "./declared-icon-place";
 import { always } from "./popup-facts";
 
 /** The width a container gives a meter in the kit's previews and the compare host, `w-64`. */
@@ -104,22 +105,29 @@ function toneOf(cell: Cell) {
   return meterToneCell(modeFor(cell), sampleFor(cell).level);
 }
 
-/** The status icon before the value, which the tone table names, or none, as a manifest names it. */
+/**
+ * The status icon before the value, which the tone table names, or none, as a manifest names it, at
+ * the place this module declares for it ({@link StatusIconPlace}).
+ */
 function statusIconManifests(cell: Cell): readonly IconManifest[] {
   const { icon } = toneOf(cell);
-  return icon === "none"
-    ? []
-    : [
-        {
-          key: "icon",
-          name: "icon",
-          side: "start",
-          direct: true,
-          dataIcon: undefined,
-          icon: STATUS_ICONS[icon],
-          swapProperty: undefined,
-        },
-      ];
+  if (icon === "none") {
+    return [];
+  }
+  const name = STATUS_ICONS[icon];
+  const placed: StatusIconPlace = { set: "meter", part: "value", icon: name, start: 0, top: 2, size: 16 };
+  return [
+    {
+      key: "icon",
+      name: "icon",
+      side: "start",
+      direct: true,
+      dataIcon: undefined,
+      icon: name,
+      swapProperty: undefined,
+      placed,
+    },
+  ];
 }
 
 /** The label's text, which the `Label` property sets. */

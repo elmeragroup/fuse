@@ -1,22 +1,24 @@
 /**
- * How the build lays out a CSS grid of two columns. The unit under test is `buildSetsInOrder` on
- * hand-built captures of one-cell `chip` sets (`test/capture-fixtures.ts`). Oracles: CSS Grid 1,
- * under which items with no placement of their own fill the explicit columns row by row in source
- * order (§8.5), and `grid-template-columns: auto minmax(0, 1fr)` gives the first column its content
- * and the second the room left (§7.2, §11.8), which Figma's grid draws as a HUG and a FLEX track (the
- * typings' `GridTrackSize`) only where the capture's `gridHugs` and `gridHolds` facts measured the
- * columns drawing alike in every mode; CSS Box Alignment 3 §6.1, under which the unset alignment
- * stretches an item across its cell on an axis where its length is `auto` and leaves one of its own
- * length at the start; probe PG2 (2026-11-18), under which a Figma HUG track is as long as its layers
- * that do not fill it, so a filling item takes the length the track's widest or tallest item, which
- * the capture measured (`gridWidest`, `gridTallest`), sets at its own length; the typings, under which a FLEX track is invalid on an axis the grid hugs, and
- * the capture's `gridItems` and `gridItem` facts, which number the items its facts name, so the facts
- * read only where the parts are those items in order; Figma places a grid's layers by their layer order, which a positioned item's paint order changes;
+ * How the build lays out a CSS grid of two columns, and a grid that holds only its own text. The
+ * unit under test is `buildSetsInOrder` on hand-built captures of one-cell `chip` sets
+ * (`test/capture-fixtures.ts`). Oracles: CSS Grid 1, under which items with no placement of their
+ * own fill the explicit columns row by row in source order (§8.5), and `grid-template-columns: auto
+ * minmax(0, 1fr)` gives the first column its content and the second the room left (§7.2, §11.8),
+ * which Figma's grid draws as a HUG and a FLEX track (the typings' `GridTrackSize`) only where the
+ * capture's `gridHugs` and `gridHolds` facts measured the columns drawing alike in every mode; CSS
+ * Box Alignment 3 §6.1, under which the unset alignment stretches an item across its cell on an
+ * axis where its length is `auto` and leaves one of its own length at the start; probe PG2
+ * (2026-11-18), under which a Figma HUG track is as long as its layers that do not fill it, so a
+ * filling item takes the length the track's widest or tallest item, which the capture measured
+ * (`gridWidest`, `gridTallest`), sets at its own length; the typings, under which a FLEX track is
+ * invalid on an axis the grid hugs, and the capture's `gridItems` and `gridItem` facts, which
+ * number the items its facts name, so the facts read only where the parts are those items in order;
+ * Figma places a grid's layers by their layer order, which a positioned item's paint order changes;
  * CSS Flexbox 1 §5.2, under which `flex-wrap` applies to flex containers alone, so a grid's sets
  * nothing; CSS Grid 1 §12.7.1, under which flexible tracks whose shares sum below 1 take only that
  * fraction of the free space, so two `0.25fr` columns of a 200px grid take 50px each where a FLEX
- * track shares the whole width, and a `0fr` track takes none; and the coverage contract, under which a grid the build does not draw keeps its `display`
- * unmapped.
+ * track shares the whole width, and a `0fr` track takes none; and the coverage contract, under
+ * which a grid the build does not draw keeps its `display` unmapped.
  */
 import { describe, expect, it } from "vitest";
 
@@ -25,17 +27,29 @@ import {
   chip,
   FILL,
   fixedSize,
+  HUG,
   literal,
   notesOf,
   part,
   rest,
+  textOf,
 } from "../../test/capture-fixtures";
-import type { FixtureElement } from "../../test/capture-fixtures";
+import type { FixtureElement, FixtureOptions } from "../../test/capture-fixtures";
 import type { MeasuredFacts } from "../capture/capture-format";
 import type { LabelManifest } from "../capture/manifest";
 import { makeVariableIndex } from "./css-values";
 
 const SLOTS = ["a", "b", "c", "d"] as const;
+
+/** The text classes a label needs, which an element that holds one carries. */
+const TEXT_STYLE = "font-sans text-[14px] leading-[20px] text-[#000000]";
+
+/** A build whose `font-sans` binds the synced family, as every kit label's does. */
+const FONT_SANS: FixtureOptions = {
+  variables: makeVariableIndex([
+    { ref: { collection: "Fuse tokens", name: "font-sans" }, webSyntax: "var(--font-sans)" },
+  ]),
+};
 
 /**
  * Items in two rows: `a` only 20px tall, `b` only 20px wide, and `c` and `d` 20px squares, unless a
@@ -276,18 +290,14 @@ describe("a grid whose items hold text a TEXT property sets", () => {
       }),
       rest({
         slot: "chip",
-        classes: `${grid} font-sans text-[14px] leading-[20px] text-[#000000]`,
+        classes: `${grid} ${TEXT_STYLE}`,
         measured: MEASURED,
         children: SLOTS.map((slot, index): FixtureElement => {
           const element = { slot, classes: "size-[20px]", measured: { gridItem: index } };
           return slot === labelled ? { ...element, classes, text: "x" } : element;
         }),
       }),
-      {
-        variables: makeVariableIndex([
-          { ref: { collection: "Fuse tokens", name: "font-sans" }, webSyntax: "var(--font-sans)" },
-        ]),
-      }
+      FONT_SANS
     );
   }
 
@@ -325,4 +335,52 @@ describe("a grid whose items hold text a TEXT property sets", () => {
       expect(variant?.root.direction).toBe("GRID");
     }
   );
+});
+
+// Oracle: CSS Grid 1 §6.1, §8.5 and §11.8, CSS Box Alignment 3 §6.1, and CSS Text 3 §6.1. A grid that
+// holds only its own text makes the text its one anonymous item, in one cell whichever way it flows
+// and whatever `grid-auto-columns` sizes that cell's column at. Where the capture measured the column
+// as wide as the grid's content box (`trackFits`), the item stretches across it and sets its lines
+// across it by its `text-align`, as a text that fills the box does. A grid that hugs its height has one
+// row as tall as the item, so `align-items` moves nothing. Without the measurement the column can
+// be wider than the grid, as the item's least width makes it (§11.5), so the text keeps its own width.
+describe("a grid that holds only its label", () => {
+  const GRID = "grid w-[100px] grid-flow-col auto-cols-[minmax(0%,auto)] items-center gap-2";
+  const LABEL: LabelManifest = {
+    key: "label",
+    name: "label",
+    characters: "Label",
+    textProperty: "Label",
+    shownIn: () => true,
+  };
+
+  /** Build a chip whose root is the grid, holding the label itself, with the facts measured. */
+  function buildTitle(measured: MeasuredFacts) {
+    return buildCaptured(
+      chip({ label: LABEL }),
+      rest({ slot: "chip", classes: `${TEXT_STYLE} ${GRID}`, text: "Label", measured }),
+      FONT_SANS
+    );
+  }
+
+  it("sets it in lines across the grid's one column", async () => {
+    const { variant, coverage } = await buildTitle({ trackFits: true });
+    expect(textOf(variant?.root)?.sizing).toEqual({ horizontal: FILL, vertical: HUG });
+    expect([...notesOf(coverage, "grid"), ...notesOf(coverage, "items-center")]).toEqual([
+      ["display", "literal", "a vertical auto layout, its items in the grid's one column"],
+      [
+        "align-items",
+        "dropped",
+        "the grid's height hugs its rows, so each row is its one item's height and leaves the item nowhere to move",
+      ],
+    ]);
+  });
+
+  it("keeps the text at its own width where the capture measured no column", async () => {
+    const { variant, coverage } = await buildTitle({});
+    expect(textOf(variant?.root)?.sizing).toEqual({ horizontal: HUG, vertical: HUG });
+    expect(
+      new Set(notesOf(coverage, "grid").map(([property, outcome]) => `${property}: ${outcome}`))
+    ).toEqual(new Set(["display: unmapped"]));
+  });
 });

@@ -25,11 +25,18 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { buildCaptured, chip, fixed, frameOf, literal, part, rest } from "../../test/capture-fixtures";
+import { buildCaptured, chip, fixed, frameOf, ICON, literal, part, rest } from "../../test/capture-fixtures";
 import type { FixtureElement } from "../../test/capture-fixtures";
-import type { InstanceManifest, PartManifest } from "../capture/manifest";
+import type { IconManifest, InstanceManifest, LabelManifest, PartManifest } from "../capture/manifest";
 import type { CoverageRow } from "./coverage";
-import type { AxisPlacementSpec, BooleanPropertySpec, ChildLayerSpec, EdgePlacementSpec } from "./kit-spec";
+import { makeVariableIndex } from "./css-values";
+import type {
+  AxisPlacementSpec,
+  BooleanPropertySpec,
+  BoxSpec,
+  ChildLayerSpec,
+  EdgePlacementSpec,
+} from "./kit-spec";
 
 /** A place by the parent's edges on each axis. */
 const edges = (horizontal: AxisPlacementSpec, vertical: AxisPlacementSpec): EdgePlacementSpec => ({
@@ -715,5 +722,121 @@ describe("a block's vertical margins", () => {
   it("leaves two adjoining margins unmapped, which collapse to the larger", async () => {
     const { coverage } = await column("mb-10", "mt-4");
     expect(unmapped(coverage)).toEqual(["margin-bottom", "margin-top"]);
+  });
+});
+
+// Oracle: CSS 2.1 §9.4.1, §10.1, §10.3.7 and §10.6.4, and Figma's constraints. `absolute start-0
+// top-0.5 size-4` puts a 16px icon's left edge on its `relative` box's padding edge and its top 2px
+// below it, which a box with no border has on its outer edge, so MIN keeps a distance of 0 across
+// and 2 down. CSS paints the positioned icon over the box's flow, so Figma draws it last. An icon in
+// the box's flow, at `position: static`, sits where the flow puts it, so a declared place draws
+// nothing there. Where the box is static, the icon's offsets measure from a positioned ancestor or
+// the initial containing block, and where the box draws a border, from inside it, so the declared
+// place is not where CSS draws the icon. Those boxes, and an absolute icon whose offset differs from
+// its declaration, fail the build instead of drawing at the declared place.
+describe("a Meter status icon at the place its kit module declares", () => {
+  const PLACED: IconManifest = {
+    ...ICON,
+    icon: "Warning",
+    placed: { set: "meter", part: "value", icon: "Warning", start: 0, top: 2, size: 16 },
+  };
+  const VALUE: LabelManifest = {
+    key: "value",
+    name: "value",
+    characters: "85%",
+    textProperty: undefined,
+    shownIn: () => true,
+  };
+  const FONT_SANS = makeVariableIndex([
+    { ref: { collection: "Fuse tokens", name: "font-sans" }, webSyntax: "var(--font-sans)" },
+  ]);
+
+  /** A meter whose value, `relative min-h-5 ps-5` unless a case gives others, holds the icon. */
+  const meter = (icon: string, value = "relative min-h-5 ps-5") =>
+    buildCaptured(
+      chip({
+        key: "meter",
+        parts: [part({ key: "value", slot: "meter-value", label: VALUE, iconsFor: () => [PLACED] })],
+      }),
+      rest({
+        slot: "chip",
+        classes: "flex font-sans text-[14px] leading-[20px] text-[#000000]",
+        children: [
+          {
+            slot: "meter-value",
+            classes: value,
+            text: "85%",
+            textIndex: 1,
+            children: [{ tag: "svg", classes: icon }],
+          },
+        ],
+      }),
+      { variables: FONT_SANS }
+    );
+
+  /** The kind of each layer the value draws, in order, and the icon's place. */
+  const drawn = (root: BoxSpec | undefined) => {
+    const value = frameOf(root);
+    const icon = value?.children.find((child) => child.kind === "icon");
+    return [value?.children.map((child) => child.kind), icon?.kind === "icon" ? icon.placement : icon];
+  };
+
+  it("sits at the value's left edge and 2px below its top, MIN on both axes, drawn last", async () => {
+    const { variant, coverage } = await meter("absolute start-0 top-0.5 size-4");
+    expect(drawn(variant?.root)).toEqual([
+      ["text", "icon"],
+      edges({ kind: "start", start: 0 }, { kind: "start", start: 2 }),
+    ]);
+    expect(
+      coverage
+        .filter((row) => ["absolute", "start-0", "top-0.5"].includes(row.className))
+        .map((row) => [row.className, row.property, row.outcome])
+    ).toEqual([
+      ["absolute", "position", "literal"],
+      ["start-0", "left", "literal"],
+      ["top-0.5", "top", "literal"],
+    ]);
+  });
+
+  it("stays in the value's flow where its position is static", async () => {
+    const { variant } = await meter("inline-block size-4 align-text-bottom");
+    expect(drawn(variant?.root)).toEqual([["icon", "text"], undefined]);
+  });
+
+  it.each([
+    [
+      "its top is no longer the declared 2px",
+      "absolute start-0 top-1 size-4",
+      "relative min-h-5 ps-5",
+      "its `top` is 0.25rem",
+    ],
+    [
+      "its value is static, so another box holds its offsets",
+      "absolute start-0 top-0.5 size-4",
+      "min-h-5 ps-5",
+      "its box is not its containing block",
+    ],
+    [
+      "its value draws a border, inside which its offsets measure",
+      "absolute start-0 top-0.5 size-4",
+      "relative border-2 border-[#000000] min-h-5 ps-5",
+      "its box draws a border",
+    ],
+    [
+      "its value draws a border by a flow-relative width, inside which its offsets measure",
+      "absolute start-0 top-0.5 size-4",
+      "relative border-y-2 border-[#000000] min-h-5 ps-5",
+      "its box draws a border",
+    ],
+    [
+      "its value's flow-relative border width is an unresolved variable, which computes as `medium`",
+      "absolute start-0 top-0.5 size-4",
+      "relative [border-block-width:var(--missing)] border-solid border-[#000000] min-h-5 ps-5",
+      "its box draws a border",
+    ],
+  ])("fails the build where %s", async (_case, icon, value, reason) => {
+    await expect(meter(icon, value)).rejects.toThrow(
+      `meter/state=rest: Icon has the place its kit module declares, but ${reason}`
+    );
   });
 });
