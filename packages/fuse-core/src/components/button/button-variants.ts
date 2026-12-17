@@ -4,6 +4,28 @@ import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-fac
 import { tv } from "../../styles/tv";
 import { restUnderlineClass, selfFocusRingClass } from "../../styles/utils";
 
+// `h-fit` prevents stretching. `:where()` lets consumer utilities override each default.
+// When `cn` removes `h-fit` for a plain `h-*` or `size-*`, these label defaults no longer apply.
+const labelClass = cn(
+  "h-fit [:where(&.h-fit)]:min-h-(--button-h) [:where(&.h-fit)]:text-center [:where(&.h-fit)]:wrap-anywhere [:where(&.h-fit)]:whitespace-normal",
+  "[:where(&.h-fit:not(.whitespace-nowrap,.text-nowrap,.truncate))]:max-w-full",
+  // Chrome sizes a flex row from its items' min-content and ignores `shrink-0`, so a label that can
+  // wrap lets the row shrink until its Buttons overlap. A shrink-0 Button beside another visible
+  // child of a `flex` row takes `w-max`, so it keeps its one-line width there, up to the row's
+  // width. A consumer's width, max-width or basis still wins, and `shrink` opts out. `[hidden]`,
+  // `.hidden` and hidden inputs don't count as children. A row is matched by its classes: any
+  // `flex-wrap`, `flex-col` or `grid` class, a `flex-direction` or `flex-flow` property, or a layout
+  // set inline leaves it out, and its labels wrap. A horizontal part whose `data-vertical:flex-col`
+  // applies only when vertical, such as Toolbar's group, is a row. A Button whose class or style
+  // names a position keeps its insets, and one that sets an aspect ratio keeps its ratio, such as
+  // DataTableFilter's square Clear. `\61` and `\66` spell the leading `a` and `f` of `absolute`,
+  // `aspect-` and `fixed`, so the needles can't match this class's own text.
+  String.raw`[:where(:is(.flex,.inline-flex):not([class*=flex-wrap],[class*=flex-col]:not([data-orientation=horizontal][class~='data-vertical:flex-col']),[class*=grid],[class*=flex-direction],[class*=flex-flow],[style*=display],[style*=flex-direction],[style*=flex-flow],[data-orientation=vertical]):has(>:not([hidden],.hidden,input[type=hidden])~:not([hidden],.hidden,input[type=hidden]))>&.h-fit.shrink-0:not([class*='\61_bsolute'],[class*='\66_ixed'],[class*='\61_spect-'],[style*=position],[style*=aspect]))]:w-max`,
+  "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+  // Icons and pending indicators can use the padding and both borders to fit a 24px Button.
+  "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
+);
+
 // Runtime-free recipe so other components can borrow it without Button's client graph.
 // The state face composes two targets. `native` covers a native <button> that borrows
 // the recipe, and `data` covers Base UI roots that never match `:disabled`, such as
@@ -76,7 +98,7 @@ import { restUnderlineClass, selfFocusRingClass } from "../../styles/utils";
 // icon or the pending spinner, so an icon-only button shows none.
 export const buttonVariants = tv({
   base: cn(
-    "group/button font-medium box-border inline-flex shrink-0 cursor-pointer items-center justify-center rounded-(--radius-button) border border-transparent p-0 whitespace-nowrap transition-[color,background-color,border-color,box-shadow,translate,opacity] select-none [--button-px-floor:var(--button-label-px-min,0px)] in-data-[slot=button-group]:rounded-md in-data-[slot=button-group]:[--button-px-floor:0px] enabled-active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden",
+    "group/button font-medium box-border inline-flex shrink-0 cursor-pointer items-center justify-center rounded-(--radius-button) border border-transparent px-0 transition-[color,background-color,border-color,box-shadow,translate,opacity] select-none [--button-px-floor:var(--button-label-px-min,0px)] in-data-[slot=button-group]:rounded-md in-data-[slot=button-group]:[--button-px-floor:0px] enabled-active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden [:where(&:not(.h-fit))]:py-0 [:where(&:not(.h-fit))]:whitespace-nowrap",
     selfFocusRingClass,
     nativeStateFaceClass,
     dataStateFaceClass
@@ -86,7 +108,7 @@ export const buttonVariants = tv({
       default: "bg-primary text-primary-foreground enabled-hover:bg-primary/80",
       outline:
         // oxlint-disable-next-line fuse/forced-state-arm -- the open popup shows the expanded state
-        "border-[length:var(--button-outline-width,1px)] border-button-outline bg-transparent shadow-[0_1px_max(0px,4px-2*var(--button-outline-width,1px))_min(0px,2px-2*var(--button-outline-width,1px))_rgb(0_0_0/0.05)] aria-expanded:bg-muted aria-expanded:text-foreground enabled-hover:bg-muted enabled-hover:text-foreground",
+        "border-[length:var(--button-border)] border-button-outline bg-transparent shadow-[0_1px_max(0px,4px-2*var(--button-border))_min(0px,2px-2*var(--button-border))_rgb(0_0_0/0.05)] [--button-border:var(--button-outline-width,1px)] aria-expanded:bg-muted aria-expanded:text-foreground enabled-hover:bg-muted enabled-hover:text-foreground",
       secondary:
         // oxlint-disable-next-line fuse/forced-state-arm -- the open popup shows the expanded state
         "bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground enabled-hover:bg-secondary-hover",
@@ -103,26 +125,38 @@ export const buttonVariants = tv({
       default: controlSize({
         size: "md",
         fit: "label",
-        class:
+        class: [
+          labelClass,
+          "[--button-h:var(--control-h-md)]",
           "px-[max(var(--control-px-button-md),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-md) has-data-[icon=inline-start]:pl-(--control-px-button-icon-md)",
+        ],
       }),
       xs: controlSize({
         size: "xs",
         fit: "label",
-        class:
+        class: [
+          labelClass,
+          "[--button-h:max(var(--control-h-xs),24px)]",
           "px-[max(var(--control-px-button-xs),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-xs) has-data-[icon=inline-start]:pl-(--control-px-button-icon-xs) [&_svg:not([class*='size-'])]:size-3",
+        ],
       }),
       sm: controlSize({
         size: "sm",
         fit: "label",
-        class:
+        class: [
+          labelClass,
+          "[--button-h:var(--control-h-sm)]",
           "px-[max(var(--control-px-button-sm),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-sm) has-data-[icon=inline-start]:pl-(--control-px-button-icon-sm)",
+        ],
       }),
       lg: controlSize({
         size: "lg",
         fit: "label",
-        class:
+        class: [
+          labelClass,
+          "[--button-h:var(--control-h-lg)]",
           "px-[max(var(--control-px-button-lg),var(--button-px-floor))] has-data-[icon=inline-end]:pr-(--control-px-button-icon-lg) has-data-[icon=inline-start]:pl-(--control-px-button-icon-lg)",
+        ],
       }),
       icon: controlSize({ size: "md", fit: "square" }),
       "icon-xs": controlSize({ size: "xs", fit: "square", class: "[&_svg:not([class*='size-'])]:size-3" }),

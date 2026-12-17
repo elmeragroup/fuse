@@ -148,6 +148,18 @@ describe("a block box that holds only its label", () => {
   });
 });
 
+// Oracle: CSS Sizing 3 §4.1, CSS 2.1 §10.7 and CSS Text 3 §4.1.1. A `fit-content` height is the
+// content's height, and `min-height` raises it to the floor. A line break that `whitespace-pre`
+// keeps makes two 20px lines, 40px, past a 24px floor, so the box hugs its lines rather than
+// drawing at the floor as one line would.
+describe("a fit-content box with a minimum height around its label", () => {
+  it("hugs a label that keeps a line break", async () => {
+    const lines: LabelManifest = { ...LABEL, characters: "A\nB" };
+    const { variant } = await buildLabelled("flex h-fit min-h-[24px] whitespace-pre", {}, lines);
+    expect(variant?.root.sizing.vertical).toEqual(HUG);
+  });
+});
+
 /** A `direction: rtl` an element around the root writes, which the root inherits. */
 const RIGHT_TO_LEFT = {
   className: "inline style",

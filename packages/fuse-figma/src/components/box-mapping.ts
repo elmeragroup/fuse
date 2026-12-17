@@ -599,7 +599,38 @@ export function mapBox(
   // A root, or an instance's inner root, takes no inner frame for its content box, so a content box
   // leaves its frame the content box's length.
   const contentBox = normalizeCss(cascade.style.resolved("box-sizing") ?? "") === "content-box";
-  return clip(mapped, contentBox ? "refused" : "border box");
+  const root = clip(mapped, contentBox ? "refused" : "border box");
+  // A single line that fits the minimum in every mode draws at that height. Bind it
+  // directly so a Button instance can fill a shorter chip inside its two borders.
+  const minimum = root.limits.minHeight;
+  if (
+    !contentBox &&
+    root.sizing.vertical.kind === "hug" &&
+    root.limits.maxHeight === undefined &&
+    minimum !== undefined &&
+    root.children.every((child) => child.kind === "text" || child.kind === "icon") &&
+    cascade.style.resolved("height") === "fit-content"
+  ) {
+    const limits = { ...root.limits, minHeight: undefined };
+    const { variables } = scope.context;
+    // An instance keeps its main's hugging label even where CSS lets it wrap, as in
+    // Sheet's footer. The diff still reports the label's sizing separately.
+    const children = root.children.map((child) => {
+      const held = scope.main?.children.find((layer) => layer.key === child.key);
+      return child.kind === "text" && held?.kind === "text" ? held : child;
+    });
+    // The bounds count a hugging text as one line, so a line break, which `whitespace-pre` keeps in
+    // the instance's text or its main's, rules the fixed height out.
+    const oneLine = [...root.children, ...children].every(
+      (child) => child.kind !== "text" || !/[\n\r]/u.test(child.characters)
+    );
+    const height = boxHeightBounds({ ...root, limits, children }, variables).max;
+    const floor = minimum.kind === "literal" ? minimum.value : variables.minimum(minimum.variable);
+    if (oneLine && height !== undefined && floor !== undefined && height <= floor) {
+      return { ...root, limits, sizing: { ...root.sizing, vertical: { kind: "fixed", length: minimum } } };
+    }
+  }
+  return root;
 }
 
 /**

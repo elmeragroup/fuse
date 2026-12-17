@@ -67,10 +67,9 @@ const SIZED_BY_ELEMENT: ReadonlySet<string> = new Set([
 const WIDTH_PAST_OWN = ["min-width", "max-width", "flex-basis"] as const;
 
 /**
- * Whether a flex item keeps its own width in a row, and that width is a length in every mode: it
- * does not shrink or grow, sets no limit or basis, and its `width`, where it sets one, is a literal
- * length or binds a synced variable, as `readNumber` reads an `icon-sm` Icon button's
- * `var(--control-h-sm)`, which holds a length in every mode.
+ * Whether a flex item keeps its own width in a row. It neither shrinks nor grows and takes
+ * its content width or a known length. A max-content item capped at the row's width, as File
+ * upload's trigger is, leaves the same room beside it until the cap binds and leaves none.
  *
  * @param style - The item's style.
  * @param variables - The synced variables.
@@ -82,8 +81,12 @@ function keepsWidth(style: LayerStyle, variables: VariableIndex): boolean {
   return (
     factor("flex-shrink", "1") === 0 &&
     factor("flex-grow", "0") === 0 &&
-    WIDTH_PAST_OWN.every((property) => !style.has(property)) &&
-    (width === undefined || readNumber(width, variables) !== undefined)
+    WIDTH_PAST_OWN.every(
+      (property) =>
+        !style.has(property) ||
+        (property === "max-width" && width === "max-content" && style.resolved(property) === "100%")
+    ) &&
+    (width === undefined || width === "max-content" || readNumber(width, variables) !== undefined)
   );
 }
 
@@ -153,8 +156,8 @@ export type FitPlace = "last" | "spaced-first";
  * shrinks, by 1 or more so it gives back all the overflow (CSS Flexbox 1 §9.7), with no grow,
  * basis, length, limit or margin across, and every other layer of the row is a part that keeps its
  * own width or an icon that keeps its width the same way, so the room is the row's less those
- * widths. A part keeps its width with no limit or basis, a `width`, where it sets one, that is a
- * length in every mode, and margins across of 0 or more. An icon keeps it with literal margins
+ * widths. A part keeps its width where {@link keepsWidth} says so and its margins across
+ * are 0 or more. An icon keeps it with literal margins
  * across, as Toast's status icon sits before its text column. The part's `display` holds the unmapped row where its layers do not draw alike.
  *
  * The part sits in one of two places, where the fill draws the other layers where CSS places them:

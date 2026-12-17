@@ -657,29 +657,890 @@
       "className": "w-fit",
       "property": "width",
       "reason": "The `w-fit` Label instance holds `Stay` under the field text's `wrap-anywhere`, which lets CSS break the word at any character, so its min-content width is one character and `fit-content` sets it narrower than its one line wherever the column is narrower than the word (CSS Sizing 3 §5.2, CSS Text 3 §5.5). The build reads a hugging inner root as the fill its composite draws only under no `overflow-wrap`, so the composite's fill and the Label variant's hug stay apart. The 384px sample holds `Stay` on one line in every mode, and the instance draws the variant's hug."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[:where(&.h-fit:not(.whitespace-nowrap,.text-nowrap,.truncate))]:max-w-full",
+      "property": "max-width",
+      "reason": "CSS caps the Button at its container's width. The kit has no percentage limit on a hugging layer. The captured label fits on one line, so the cap never narrows it."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-top",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-bottom",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[--button-h:max(var(--control-h-xs),24px)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-lg)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "button",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "confirm-button",
+      "part": "button",
+      "className": "[:where(&.h-fit:not(.whitespace-nowrap,.text-nowrap,.truncate))]:max-w-full",
+      "property": "max-width",
+      "reason": "CSS caps the Button at its container's width. The kit has no percentage limit on a hugging layer. The captured label fits on one line, so the cap never narrows it."
+    },
+    {
+      "set": "confirm-button",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "confirm-button",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "confirm-button",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "confirm-button",
+      "part": "button",
+      "className": "[--button-h:max(var(--control-h-xs),24px)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "confirm-button",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "confirm-button",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-lg)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "button-group",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "button-group",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "button-group",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "button-group",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[:where(&.h-fit:not(.whitespace-nowrap,.text-nowrap,.truncate))]:max-w-full",
+      "property": "max-width",
+      "reason": "CSS caps the Button at its container's width. The kit has no percentage limit on a hugging layer. The captured label fits on one line, so the cap never narrows it."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[--button-h:max(var(--control-h-xs),24px)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-link",
+      "part": "pagination-link",
+      "className": "[--button-h:var(--control-h-lg)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit:not(.whitespace-nowrap,.text-nowrap,.truncate))]:max-w-full",
+      "property": "max-width",
+      "reason": "CSS caps the Button at its container's width. The kit has no percentage limit on a hugging layer. The captured label fits on one line, so the cap never narrows it."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-top",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-bottom",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[--button-h:max(var(--control-h-xs),24px)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-edge",
+      "part": "pagination-edge",
+      "className": "[--button-h:var(--control-h-lg)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-row",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "pagination-row",
+      "part": "pagination-edge",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "pagination-row",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "pagination-row",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-top",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "pagination-row",
+      "part": "pagination-edge",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-bottom",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "popover-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "popover-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "popover-open",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "popover-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "dropdown-menu-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "dropdown-menu-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "dropdown-menu-open",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "dropdown-menu-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "empty",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "empty",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "empty",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "empty",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "[:where(&.h-fit:not(.whitespace-nowrap,.text-nowrap,.truncate))]:max-w-full",
+      "property": "max-width",
+      "reason": "CSS caps the Button at its container's width. The kit has no percentage limit on a hugging layer. The captured label fits on one line, so the cap never narrows it."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "alert",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-top",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-bottom",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "toolbar",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "toolbar",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "toolbar",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "toolbar",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-top",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "toolbar",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-bottom",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "alert-dialog-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "alert-dialog-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "dialog-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "dialog-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "action-bar",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "action-bar",
+      "part": "button",
+      "className": "[--button-h:max(var(--control-h-xs),24px)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "action-bar",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "action-bar",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-top",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "action-bar",
+      "part": "button",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-bottom",
+      "reason": "The negative margins let the icon use the space above and below the label. The kit centers the icon in the full control height, so it fits without margins."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "sheet-content",
+      "part": "button",
+      "className": "",
+      "property": "sizing",
+      "reason": "The close Button fills the footer. Its label could fill the Button and wrap in CSS. The instance keeps the main's hugging label, which centers the same single line."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "sheet-open",
+      "part": "button",
+      "className": "",
+      "property": "sizing",
+      "reason": "The close Button fills the footer. Its label could fill the Button and wrap in CSS. The instance keeps the main's hugging label, which centers the same single line."
+    },
+    {
+      "set": "list-detail",
+      "part": "button",
+      "className": "justify-start",
+      "property": "justify-content",
+      "reason": "The row starts its Button label at the left edge of the content. The instance keeps the Button's hugging text and overrides its alignment to start. A longer label would wrap in CSS and stay on one line in the instance."
+    },
+    {
+      "set": "list-detail",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:whitespace-normal",
+      "property": "text-wrap-mode",
+      "reason": "The row starts its Button label at the left edge of the content. The instance keeps the Button's hugging text and overrides its alignment to start. A longer label would wrap in CSS and stay on one line in the instance."
+    },
+    {
+      "set": "list-detail",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "list-detail",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "list-detail",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-md)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "list-detail",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "data-table-filter-bar",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "data-table-filter-bar",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "data-table-filter-bar",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "data-table-filter-bar",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "tour-popup",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "tour-popup",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "tour-popup",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "tour-popup",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "tour-step",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word that exceeds the available width. Figma has no overflow-wrap setting, and each captured label fits on one line."
+    },
+    {
+      "set": "tour-step",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-top",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "tour-step",
+      "part": "button",
+      "className": "[--button-h:var(--control-h-sm)]",
+      "property": "--button-h",
+      "reason": "The size sets the Button's minimum height and supplies the padding calculation. The kit binds the height to the same density variable. No variable holds the space left around one line."
+    },
+    {
+      "set": "tour-step",
+      "part": "button",
+      "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]",
+      "property": "padding-bottom",
+      "reason": "CSS splits the space around one line between the two edges and subtracts the border. No synced variable holds that padding. The kit centers the line at the same control height with no vertical padding. A second line would need more height."
+    },
+    {
+      "set": "tour-step",
+      "part": "button",
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The outline width sets the stroke and reduces the padding around the label. The kit binds the stroke and centers the label without calculating that padding."
     }
   ],
   "unbound": [
     {
       "set": "button",
       "part": "button",
-      "className": "shadow-[0_1px_max(0px,4px-2*var(--button-outline-width,1px))_min(0px,2px-2*var(--button-outline-width,1px))_rgb(0_0_0/0.05)]",
-      "property": "--tw-shadow",
-      "reason": "The shadow's blur and spread are `max()` and `min()` over `--button-outline-width`, which no Figma variable holds, so the shadow draws its literal lengths."
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The shadow binds its blur and spread to button-outline-shadow-blur and button-outline-shadow-spread, which the sync computes from button-outline-width. The coverage check counts a shadow as bound only when its color binds, and this color is the literal rgb(0 0 0 / 0.05)."
     },
     {
       "set": "icon-button",
       "part": "button",
-      "className": "shadow-[0_1px_max(0px,4px-2*var(--button-outline-width,1px))_min(0px,2px-2*var(--button-outline-width,1px))_rgb(0_0_0/0.05)]",
-      "property": "--tw-shadow",
-      "reason": "The shadow's blur and spread are `max()` and `min()` over `--button-outline-width`, which no Figma variable holds, so the shadow draws its literal lengths."
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The shadow binds its blur and spread to button-outline-shadow-blur and button-outline-shadow-spread, which the sync computes from button-outline-width. The coverage check counts a shadow as bound only when its color binds, and this color is the literal rgb(0 0 0 / 0.05)."
     },
     {
       "set": "pagination-link",
       "part": "pagination-link",
-      "className": "shadow-[0_1px_max(0px,4px-2*var(--button-outline-width,1px))_min(0px,2px-2*var(--button-outline-width,1px))_rgb(0_0_0/0.05)]",
-      "property": "--tw-shadow",
-      "reason": "The shadow's blur and spread are `max()` and `min()` over `--button-outline-width`, which no Figma variable holds, so the shadow draws its literal lengths."
+      "className": "[--button-border:var(--button-outline-width,1px)]",
+      "property": "--button-border",
+      "reason": "The shadow binds its blur and spread to button-outline-shadow-blur and button-outline-shadow-spread, which the sync computes from button-outline-width. The coverage check counts a shadow as bound only when its color binds, and this color is the literal rgb(0 0 0 / 0.05)."
     },
     {
       "set": "input-group",
@@ -1082,6 +1943,18 @@
       {
         "part": "button",
         "className": "aria-expanded:text-secondary-foreground"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&:not(.h-fit))]:py-0"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&:not(.h-fit))]:whitespace-nowrap"
+      },
+      {
+        "part": "button",
+        "className": "[:where(:is(.flex,.inline-flex):not([class*=flex-wrap],[class*=flex-col]:not([data-orientation=horizontal][class~='data-vertical:flex-col']),[class*=grid],[class*=flex-direction],[class*=flex-flow],[style*=display],[style*=flex-direction],[style*=flex-flow],[data-orientation=vertical]):has(>:not([hidden],.hidden,input[type=hidden])~:not([hidden],.hidden,input[type=hidden]))>&.h-fit.shrink-0:not([class*='\\61_bsolute'],[class*='\\66_ixed'],[class*='\\61_spect-'],[style*=position],[style*=aspect]))]:w-max"
       }
     ],
     "button-group": [
@@ -1512,6 +2385,22 @@
       {
         "part": "button",
         "className": "data-[armed=true]:forced-highlight"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&:not(.h-fit))]:py-0"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&:not(.h-fit))]:whitespace-nowrap"
+      },
+      {
+        "part": "button",
+        "className": "[:where(:is(.flex,.inline-flex):not([class*=flex-wrap],[class*=flex-col]:not([data-orientation=horizontal][class~='data-vertical:flex-col']),[class*=grid],[class*=flex-direction],[class*=flex-flow],[style*=display],[style*=flex-direction],[style*=flex-flow],[data-orientation=vertical]):has(>:not([hidden],.hidden,input[type=hidden])~:not([hidden],.hidden,input[type=hidden]))>&.h-fit.shrink-0:not([class*='\\61_bsolute'],[class*='\\66_ixed'],[class*='\\61_spect-'],[style*=position],[style*=aspect]))]:w-max"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
       }
     ],
     "dialog-content": [
@@ -2196,6 +3085,38 @@
       {
         "part": "button",
         "className": "group-has-data-[slot=combobox-clear]/input-group:hidden"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit)]:min-h-(--button-h)"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit)]:text-center"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit)]:wrap-anywhere"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit)]:whitespace-normal"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit:not(.whitespace-nowrap,.text-nowrap,.truncate))]:max-w-full"
+      },
+      {
+        "part": "button",
+        "className": "[:where(:is(.flex,.inline-flex):not([class*=flex-wrap],[class*=flex-col]:not([data-orientation=horizontal][class~='data-vertical:flex-col']),[class*=grid],[class*=flex-direction],[class*=flex-flow],[style*=display],[style*=flex-direction],[style*=flex-flow],[data-orientation=vertical]):has(>:not([hidden],.hidden,input[type=hidden])~:not([hidden],.hidden,input[type=hidden]))>&.h-fit.shrink-0:not([class*='\\61_bsolute'],[class*='\\66_ixed'],[class*='\\61_spect-'],[style*=position],[style*=aspect]))]:w-max"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit)]:py-[calc((var(--button-h)-1lh)/2-var(--button-border,1px))]"
+      },
+      {
+        "part": "button",
+        "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
       }
     ],
     "input": [
@@ -2900,6 +3821,18 @@
       {
         "part": "pagination-edge",
         "className": "aria-[current=page]:forced-highlight"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "[:where(&:not(.h-fit))]:py-0"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "[:where(&:not(.h-fit))]:whitespace-nowrap"
+      },
+      {
+        "part": "pagination-edge",
+        "className": "[:where(:is(.flex,.inline-flex):not([class*=flex-wrap],[class*=flex-col]:not([data-orientation=horizontal][class~='data-vertical:flex-col']),[class*=grid],[class*=flex-direction],[class*=flex-flow],[style*=display],[style*=flex-direction],[style*=flex-flow],[data-orientation=vertical]):has(>:not([hidden],.hidden,input[type=hidden])~:not([hidden],.hidden,input[type=hidden]))>&.h-fit.shrink-0:not([class*='\\61_bsolute'],[class*='\\66_ixed'],[class*='\\61_spect-'],[style*=position],[style*=aspect]))]:w-max"
       }
     ],
     "pagination-link": [
@@ -3058,6 +3991,14 @@
       {
         "part": "pagination-link",
         "className": "aria-[current=page]:forced-highlight"
+      },
+      {
+        "part": "pagination-link",
+        "className": "[:where(:is(.flex,.inline-flex):not([class*=flex-wrap],[class*=flex-col]:not([data-orientation=horizontal][class~='data-vertical:flex-col']),[class*=grid],[class*=flex-direction],[class*=flex-flow],[style*=display],[style*=flex-direction],[style*=flex-flow],[data-orientation=vertical]):has(>:not([hidden],.hidden,input[type=hidden])~:not([hidden],.hidden,input[type=hidden]))>&.h-fit.shrink-0:not([class*='\\61_bsolute'],[class*='\\66_ixed'],[class*='\\61_spect-'],[style*=position],[style*=aspect]))]:w-max"
+      },
+      {
+        "part": "pagination-link",
+        "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]"
       }
     ],
     "pagination-row": [
@@ -6761,6 +7702,99 @@
     ]
   },
   "unreached": [
+    {
+      "set": "button",
+      "part": "button-pending-indicator",
+      "className": "[:where(&.h-fit)>:where(svg,[data-slot=button-pending-indicator])]:-my-[max(0px,calc((var(--button-h)-1lh)/2))]",
+      "property": "margin-block",
+      "reason": "The negative margins let the pending indicator use the Button's vertical padding. The kit draws the spinner directly in the Button and centers it at the same height.",
+      "at": [
+        "button/variant=default,size=default,state=pending,icon=end 0/root/1",
+        "button/variant=default,size=default,state=pending,icon=none 0/root/0",
+        "button/variant=default,size=default,state=pending,icon=start 0/root/1",
+        "button/variant=default,size=lg,state=pending,icon=end 0/root/1",
+        "button/variant=default,size=lg,state=pending,icon=none 0/root/0",
+        "button/variant=default,size=lg,state=pending,icon=start 0/root/1",
+        "button/variant=default,size=sm,state=pending,icon=end 0/root/1",
+        "button/variant=default,size=sm,state=pending,icon=none 0/root/0",
+        "button/variant=default,size=sm,state=pending,icon=start 0/root/1",
+        "button/variant=default,size=xs,state=pending,icon=end 0/root/1",
+        "button/variant=default,size=xs,state=pending,icon=none 0/root/0",
+        "button/variant=default,size=xs,state=pending,icon=start 0/root/1",
+        "button/variant=destructive,size=default,state=pending,icon=end 0/root/1",
+        "button/variant=destructive,size=default,state=pending,icon=none 0/root/0",
+        "button/variant=destructive,size=default,state=pending,icon=start 0/root/1",
+        "button/variant=destructive,size=lg,state=pending,icon=end 0/root/1",
+        "button/variant=destructive,size=lg,state=pending,icon=none 0/root/0",
+        "button/variant=destructive,size=lg,state=pending,icon=start 0/root/1",
+        "button/variant=destructive,size=sm,state=pending,icon=end 0/root/1",
+        "button/variant=destructive,size=sm,state=pending,icon=none 0/root/0",
+        "button/variant=destructive,size=sm,state=pending,icon=start 0/root/1",
+        "button/variant=destructive,size=xs,state=pending,icon=end 0/root/1",
+        "button/variant=destructive,size=xs,state=pending,icon=none 0/root/0",
+        "button/variant=destructive,size=xs,state=pending,icon=start 0/root/1",
+        "button/variant=ghost,size=default,state=pending,icon=end 0/root/1",
+        "button/variant=ghost,size=default,state=pending,icon=none 0/root/0",
+        "button/variant=ghost,size=default,state=pending,icon=start 0/root/1",
+        "button/variant=ghost,size=lg,state=pending,icon=end 0/root/1",
+        "button/variant=ghost,size=lg,state=pending,icon=none 0/root/0",
+        "button/variant=ghost,size=lg,state=pending,icon=start 0/root/1",
+        "button/variant=ghost,size=sm,state=pending,icon=end 0/root/1",
+        "button/variant=ghost,size=sm,state=pending,icon=none 0/root/0",
+        "button/variant=ghost,size=sm,state=pending,icon=start 0/root/1",
+        "button/variant=ghost,size=xs,state=pending,icon=end 0/root/1",
+        "button/variant=ghost,size=xs,state=pending,icon=none 0/root/0",
+        "button/variant=ghost,size=xs,state=pending,icon=start 0/root/1",
+        "button/variant=link,size=default,state=pending,icon=end 0/root/1",
+        "button/variant=link,size=default,state=pending,icon=none 0/root/0",
+        "button/variant=link,size=default,state=pending,icon=start 0/root/1",
+        "button/variant=link,size=lg,state=pending,icon=end 0/root/1",
+        "button/variant=link,size=lg,state=pending,icon=none 0/root/0",
+        "button/variant=link,size=lg,state=pending,icon=start 0/root/1",
+        "button/variant=link,size=sm,state=pending,icon=end 0/root/1",
+        "button/variant=link,size=sm,state=pending,icon=none 0/root/0",
+        "button/variant=link,size=sm,state=pending,icon=start 0/root/1",
+        "button/variant=link,size=xs,state=pending,icon=end 0/root/1",
+        "button/variant=link,size=xs,state=pending,icon=none 0/root/0",
+        "button/variant=link,size=xs,state=pending,icon=start 0/root/1",
+        "button/variant=outline,size=default,state=pending,icon=end 0/root/1",
+        "button/variant=outline,size=default,state=pending,icon=none 0/root/0",
+        "button/variant=outline,size=default,state=pending,icon=start 0/root/1",
+        "button/variant=outline,size=lg,state=pending,icon=end 0/root/1",
+        "button/variant=outline,size=lg,state=pending,icon=none 0/root/0",
+        "button/variant=outline,size=lg,state=pending,icon=start 0/root/1",
+        "button/variant=outline,size=sm,state=pending,icon=end 0/root/1",
+        "button/variant=outline,size=sm,state=pending,icon=none 0/root/0",
+        "button/variant=outline,size=sm,state=pending,icon=start 0/root/1",
+        "button/variant=outline,size=xs,state=pending,icon=end 0/root/1",
+        "button/variant=outline,size=xs,state=pending,icon=none 0/root/0",
+        "button/variant=outline,size=xs,state=pending,icon=start 0/root/1",
+        "button/variant=secondary,size=default,state=pending,icon=end 0/root/1",
+        "button/variant=secondary,size=default,state=pending,icon=none 0/root/0",
+        "button/variant=secondary,size=default,state=pending,icon=start 0/root/1",
+        "button/variant=secondary,size=lg,state=pending,icon=end 0/root/1",
+        "button/variant=secondary,size=lg,state=pending,icon=none 0/root/0",
+        "button/variant=secondary,size=lg,state=pending,icon=start 0/root/1",
+        "button/variant=secondary,size=sm,state=pending,icon=end 0/root/1",
+        "button/variant=secondary,size=sm,state=pending,icon=none 0/root/0",
+        "button/variant=secondary,size=sm,state=pending,icon=start 0/root/1",
+        "button/variant=secondary,size=xs,state=pending,icon=end 0/root/1",
+        "button/variant=secondary,size=xs,state=pending,icon=none 0/root/0",
+        "button/variant=secondary,size=xs,state=pending,icon=start 0/root/1",
+        "button/variant=success,size=default,state=pending,icon=end 0/root/1",
+        "button/variant=success,size=default,state=pending,icon=none 0/root/0",
+        "button/variant=success,size=default,state=pending,icon=start 0/root/1",
+        "button/variant=success,size=lg,state=pending,icon=end 0/root/1",
+        "button/variant=success,size=lg,state=pending,icon=none 0/root/0",
+        "button/variant=success,size=lg,state=pending,icon=start 0/root/1",
+        "button/variant=success,size=sm,state=pending,icon=end 0/root/1",
+        "button/variant=success,size=sm,state=pending,icon=none 0/root/0",
+        "button/variant=success,size=sm,state=pending,icon=start 0/root/1",
+        "button/variant=success,size=xs,state=pending,icon=end 0/root/1",
+        "button/variant=success,size=xs,state=pending,icon=none 0/root/0",
+        "button/variant=success,size=xs,state=pending,icon=start 0/root/1"
+      ]
+    },
     {
       "set": "button",
       "part": "button-pending-indicator",

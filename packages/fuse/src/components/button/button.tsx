@@ -116,6 +116,16 @@ export type ButtonProps = LabelButtonProps | IconButtonProps;
 /**
  * A button that triggers an action. `children` lists the icon rules. To render a link, pass
  * `render={<a href="…" />}` and `nativeButton={false}`.
+ *
+ * A long label wraps when the button is narrower than the label. In a row with the `flex` or
+ * `inline-flex` class that doesn't wrap, a button beside other content keeps its one-line width, up
+ * to the row's width, unless it sets its own width. Add `flex-wrap` to the row to let its buttons
+ * move onto new lines and their labels wrap, or `shrink` to the button to let its label wrap in the
+ * space the row has left.
+ *
+ * A wrapper in such a row can still shrink when it holds a single button or turns into a row only
+ * at a breakpoint, so its labels wrap or its buttons run past it. Add `shrink-0` to the wrapper,
+ * with the same breakpoint, such as `sm:shrink-0`, to keep it as wide as its buttons.
  */
 export function Button({
   className,
