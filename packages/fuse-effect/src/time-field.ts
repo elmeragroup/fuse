@@ -80,7 +80,11 @@ export const TimeField = <Msg, RV = never, RF = never>(
   options: TimeFieldOptions<Msg, RV, RF>
 ) => {
   const { props, size = "default", inBox = false, view, ...kit } = options;
-  const recipe = inBox ? dateEntryInputClass : cn(inputVariants({ size }), "tabular-nums");
+  // In a box's row the input keeps the 24px target floor when the row is too narrow for it and the
+  // date beside it.
+  const recipe = inBox
+    ? cn(dateEntryInputClass, "min-w-[24px]")
+    : cn(inputVariants({ size }), "tabular-nums");
   const attributes = inBox
     ? { "data-slot": "time-field-input", "data-size": size, ...DATE_ENTRY_RING }
     : { "data-slot": "time-field-input", "data-size": size };
