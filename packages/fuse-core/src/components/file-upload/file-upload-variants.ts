@@ -17,14 +17,25 @@ export const fileUploadVariants = tv({
     dropzone: cn(
       itemShellClass,
       itemDefaultShellClass,
-      "flex min-w-0 items-center gap-(--surface-gap-sm) border-dashed border-border transition-colors duration-100",
+      "flex min-w-0 flex-wrap items-center gap-(--surface-gap-sm) border-dashed border-border transition-colors duration-100",
+      // The row wraps. A Description directly in the zone grows from a 10rem basis up to its
+      // text's width. It drops below the trigger when the room beside it is under 10rem or its
+      // text's width, whichever is smaller. The height cap keeps the basis from becoming a height
+      // in a column zone. The classes sit here and not on the Description, which can also sit in
+      // the root's column. `:where()` keeps them at zero specificity, so a flex, basis or
+      // size class on the Description wins. A class that grows it past its text, such as `flex-1`,
+      // also needs `max-w-none`, as the Description's JSDoc says.
+      "[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]",
+      "[:where(&>[data-slot=file-upload-description])]:max-w-max",
+      "[:where(&>[data-slot=file-upload-description])]:max-h-max",
       // The border strengthens on hover and while a control inside has keyboard focus.
       "has-focus-visible:border-muted-foreground/50 enabled-hover:border-muted-foreground/50",
       // oxlint-disable-next-line fuse/forced-state-arm -- the dashed border turns solid on a drop target
       "data-drop-target:border-solid data-drop-target:border-primary data-drop-target:bg-primary-soft",
       dataStateFaceClass
     ),
-    description: cn(labelTypeClass, "text-muted-foreground"),
+    // `wrap-anywhere` breaks a name with no spaces, such as a camera file's, inside the zone.
+    description: cn(labelTypeClass, "min-w-0 wrap-anywhere text-muted-foreground"),
     // The input a form posts and validates: out of flow and out of reach of the pointer, but
     // rendered, so the browser can focus it on an invalid submit.
     postingInput: "pointer-events-none sr-only",

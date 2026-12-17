@@ -104,7 +104,14 @@ const slots = fileUploadVariants();
 export type FileUploadParts<Msg> = KitFileDropParts & {
   /** The consumer's `h.div`, drawn as the dashed area inside the root that shows the drag. */
   readonly dropzone: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
-  /** The consumer's `h.p`, drawn as a hint about what the upload takes, which describes the trigger. */
+  /**
+   * The consumer's `h.p`, drawn as a hint about what the upload takes, which describes the trigger.
+   * Directly inside the `dropzone` it grows up to its text's width beside the trigger and moves below
+   * it when the room is short. To grow it past its text, such as with `flex-1`, add `max-w-none`. To
+   * give it a fixed width, add `flex-none`, and to give it a height, add `max-h-none`. When it sits
+   * inside an element of the consumer's own in the `dropzone`, give that element
+   * `min-w-0 grow basis-40 max-w-max` so it wraps beside the trigger the same way.
+   */
   readonly description: <R = never>(element: TagBuilder<Msg, R, "p">) => TagBuilder<Msg, R, "p">;
   /**
    * The consumer's `h.input`, drawn inside the root as the hidden file input a native form posts

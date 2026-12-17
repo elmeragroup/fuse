@@ -27,7 +27,14 @@ export type FileUploadDescriptionProps = Omit<FileUploadDescriptionBaseProps, "c
   children?: FileUploadDescriptionBaseProps["children"];
 };
 
-/** A hint about what the FileUpload takes, which describes its Triggers. */
+/**
+ * A hint about what the FileUpload takes, which describes its Triggers. Directly inside a
+ * `FileUpload.Dropzone` it grows up to its text's width beside the Trigger and moves below it when
+ * the room is short. To grow it past its text, such as with `flex-1`, add `max-w-none`. To give it
+ * a fixed width, add `flex-none`, and to give it a height, add `max-h-none`. When it sits inside an
+ * element of the consumer's own in the Dropzone, give that element `min-w-0 grow basis-40 max-w-max`
+ * so it wraps beside the Trigger the same way.
+ */
 export function FileUploadDescription({
   className,
   render,
