@@ -1890,6 +1890,26 @@
       {
         "part": "sheet-title",
         "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
+      },
+      {
+        "part": "sheet-content",
+        "className": "focus-visible:ring-2"
+      },
+      {
+        "part": "sheet-content",
+        "className": "focus-visible:ring-ring"
+      },
+      {
+        "part": "sheet-content",
+        "className": "focus-visible:outline-hidden"
+      },
+      {
+        "part": "sheet-content",
+        "className": "focus-visible:-outline-offset-2"
+      },
+      {
+        "part": "sheet-content",
+        "className": "focus-visible:ring-inset"
       }
     ],
     "calendar-day": [
@@ -7271,6 +7291,26 @@
       {
         "part": "list-detail-title",
         "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute)>[data-slot=sheet-header],[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute),[data-slot=dialog-content]:has(>[data-slot=dialog-close].absolute)>[data-slot=dialog-header])>&]:pr-[max(0px,var(--control-h-sm)+1.5rem-var(--surface-pad-lg))]"
+      },
+      {
+        "part": "list-detail-detail",
+        "className": "focus-visible:ring-2"
+      },
+      {
+        "part": "list-detail-detail",
+        "className": "focus-visible:ring-ring"
+      },
+      {
+        "part": "list-detail-detail",
+        "className": "focus-visible:outline-hidden"
+      },
+      {
+        "part": "list-detail-detail",
+        "className": "focus-visible:-outline-offset-2"
+      },
+      {
+        "part": "list-detail-detail",
+        "className": "focus-visible:ring-inset"
       }
     ],
     "frame-table-cell": [
