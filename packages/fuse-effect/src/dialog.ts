@@ -12,6 +12,8 @@
  *   `dialog-title`, `dialog-description` and `dialog-close`, as React Fuse writes them. The kit's
  *   parts keep their names and signatures. `backdrop` also takes `backdropBlur` and `popup` takes
  *   `size`, which React Fuse's `Dialog.Content` takes. React Fuse has no popup part of its own.
+ *   React Fuse's `Dialog.Footer`, `dialog-footer` with its optional close button, has no part here
+ *   yet (#1556).
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
  *   ancestor does not confine the popup. That needs the Popover API, which sets this package's
  *   browser floor at Chrome 114, Safari 17 and Firefox 128. Without it the kit draws the popup in
