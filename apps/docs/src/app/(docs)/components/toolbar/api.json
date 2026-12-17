@@ -271,7 +271,7 @@
           "type": "ComponentRenderFn<HTMLProps, ToolbarInputState> | ReactElement<unknown, string | JSXElementConstructor<any>> | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The control that shows the input, such as `<Input aria-label=\"Search\" />`. Unset, it is a native `<input>` with no styles. The arrow keys move its caret as well as the toolbar's focus, so put at most one input in a horizontal toolbar, as its last item.",
+          "description": "The control that shows the input, such as `<Input aria-label=\"Search\" />`. Unset, it is a native `<input>` with no look of its own. The arrow keys move its caret as well as the toolbar's focus, so put at most one input in a horizontal toolbar, as its last item. In a horizontal toolbar the input grows into the row's free space from a floor of 11 digits of its text, and it moves to the next row before it narrows below the floor. An `InputGroup.Root` gives part of the floor to its addons. The floor sets the input's size along the row, so a `w-*` class on the control does not size it there. `--toolbar-input-floor` on the control sets the floor and `max-w-*` caps it, such as `max-w-16 [--toolbar-input-floor:4rem]` for a zoom field. An input inside a `Toolbar.Group` moves to the next row with its whole group, at the group's natural width, so put the input straight in the bar.",
           "required": false
         },
         {

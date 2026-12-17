@@ -25,7 +25,7 @@ import { useViewportCommands, useViewportState, zoomLabel } from "./studio-viewp
 const studioToolbar = tv({
   slots: {
     // Toolbar.Root paints the surface; the canvas places it, floating over the artboards.
-    bar: "shadow-lg absolute bottom-4 left-1/2 z-30 -translate-x-1/2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    bar: "shadow-lg absolute bottom-4 left-1/2 z-30 w-max -translate-x-1/2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
     glyph: "size-4",
     value: "text-xs w-12 text-center font-mono tabular-nums",
   },

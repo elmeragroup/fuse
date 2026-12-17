@@ -8,7 +8,7 @@ import { tv } from "../../lib/tv";
 const liveCodeFrame = tv({
   slots: {
     root: "relative isolate border-t border-border bg-card",
-    toolbar: "flex h-10 items-center gap-1 border-b border-border/60 ps-4 pe-2",
+    toolbar: "flex h-10 flex-nowrap items-center gap-1 border-b border-border/60 ps-4 pe-2",
     file: "text-xs me-auto truncate font-mono text-muted-foreground",
     scroll: "max-h-88",
   },

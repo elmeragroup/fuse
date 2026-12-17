@@ -1193,8 +1193,8 @@ function mapBoxBeforeClip(
           scope
         )
       : undefined;
-  // A wrapping row the capture measured on one line in every mode stretches its parts to that line.
-  const lineCount = lines === "one" || holder.oneFlexLine ? "one" : "several";
+  // A wrapping row that sets its items on one line stretches its parts to that line.
+  const lineCount = lines === "one" || setsOneFlexLine(holder) ? "one" : "several";
   // A part that stretches itself across a row that hugs its height takes the row's line. Beside a
   // layer that keeps its own height, an icon, the label, a part the row does not stretch or a frame
   // the open row stretches that maps at its own height, which may set the line, it fills, as
@@ -1908,14 +1908,35 @@ const ONE_FLEX_LINE =
 const STRETCHES_LINES: ReadonlySet<string> = new Set(["", "normal", "stretch"]);
 
 /**
- * Whether a wrapping flex row lays its items out as a row that does not wrap: the capture measured
- * them on one line in every mode (`oneFlexLine`), so CSS collects them into one line (CSS Flexbox 1
- * §9.3 step 1). A wrapping row sizes that line to its items, and `align-content: normal`, which
- * stretches in a flex container, grows it to the row's definite inner height (§9.4, "Handle
- * 'align-content: stretch'"), the one line a row that does not wrap has (§9.4 step 15). So the row
- * must be of a fixed height and leave `align-content` stretching. Its items then stretch and centre
- * across as they do in a row that does not wrap. A narrower row may break a line in CSS, where a
- * Figma row clips, which is a known limit.
+ * Whether a wrapping flex row sets its items on one line (CSS Flexbox 1 §9.3 step 1): the capture
+ * measured them there in every mode (`oneFlexLine`), or the row hugs its width with nothing bounding
+ * it, as {@link hugsUncapped} says, so it is as wide as its items' max-content widths (CSS Sizing 3
+ * §5.1). A `w-fit` row, as Toolbar's bar, leaves no room past its last item, short of the clearance
+ * `oneFlexLine` needs, so the capture never records that fact on it. `wrap-reverse` stacks its line
+ * from the row's bottom, which the build does not read.
+ *
+ * @param holder - The box.
+ * @returns True where the row sets its items on one line.
+ */
+function setsOneFlexLine(holder: Holder): boolean {
+  const { style, layout } = holder;
+  return (
+    holder.oneFlexLine ||
+    (layout.flex &&
+      layout.direction === "HORIZONTAL" &&
+      longhandValue(style, "flex-wrap") === "wrap" &&
+      hugsUncapped(holder))
+  );
+}
+
+/**
+ * Whether a wrapping flex row lays its items out as a row that does not wrap: it sets them on one
+ * line, as {@link setsOneFlexLine} says. A wrapping row sizes that line to its items, and
+ * `align-content: normal`, which stretches in a flex container, grows it to the row's definite inner
+ * height (§9.4, "Handle 'align-content: stretch'"), the one line a row that does not wrap has (§9.4
+ * step 15). So the row must be of a fixed height and leave `align-content` stretching. Its items then
+ * stretch and centre across as they do in a row that does not wrap. A narrower row may break a line
+ * in CSS, where a Figma row clips, which is a known limit.
  *
  * @param holder - The box.
  * @returns True where the row lays its items out as a row that does not wrap.
@@ -1923,7 +1944,7 @@ const STRETCHES_LINES: ReadonlySet<string> = new Set(["", "normal", "stretch"]);
 function wrapsOnOneLine(holder: Holder): boolean {
   const { style, layout, sizing } = holder;
   return (
-    holder.oneFlexLine &&
+    setsOneFlexLine(holder) &&
     layout.flex &&
     layout.direction === "HORIZONTAL" &&
     sizing.vertical.kind === "fixed" &&
@@ -2516,7 +2537,7 @@ const MARGIN_SIDES = ["margin-top", "margin-right", "margin-bottom", "margin-lef
  * @param holder - The row.
  * @param part - The part, in the row's flow.
  * @param lines - Whether the row lays its parts out on one line, as a row that does not wrap does,
- *   and a wrapping row the capture measured on one line in every mode.
+ *   and a wrapping row that sets them on one line, as `setsOneFlexLine` says.
  * @param gate - Whether the row may stretch its parts.
  * @param scope - The cell, which picks the icons a column holds, and the variables, which decide the
  *   parts the build leaves out.

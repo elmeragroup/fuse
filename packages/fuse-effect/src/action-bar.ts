@@ -22,6 +22,9 @@
  *   The presence finds the bar by `data-fuse-action-bar`, which carries the bar's own id, so a bar
  *   whose `data-slot` the consumer renames still settles its exit. React Fuse holds the bar in a
  *   ref and writes no such attribute. Row F records it without gating.
+ * - Layout: the bar is no wider than its nearest positioned ancestor less 16px at each side. When
+ *   its items do not fit on one row, it wraps them onto more rows and grows upward, as in React
+ *   Fuse.
  * - Announcements: a visually hidden `role="status"` region announces the count, such as
  *   "3 selected", each time it changes. The count part itself is not a live region.
  * - Strings: the bar's name is `aria-label`, else "Bulk actions"; Clear's name is its `label`, else
