@@ -13,6 +13,8 @@
  *   as React Fuse draws them, and the `textarea`. `maxLength` writes the native `maxlength` and
  *   shows a `current/max` counter at the end of the label row, `0/0` included, from the same
  *   `textareaFieldVariants` slots. Without `label` and `maxLength` the row is left out.
+ * - Counter: both renderers count UTF-16 code units and format both numbers in the nearest
+ *   `LocaleProvider`'s locale or `"en-US"` without a provider.
  * - Frame: `label` names the textarea, `description` and the shown error describe it. `invalid`
  *   marks the textarea `aria-invalid` and shows `errorMessage`. A required field that is invalid and
  *   empty shows `requiredMessage`, else the locale's message for a missing value. A disabled
@@ -39,13 +41,16 @@
 import type * as Html from "effect/ui/html/Html";
 
 import { textareaFieldVariants } from "@elmeragroup/fuse-core/components/textarea-field/textarea-field-variants";
+import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { Textarea } from "./textarea";
 import type { TextareaElement, TextareaSize } from "./textarea";
 
 const slots = textareaFieldVariants();
+const LocaleReader = makeLocaleReader("TextareaField");
 
 /**
  * The controlled value and the textarea's state for `TextareaField`.
@@ -81,8 +86,9 @@ export type TextareaFieldOptions<Msg, R = never> = Omit<FieldFrameOptions<Msg>, 
    */
   readonly element?: TextareaElement<Msg, R> | undefined;
   /**
-   * The most characters the textarea takes. It also shows a `current/max` counter at the end of
-   * the label row, including for `0`.
+   * The textarea's limit in UTF-16 code units, as in native `maxlength`. The label row ends with
+   * a `current/max` counter, even for `0`. Both numbers use the nearest `LocaleProvider`'s locale
+   * or `"en-US"` without a provider.
    */
   readonly maxLength?: number | undefined;
   /**
@@ -139,7 +145,14 @@ export const TextareaField = <Msg, R = never>(h: Html.H<Msg>, options: TextareaF
     status:
       maxLength === undefined
         ? undefined
-        : h.span.class(slots.counter()).children(`${props.value.length}/${maxLength}`),
+        : LocaleReader(h, {
+            view: (reader) => {
+              const numbers = numberFormat(reader.locale ?? DEFAULT_LOCALE);
+              return h.span
+                .class(slots.counter())
+                .children(`${numbers.format(props.value.length)}/${numbers.format(maxLength)}`);
+            },
+          }),
     className,
     classNames: { labelRow: slots.labelRow() },
     view: (frame) => {

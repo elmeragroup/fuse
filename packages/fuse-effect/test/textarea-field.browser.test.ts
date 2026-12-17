@@ -9,6 +9,7 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { FieldSet } from "../src/field";
+import { LocaleProvider, SupportedLocaleSchema } from "../src/locale-provider";
 import { TextareaField } from "../src/textarea-field";
 import { mountEffect } from "./mount";
 
@@ -19,6 +20,7 @@ import { mountEffect } from "./mount";
 // counter, and the root's and the textarea's own classes.
 
 const BioProps = Schema.Struct({
+  provider: Schema.NullOr(SupportedLocaleSchema),
   label: Schema.NullOr(Schema.String),
   description: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
@@ -35,6 +37,7 @@ const BioProps = Schema.Struct({
 type BioOptions = typeof BioProps.Type;
 
 const DEFAULTS: BioOptions = {
+  provider: null,
   label: "Bio",
   description: null,
   error: null,
@@ -64,7 +67,7 @@ const Bio = Html.component({
   update: { Updated: ($, { value }) => $.evolve({ value: (held) => ($.props.accepts ? value : held) }) },
   view: (h, model) => {
     const p = h.props;
-    return h.form.attr("aria-label", "Profile").children(
+    const body = h.form.attr("aria-label", "Profile").children(
       FieldSet(h, {
         props: { disabled: p.fieldDisabled ? true : undefined },
         view: (set) =>
@@ -86,6 +89,9 @@ const Bio = Html.component({
           ),
       })
     );
+    return p.provider === null
+      ? body
+      : LocaleProvider(h, { props: { locale: p.provider }, view: () => body });
   },
 });
 
@@ -109,6 +115,15 @@ describe("TextareaField", () => {
       .toHaveAccessibleDescription("Shown to other users. Keep it under 120 characters.");
     await expect.element(page.getByRole("alert")).toHaveTextContent("Keep it under 120 characters.");
     await assertNoAxeViolations(host);
+  });
+
+  it.each([
+    ["en-US", "4,268/5,000"],
+    ["nb-NO", "4\u00a0268/5\u00a0000"],
+  ] as const)("formats the count and limit in the provider's locale %s", async (provider, expected) => {
+    mountBio({ provider, value: "a".repeat(4268), maxLength: 5000 });
+    await expect.element(textbox("Bio")).toBeInTheDocument();
+    expect(page.getByText(/\d\/\d/).element().textContent).toBe(expected);
   });
 
   it("caps the text natively at maxLength, and the counter follows each edit", async () => {

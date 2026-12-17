@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { fieldRootFrom, renderThemed, textboxNamed } from "../../../test/themed-browser-render";
+import { LocaleProvider } from "../../intl/locale-context";
 import { Field } from "../field";
 import { TextareaField } from "./textarea-field";
 
@@ -106,6 +107,18 @@ describe("TextareaField", () => {
     expect(notes).toHaveProperty("value", "Hello");
     await userEvent.fill(page.getByRole("textbox", { name: "Notes", exact: true }), "Hello world");
     expect(notes).toHaveProperty("value", "Hello world");
+  });
+
+  it.each([
+    ["en-US", "4,268/5,000"],
+    ["nb-NO", "4\u00a0268/5\u00a0000"],
+  ] as const)("formats the count and limit in the provider's locale %s", (locale, expected) => {
+    renderThemed(
+      <LocaleProvider locale={locale}>
+        <TextareaField label="Bio" defaultValue={"a".repeat(4268)} maxLength={5000} />
+      </LocaleProvider>
+    );
+    expect(page.getByText(/\d\/\d/).element().textContent).toBe(expected);
   });
 
   it("enforces maxLength natively so the count never exceeds the cap", async () => {
