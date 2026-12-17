@@ -51,7 +51,7 @@ import type {
   ChartInstant,
   ValueFormat,
 } from "@elmeragroup/fuse-core/components/chart/chart-types";
-import { valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { formatValueRun, valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import { ChartCompositionError, issueRecords } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import type { LiveFeed } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import {
@@ -94,7 +94,7 @@ import { statusText, surfaceNameOf } from "./chart-spoken";
 import { styleOf, withOwnStyle } from "./chart-style";
 import { svg } from "./chart-svg";
 import { tablePart } from "./chart-table";
-import { digitRoll } from "./chart-value-run";
+import { valueRun } from "./chart-value-run";
 import { LiveCore } from "./live-line-core";
 import {
   keepTimeFormat,
@@ -319,10 +319,12 @@ export type LiveLineChartParts<Msg> = {
   /** The live dot on the line's leading edge, at the right edge of the plot and the latest value. */
   readonly liveDot: <R = never>(options?: LiveLineChartLiveDotOptions<Msg, R>) => SvgBuilder<Msg, R>;
   /**
-   * A pill beside the plot's right edge that prints the latest value and follows the live dot's
-   * height, its digits rolling to each new value. It sits in the column an end-side `yAxis` would
-   * take, so pair it with a start-side axis. Screen readers skip it and read the latest value from
-   * the description.
+   * A pill at the plot's right edge that prints the latest value and follows the live dot's height,
+   * its number's digits rolling to each new value. It sits in the column an end-side `yAxis` would
+   * take, so pair it with a start-side axis. When the frame leaves the column less room than the
+   * pill takes, the pill covers the plot from its right end, up to the plot's full width, and wraps
+   * at a space in the value but never inside its number. Screen readers skip it and read the latest
+   * value from the description.
    */
   readonly badge: <R = never>(options?: LiveLineChartBadgeOptions<Msg, R>) => TagBuilder<Msg, R, "div">;
   /**
@@ -665,14 +667,15 @@ export const LiveLineChart = <Msg, RV = never>(h: Html.H<Msg>, options: LiveLine
                   : null
               ),
             badge: <R = never>({ element = h.div }: LiveLineChartBadgeOptions<Msg, R> = {}) => {
-              const printed = shown.tip === null ? null : liveValueText(text, shown.tip, "tick").text;
+              const run =
+                shown.tip === null ? null : formatValueRun(text.locale, shown.tip, text.valueFormat, "tick");
               return element.attrs({ "data-slot": "live-line-chart-badge", "aria-hidden": "true" }).children(
                 // The sizer gives the column the widest pill's width on the server and in every engine.
                 // It stays while the feed is empty, so the widest value it held outlasts the gap.
-                sizer("badge", printed === null ? [] : [printed], text.valueFormat, "pill"),
-                printed === null || !measured
+                sizer("badge", run === null ? [] : [run.text], text.valueFormat, "pill"),
+                run === null || !measured
                   ? null
-                  : h.span.attr("data-part", "pill").children(digitRoll(h, printed))
+                  : h.span.attr("data-part", "pill").children(...valueRun(h, run))
               );
             },
             crosshair: <R = never>({ element }: PolarLayerOptions<Msg, R> = {}) =>

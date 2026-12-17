@@ -497,10 +497,11 @@ describe("the axes", () => {
     // for one label, so the axis steps 30 s. Ending at 14:00:24, its one tick, 14:00:00, sits 6 s
     // in, 30 px from the left edge, inside the 40 px fade, and its label, at most 58 px wide, fits
     // centered there. Ending at 14:00:28, the tick sits 10 px in, where the label does not fit.
+    // The 15 s tick has 65 px to its right, enough for the same label width.
     const fits = renderThemed(<NarrowTimeAxis end={NOON + 24 * SECOND} />).host;
     const overflows = renderThemed(<NarrowTimeAxis end={NOON + 28 * SECOND} />).host;
     await expect.poll(() => xTickOpacities(fits)).toEqual([["14:00:00", 1]]);
-    expect(xTickOpacities(overflows)).toEqual([]);
+    await expect.poll(() => xTickOpacities(overflows)).toEqual([["14:00:15", 1]]);
   });
 
   it("fits the one time tick it keeps at the axis's font size", async () => {
@@ -508,15 +509,16 @@ describe("the axes", () => {
     // two colons of up to 5 px. A 20 px root draws the 0.75rem labels at 15 px, where the bound is
     // 72.5 px, so the label needs 36.25 px on either side. Ending at 14:00:23.6, the 150 px plot's
     // one tick sits 32 px from the left edge, where the 12 px label fits and the 15 px one may not:
-    // Inter draws it 66.4 px wide there, 1.2 px past the edge. Ending at 14:00:22.2, the tick sits
-    // 39 px in, inside the 40 px fade, where the 15 px label fits.
+    // Inter draws it 66.4 px wide there, 1.2 px past the edge. The 15 s tick has 43 px to its right,
+    // enough for the larger label. Ending at 14:00:22.2, the tick sits 39 px in, inside the 40 px
+    // fade, where the 15 px label fits.
     onTestFinished(() => {
       document.documentElement.style.removeProperty("font-size");
     });
     const narrow = renderThemed(<NarrowTimeAxis end={NOON + 23.6 * SECOND} />).host;
     await expect.poll(() => xTickOpacities(narrow)).toEqual([["14:00:00", 1]]);
     document.documentElement.style.fontSize = "20px";
-    await expect.poll(() => xTickOpacities(narrow)).toEqual([]);
+    await expect.poll(() => xTickOpacities(narrow)).toEqual([["14:00:15", 1]]);
     const wide = renderThemed(<NarrowTimeAxis end={NOON + 22.2 * SECOND} />).host;
     await expect.poll(() => xTickOpacities(wide)).toEqual([["14:00:00", 1]]);
     const axis = wide.querySelector('[data-slot="chart-x-axis"]')?.getBoundingClientRect();
@@ -1347,6 +1349,104 @@ describe("live motion", () => {
     rerender(badge(7, { maximumFractionDigits: 1 }));
     await expect.poll(() => sizer()?.textContent).toBe("7");
     expect(width()).toBeLessThan(wide);
+  });
+
+  it("wraps the badge between its unit and its number, never inside the number", async () => {
+    // A 100 px frame leaves the pill less room than "NOK 1,234,567.89" takes on one line.
+    const { host } = renderThemed(
+      <Live
+        width={100}
+        locale="en-US"
+        value={1_234_567.89}
+        valueFormat={{ style: "currency", currency: "NOK", currencyDisplay: "code" }}>
+        <LiveLineChart.Badge />
+      </Live>
+    );
+    const pill = () => host.querySelector('[data-slot="live-line-chart-badge"] > [data-part="pill"]');
+    const digitTops = () =>
+      [...(pill()?.querySelectorAll('[data-part="digit"]') ?? [])].map(
+        (digit) => digit.getBoundingClientRect().top
+      );
+    await expect.poll(() => digitTops().length).toBe(9);
+    expect(new Set(digitTops()).size).toBe(1);
+    const unit = pill()?.querySelector('[data-part="unit"]');
+    expect(unit?.textContent).toBe("NOK");
+    expect(unit?.getBoundingClientRect().bottom).toBeLessThanOrEqual(digitTops()[0] ?? Number.NaN);
+  });
+
+  it("keeps the badge inside a figure too narrow for a 96 px plot", async () => {
+    // Beside the value axis, a 110 px frame leaves the plot less than 96 px.
+    const { host } = renderThemed(
+      <Live width={110}>
+        <LiveLineChart.YAxis />
+        <LiveLineChart.Badge />
+      </Live>
+    );
+    const figure = roleNamed("figure", "Spotpris nå").getBoundingClientRect();
+    const pill = () =>
+      host.querySelector('[data-slot="live-line-chart-badge"] > [data-part="pill"]')?.getBoundingClientRect();
+    await expect.poll(() => pill()?.width ?? 0).toBeGreaterThan(0);
+    expect(pill()?.left).toBeGreaterThanOrEqual(figure.left);
+    expect(pill()?.right).toBeLessThanOrEqual(figure.right);
+  });
+
+  it("paints the badge over the marks written after it, and the active ring over the badge", async () => {
+    // Hit testing follows paint order. The pill and the marks' shapes take the pointer here, and
+    // the surface lets it through, so the element at a point is the one painted on top there.
+    const layers = [
+      '[data-slot="live-line-chart-line"]',
+      '[data-slot="live-line-chart-area"]',
+      '[data-slot="live-line-chart-live-dot"]',
+      '[data-slot="live-line-chart-crosshair"]',
+    ].join(", ");
+    const probe = document.createElement("style");
+    probe.textContent = `
+      [data-slot="chart-surface"], [data-slot="chart-surface"] * { pointer-events: none !important; }
+      [data-part="pill"], [data-part="pill"] *, :is(${layers}) * { pointer-events: auto !important; }`;
+    document.head.append(probe);
+    onTestFinished(() => probe.remove());
+    // A level line runs through the pill's middle. The 160 px frame leaves the end column less room
+    // than "1,243.1 øre/kWh" takes, so the pill covers the plot's right end and the latest reading.
+    const level = READINGS.map(({ time }) => ({ time, value: 1_243.1 }));
+    const { host } = renderThemed(
+      <Live
+        width={160}
+        data={level}
+        locale="en-US"
+        valueFormat={{ preset: "unit-price", currency: "NOK", minor: true, vat: "included" }}>
+        <LiveLineChart.Crosshair />
+        <LiveLineChart.Badge />
+        <LiveLineChart.Area />
+        <LiveLineChart.Line curve="linear" />
+        <LiveLineChart.LiveDot />
+      </Live>
+    );
+    const pill = () => host.querySelector('[data-slot="live-line-chart-badge"] > [data-part="pill"]');
+    await expect.poll(() => pill()?.querySelector('[data-part="unit"]')?.textContent).toBe("øre/kWh");
+    const plot = plotBox(host);
+    // The part painted on top at a point: the pill, or the layer whose shape it is.
+    const topAt = (x: number, y: number) => {
+      const hit = document.elementFromPoint(x, y);
+      if (hit?.closest('[data-part="pill"]') != null) return "pill";
+      return hit?.closest(layers)?.getAttribute("data-slot") ?? null;
+    };
+    const at = (place: string | null) => {
+      const [x = Number.NaN, y = Number.NaN] = (place?.match(/-?[\d.]+/gu) ?? []).map(Number);
+      return { x: plot.left + x, y: plot.top + y };
+    };
+    // The pill covers the live dot, and its first digit lies over the plot on the line's height.
+    const tip = at(dotAt(host));
+    expect(topAt(tip.x, tip.y)).toBe("pill");
+    const digit = pill()?.querySelector('[data-part="digit"]')?.getBoundingClientRect();
+    const x = (digit?.left ?? Number.NaN) + (digit?.width ?? Number.NaN) / 2;
+    expect(x).toBeLessThan(plot.right);
+    expect(topAt(x, tip.y)).toBe("pill");
+    // Entering the chart activates the latest reading, at the plot's right end under the pill.
+    await userEvent.click(page.getByRole("button", { name: "før" }));
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(() => crosshairAt(host)).not.toBeNull();
+    const ring = at(crosshairAt(host));
+    expect(topAt(ring.x, ring.y)).toBe("live-line-chart-crosshair");
   });
 
   it("glides the live dot to a new value with motion on, from where it showed", async () => {

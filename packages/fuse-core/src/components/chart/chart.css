@@ -406,8 +406,9 @@
   /*
     Every mark part draws its own SVG layer over the plot, in the part order the consumer wrote,
     and the layer's user units are the CSS pixels Root measured. Each layer is positioned, as the
-    reference and value-line parts are, so the part order is the paint order. A BarGroup and a Glow
-    add no box, so the layers inside them lie in the plot cell as well.
+    reference and value-line parts are, so the part order is the paint order, except that a live
+    line chart's badge and crosshair stack above its marks, as its rules below set. A BarGroup and a
+    Glow add no box, so the layers inside them lie in the plot cell as well.
   */
   [data-slot="chart-bar-series"],
   [data-slot="chart-line-series"],
@@ -4434,13 +4435,27 @@
   }
 
   /*
-    The badge sits beside the plot's right edge, centered on the live dot's height, in the line's
-    paint with its on-color text.
+    With a badge, the plot keeps 96 px, or half of a narrower frame, before the badge's column
+    takes the widest value it measured.
+  */
+  [data-chart="live-line"] > [data-slot="chart-frame"]:has(> [data-slot="live-line-chart-badge"]) {
+    grid-template-columns:
+      [legend-start] auto [start] auto [plot] minmax(min(96px, 50%), 1fr)
+      [end] minmax(0, max-content) [legend-end] auto;
+  }
+
+  /*
+    The sizer spans both of the badge's tracks and gives the column the widest value's width, so a
+    value that prints narrower leaves the plot where it was. The first track fits the pill, so a
+    narrower pill sits at the column's start and the second track takes the rest. The gap before
+    the pill is a margin, so a column with no room keeps none.
   */
   [data-slot="live-line-chart-badge"] {
     grid-area: end;
     position: relative;
-    padding-inline-start: 0.5rem;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
   }
@@ -4456,11 +4471,40 @@
     print-color-adjust: exact;
   }
 
-  /* The pill rests at the column's top and moves by the translation the clock writes. */
+  [data-slot="live-line-chart-badge"] > [data-slot="chart-axis-sizer"] {
+    grid-area: 1 / 1 / 2 / -1;
+    margin-inline-start: 0.5rem;
+  }
+
+  /*
+    The pill rests at the column's top and moves by the translation the clock writes. It ends at
+    the first track's end. A pill wider than the column fills the column and covers the plot from
+    its right end, up to the plot's width, which the clock also writes. Past that the pill wraps at
+    a space in the value, and its number never breaks.
+  */
   [data-slot="live-line-chart-badge"] > [data-part="pill"] {
-    position: absolute;
-    inset-inline-start: 0.5rem;
-    top: 0;
+    grid-area: 1 / 1;
+    place-self: start end;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: min-content;
+    max-width: calc(100% + var(--_live-plot-width, 0px));
+    margin-inline-start: 0.5rem;
+    white-space: normal;
+    text-align: center;
+  }
+
+  /*
+    The badge paints over the line, the area and the live dot in any part order. The crosshair
+    paints over the badge, so the active reading's ring shows on the pill, and the surface's focus
+    ring and the tooltip paint over both.
+  */
+  [data-slot="live-line-chart-crosshair"] {
+    z-index: 2;
+  }
+
+  [data-chart="live-line"] > [data-slot="chart-frame"] > [data-slot="chart-surface"] {
+    z-index: 3;
   }
 
   /*
@@ -4471,7 +4515,7 @@
   [data-slot="live-line-chart-tooltip"] {
     grid-area: plot;
     position: relative;
-    z-index: 2;
+    z-index: 4;
     container-type: inline-size;
     pointer-events: none;
   }

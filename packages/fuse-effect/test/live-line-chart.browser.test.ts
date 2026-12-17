@@ -60,6 +60,7 @@ const feeds = new Map<string, readonly LiveLineChartPoint[]>([
   ["fraction", [{ time: NOON, value: 0.3 }]],
   ["price", [{ time: NOON, value: -0.5 }]],
   ["large", [{ time: NOON, value: 12_345 }]],
+  ["huge", [{ time: NOON, value: 1_234_567_890_123 }]],
 ]);
 
 const Body = Schema.Literals([
@@ -615,6 +616,18 @@ describe("the readout", () => {
 });
 
 describe("live motion", () => {
+  it("never breaks the badge's number across lines", async () => {
+    // A 90 px frame leaves the pill less room than "1 234 567 890 123" takes on one line.
+    const host = mountLive({ body: "badge", data: "huge", width: 90 });
+    const pill = () => host.querySelector('[data-slot="live-line-chart-badge"] > [data-part="pill"]');
+    const digitTops = () =>
+      [...(pill()?.querySelectorAll('[data-part="digit"]') ?? [])].map(
+        (digit) => digit.getBoundingClientRect().top
+      );
+    await expect.poll(() => digitTops().length).toBe(13);
+    expect(new Set(digitTops()).size).toBe(1);
+  });
+
   it("badges the latest value, Root's value wins, and the column holds the widest value until the format changes", async () => {
     feeds.set("recent", recentReadings());
     const host = mountLive({ body: "badge", data: "recent", paused: false });

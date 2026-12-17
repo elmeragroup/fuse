@@ -97,24 +97,28 @@ function frameValueTicks(
 
 /**
  * The tick nearest the window's middle whose label fits, of the first step that has one. It tries
- * `step`, then each finer round step down to `finest`.
+ * `step`, then each finer round step down to one second. Of each step it tries only the two ticks
+ * around the middle, so it formats two labels a step whatever the window's length. A farther tick
+ * whose label is shorter may fit where these two do not, and the search does not look for it.
  *
  * @param step - The step to try first, in milliseconds.
- * @param finest - The finest step to try, in milliseconds.
  * @param fits - Whether a tick's label at a step, centered on it, fits inside the plot.
  */
 function centerTick(
   window: LiveWindow,
   offset: number,
   step: number,
-  finest: number,
   fits: (step: number) => (time: number) => boolean
 ): { readonly step: number; readonly time: number } | undefined {
-  const off = (time: number) => Math.abs(timeShare(window, time) - 0.5);
-  for (const candidate of [step, ...finerTickSteps(step).filter((finer) => finer >= finest)]) {
-    const fitting = timeTicks(window, candidate, offset).filter(fits(candidate));
-    if (fitting.length > 0) {
-      return { step: candidate, time: fitting.reduce((best, time) => (off(time) < off(best) ? time : best)) };
+  const middle = (window.start + window.end) / 2;
+  const off = (time: number) => Math.abs(time - middle);
+  for (const candidate of [step, ...finerTickSteps(step)]) {
+    // The round wall-clock times at or before the middle and after it, as `timeTicks` counts
+    // them. A time outside the window has no room, so its label never fits.
+    const before = Math.floor((middle + offset) / candidate) * candidate - offset;
+    const nearest = [before, before + candidate].filter(fits(candidate));
+    if (nearest.length > 0) {
+      return { step: candidate, time: nearest.reduce((best, time) => (off(time) < off(best) ? time : best)) };
     }
   }
   return undefined;
@@ -144,21 +148,14 @@ export function liveTimeLabelWidths(
 /**
  * The finest round step whose labels, each estimate scaled from 12 px, fit a time axis with 32 px
  * between them. Under a minute it is the seconds labels' step, and otherwise the minute labels'
- * step, no finer than `floor`.
+ * step, no finer than a minute.
  *
  * @param scale - The axis's font size over 12 px.
- * @param floor - The finest step the minute labels may take, in milliseconds.
  */
-function labelStep(
-  duration: number,
-  width: number,
-  widths: LiveTimeLabelWidths,
-  scale: number,
-  floor: number
-): number {
+function labelStep(duration: number, width: number, widths: LiveTimeLabelWidths, scale: number): number {
   const room = (label: number) => Math.floor(width / (label * scale + TICK_GAP_PX));
   const seconds = tickStep(duration, room(widths.seconds));
-  return seconds < 60_000 ? seconds : Math.max(floor, tickStep(duration, room(widths.minutes)));
+  return seconds < 60_000 ? seconds : Math.max(60_000, tickStep(duration, room(widths.minutes)));
 }
 
 /** An axis's labels and what they print in, so a change of either makes every label again. */
@@ -292,7 +289,7 @@ export function createLiveTimeAxis(node: Element): LiveFrameWriter<LiveTimeAxisO
     if (geometry.width <= 0) return;
     // The minute labels are shorter, so they may fit a finer step, but never one under a minute,
     // which prints seconds labels the minute estimate did not size.
-    const step = labelStep(frame.feed.duration, geometry.width, widths, scale, 60_000);
+    const step = labelStep(frame.feed.duration, geometry.width, widths, scale);
     // A step that crosses a minute changes the labels' format, which makes every label again.
     const formatOf = (spacing: number): LiveLineChartTimeFormat =>
       format ?? (spacing < 60_000 ? "time-seconds" : "time");
@@ -312,25 +309,13 @@ export function createLiveTimeAxis(node: Element): LiveFrameWriter<LiveTimeAxisO
     const all = timeTicks(frame.window, step, offset);
     // A tick in a window that stays put rests where it is, so the axis leaves out one that would
     // rest partly faded or whose label would cross the plot's edge. When that leaves no tick, it
-    // keeps the one nearest the middle whose label fits, opaque: of the step's ticks first, then
-    // of the finer steps down to the one 12 px labels would take, each in its own format, so a
-    // larger font size leaves no still axis blank that 12 px labels would mark.
+    // keeps one opaque tick. A single label needs no gap to its neighbors, so a finer step
+    // can place it closer to the middle even when the axis cannot fit two labels.
     const stays = mode !== "live" || frame.holds;
     const resting = stays
       ? all.filter((time) => edgeFade(timeShare(frame.window, time), fade) === 1).filter(fits(step))
       : all;
-    const kept =
-      stays && resting.length === 0
-        ? centerTick(
-            frame.window,
-            offset,
-            step,
-            // The step 12 px labels take, before the minute floor, as the axis picked it before it
-            // read the font size.
-            labelStep(frame.feed.duration, geometry.width, widths, 1, 0),
-            fits
-          )
-        : undefined;
+    const kept = stays && resting.length === 0 ? centerTick(frame.window, offset, step, fits) : undefined;
     const preset = formatOf(kept?.step ?? step);
     const ticks = kept === undefined ? resting : [kept.time];
     labels = labelsFor(labels, node, text.locale, text.timeZone, preset, tickText(preset), "chart-x-tick");
@@ -402,6 +387,8 @@ export function drawLiveDot(
 
 /**
  * Centers the badge's pill on the live dot's height by a translation, so a frame lays nothing out.
+ * It also writes the plot's width. A pill wider than its column covers the plot up to that width.
+ * The width changes only when the plot resizes.
  *
  * @param pill - The pill.
  * @param frame - The frame.
@@ -409,6 +396,7 @@ export function drawLiveDot(
  */
 export function drawLiveBadge(pill: StyleNode, frame: LiveFrame, geometry: LiveGeometry): void {
   if (frame.tip === null) return;
+  writeStyle(pill, "--_live-plot-width", `${livePixel(geometry.width)}px`);
   writeStyle(pill, "translate", `0 calc(${livePixel(liveY(geometry, frame.tip))}px - 50%)`);
 }
 
