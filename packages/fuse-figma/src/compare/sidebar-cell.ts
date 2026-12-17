@@ -139,10 +139,11 @@ export const sidebarGroupLabel: CellRendering = {
 };
 
 /**
- * The host classes that set the badge at its menu item's left edge, where `absolute right-1` would
+ * The host classes that set the badge at its menu item's left edge, where `absolute end-1` would
  * put its left edge at the item's width less a text width that is no whole pixel, off the pixel grid
- * the page crops on. Fuse's standalone `styles.css` writes its utilities in no cascade layer, so the
- * host's layered rules need `!` to win. They move the crop and change nothing the badge draws.
+ * the page crops on. The page lays out left to right, so the badge's end inset is its `right`.
+ * Fuse's standalone `styles.css` writes its utilities in no cascade layer, so the host's layered
+ * rules need `!` to win. They move the crop and change nothing the badge draws.
  */
 const BADGE_AT_START = [
   "[&_[data-slot=sidebar-menu-badge]]:right-auto!",

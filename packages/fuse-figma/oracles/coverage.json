@@ -5,49 +5,70 @@
       "part": "sidebar-menu-button",
       "className": "[&>span:last-child]:truncate",
       "property": "text-overflow",
-      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, 8px at the large size and none at the others: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
+      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, none at any size: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
     },
     {
       "set": "sidebar-menu-button",
       "part": "sidebar-menu-button",
       "className": "[&>span:last-child]:truncate",
       "property": "overflow",
-      "reason": "Collapsed to the icon rail at the default and sm sizes, the row's 8px end padding lies between where the label span ends and where the row clips, and the label hugs its one line past the span, so the build cannot show that the row's clip cuts the text off at the span's edge. The span starts at the row's clip edge there, with no room left after the icon and the gap, so neither Chromium nor Figma shows any of the text. At the large size the row has no end padding and clips where the span ends."
+      "reason": "Collapsed to the icon rail, the row's 8px end padding lies between where the label span ends and where the row clips, and the label hugs its one line past the span, so the build cannot show that the row's clip cuts the text off at the span's edge. The span starts at the row's clip edge there, with no room left after the icon and the gap, so neither Chromium nor Figma shows any of the text. Only a large row whose first child is not an `svg` drops that padding, and the set has none."
     },
     {
       "set": "sidebar-group",
       "part": "sidebar-menu-button",
       "className": "[&>span:last-child]:truncate",
       "property": "text-overflow",
-      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, 8px at the large size and none at the others: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
+      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, none at any size: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
     },
     {
       "set": "sidebar-group",
       "part": "sidebar-menu-button",
       "className": "[&>span:last-child]:truncate",
       "property": "overflow",
-      "reason": "Collapsed to the icon rail at the default and sm sizes, the row's 8px end padding lies between where the label span ends and where the row clips, and the label hugs its one line past the span, so the build cannot show that the row's clip cuts the text off at the span's edge. The span starts at the row's clip edge there, with no room left after the icon and the gap, so neither Chromium nor Figma shows any of the text. At the large size the row has no end padding and clips where the span ends."
+      "reason": "Collapsed to the icon rail, the row's 8px end padding lies between where the label span ends and where the row clips, and the label hugs its one line past the span, so the build cannot show that the row's clip cuts the text off at the span's edge. The span starts at the row's clip edge there, with no room left after the icon and the gap, so neither Chromium nor Figma shows any of the text. Only a large row whose first child is not an `svg` drops that padding, and the set has none."
     },
     {
       "set": "sidebar-footer",
       "part": "sidebar-menu-button",
       "className": "[&>span:last-child]:truncate",
       "property": "text-overflow",
-      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, 8px at the large size and none at the others: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
+      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, none at any size: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
+    },
+    {
+      "set": "sidebar-footer",
+      "part": "sidebar-menu-button",
+      "className": "[&>span:last-child]:truncate",
+      "property": "overflow",
+      "reason": "Collapsed to the icon rail, the row's 8px end padding lies between where the label span ends and where the row clips, and the label hugs its one line past the span, so the build cannot show that the row's clip cuts the text off at the span's edge. The span starts at the row's clip edge there, with no room left after the icon and the gap, so neither Chromium nor Figma shows any of the text. Only a large row whose first child is not an `svg` drops that padding, and the set has none."
+    },
+    {
+      "set": "sidebar-menu-badge",
+      "part": "sidebar-menu-badge",
+      "className": "[:where(&:not(:has(>*)))]:truncate",
+      "property": "text-overflow",
+      "reason": "A badge of text alone ends a count wider than its 3rem cap in an ellipsis. The set's badge holds \"12\", which never fills the room, so the badge hugs the count and leaves no room for its first character and an ellipsis. The kit cannot map an ellipsis on a text that hugs its box that tightly: Chromium would draw both clipped at the box, while a Figma text that ends in an ellipsis draws the ellipsis alone. The count hugs its one line instead, and Figma shows what Chromium draws."
+    },
+    {
+      "set": "sidebar-menu-item-with-badge",
+      "part": "sidebar-menu-badge",
+      "className": "[:where(&:not(:has(>*)))]:truncate",
+      "property": "text-overflow",
+      "reason": "A badge of text alone ends a count wider than its 3rem cap in an ellipsis. The set's badge holds \"12\", which never fills the room, so the badge hugs the count and leaves no room for its first character and an ellipsis. The kit cannot map an ellipsis on a text that hugs its box that tightly: Chromium would draw both clipped at the box, while a Figma text that ends in an ellipsis draws the ellipsis alone. The count hugs its one line instead, and Figma shows what Chromium draws."
     },
     {
       "set": "sidebar",
       "part": "sidebar-menu-button",
       "className": "[&>span:last-child]:truncate",
       "property": "text-overflow",
-      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, 8px at the large size and none at the others: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
+      "reason": "Collapsed to the icon rail, the row leaves its label span less room than its first character and the ellipsis need, none at any size: Chromium draws the first character and the ellipsis clipped at the span, while a Figma text that ends in an ellipsis draws the ellipsis alone. The label hugs its one line instead, and the row clips it at its own edge, where the span ends too, so Figma shows what Chromium draws."
     },
     {
       "set": "sidebar",
       "part": "sidebar-menu-button",
       "className": "[&>span:last-child]:truncate",
       "property": "overflow",
-      "reason": "Collapsed to the icon rail at the default and sm sizes, the row's 8px end padding lies between where the label span ends and where the row clips, and the label hugs its one line past the span, so the build cannot show that the row's clip cuts the text off at the span's edge. The span starts at the row's clip edge there, with no room left after the icon and the gap, so neither Chromium nor Figma shows any of the text. At the large size the row has no end padding and clips where the span ends."
+      "reason": "Collapsed to the icon rail, the row's 8px end padding lies between where the label span ends and where the row clips, and the label hugs its one line past the span, so the build cannot show that the row's clip cuts the text off at the span's edge. The span starts at the row's clip edge there, with no room left after the icon and the gap, so neither Chromium nor Figma shows any of the text. Only a large row whose first child is not an `svg` drops that padding, and the set has none."
     },
     {
       "set": "dropdown-menu-popup",
@@ -4720,6 +4741,18 @@
         "className": "has-[>*]:gap-1.5"
       }
     ],
+    "sidebar-group": [
+      {
+        "part": "sidebar-menu-item",
+        "className": "[:where(&:has(>[data-slot=sidebar-menu-badge]))]:[--menu-badge-reserve:var(--menu-badge-room,var(--menu-badge-width,--spacing(12)))]"
+      }
+    ],
+    "sidebar-footer": [
+      {
+        "part": "sidebar-menu-item",
+        "className": "[:where(&:has(>[data-slot=sidebar-menu-badge]))]:[--menu-badge-reserve:var(--menu-badge-room,var(--menu-badge-width,--spacing(12)))]"
+      }
+    ],
     "sidebar-group-label": [
       {
         "part": "sidebar-group-label",
@@ -4756,6 +4789,26 @@
       {
         "part": "sidebar-group-label",
         "className": "group-data-[collapsible=icon]:pointer-events-none"
+      },
+      {
+        "part": "sidebar-group-label",
+        "className": "[&>span]:min-w-0"
+      },
+      {
+        "part": "sidebar-group-label",
+        "className": "[&>span]:truncate"
+      },
+      {
+        "part": "sidebar-group-label",
+        "className": "[:where(&:has(>*))]:flex"
+      },
+      {
+        "part": "sidebar-group-label",
+        "className": "[:where(&:has(>*))]:[clip-path:inset(-100vmax_-4px)]"
+      },
+      {
+        "part": "sidebar-group-label",
+        "className": "group-has-data-[slot=sidebar-group-action]/sidebar-group:me-[calc(var(--group-action-size)+(--spacing(3)))]"
       }
     ],
     "sidebar-menu-badge": [
@@ -4810,6 +4863,24 @@
       {
         "part": "sidebar-menu-badge",
         "className": "forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:[--mark-fill-forced:HighlightText]"
+      },
+      {
+        "part": "sidebar-menu-badge",
+        "className": "[:where(&:has(>*))]:flex"
+      },
+      {
+        "part": "sidebar-menu-badge",
+        "className": "[:where(&:has(>*))]:[clip-path:inset(-100vmax_0)]"
+      },
+      {
+        "part": "sidebar-menu-badge",
+        "className": "group-has-data-[slot=sidebar-menu-action]/menu-item:end-[calc(var(--menu-action-size)+(--spacing(1)))]"
+      }
+    ],
+    "sidebar-menu-item-with-badge": [
+      {
+        "part": "sidebar-menu-item",
+        "className": "[:where(&:not(:has(>[data-slot=sidebar-menu-badge])))]:[--menu-badge-reserve:initial]"
       }
     ],
     "sidebar-menu-button": [
@@ -4871,10 +4942,6 @@
       },
       {
         "part": "sidebar-menu-button",
-        "className": "group-has-data-[slot=sidebar-menu-action]/menu-item:pr-[calc(var(--menu-action-size)+(--spacing(2)))]"
-      },
-      {
-        "part": "sidebar-menu-button",
         "className": "data-active:not-disabled-state:forced-highlight"
       },
       {
@@ -4900,6 +4967,22 @@
       {
         "part": "sidebar-menu-button",
         "className": "forced-colors:data-active:disabled-state:after:border-[Highlight]"
+      },
+      {
+        "part": "sidebar-menu-button",
+        "className": "group-has-data-[slot=sidebar-menu-action]/menu-item:[--menu-action-room:var(--menu-action-size)]"
+      },
+      {
+        "part": "sidebar-menu-button",
+        "className": "group-has-data-[slot=sidebar-menu-action]/menu-item:pe-[calc(var(--menu-action-room,0px)+var(--menu-badge-reserve,0px)+(--spacing(2)))]"
+      },
+      {
+        "part": "sidebar-menu-button",
+        "className": "group-has-[>[data-slot=sidebar-menu-badge]]/menu-item:pe-[calc(var(--menu-action-room,0px)+var(--menu-badge-reserve,0px)+(--spacing(2)))]"
+      },
+      {
+        "part": "sidebar-menu-button",
+        "className": "group-data-[collapsible=icon]:not-has-[>svg:first-child]:p-0!"
       }
     ],
     "sidebar-menu-sub-button": [

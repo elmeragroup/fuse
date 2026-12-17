@@ -336,7 +336,7 @@ describe("Sidebar focus while collapsed", () => {
 });
 
 describe("Sidebar below 768px", () => {
-  it("titles and describes the phone Sheet from the nb-NO dictionary, and closes it from its close button", async () => {
+  it("draws the phone Sheet 18rem wide, titles and describes it from the nb-NO dictionary, and closes it from its close button", async () => {
     await page.viewport(MOBILE.width, MOBILE.height);
     mount({ locale: "nb-NO" });
     await userEvent.click(await vi.waitFor(() => roleNamed("button", TOGGLE_COPY["nb-NO"])));
@@ -346,7 +346,14 @@ describe("Sidebar below 768px", () => {
     const panel = dialog.element();
     expect(panel.getAttribute("data-slot")).toBe("sidebar");
     expect(panel.getAttribute("data-mobile")).toBe("true");
-    expect(getComputedStyle(panel).getPropertyValue("--sidebar-width").trim()).toBe("18rem");
+    // The mobile `--sidebar-width` is 18rem, narrower than the viewport. A plain box at that width
+    // is the oracle.
+    const mobileWidth = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => mobileWidth.remove());
+    mobileWidth.style.width = "18rem";
+    await expect
+      .poll(() => panel.getBoundingClientRect().width)
+      .toBe(mobileWidth.getBoundingClientRect().width);
     expect(panel.contains(roleNamed("link", "Orders"))).toBe(true);
 
     await userEvent.click(page.getByRole("button", { name: "Lukk" }));
@@ -589,6 +596,41 @@ describe("Sidebar menu rows", () => {
       await userEvent.click(roleNamed("button", "Reports"));
       expect(record()).toBe("pressed Reports");
     });
+  });
+});
+
+describe("Sidebar menu badge", () => {
+  // Oracle: the badge's own box. The label's box must stop before the badge, and the room between
+  // them must be narrower than the badge, whatever the count. A fixed room wider than a short count
+  // leaves more, and a room measured once lets a grown count overlap the label.
+  it("reserves its own width beside a truncated label, and follows its count as it grows", async () => {
+    mount({ rows: [{ name: "Customer service requests waiting for a reply", kind: "link", badge: "3" }] });
+    const badge = await vi.waitFor(() => bySlot("sidebar-menu-badge"));
+    const label = bySlot("sidebar-menu-button").querySelector("span");
+    const gap = () => badge.getBoundingClientRect().left - (label?.getBoundingClientRect().right ?? 0);
+    // Until the watch measures, the row reserves the badge's 3rem cap, wider than this count.
+    await expect.poll(gap).toBeLessThan(badge.getBoundingClientRect().width);
+    expect(gap()).toBeGreaterThanOrEqual(0);
+    badge.textContent = "1,284";
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
+    expect(gap()).toBeLessThan(badge.getBoundingClientRect().width);
+  });
+
+  // Oracle: a plain box 5rem plus the row's 0.5rem end inset wide. A consumer's CSS rule on a
+  // plain class sets the room, so the recipe's own arms must weigh less than that rule.
+  it("pads its row by a --menu-badge-room set on the item, in place of its own width", async () => {
+    const rule = document.head.appendChild(document.createElement("style"));
+    onTestFinished(() => rule.remove());
+    rule.textContent = ".wide-badge-room { --menu-badge-room: 5rem; }";
+    mount({ rows: [{ name: "Orders", kind: "link", badge: "3" }] });
+    const item = await vi.waitFor(() => bySlot("sidebar-menu-item"));
+    item.classList.add("wide-badge-room");
+    const room = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => room.remove());
+    room.style.width = "5.5rem";
+    await expect
+      .poll(() => px(getComputedStyle(bySlot("sidebar-menu-button", item)).paddingInlineEnd))
+      .toBe(room.getBoundingClientRect().width);
   });
 });
 

@@ -11,8 +11,8 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 /**
  * A menu row in the collapsed icon rail: a fixed 32px square padded 8px, so its 16px icon sits
  * centered in the 48px rail at both densities. Every menu button size and the menu skeleton
- * collapse to the 32px square. The `lg` button overrides the padding with `p-0!`, so its content
- * fills the square.
+ * collapse to the 32px square. The `lg` button drops the padding with `p-0!` unless its first
+ * child is an `svg`, so a 32px avatar fills the square and an `svg` icon stays centered.
  */
 // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- the icon rail's fixed square, not a control size
 const sidebarRowCollapsedClass = cn(
@@ -65,8 +65,10 @@ export const sidebarMenuBadgeOffsetClass = cn(
 
 /**
  * A menu row's action box: the `--menu-action-size` square, centered on the `--menu-row-mid` line.
- * Its `::after` hit area spans the `--menu-row-h` row from top to bottom, and the menu button's end
- * padding, the square plus `--spacing(2)`. It reaches neither the next row's action nor the label.
+ * Its `::after` hit area spans the `--menu-row-h` row from top to bottom and reaches 4px past each
+ * side of the square. A row with only an action pads its end by the square plus `--spacing(2)`, so
+ * the hit area reaches neither the next row's action nor the label. In a row with a badge too, it
+ * covers 4px of the badge, which takes no presses.
  */
 export const sidebarMenuActionBoxClass = cn(
   sidebarMenuRowLengthsClass,
@@ -88,17 +90,23 @@ export const sidebarGroupActionBoxClass = cn(
 /**
  * The `Sidebar.MenuButton` recipe. It is package-private and never a facade export, and the
  * workspace-only recipe catalog re-exports it for the Figma component sync. It keeps the shadcn
- * template's class strings, moved from `cva` to `tv`, with two fixed rewrites. The
- * `group-has-data-[sidebar=menu-action]` selector keys on `data-slot`, and the
- * `ring-sidebar-ring` focus literals are the shared `focusRing`.
+ * template's class strings, moved from `cva` to `tv`, with three fixed rewrites. The template's
+ * `group-has-data-[sidebar=menu-action]` selector keys on `data-slot`, the `ring-sidebar-ring`
+ * focus literals are the shared `focusRing`, and the row takes logical spellings, `pe-` for its
+ * end padding and `text-start` for its alignment, so it mirrors in a right-to-left document.
  *
  * The default row reads the row metrics, as menu rows do: `--row-h` tall, padded inline with
  * `--row-px`. The `sm` and `lg` sizes are shell-local navigation-rail geometry, `fixed` at both
  * densities. Each size sets its own `--menu-action-size`, and the `sm` and `lg` sizes their
- * `--menu-row-h` height, the lengths `sidebarMenuRowLengthsClass` gives the action and badge. A row
- * with a `Sidebar.MenuAction` pads its end by `--menu-action-size` plus `--spacing(2)`, so a
- * truncated label stops before the action's hit area. Collapse motion animates color and shadow
- * only. The shell width is the one sidebar layout transition.
+ * `--menu-row-h` height, the lengths `sidebarMenuRowLengthsClass` gives the action and badge. A
+ * row whose item holds a `Sidebar.MenuAction` or a `Sidebar.MenuBadge` pads its end by
+ * `--spacing(2)` plus each part's room: `--menu-action-size` for the action and the item's
+ * `--menu-badge-reserve` for the badge, which `sidebarMenuItemClass` sets from the badge's width.
+ * A truncated label then stops before both. The action
+ * counts at any depth in the item, so an action inside a wrapper, such as a dropdown menu's
+ * trigger, keeps its room. The badge counts only as the item's direct child, so a badge in a
+ * nested `Sidebar.MenuSub` does not pad its parent row. Collapse motion animates
+ * color and shadow only. The shell width is the one sidebar layout transition.
  * The row is a native `<button>` or a `render`ed link, so the state face composes the
  * `native` target, whose `aria-disabled` arm covers a link row, and hover and press sit
  * behind the `enabled-*` gate.
@@ -106,7 +114,12 @@ export const sidebarGroupActionBoxClass = cn(
 export const sidebarMenuButtonVariants = tv({
   base: [
     // oxlint-disable-next-line fuse/forced-state-arm -- the `forced-highlight` companion covers only an enabled active row; a disabled active row draws the 2px Highlight frame on its `::after` below instead
-    "peer/menu-button group/menu-button text-sm data-active:font-medium flex w-full items-center gap-2 overflow-hidden border-0 p-2 text-left transition-[color,background-color,box-shadow] group-has-data-[slot=sidebar-menu-action]/menu-item:pr-[calc(var(--menu-action-size)+(--spacing(2)))] data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:not-disabled-state:forced-highlight enabled-hover:bg-sidebar-accent enabled-hover:text-sidebar-accent-foreground data-open:enabled-hover:bg-sidebar-accent data-open:enabled-hover:text-sidebar-accent-foreground enabled-active:bg-sidebar-accent enabled-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+    "peer/menu-button group/menu-button text-sm data-active:font-medium flex w-full items-center gap-2 overflow-hidden border-0 p-2 text-start transition-[color,background-color,box-shadow] data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:not-disabled-state:forced-highlight enabled-hover:bg-sidebar-accent enabled-hover:text-sidebar-accent-foreground data-open:enabled-hover:bg-sidebar-accent data-open:enabled-hover:text-sidebar-accent-foreground enabled-active:bg-sidebar-accent enabled-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+    // The end padding sums the room of each end part the item holds. Each room variable is set
+    // only when its part is there, so the sum reads `0px` for a missing one. The padding takes one
+    // rule per part, because Tailwind 4.3.5 emits no CSS for a selector list inside a variant.
+    "group-has-data-[slot=sidebar-menu-action]/menu-item:[--menu-action-room:var(--menu-action-size)]",
+    "group-has-data-[slot=sidebar-menu-action]/menu-item:pe-[calc(var(--menu-action-room,0px)+var(--menu-badge-reserve,0px)+(--spacing(2)))] group-has-[>[data-slot=sidebar-menu-badge]]/menu-item:pe-[calc(var(--menu-action-room,0px)+var(--menu-badge-reserve,0px)+(--spacing(2)))]",
     // A disabled row dims to half, and so would a Highlight fill, which the action and badge
     // beside the row would then sit on. A disabled active row draws a 2px Highlight frame on its
     // edge instead, clear of the action and badge, so they keep the forced colors of any other
@@ -128,7 +141,7 @@ export const sidebarMenuButtonVariants = tv({
       default: ["text-sm", sidebarRowBoxClass, "[--menu-action-size:max(var(--control-h-xs),24px)]"],
       sm: "text-xs h-(--menu-row-h) [--menu-action-size:max(--spacing(6),24px)] [--menu-row-h:max(--spacing(7),var(--menu-action-size))]",
       // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- the navigation-rail row's type, fixed at both densities, not a control size
-      lg: "text-sm h-(--menu-row-h) [--menu-action-size:max(--spacing(6),24px)] [--menu-row-h:max(--spacing(12),var(--menu-action-size))] group-data-[collapsible=icon]:p-0!",
+      lg: "text-sm h-(--menu-row-h) [--menu-action-size:max(--spacing(6),24px)] [--menu-row-h:max(--spacing(12),var(--menu-action-size))] group-data-[collapsible=icon]:not-has-[>svg:first-child]:p-0!",
     },
   },
   defaultVariants: { variant: "default", size: "default" },

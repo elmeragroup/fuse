@@ -18,8 +18,8 @@
  *   `sidebar-menu`, `sidebar-menu-item`, `sidebar-menu-button`, `sidebar-menu-action`,
  *   `sidebar-menu-badge`, `sidebar-menu-skeleton`, `sidebar-menu-sub`, `sidebar-menu-sub-item`,
  *   `sidebar-menu-sub-button` and `sidebar-icon`. The recipes select siblings, so draw a row's
- *   `menuButton` before its `menuAction` and `menuBadge` in one `menuItem`, and `root` before
- *   `inset` in the `provider`.
+ *   `menuButton` before its `menuAction` and `menuBadge` in one `menuItem`, the button and the
+ *   badge as its direct children, and `root` before `inset` in the `provider`.
  * - Desktop rail: `root` writes `data-state`, `data-collapsible`, `data-variant` and `data-side`,
  *   as React Fuse's does, and the collapsed offcanvas rail is `visibility: hidden`, so its
  *   controls leave the tab order. `collapsible: "none"` draws a static column that keeps those
@@ -51,6 +51,11 @@
  *   key of the row whose tooltip shows, as `props.tooltip`, and `ToggledTooltip` asks for it. When
  *   the rail expands or turns into the Sheet, an open tooltip asks to close, as React Fuse's
  *   disabled tooltip closes.
+ * - Badge room: a `menuButton` reserves the width of the `menuBadge` beside it, which core's
+ *   `watchMenuBadgeRoom` writes on the `menuItem` once the badge is in the page, as in React Fuse.
+ *   Before that, as in the server's HTML, it reserves the badge's 3rem cap, so a label that fits
+ *   beside the measured badge but not beside the cap truncates until the badge is measured. A
+ *   `--menu-badge-room` set on the `menuItem` replaces both lengths, before and after measuring.
  * - Disabled rows: a `menuButton` or `menuSubButton` marked `aria-disabled="true"` dims, and a
  *   click or Enter neither follows its link nor sends the consumer's click message, as in React
  *   Fuse. Its tooltip still opens.
@@ -311,7 +316,15 @@ export type SidebarParts<Msg> = {
   readonly content: Part<Msg, "div">;
   /** The consumer's `h.div`, drawn as a group. */
   readonly group: Part<Msg, "div">;
-  /** The consumer's `h.div` or heading, drawn as a group's label, which hides in the icon rail. */
+  /**
+   * The consumer's `h.div` or heading, drawn as a group's label. A long label of text alone
+   * truncates to one line. Bare text beside an element, such as a chevron, wraps inside the label
+   * instead and can pass the label's height, so put the text in a `span` to truncate it. Give a
+   * short `span` beside that text, such as a count or an icon in a `span`, `shrink-0`. To truncate
+   * the text of a collapsible group's trigger in the label, make the trigger
+   * `flex w-full min-w-0 min-h-[max(--spacing(6),24px)] items-center`, put its text in a
+   * `min-w-0 truncate` span and give its caret `ms-auto`. It hides in the icon rail.
+   */
   readonly groupLabel: Part<Msg, "div">;
   /** The consumer's `h.button`, drawn at the end of a group's label. Give it an `aria-label`. */
   readonly groupAction: Part<Msg, "button">;
@@ -319,7 +332,12 @@ export type SidebarParts<Msg> = {
   readonly groupContent: Part<Msg, "div">;
   /** The consumer's `h.ul`, drawn as a menu. */
   readonly menu: Part<Msg, "ul">;
-  /** The consumer's `h.li`, drawn as one menu entry. */
+  /**
+   * The consumer's `h.li`, drawn as one menu entry. The `menuButton` reserves the width of a
+   * `menuBadge` that is the item's direct child, and the badge's 3rem cap until the page measures
+   * it. To give the badge a fixed room instead, such as one wider than its cap, set
+   * `--menu-badge-room` on the item.
+   */
   readonly menuItem: Part<Msg, "li">;
   /** The consumer's `h.button` or `h.a`, drawn as a menu row. */
   readonly menuButton: <R = never, T extends RowTag = "button">(
@@ -328,14 +346,23 @@ export type SidebarParts<Msg> = {
   ) => TagBuilder<Msg, R, T>;
   /**
    * The consumer's `h.button`, drawn at the end of a menu row. Give it an `aria-label`. With
-   * `showOnHover` it hides from 768px up until its item is hovered or holds focus, or it has
-   * `aria-expanded`.
+   * `showOnHover` it hides from 768px up, on a device that can hover, until its item is hovered or
+   * holds focus, or it has `aria-expanded`. On a device whose primary pointer cannot hover, such as
+   * a touch screen, it stays visible.
    */
   readonly menuAction: <R = never>(
     element: TagBuilder<Msg, R, "button">,
     options?: { readonly showOnHover?: boolean | undefined }
   ) => TagBuilder<Msg, R, "button">;
-  /** The consumer's `h.div`, drawn as a count at the end of a menu row. */
+  /**
+   * The consumer's `h.div`, drawn as a count at the end of a menu row, before the row's
+   * `menuAction` when the row has one. Render it directly inside the `menuItem`, because the row
+   * reserves room only for a badge that is the item's direct child. The row reserves the badge's
+   * width once the page measures it, and the badge's 3rem cap before that, such as in the server's
+   * HTML. The badge is at most 3rem wide and clips what is wider at its sides. A wider count of text
+   * alone ends in an ellipsis, so pass a short count such as "99+". To widen the room, set
+   * `--menu-badge-room` on the `menuItem`.
+   */
   readonly menuBadge: Part<Msg, "div">;
   /** A placeholder row while items load, with a square icon placeholder when `showIcon` is set. */
   readonly menuSkeleton: (options?: {
@@ -627,7 +654,8 @@ const sidebarParts = <Msg, RV>(
         cn(sidebarMenuActionClass, action.showOnHover === true && sidebarMenuActionShowOnHoverClass),
         { "data-slot": "sidebar-menu-action" }
       ),
-    menuBadge: (element) => styled(element, sidebarMenuBadgeClass, { "data-slot": "sidebar-menu-badge" }),
+    menuBadge: (element) =>
+      sidebar.menuBadge(styled(element, sidebarMenuBadgeClass, { "data-slot": "sidebar-menu-badge" })),
     menuSkeleton: (skeleton = {}) =>
       h.div
         .attr("data-slot", "sidebar-menu-skeleton")

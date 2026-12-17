@@ -356,7 +356,7 @@ function alignAlongRow(parent: ParentBox, parts: readonly PlacedPart[]): Primary
  * width is the container's less its horizontal margins (CSS 2.1 §10.3.3), which the root's room
  * subtracts where each is the same length in every mode, as {@link marginsAcross} reads them, and
  * which otherwise stay unmapped. For the same reason an absolute or fixed root's offsets, which
- * place it in its containing block, drop with its position, as a menu badge's `absolute right-1`
+ * place it in its containing block, drop with its position, as a menu badge's `absolute end-1`
  * does, and so does a translate, which moves its painting, as a sub row's `-translate-x-px` does. An
  * absolute box with no width shrinks to fit its content (CSS 2.1 §10.3.7), so where the preview width
  * would make the root fill, its position stays unmapped.
