@@ -140,14 +140,39 @@ async function checkAnchoredPopups({ page, label, root }: CheckContext): Promise
     Math.abs(tipPlaced.gap - 4) < 1,
     `${label}: tooltip 4px from its trigger, got ${String(tipPlaced.gap)} on ${String(tipPlaced.side)}`
   );
+  // Escape closes the tooltip while the pointer rests on its trigger. The observer's callback runs
+  // once the kit's render settles and records the popup's `data-instant`: `dismiss` when Escape or
+  // a press on the trigger closed it. The closing render first writes `delay`, while the provider
+  // still counts the tooltip as shown, and replaces it in the same flush. WebKit once reported the
+  // pointer entering the trigger again right after the close, and the tooltip opened again at
+  // once. React Fuse's tooltip opens again on that event too. A wait for the tooltip to be hidden
+  // missed the moment it was.
+  await copyTip.evaluate((popup) => {
+    new MutationObserver((_records, observer) => {
+      if (popup.hasAttribute("data-open")) return;
+      observer.disconnect();
+      document.documentElement.dataset.tooltipClosedBy = popup.getAttribute("data-instant") ?? "";
+    }).observe(popup, { attributes: true, attributeFilter: ["data-open"] });
+  });
   await page.keyboard.press("Escape");
-  await copyTip.waitFor({ state: "hidden" });
+  await page
+    .waitForFunction(() => document.documentElement.dataset.tooltipClosedBy !== undefined)
+    .catch(() => assert.fail(`${label}: Escape hides the tooltip`));
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.tooltipClosedBy),
+    "dismiss",
+    `${label}: Escape hides the tooltip`
+  );
 
   // The PopoverInfoButton entry: a trigger named in the page's nb-NO locale opens a dialog of the
   // same name in the top layer, out of the clipping ancestor, 8px to the trigger's right, and Escape
   // closes it and returns focus to the trigger.
   const rent = root.getByRole("button", { name: "Mer informasjon", exact: true });
   await rent.click();
+  // The press on the info button moved the pointer off the tooltip's trigger and pressed outside
+  // the tooltip, which closes it even if a hover opened it again after Escape, so the info
+  // popover's part starts with no tooltip open.
+  await copyTip.waitFor({ state: "hidden" });
   const rentPopup = root.getByRole("dialog", { name: "Mer informasjon", exact: true });
   await rentPopup.waitFor();
   await entered(page, root);
