@@ -2698,10 +2698,6 @@
       },
       {
         "part": "input-group-control",
-        "className": "file:text-sm"
-      },
-      {
-        "part": "input-group-control",
         "className": "file:font-medium"
       },
       {
@@ -2833,10 +2829,6 @@
       {
         "part": "input",
         "className": "aria-disabled:opacity-50"
-      },
-      {
-        "part": "input",
-        "className": "file:text-sm"
       },
       {
         "part": "input",
