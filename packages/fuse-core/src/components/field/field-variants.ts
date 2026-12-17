@@ -49,7 +49,13 @@ export const fieldVariants = tv({
     error: [labelTypeClass, "font-normal wrap-anywhere text-error"],
     group:
       "group/field-group @container/field-group flex w-full flex-col gap-(--surface-gap-xl) *:data-[slot=checkbox-group]:gap-(--surface-gap-md) *:data-[slot=field-group]:gap-(--surface-gap-lg) *:data-[slot=radio-group]:gap-(--surface-gap-md)",
-    set: "flex flex-col gap-(--surface-gap-xl) has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md) has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)",
+    // A fieldset of selection cards stacks its parts in one `minmax(0,1fr)` column instead of a
+    // flex column. Its min-content width then leaves the cards out, so a parent that sizes to its
+    // content can shrink it and the cards wrap. Its max-content width still counts them.
+    set: [
+      "flex flex-col gap-(--surface-gap-xl) has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md) has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)",
+      "has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]",
+    ],
   },
   variants: {
     // A vertical root is the labeled composites' stack, its label 4px from its control at both

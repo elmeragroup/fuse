@@ -1147,6 +1147,20 @@
       "className": "[--field-text:initial]",
       "property": "--field-text",
       "reason": "The group resets `--field-text`, so the unit's `clamp()` paddings measure the input's minimum in `control-text`. The browser resolves those `clamp()`s to their maximum, `control-px-xs`, in every captured cell. The capture holds no resolved padding and the kit cannot tell the clamps sit at their maximum, so it draws the unit's paddings as 0. Listed on #922 (Number field insets)."
+    },
+    {
+      "set": "selection-item",
+      "part": "selection-item-title",
+      "className": "grid-flow-col",
+      "property": "grid-auto-flow",
+      "reason": "Figma has no grid flow. The title's grid holds one text item in one cell, so the column flow does not move it. The kit draws the title as a vertical one-column layout the text fills."
+    },
+    {
+      "set": "selection-item",
+      "part": "selection-item-title",
+      "className": "auto-cols-[minmax(0%,auto)]",
+      "property": "grid-auto-columns",
+      "reason": "Figma has no grid track. The title's grid holds one text item in one cell, so its `minmax(0%, auto)` column does not move it. The column lets the text shrink below its longest word, and the captured title `Price alert` fits on one line."
     }
   ],
   "unbound": [
@@ -3814,6 +3828,14 @@
       {
         "part": "field",
         "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field-set",
+        "className": "has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid"
+      },
+      {
+        "part": "field-set",
+        "className": "has-[>:is([data-slot=checkbox-group],[data-slot=radio-group])_[data-selection-item]]:grid-cols-[minmax(0,1fr)]"
       }
     ],
     "radio-icon-button": [
@@ -5873,6 +5895,18 @@
       {
         "part": "selection-item-description",
         "className": "[&>a:hover]:text-primary"
+      },
+      {
+        "part": "checkbox-item",
+        "className": "[:where([data-direction=horizontal])>&]:grid-cols-[auto_minmax(0%,1fr)]"
+      },
+      {
+        "part": "label/cluster",
+        "className": "not-has-[*]:block"
+      },
+      {
+        "part": "label/cluster",
+        "className": "not-has-[*]:wrap-break-word"
       }
     ],
     "aspect-ratio": [
