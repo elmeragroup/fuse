@@ -49,11 +49,12 @@ export const phoneFlagImageClass = cn("block h-auto w-full");
 export const phoneRowDialCodeClass = cn("text-sm leading-tight tabular-nums");
 
 /**
- * A picker row's country name, as React Fuse has always written it. `cn` would drop `truncate`
- * beside `text-ellipsis`, and with it the row's `overflow: hidden` and `white-space: nowrap`.
+ * A picker row's country name. It fills the row beside the flag and the dial code. A name too long
+ * for that room wraps between words, and the row grows to fit it. `min-w-0` lets the name shrink
+ * below its longest word. The row gives its element parts `wrap-break-word`, so a word wider than
+ * the room breaks; see `menuItemClass`.
  */
-// oxlint-disable-next-line elmera/no-raw-class-map -- `cn` merges `truncate` away beside `text-ellipsis`, so the string stays as React Fuse renders it
-export const phoneRowNameClass = "text-sm leading-tight max-w-32 truncate text-ellipsis";
+export const phoneRowNameClass = cn("text-sm leading-tight min-w-0 flex-1");
 
 /** The number input, after the input group's control classes. */
 export const phoneNumberInputClass = cn("shrink tabular-nums");

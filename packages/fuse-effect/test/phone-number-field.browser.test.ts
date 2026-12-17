@@ -5,6 +5,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { waitForPopupSettled } from "../../fuse/test/popup-settled.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { serveAndHydrate } from "./hydrate";
@@ -85,6 +86,29 @@ const highlightedFlagCode = (search: string): string | undefined => {
   return src === null ? undefined : /\/([A-Z]{2})\.svg/.exec(src)?.[1];
 };
 
+/**
+ * Appends a host inset 40px from the viewport's edges, so the popup's collision padding does not
+ * move the popup, and removes it when the test ends.
+ */
+const insetHost = (width?: string): HTMLElement => {
+  const inset = document.createElement("div");
+  inset.style.padding = "0 40px";
+  if (width !== undefined) inset.style.width = width;
+  document.body.append(inset);
+  onTestFinished(() => inset.remove());
+  return inset;
+};
+
+/** The open list's row for `country` and the name inside it, the row's last span. */
+const countryRow = (country: string) => {
+  const row = page.getByRole("option", { name: country, exact: false }).element();
+  const name = row.querySelector("span:last-of-type");
+  if (!(row instanceof HTMLElement) || !(name instanceof HTMLElement)) {
+    throw new Error(`expected the ${country} row's name`);
+  }
+  return { row, name };
+};
+
 const closePicker = async () => {
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => {
@@ -154,12 +178,8 @@ describe("PhoneNumberField", () => {
     expect(events()).toEqual(["country:SE"]);
   });
 
-  it("opens the popup under the field box, at its start and width, with rows that truncate long names", async () => {
-    // Inset from the viewport's edges, so the popup's collision padding does not move it.
-    const inset = document.createElement("div");
-    inset.style.padding = "0 40px";
-    document.body.append(inset);
-    mountPhone({}, inset);
+  it("opens the popup under the field box, at its start and width", async () => {
+    mountPhone({}, insetHost());
     await openPicker();
     // The positioner holds the popup's place; the popup itself scales in from it as it opens.
     const positioner = roleNamed("dialog", "Select country").parentElement;
@@ -171,15 +191,24 @@ describe("PhoneNumberField", () => {
     expect(placed.left).toBeCloseTo(box.left, 0);
     expect(placed.width).toBeCloseTo(box.width, 0);
     expect(placed.top).toBeGreaterThan(box.bottom);
-    // An unselected row ends with its name; the selected row's check follows the name.
-    const name = page
-      .getByRole("option", { name: "Sweden", exact: false })
-      .element()
-      .querySelector("span:last-of-type");
-    if (!(name instanceof HTMLElement)) throw new Error("expected the row's name");
-    const style = getComputedStyle(name);
-    expect([style.overflow, style.whiteSpace, style.textOverflow]).toEqual(["hidden", "nowrap", "ellipsis"]);
-    inset.remove();
+  });
+
+  // At 9rem the room beside the flag and dial code is narrower than "Grenadines".
+  it.each([
+    ["at the default width", undefined, false],
+    ["in a 9rem field", "9rem", true],
+  ])("shows a long country name in full inside its row %s", async (_, width, wraps) => {
+    // Norway stays selected, so the two rows measured here end with their names.
+    mountPhone({ countries: ["NO", "SE", "VC"] }, insetHost(width));
+    await openPicker();
+    await waitForPopupSettled();
+    const vincent = countryRow("St. Vincent & Grenadines");
+    const row = vincent.row.getBoundingClientRect();
+    const contentEnd = row.right - Number.parseFloat(getComputedStyle(vincent.row).paddingRight);
+    expect(vincent.name.scrollWidth).toBeLessThanOrEqual(vincent.name.clientWidth);
+    expect(vincent.name.getBoundingClientRect().right).toBeLessThanOrEqual(contentEnd + 1);
+    // A name that fits stays on one line, so its row is as tall as Sweden's.
+    expect(row.height > countryRow("Sweden").row.getBoundingClientRect().height).toBe(wraps);
   });
 
   it("ends its container as the last child, so last:, space-y-* and divide-y treat it as a field", () => {
