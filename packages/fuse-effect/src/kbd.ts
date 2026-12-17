@@ -42,7 +42,7 @@ export type KbdOptions<Msg, R> = {
 
 /**
  * One key cap, such as `Esc`. It returns the `<kbd>` builder, so the consumer chains the key as
- * its children.
+ * its children. The cap keeps its key on one line.
  *
  * @template Msg - The message the element's handlers send.
  * @template R - The element's requirements.

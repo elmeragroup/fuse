@@ -26,7 +26,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The key: a word such as `Esc`, a glyph such as `⌘`, or an icon. Kbd never detects the platform, so the server and the browser render the same cap. Pass `⌘` or `Ctrl` where the app knows the platform.",
+          "description": "The key: a word such as `Esc`, a glyph such as `⌘`, or an icon. The cap keeps its key on one line. Kbd never detects the platform, so the server and the browser render the same cap. Pass `⌘` or `Ctrl` where the app knows the platform.",
           "required": false
         }
       ]
