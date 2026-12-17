@@ -52,7 +52,13 @@ export const attachmentVariants = tv({
       hiddenGuardClass
     ),
     aspectRatio: "w-full",
-    content: cn("flex max-w-full min-w-0 flex-1 flex-col gap-0.5", hiddenGuardClass),
+    // The basis reserves space when the row wraps. The empty box reserves the same width
+    // when the row sizes to its contents, but can shrink below 4rem. Cancel its extra gap.
+    content: cn(
+      "flex max-w-full min-w-0 flex-1 flex-col gap-0.5 group-data-[orientation=horizontal]/attachment:basis-[4rem]",
+      "group-data-[orientation=horizontal]/attachment:after:-mt-0.5 group-data-[orientation=horizontal]/attachment:after:w-[4rem] group-data-[orientation=horizontal]/attachment:after:max-w-full",
+      hiddenGuardClass
+    ),
     title: cn(
       "leading-tight font-medium block max-w-full min-w-0 truncate group-data-[state=processing]/attachment:shimmer group-data-[state=uploading]/attachment:shimmer",
       hiddenGuardClass
@@ -77,19 +83,28 @@ export const attachmentVariants = tv({
       selfFocusRingClass,
       nativeStateFaceClass
     ),
-    group: cn("relative flex min-w-0 flex-col rounded-md", hiddenGuardClass),
+    // The viewport contributes no intrinsic width. The empty second row gives the group
+    // an 8rem minimum and a preferred width of one attachment plus focus ring padding.
+    // The group column can still shrink to fit a host narrower than 8rem.
+    group: cn(
+      "relative grid min-w-0 grid-cols-[minmax(min(100%,8rem),1fr)] grid-rows-[auto_0] rounded-md [--attachment-row-width:25rem]",
+      "after:grid after:max-w-full after:grid-cols-[minmax(8rem,calc(var(--attachment-row-width)+--spacing(2)))]",
+      hiddenGuardClass
+    ),
     // The viewport fades an edge only while content lies past it: Base UI marks a viewport whose
     // content overflows and writes each edge's overflow distance to it, so a fade grows to 2.5rem
     // as that edge's content does. A linear gradient has no logical direction, so right-to-left
     // text runs it from the right.
     groupViewport: cn(
-      "min-w-0 snap-x snap-mandatory scroll-px-1 overscroll-x-contain",
+      "[container-type:inline-size] min-w-0 snap-x snap-mandatory scroll-px-1 overscroll-x-contain",
       "[--attachment-fade:to_right] rtl:[--attachment-fade:to_left]",
       "data-has-overflow-x:[mask-image:linear-gradient(var(--attachment-fade),transparent_0,black_min(2.5rem,var(--scroll-area-overflow-x-start,0px)),black_calc(100%_-_min(2.5rem,var(--scroll-area-overflow-x-end,0px))),transparent_100%)]"
     ),
-    // The list pads 0.25rem so a tile's focus ring paints inside the viewport's clip.
+    // Only horizontal roots read the cap, including those inside an Effect list item.
+    // Leave 0.25rem on each side for the focus ring.
     groupList: cn(
-      "flex w-max gap-(--surface-gap-sm) p-1 *:data-[slot=attachment]:flex-none *:data-[slot=attachment]:snap-start",
+      "flex w-max gap-(--surface-gap-sm) p-1 [--attachment-row-max:min(var(--attachment-row-width),100cqi_-_--spacing(2))]",
+      "*:data-[slot=attachment]:flex-none *:data-[slot=attachment]:snap-start",
       hiddenGuardClass
     ),
   },
@@ -115,7 +130,9 @@ export const attachmentVariants = tv({
       },
     },
     orientation: {
-      horizontal: { root: "min-w-40 items-center" },
+      horizontal: {
+        root: "max-w-[var(--attachment-row-max,100%)] min-w-[min(10rem,var(--attachment-row-max,100%))] flex-wrap items-center",
+      },
       // A tile's media is 8.5rem wide at every size and density, so two `icon-xs` actions,
       // 32px each when comfortable, cover no more than half of it. The tile adds its inline
       // padding and its 1px borders around that, which the root's border box includes.
