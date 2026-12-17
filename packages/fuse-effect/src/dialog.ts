@@ -41,53 +41,15 @@ import type { Dialog as KitDialog } from "effect/ui/kit";
 import * as View from "effect/ui/View";
 
 import type { dialogContentVariants } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
-import { isElement, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { DialogFrame } from "./internal/dialog-parts";
-import { listenerMount, mountPart } from "./internal/element-mount";
 import { failureBoundary } from "./internal/failure-boundary";
+import { OpeningFocus } from "./internal/opening-focus";
 import { cornerCloseButton } from "./internal/overlay-close";
 import type { TagBuilder } from "./internal/styled";
 
 type KitDialogParts = Component.Headless.Parts<typeof KitDialog>;
-
-// The kit focuses with preventScroll. Remove this when it scrolls the first focus into view
-// (#1557).
-const ScrollOpeningFocus = listenerMount(
-  "Fuse.Dialog.ScrollOpeningFocus",
-  (popup) => {
-    const { ownerDocument } = popup;
-    const view = windowShowing(ownerDocument);
-    if (view === null) return () => undefined;
-    const reveal = ({ target }: FocusEvent) => {
-      windowShowing(ownerDocument)?.cancelAnimationFrame(frame);
-      if (isElement(target) && target !== popup) {
-        target.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
-    };
-    const disarm = () => popup.removeEventListener("focusin", reveal, true);
-    // The kit can skip focus, for example when another dialog opens above this one.
-    const finish = () => {
-      if (popup.hasAttribute("data-starting-style")) frame = view.requestAnimationFrame(finish);
-      else disarm();
-    };
-    // The popup mount queues this frame before the portal hands off focus. Child mounts
-    // and their microtasks have had a chance to focus a control by then.
-    let frame = view.requestAnimationFrame(() => {
-      if (popup.matches(":focus-within:not(:focus)")) return;
-      popup.addEventListener("focusin", reveal, { capture: true, once: true });
-      frame = view.requestAnimationFrame(finish);
-    });
-    return () => {
-      windowShowing(ownerDocument)?.cancelAnimationFrame(frame);
-      disarm();
-    };
-  },
-  { beforeCommit: true }
-);
-
-const OpeningFocus = mountPart("FuseDialogOpeningFocus", ScrollOpeningFocus);
 
 /** The popup width Fuse's Dialog takes, `sm` to `10xl`. */
 export type DialogSize = NonNullable<Parameters<typeof dialogContentVariants>[0]>["size"];

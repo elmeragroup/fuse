@@ -1,5 +1,6 @@
 import { cn } from "../../styles/cn";
 import { tv } from "../../styles/tv";
+import { selfFocusRingClass } from "../../styles/utils";
 import { overlayModalFillClass, overlaySizeVariants } from "../overlay/overlay-classes";
 
 /**
@@ -24,10 +25,15 @@ export type SheetSide = keyof typeof SIDE_TO_SWIPE_DIRECTION;
  * apply it, so a sheet with `snapPoints` shows only its snap point's height. A top or bottom panel
  * grows with its content up to the viewport's height. Past that the body scrolls, and the whole
  * column scrolls once the header, the footer and the body's minimum height don't fit.
+ * Focused from the keyboard, the panel draws the self focus ring in place of the browser's
+ * outline, as Dialog's popup does, but inside its edge, since the panel meets the screen's edge.
+ * In forced colors, which drop the ring, its fallback outline sits inside the edge too.
  */
 export const sheetContentVariants = tv({
   base: cn(
     overlayModalFillClass,
+    // oxlint-disable-next-line elmera/no-local-focus-ring -- the shared self ring, drawn inset
+    cn(selfFocusRingClass, "focus-visible:-outline-offset-2 focus-visible:ring-inset"),
     // The `size` axis below sets `--overlay-width`. These two selectors apply the cap to the
     // left and right sides from `sm` up, so the axis needs no per-side copy of each size.
     "data-[side=left]:sm:max-w-(--overlay-width) data-[side=right]:sm:max-w-(--overlay-width)",

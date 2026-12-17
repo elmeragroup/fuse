@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
@@ -58,6 +58,11 @@ const DetailsProps = Schema.Struct({
   size: Schema.NullOr(Schema.Literals(["md", "lg"])),
   /** The panel's `backdropBlur`, or none for the default. */
   backdropBlur: Schema.NullOr(Schema.Boolean),
+  /**
+   * How many paragraphs the body holds before a Sign button, or neither at 0. `inForm` and `snap`
+   * win over it.
+   */
+  clauses: Schema.Finite,
 });
 
 type DetailsOptions = typeof DetailsProps.Type;
@@ -73,6 +78,7 @@ const DEFAULTS: DetailsOptions = {
   draw: "panel",
   size: null,
   backdropBlur: null,
+  clauses: 0,
 };
 
 /**
@@ -128,7 +134,16 @@ const Details = Html.component({
                       h.div.attr("style", "height: 70vh").children("Usage history."),
                       h.button.children("History"),
                     ]
-                  : "Usage history."
+                  : props.clauses > 0
+                    ? [
+                        ...Array.from({ length: props.clauses }, (_, index) =>
+                          h.p.children(
+                            `Clause ${String(index + 1)} applies for the full term of the agreement.`
+                          )
+                        ),
+                        h.button.attr("type", "button").children("Sign"),
+                      ]
+                    : "Usage history."
             ),
           parts.footer(h.div).children(parts.close(h.button).children("Done")),
         ];
@@ -237,6 +252,32 @@ async function open(): Promise<HTMLElement> {
   await expect.poll(() => element.hasAttribute("data-starting-style")).toBe(false);
   for (const animation of element.getAnimations()) animation.finish();
   return element;
+}
+
+/**
+ * Opens a bottom sheet from its trigger with Enter in a 375 by 640 viewport, and returns how far the
+ * Sign button that takes the opening focus sits outside the part of the body on screen, 0 once it
+ * is in view.
+ */
+async function openLongSheetByKeyboard(): Promise<() => number> {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(375, 640);
+  named("Open details").element().focus();
+  await userEvent.keyboard("{Enter}");
+  const sign = named("Sign");
+  await expect.element(sign).toHaveFocus();
+  const body = document.querySelector('[data-slot="sheet-body"]');
+  if (body === null) throw new Error("Expected the body");
+  return () => {
+    const button = sign.element().getBoundingClientRect();
+    const shown = body.getBoundingClientRect();
+    return Math.max(
+      0,
+      Math.max(0, shown.top) - button.top,
+      button.bottom - Math.min(window.innerHeight, shown.bottom)
+    );
+  };
 }
 
 /**
@@ -432,6 +473,19 @@ describe("Sheet", () => {
         expect(bounds.top, name).toBeGreaterThanOrEqual(0);
         expect(bounds.bottom, name).toBeLessThanOrEqual(window.innerHeight);
       }
+    }
+  );
+
+  // Unit under test: the opening focus of a bottom sheet whose body is taller than the space the
+  // capped panel leaves it. Oracle: the geometry Fuse's Dialog for Effect UI holds its opening
+  // focus to, a focused control inside its scroller's box and the viewport, here the Sign button
+  // inside the body.
+  it.each(["panel", "composed"] as const)(
+    "scrolls the first focused control into view when the keyboard opens a long sheet drawn through %s",
+    async (draw) => {
+      mount({ side: "bottom", clauses: 22, draw });
+      const outOfView = await openLongSheetByKeyboard();
+      await expect.poll(outOfView).toBe(0);
     }
   );
 
