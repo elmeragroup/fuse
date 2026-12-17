@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement } from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 /**
  * Browser project. Real TanStack v9 tables drive the plain and registered parts; every query is by
@@ -6,6 +6,8 @@ import type { CSSProperties, ReactElement } from "react";
  */
 import {
   columnFilteringFeature,
+  columnSizingFeature,
+  createColumnHelper,
   createFilteredRowModel,
   createPaginatedRowModel,
   filterFns,
@@ -21,7 +23,7 @@ import { page, userEvent } from "vitest/browser";
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import "../../../dist/styles.css";
-import { nextFrames } from "../../../test/animation-frames";
+import { nextFrames, useFakeFrames } from "../../../test/animation-frames";
 import { axNodes, axProperty } from "../../../test/ax-tree";
 import {
   AppHeaderTicketTable,
@@ -374,6 +376,165 @@ describe("DataTable registered pagination after filtering", () => {
     expect(disabledMoves()).toEqual([true, true, true, true]);
     expect(page.getByRole("cell", { name: "Customer 25", exact: true }).query()).not.toBeNull();
     expect(page.getByRole("cell", { name: "Customer 1", exact: true }).query()).toBeNull();
+  });
+});
+
+const emptyInvoices =
+  "No invoices match “Aleksandra Wiśniewska-Kowalczyk” in the selected period of 1 January 2026 – 31 December 2026.";
+
+const monthColumns = appColumns.columns([appColumns.accessor("id", { header: "Month" })]);
+
+function EmptyTable({
+  empty,
+  dir,
+  style,
+}: {
+  readonly empty?: ReactNode;
+  readonly dir?: string;
+  readonly style?: CSSProperties;
+}): ReactElement {
+  const table = useFuseTable({ columns: monthColumns, data: NO_ORDERS });
+  return (
+    <table.AppTable>
+      <table.Content empty={empty} dir={dir} style={style} />
+    </table.AppTable>
+  );
+}
+
+const sizedFeatures = tableFeatures({ columnSizingFeature, rowPaginationFeature });
+const sizedMonthColumns = createColumnHelper<typeof sizedFeatures, Order>().columns([
+  { id: "month", accessorFn: (order) => order.id, header: "Month", size: 240 },
+]);
+
+/** A table with one 240px Month column and no rows, whose empty message is 400px wide. */
+function SizedEmptyTable(): ReactElement {
+  const table = useTable({ features: sizedFeatures, columns: sizedMonthColumns, data: NO_ORDERS });
+  return (
+    <DataTable.Root table={table} aria-label="Invoices">
+      <DataTable.Header table={table} />
+      <DataTable.Body table={table} empty={<div style={{ width: 400 }}>No invoices</div>} />
+    </DataTable.Root>
+  );
+}
+
+/** How far the center of an empty message's text lies from the center of its viewport's visible box. */
+function messageOffCenter(cell: HTMLElement): number {
+  const box = cell.closest("[data-slot=table-viewport]");
+  if (!box) throw new Error("Expected the table's viewport");
+  const text = document.createRange();
+  text.selectNodeContents(cell.firstElementChild ?? cell);
+  const rect = text.getBoundingClientRect();
+  const visibleCenter = box.getBoundingClientRect().left + box.clientLeft + box.clientWidth / 2;
+  return Math.abs(rect.left + rect.width / 2 - visibleCenter);
+}
+
+describe("DataTable empty message", () => {
+  it("lets an empty table grow after its host widens and after it reappears", async () => {
+    renderInEnglish(
+      <div style={{ width: 320 }}>
+        <div style={{ display: "inline-block" }}>
+          <EmptyTable empty={emptyInvoices} />
+        </div>
+      </div>
+    );
+    const cell = roleNamed("cell", emptyInvoices);
+    const host = cell.closest("[data-slot=table-container]")?.parentElement;
+    if (!host?.parentElement) throw new Error("Expected the table's host and its parent");
+    const parent = host.parentElement;
+    await nextFrames(2);
+    expect(host.offsetWidth).toBe(parent.clientWidth);
+    parent.style.width = "640px";
+    const widened = host.offsetWidth;
+    const available = parent.clientWidth;
+    parent.style.display = "none";
+    await nextFrames(2);
+    parent.style.display = "block";
+    const text = document.createRange();
+    text.selectNodeContents(cell.firstElementChild ?? cell);
+    expect([widened, host.offsetWidth, text.getClientRects().length]).toEqual([available, available, 2]);
+  });
+
+  it("keeps a fitting empty message on one line after measuring a fractional width", async () => {
+    renderInEnglish(
+      <div style={{ display: "inline-block" }}>
+        <EmptyTable
+          empty={
+            <span style={{ display: "block", lineHeight: "20px" }}>
+              <span style={{ display: "inline-block", width: 134.125 }}>November</span>
+              <wbr />
+              <span style={{ display: "inline-block", width: 134.125 }}>readings</span>
+            </span>
+          }
+        />
+      </div>
+    );
+    const first = page.getByText("November", { exact: true }).element();
+    const second = page.getByText("readings", { exact: true }).element();
+    expect(second.getBoundingClientRect().top).toBe(first.getBoundingClientRect().top);
+    await nextFrames();
+    expect(second.getBoundingClientRect().top).toBe(first.getBoundingClientRect().top);
+  });
+
+  it("keeps Clear filters above a fitting empty message", () => {
+    renderInEnglish(
+      <div style={{ width: 320 }}>
+        <EmptyTable
+          empty={
+            <>
+              <span>No invoices match the selected period.</span>
+              <button type="button" style={{ position: "absolute", insetInlineEnd: 0, top: 0 }}>
+                Clear filters
+              </button>
+            </>
+          }
+        />
+      </div>
+    );
+    const message = page.getByText("No invoices match the selected period.").element();
+    const control = roleNamed("button", "Clear filters");
+    expect(Math.max(0, control.getBoundingClientRect().bottom - message.getBoundingClientRect().top)).toBe(0);
+  });
+
+  it.each([
+    { pane: "rtl", table: "ltr", width: 540 },
+    { pane: "ltr", table: "rtl", width: 1200 },
+  ])(
+    "centers the empty message in the visible width of a $pane pane around a $table table",
+    async ({ pane, table, width }) => {
+      renderThemed(
+        <LocaleProvider locale="fi-FI">
+          <div dir={pane} style={{ width: 320 }}>
+            <EmptyTable dir={table} style={{ minWidth: width }} />
+          </div>
+        </LocaleProvider>
+      );
+      const cell = roleNamed("cell", "Ei tuloksia.");
+      await expect.poll(() => messageOffCenter(cell)).toBeLessThan(1);
+    }
+  );
+
+  it("clips a wide empty message to a sized column without making the viewport scroll", async () => {
+    renderInEnglish(
+      <div style={{ width: 320 }}>
+        <SizedEmptyTable />
+      </div>
+    );
+    const box = roleNamed("cell", "No invoices").closest("[data-slot=table-viewport]");
+    if (!box) throw new Error("Expected the table's viewport");
+    await nextFrames(2);
+    expect([box.scrollWidth, box.getAttribute("tabindex")]).toEqual([box.clientWidth, null]);
+  });
+
+  it("centers a short empty message before the first measurement", () => {
+    useFakeFrames();
+    renderThemed(
+      <LocaleProvider locale="fi-FI">
+        <div style={{ width: 320 }}>
+          <EmptyTable />
+        </div>
+      </LocaleProvider>
+    );
+    expect(messageOffCenter(roleNamed("cell", "Ei tuloksia."))).toBeLessThan(1);
   });
 });
 

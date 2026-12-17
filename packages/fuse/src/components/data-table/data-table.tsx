@@ -44,6 +44,7 @@ import type {
 
 const {
   emptyCell,
+  emptyMessage,
   head,
   skeleton,
   row: rowClass,
@@ -187,7 +188,7 @@ function BodyRows<TRow extends { readonly id: string }>({
     content = (
       <Table.Row data-slot="data-table-empty-row">
         <Table.Cell colSpan={Math.max(1, columnCount)} className={emptyCell()}>
-          {empty ?? strings.format("noResults")}
+          <div className={emptyMessage()}>{empty ?? strings.format("noResults")}</div>
         </Table.Cell>
       </Table.Row>
     );

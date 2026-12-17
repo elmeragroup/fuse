@@ -78,7 +78,7 @@ export const tableCaptionClass = cn(
 /** The box around the viewport, the one a Frame, a panel or a `VerticalTable.Body` styles as the Table's item. */
 export const tableContainerClass = cn(
   frameTableContainerShellClass,
-  "relative flex min-h-0 w-full min-w-0 flex-col"
+  "relative flex min-h-0 w-full min-w-0 flex-col [--table-visible-from-left:initial] [--table-visible-from-right:initial]"
 );
 
 /** The box that scrolls the table sideways. */

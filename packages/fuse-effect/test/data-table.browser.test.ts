@@ -2,9 +2,10 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { nextFrames, useFakeFrames } from "../../fuse/test/animation-frames.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -107,6 +108,21 @@ const ServerPaged = DataTable.define<Order>()({
   pagination: { manual: true },
 });
 
+const emptyInvoices =
+  "No invoices match “Aleksandra Wiśniewska-Kowalczyk” in the selected period of 1 January 2026 – 31 December 2026.";
+
+const Monthly = DataTable.define<Order>()({
+  getRowId: (order) => String(order.id),
+  columns: [{ id: "id", name: "Month" }],
+});
+
+/** One sized Month column of 240px. */
+const SizedMonthly = DataTable.define<Order>()({
+  getRowId: (order) => String(order.id),
+  columns: [{ id: "id", name: "Month", size: 240 }],
+  sizing: {},
+});
+
 const Scenario = Schema.Literals([
   "sorted",
   "manualSort",
@@ -117,6 +133,8 @@ const Scenario = Schema.Literals([
   "loading",
   "loadingPaged",
   "empty",
+  "monthly",
+  "sizedEmpty",
   "server",
   "iconHeaders",
   "tagged",
@@ -173,8 +191,19 @@ const scenarioOf = (scenario: Scenario, pageIndex: number) => {
       return { definition: Plain, source: { data: [] }, loading: true, empty: undefined };
     case "loadingPaged":
       return { definition: Paged, source: { data: [] }, loading: true, empty: undefined };
+    case "monthly":
+      return { definition: Monthly, source: { data: [] }, loading: false, empty: emptyInvoices };
     case "empty":
       return { definition: Plain, source: { data: [] }, loading: false, empty: "No invoices this month." };
+    case "sizedEmpty":
+      // The view draws the empty message as a 400px block.
+      return {
+        definition: SizedMonthly,
+        source: { data: [] },
+        loading: false,
+        empty: undefined,
+        wideEmpty: true,
+      };
     case "server":
       // Page 1 to 3 has more, page 4 is the last, of ten rows each.
       return {
@@ -263,7 +292,9 @@ const Table = Html.component({
   },
   view: (h, model) => {
     const scenario = scenarioOf(h.props.scenario, model.table.pagination.pageIndex);
-    const { definition, source, loading, empty } = scenario;
+    const { definition, source, loading } = scenario;
+    const empty =
+      "wideEmpty" in scenario ? h.div.attr("style", "width: 400px").children("No invoices") : scenario.empty;
     const pageSizes = "pageSizes" in scenario ? scenario.pageSizes : undefined;
     const snapshot = DataTable.derive(definition, source, model.table);
     const table = DataTable.view(
@@ -511,7 +542,77 @@ describe("DataTable page bounds", () => {
   });
 });
 
+/** How far the center of an empty message's text lies from the center of its viewport's visible box. */
+const messageOffCenter = (cell: HTMLElement): number => {
+  const box = cell.closest("[data-slot=table-viewport]");
+  if (!box) throw new Error("Expected the table's viewport");
+  const text = document.createRange();
+  text.selectNodeContents(cell.firstElementChild ?? cell);
+  const rect = text.getBoundingClientRect();
+  const visibleCenter = box.getBoundingClientRect().left + box.clientLeft + box.clientWidth / 2;
+  return Math.abs(rect.left + rect.width / 2 - visibleCenter);
+};
+
 describe("DataTable loading and empty", () => {
+  it("lets an empty table grow after its host widens and after it reappears", async () => {
+    const { host: parent } = mount({ scenario: "monthly" });
+    parent.style.width = "320px";
+    await expect.element(page.getByRole("cell", { name: emptyInvoices })).toBeVisible();
+    const host = parent.firstElementChild;
+    if (!(host instanceof HTMLElement)) throw new Error("Expected the table's host");
+    host.style.display = "inline-block";
+    const cell = named("cell", emptyInvoices);
+    await nextFrames(2);
+    expect(host.offsetWidth).toBe(parent.clientWidth);
+    parent.style.width = "640px";
+    const widened = host.offsetWidth;
+    const available = parent.clientWidth;
+    parent.style.display = "none";
+    await nextFrames(2);
+    parent.style.display = "block";
+    const text = document.createRange();
+    text.selectNodeContents(cell.firstElementChild ?? cell);
+    expect([widened, host.offsetWidth, text.getClientRects().length]).toEqual([available, available, 2]);
+  });
+
+  it.each([
+    { pane: "rtl", table: "ltr", width: 540 },
+    { pane: "ltr", table: "rtl", width: 1200 },
+  ])(
+    "centers the empty message in the visible width of a $pane pane around a $table table",
+    async ({ pane, table, width }) => {
+      const { host } = mount({ scenario: "pagedEmpty", locale: "fi-FI" });
+      host.style.width = "320px";
+      host.dir = pane;
+      await expect.element(page.getByRole("cell", { name: "Ei tuloksia." })).toBeVisible();
+      const cell = named("cell", "Ei tuloksia.");
+      const element = cell.closest("table");
+      if (!element) throw new Error("Expected the table");
+      element.dir = table;
+      element.style.minWidth = `${String(width)}px`;
+      await expect.poll(() => messageOffCenter(cell)).toBeLessThan(1);
+    }
+  );
+
+  it("clips a wide empty message to a sized column without making the viewport scroll", async () => {
+    const { host } = mount({ scenario: "sizedEmpty" });
+    host.style.width = "320px";
+    await expect.element(page.getByRole("cell", { name: "No invoices" })).toBeVisible();
+    const box = named("cell", "No invoices").closest("[data-slot=table-viewport]");
+    if (!box) throw new Error("Expected the table's viewport");
+    await nextFrames(2);
+    expect([box.scrollWidth, box.getAttribute("tabindex")]).toEqual([box.clientWidth, null]);
+  });
+
+  it("centers a short empty message before the first measurement", async () => {
+    useFakeFrames();
+    const { host } = mount({ scenario: "pagedEmpty", locale: "fi-FI" });
+    host.style.width = "320px";
+    // The fake clock stays put, so the viewport's measure, which waits for a frame, has not run.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messageOffCenter(named("cell", "Ei tuloksia."))).toBeLessThan(1);
+  });
+
   it("marks the table busy and draws five skeleton rows across the columns without paging", async () => {
     const { host } = mount({ scenario: "loading" });
     await expect.element(page.getByRole("table", { name: "Orders" })).toHaveAttribute("aria-busy", "true");

@@ -457,7 +457,7 @@ export const drawBody = <Row, Msg, R, RH, RC>(
         .attr("data-slot", "data-table-empty-row")
         .children(
           TableCell(h, { element: h.td.attr("colspan", String(span)).class(slots.emptyCell()) }).children(
-            empty ?? input.noResults
+            h.div.class(slots.emptyMessage()).children(empty ?? input.noResults)
           )
         ),
     ];

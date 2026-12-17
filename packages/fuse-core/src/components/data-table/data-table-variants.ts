@@ -67,7 +67,16 @@ export const dataTableVariants = tv({
     // The actions column shrinks to its trigger, as Table does for a checkbox column.
     head: "has-[[data-slot=data-table-actions-header]]:w-px",
     actionsCell: "flex justify-end",
-    emptyCell: "h-24 text-center whitespace-normal text-muted-foreground",
+    // The cell's padding moves inside the message, so it stays inside the visible width.
+    emptyCell: "h-24 px-0 whitespace-normal text-muted-foreground",
+    // While the viewport scrolls, padding on the side away from the measured edge holds the message
+    // in the width shown at scroll origin, whatever its own direction. Percentages keep a previous
+    // measurement out of the table's intrinsic width.
+    emptyMessage: [
+      "box-border text-center wrap-anywhere",
+      "pl-[calc(var(--table-edge-px,var(--row-px))+100%-min(100%,var(--table-visible-from-right,100%)))]",
+      "pr-[calc(var(--table-edge-px,var(--row-px))+100%-min(100%,var(--table-visible-from-left,100%)))]",
+    ],
     skeleton: "h-4 w-full max-w-32",
     // The label truncates, so a sort button fits a column narrower than its label.
     sortButton: "-ms-2 max-w-full gap-1.5",
