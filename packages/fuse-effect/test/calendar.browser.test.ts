@@ -158,6 +158,7 @@ describe("Calendar keyboard", () => {
 
     await userEvent.keyboard("{ArrowRight}");
     await expect.element(dayButton("Thursday, October 15, 2026")).toHaveFocus();
+    await expect.element(dayButton("Thursday, October 15, 2026")).toHaveAttribute("data-unavailable", "");
     await expect.element(dayButton("Thursday, October 15, 2026")).toHaveAttribute("aria-disabled", "true");
 
     await userEvent.keyboard("{Enter}");
@@ -321,6 +322,16 @@ describe("Calendar selection", () => {
     const days = [...host.querySelectorAll<HTMLButtonElement>("[data-slot=calendar-day-button]")];
     expect(days.length).toBeGreaterThan(27);
     expect(days.every((button) => button.disabled)).toBe(true);
+  });
+
+  it.each([
+    { reason: "the calendar is disabled", options: { disabled: true }, date: "2026-10-15" },
+    { reason: "the day exceeds the maximum", options: { max: "2026-10-14" }, date: "2026-10-15" },
+    { reason: "the day belongs to September", options: {}, date: "2026-09-30" },
+  ])("omits data-unavailable on days and cells when $reason", ({ options, date }) => {
+    mount({ ...options, unavailable: [date] });
+    const grid = page.getByRole("grid", { name: "October 2026", exact: true }).element();
+    expect(grid.querySelector("[data-unavailable]")).toBeNull();
   });
 });
 
