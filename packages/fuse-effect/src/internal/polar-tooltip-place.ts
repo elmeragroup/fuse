@@ -364,8 +364,12 @@ export const createPolarTooltipPlacement = (
       angle === null ? null : keepsLane && laneKept !== null ? laneKept : laneSide(angle, laneKept);
     if (preferred !== null) laneKept = preferred;
     const box = sweepBox(polar.sweep);
+    // A scene measured before the positioner had a box holds no size for the popup. A lane chosen
+    // from it would lay the popup out at its 128 px floor, and `keep` could then hold the lane that
+    // taller layout fits. So the popup takes no lane until a measure sees the positioner laid out
+    // with its content, as React Fuse's first measure does.
     const placed =
-      angle === null || preferred === null || scene === null
+      angle === null || preferred === null || scene === null || scene.size.height === 0
         ? null
         : laneRest({
             angle,
@@ -411,7 +415,9 @@ export const createPolarTooltipPlacement = (
       return;
     }
     const was = before;
-    before = side;
+    // A popup that opens before it has a lane counts as opening when it takes its first lane, so
+    // it gets the opening hold and no lane fade.
+    before = was === null && placed === null ? null : side;
     const opening = was === null;
     const switched = was !== null && was !== side;
     const last = lane;

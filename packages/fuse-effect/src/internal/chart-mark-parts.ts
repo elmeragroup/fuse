@@ -33,7 +33,10 @@ export type ChartMarkParts<Msg, K extends string> = {
   /**
    * The x axis, at the bottom, or at the left edge under `orientation="horizontal"`. Labels never
    * rotate: when long labels do not fit, the axis shows fewer, and a wider axis never shows fewer
-   * labels than a narrower one. It is hidden from screen readers.
+   * labels than a narrower one. A label wider than the axis ends in an ellipsis. Under
+   * `orientation="horizontal"` the category column takes at most 40% of the chart's width, and a
+   * longer label ends in an ellipsis inside it. The tooltip and the table print every label whole.
+   * It is hidden from screen readers.
    */
   readonly xAxis: <R = never>(options?: ChartXAxisOptions<Msg, R>) => TagBuilder<Msg, R, "div">;
   /** The value axis, with d3 nice ticks over the layout's value domain. */

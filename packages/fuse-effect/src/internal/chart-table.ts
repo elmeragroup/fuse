@@ -52,7 +52,7 @@ import { drawTableRoot } from "./table-root";
 export type ChartTableColumn = {
   /** The row column to list. It names a row column, not a config key. */
   readonly dataKey: string;
-  /** The column header. */
+  /** The column header. It wraps at spaces, as every chart table header does. */
   readonly header: string;
   /** How number and `Date` cells print. */
   readonly format?: ValueFormat | XFormat | undefined;

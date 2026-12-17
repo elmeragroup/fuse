@@ -308,6 +308,12 @@ describe("the radial chart's tooltip", () => {
     const first = dialPoint(45, outer);
     await hoverAt(...clientPoint(svg, first.x, first.y));
     await pollFrames(label, "Varme");
+    // The popup takes its lane once a measure sees it laid out, before it shows.
+    const shown = () => {
+      const node = popup();
+      return node !== null && getComputedStyle(node).opacity === "1";
+    };
+    await pollFrames(shown, true);
     expect(side()).toBe("right");
     // Varmtvann's ray ends at 302.4°, deep in the left half, and the popup stays on the right.
     const next = dialPoint(150, middle);

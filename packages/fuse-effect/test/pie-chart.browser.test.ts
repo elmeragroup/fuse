@@ -955,6 +955,86 @@ describe("the pie's tooltip", () => {
   });
 });
 
+/** Two parts of a bill, the first with a name long enough to wrap over many lines in a narrow popup. */
+const LONG_BILL = [
+  { part: "nettleie", kr: 900 },
+  { part: "fast", kr: 100 },
+];
+
+const LONG_BILL_CONFIG = {
+  nettleie: {
+    label: "Nettleie, energiledd og fastledd inkludert forbruksavgift og Enova-avgift",
+    color: "chart-1",
+  },
+  fast: { label: "Fastledd", color: "chart-2" },
+} as const satisfies ChartConfig;
+
+/**
+ * A pie fixed 120 px above the viewport's bottom edge, with its long part's popup open by default:
+ * the popup fits below the dial at its own width and not at the lane's 128 px floor.
+ */
+const LowPieScene = Html.component({
+  name: "LowPieScene",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: {},
+  view: (h) =>
+    h.div.attr("style", "position:fixed;left:8px;bottom:120px;width:359px").children(
+      PieChart(h, {
+        label: "Regning",
+        props: {
+          data: LONG_BILL,
+          config: LONG_BILL_CONFIG,
+          nameKey: "part",
+          valueKey: "kr",
+          intro: "none",
+          defaultActiveKey: "nettleie",
+        },
+        view: (parts) => parts.root(h.figure, parts.pie(), parts.tooltip()),
+      })
+    ),
+});
+
+describe("the pie's tooltip at a phone's width", () => {
+  it("rests below the dial where it fits at its own width, though not at the lane's floor", async () => {
+    // Oracle: React Fuse's polar anchor, whose first lane reads the popup laid out at its own width
+    // with its content, and keeps the bottom lane while it fits. Fake frames hold back the content
+    // measure queued for the next frame, so the positioner's resize report runs first, the order a
+    // draw inside a frame gives.
+    await page.viewport(375, 667);
+    onTestFinished(() => page.viewport(414, 896));
+    useFakeFrames();
+    mountEffect((container, key) => BrowserHost.mount(LowPieScene, {}, container, { key }));
+    await vi.advanceTimersByTimeAsync(16);
+    // Resize observers report in the order they were made, so once this one sees the positioner laid
+    // out, the placement's own observer, made when the popup opened, has measured it.
+    await new Promise<void>((resolve) => {
+      const watch = new ResizeObserver((entries) => {
+        if (!entries.some((entry) => entry.contentRect.width > 0)) return;
+        watch.disconnect();
+        resolve();
+      });
+      watch.observe(positionerOf());
+    });
+    for (let frame = 0; frame < 8; frame += 1) await vi.advanceTimersByTimeAsync(16);
+    const box = positionerOf().getBoundingClientRect();
+    // The fixture's precondition: at the 128 px floor the popup is taller than the room below the
+    // dial, and at its own width it fits there.
+    const width = positionerOf().style.width;
+    positionerOf().style.width = "128px";
+    const atFloor = positionerOf().offsetHeight;
+    positionerOf().style.width = width;
+    expect(atFloor).toBeGreaterThan(window.innerHeight - dial().bottom);
+    expect([side(), box.top >= dial().bottom, box.bottom <= window.innerHeight]).toEqual([
+      "bottom",
+      true,
+      true,
+    ]);
+  });
+});
+
 const Nesting = Schema.Literals(["pie-in-bar", "bar-in-pie"]);
 const NestedMessage = UiSchema.TaggedEnum({ Pressed: {} });
 

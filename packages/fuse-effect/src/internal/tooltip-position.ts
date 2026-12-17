@@ -21,8 +21,10 @@ export const TOOLTIP_PLACE = Positioning.resolveOptions(
 );
 
 /**
- * Writes a resolved place on the positioner and its popup: the side, the transform's origin and the
- * transform, on the device's pixels as the kit's Mount snaps them.
+ * Writes a resolved place on the positioner and its popup: the side, the transform's origin, the
+ * room the place measured as `--available-width`, and the transform, on the device's pixels as the
+ * kit's Mount snaps them. It writes the positioner's own room, as Base UI's positioner does, so the
+ * popup's cap never reads the room of a kit popover or menu the chart sits in.
  *
  * @param positioner - The tooltip's positioner.
  * @param popup - Its popup.
@@ -36,6 +38,7 @@ export const writePlace = (
   writeAttribute(positioner, "data-side", result.side);
   writeAttribute(popup, "data-side", result.side);
   writeStyle(positioner, "--transform-origin", result.transformOrigin);
+  writeStyle(positioner, "--available-width", `${String(result.availableWidth)}px`);
   const dpr = positioner.ownerDocument.defaultView?.devicePixelRatio ?? 1;
   writeStyle(
     positioner,
