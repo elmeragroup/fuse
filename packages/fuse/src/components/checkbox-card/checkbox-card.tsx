@@ -48,7 +48,10 @@ export type CheckboxCardProps = Omit<
     description: string;
     /**
      * Content at the card's end, outside the label, such as a link or a button. A click there
-     * does not toggle the checkbox.
+     * does not toggle the checkbox. It moves below the label when it and the label's longest word
+     * do not fit on one line. The card caps an image passed as `rightContent` at the card's width.
+     * Without Tailwind's preflight, give that image `height: auto` or it squashes, and give an
+     * image inside another element `max-width: 100%`.
      */
     rightContent?: ReactNode;
     /**
