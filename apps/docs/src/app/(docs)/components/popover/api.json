@@ -289,13 +289,11 @@
         },
         {
           "name": "className",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "string | ((state: PopoverPopupState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "description": "Classes for the popup, merged after its recipe, so a conflicting one wins. The default width narrows to the room on the popup's side, and a width class replaces it. An auto width, such as `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot narrow to that room, such as a table or a fixed-width image, runs past the popup's edge. Hold it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it, as `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`.",
           "required": false
         },
         {

@@ -52,6 +52,10 @@
  *
  * **Decided differences from React Fuse**
  *
+ * - Viewport edge: React Fuse caps its positioner at the width Base UI reports free on the
+ *   popup's side, and this positioner has no cap. The two differ only when the tooltip is as wide
+ *   as that room, as on a phone or at 200% text. React Fuse's tooltip then stops 5px inside the
+ *   viewport's edge, the collision padding, and this one ends at the edge.
  * - Fractional offsets: the kit rounds the positioner to the nearest device pixel before adding
  *   the `sideOffset` padding. React Fuse rounds the popup's final position, so a fractional gap
  *   can place the popup on a different pixel.
@@ -146,7 +150,10 @@ export type TooltipParts<Msg> = KitTooltipParts & {
   /**
    * The positioner and the popup around `body`, with the arrow after it. Keep it in the view while
    * the tooltip is closed: the positioner hides itself, and the description stays available. It
-   * draws the `positioner`, `popup` and `arrow` parts.
+   * draws the `positioner`, `popup` and `arrow` parts. Hold a `body` of text and the inline
+   * elements among it, such as an `h.kbd` or `h.strong`, in one `h.span`, so its words wrap at
+   * spaces. The popup breaks a word too long for its line anywhere, and lays out each bare text run
+   * beside an element as its own item, which may then split a short word.
    */
   readonly content: <const C extends ReadonlyArray<View.Input<Msg, unknown>>>(
     options: TooltipContentOptions,

@@ -27,8 +27,7 @@
  *   ancestor does not confine the popup, as in Fuse's Dialog for Effect UI. The positioner takes the
  *   shared overlay layer class, as in React Fuse. The portal is an empty box at the document's
  *   origin, so the positioner is `max-content` wide, up to `--available-width`, the room on its
- *   side: a popup without a set width is as wide as its content up to its cap, and no wider than
- *   the room on its side.
+ *   side. A popup without a set width is as wide as its content and no wider than that room.
  * - Focus: a press on the trigger moves focus into the popup, to the kit's `initialFocus` part, else
  *   the first element Tab reaches, else the popup. Escape and a press outside on something that
  *   takes no focus return focus to the trigger. A press on an element outside that takes focus from
@@ -114,7 +113,14 @@ export type PopoverTriggerOptions<Msg, R> = {
 
 /** What `content` draws around the children: the popup's classes, its arrow and its name. */
 export type PopoverContentOptions = {
-  /** Classes for the popup, merged after its recipe, so a conflicting one wins. */
+  /**
+   * Classes for the popup, merged after its recipe, so a conflicting one wins. The default width
+   * narrows to the room on the popup's side, and a width class replaces it. An auto width, such as
+   * `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot narrow
+   * to that room, such as a table or a fixed-width image, runs past the popup's edge. Hold it in an
+   * element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it. A set width,
+   * such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`.
+   */
   readonly class?: string | undefined;
   /**
    * Whether the popup shows an arrow on its edge that points at the trigger, or at `anchor` when

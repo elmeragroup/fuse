@@ -18,7 +18,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The popover body. Inline content, such as a sentence with a `<strong>` or a link, flows as one paragraph, so translated rich text needs no wrapper. Consecutive blocks, such as two `<p>` elements or a `Popover.Header` and a `<p>`, sit the small surface gap apart.",
+          "description": "The popover body. Inline content, such as a sentence with a `<strong>` or a link, flows as one paragraph, so translated rich text needs no wrapper. Consecutive blocks, such as two `<p>` elements or a `Popover.Header` and a `<p>`, sit the small surface gap apart. Content that cannot narrow to the popover's width, such as a table or a fixed-width image, runs past its edge, so hold it in an element with `overflow-x-auto`.",
           "required": true
         },
         {
@@ -45,7 +45,7 @@
           "type": "\"2xl\" | \"3xl\" | \"4xl\" | \"5xl\" | \"6xl\" | \"7xl\" | \"default\" | \"lg\" | \"sm\" | \"xl\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "The popover's maximum width. `sm` to `7xl` cap it at Tailwind's `max-w-sm` to `max-w-7xl`, and `default` at `max-w-md`. The popover is as wide as its content up to that cap.",
+          "description": "The popover's maximum width. `sm` to `7xl` cap it at Tailwind's `max-w-sm` to `max-w-7xl`, and `default` at `max-w-md`. The popover is as wide as its content up to that cap and no wider than the room on its side.",
           "required": false,
           "values": [
             "2xl",
