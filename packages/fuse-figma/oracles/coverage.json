@@ -1759,6 +1759,10 @@
       {
         "part": "dropdown-menu-checkbox-item",
         "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
+      },
+      {
+        "part": "dropdown-menu-checkbox-item",
+        "className": "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere"
       }
     ],
     "dropdown-menu-popup": [
@@ -1845,6 +1849,10 @@
       {
         "part": "dropdown-menu-radio-item",
         "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
+      },
+      {
+        "part": "dropdown-menu-radio-item",
+        "className": "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere"
       }
     ],
     "dropdown-menu-sub-trigger": [
@@ -1923,6 +1931,10 @@
       {
         "part": "dropdown-menu-sub-trigger",
         "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
+      },
+      {
+        "part": "dropdown-menu-sub-trigger",
+        "className": "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere"
       }
     ],
     "empty": [
@@ -6820,6 +6832,10 @@
       {
         "part": "dropdown-menu-item",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      },
+      {
+        "part": "dropdown-menu-item",
+        "className": "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere"
       }
     ],
     "combobox-item": [
