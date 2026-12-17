@@ -3751,10 +3751,6 @@
     "link": [
       {
         "part": "link",
-        "className": "has-[>[data-icon]]:whitespace-nowrap"
-      },
-      {
-        "part": "link",
         "className": "[&_svg]:inline"
       },
       {
@@ -3763,7 +3759,15 @@
       },
       {
         "part": "link",
-        "className": "[&_svg:not([class*='size-'])]:size-[1em]"
+        "className": "[&_svg:not([class*='size-'])]:size-[var(--link-icon-size,1em)]"
+      },
+      {
+        "part": "link",
+        "className": "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:relative"
+      },
+      {
+        "part": "link",
+        "className": "rtl:[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:static"
       },
       {
         "part": "link",
@@ -3771,7 +3775,15 @@
       },
       {
         "part": "link",
-        "className": "[&>[data-icon=inline-start]]:me-[0.25em]"
+        "className": "[&>[data-icon=inline-start]]:-ms-[calc(var(--link-icon-size,1em)+0.25em)]"
+      },
+      {
+        "part": "link",
+        "className": "[&>:is([data-icon=inline-end],[data-icon=inline-start])]:absolute"
+      },
+      {
+        "part": "link",
+        "className": "[&>:is([data-icon=inline-end],[data-icon=inline-start])]:mt-[calc((1lh-var(--link-icon-size,1em))/2)]"
       },
       {
         "part": "link",
@@ -3788,6 +3800,18 @@
       {
         "part": "link",
         "className": "aria-disabled:opacity-50"
+      },
+      {
+        "part": "link",
+        "className": "has-[>[data-icon=inline-end]]:after:ps-[calc(var(--link-icon-size,1em)+0.25em)]"
+      },
+      {
+        "part": "link",
+        "className": "has-[>[data-icon=inline-start]]:before:pe-[calc(var(--link-icon-size,1em)+0.25em)]"
+      },
+      {
+        "part": "link",
+        "className": "has-[>[data-icon=inline-end]]:after:[content:'\\2060'_/_'']"
       }
     ],
     "meter": [
