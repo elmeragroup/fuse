@@ -240,7 +240,7 @@ describe("PopoverInfoButton", () => {
     const dialog = await openSettled();
     const trigger = roleNamed("button", "More information").getBoundingClientRect();
     // Base UI's arrow has no role or name; it is the positioner's child beside the popup.
-    const arrow = dialog.parentElement?.querySelector(":scope > [data-side]:not([data-slot])") ?? null;
+    const arrow = dialog.parentElement?.querySelector(":scope > [data-slot=popover-arrow]") ?? null;
     if (arrow === null) {
       throw new Error("expected the arrow");
     }

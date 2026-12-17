@@ -12,4 +12,5 @@ table, now scrolls the popup sideways instead of running past its edge. Hold it 
 `overflow-x-auto` to scroll it alone. The popup is `relative` in both renderers, so an `absolute`
 element in it, such as an `sr-only` span, scrolls with it. The scroll cuts a child's shadow, ring
 or outline that lies past the popup's box; add `overflow-visible` to a popup that never needs to
-scroll to keep it.
+scroll to keep it. The arrow is drawn beside the popup, so the scroll never clips it, and carries
+`data-slot="popover-arrow"`.

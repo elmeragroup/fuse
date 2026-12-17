@@ -128,7 +128,9 @@ export function PopoverContent({
           {...props}>
           {children}
         </PopoverPrimitive.Popup>
-        {showArrow ? <PopoverPrimitive.Arrow className={popoverArrowClass} /> : null}
+        {showArrow ? (
+          <PopoverPrimitive.Arrow data-slot="popover-arrow" className={popoverArrowClass} />
+        ) : null}
       </PopoverPrimitive.Positioner>
     </OverlayPortal>
   );

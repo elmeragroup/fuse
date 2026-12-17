@@ -10,5 +10,6 @@ export const density: DensityRoleModule = {
     "popover-header": "layout",
     "popover-title": "fixed",
     "popover-description": "fixed",
+    "popover-arrow": "fixed",
   },
 };

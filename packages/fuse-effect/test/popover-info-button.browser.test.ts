@@ -337,7 +337,7 @@ describe("PopoverInfoButton", () => {
       const box = dialog.getBoundingClientRect();
       expect(box.left).toBeCloseTo(trigger.right + 8, 0);
       expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-      const arrow = dialog.parentElement?.querySelector(":scope > [data-side]:not([data-slot])") ?? null;
+      const arrow = dialog.parentElement?.querySelector(":scope > [data-slot=popover-arrow]") ?? null;
       if (arrow === null) throw new Error("Expected the arrow");
       expect(arrow.getAttribute("aria-hidden")).toBe("true");
       expect(arrow.textContent).toBe("");

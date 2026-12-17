@@ -10,9 +10,9 @@
  *   placed and drawn as Fuse's. `content`, which the kit does not have, draws the `portal`,
  *   `positioner`, `popup` and optional `arrow` parts at once, as React Fuse's `Popover.Content`
  *   does. `PopoverTrigger` wraps the kit's trigger for a popover drawn elsewhere on the page.
- * - Parts: `popover-trigger`, `popover-content`, `popover-header`, `popover-title` and
- *   `popover-description`, as React Fuse writes them. The portal, the positioner and the arrow carry
- *   no `data-slot`, as in React Fuse. There is no close button, as in React Fuse.
+ * - Parts: `popover-trigger`, `popover-content`, `popover-header`, `popover-title`,
+ *   `popover-description` and `popover-arrow`, as React Fuse writes them. The portal and the
+ *   positioner carry no `data-slot`, as in React Fuse. There is no close button, as in React Fuse.
  * - Placement: `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding` and
  *   `collisionAvoidance` go to the kit's `Positioning` through the popover's `props`. The defaults
  *   are React Fuse's: `bottom`, `center`, a 4px `sideOffset` (the kit's own is 0) and 0
@@ -230,7 +230,8 @@ export const Popover = <Msg, RV = never, RF = never>(
                 popover.arrow(
                   styled(
                     withOwnStyle(element, `--popover-arrow-gap:${String(Math.max(0, sideOffset))}px`),
-                    arrowClass
+                    arrowClass,
+                    { "data-slot": "popover-arrow" }
                   )
                 );
               const parts = { ...popover, portal, positioner, popup, arrow };

@@ -89,7 +89,7 @@ async function openSettled(): Promise<HTMLElement> {
 
 /** The arrow, which the positioner draws beside the popup, or `null` without one. */
 function arrowOf(dialog: HTMLElement): Element | null {
-  return dialog.parentElement?.querySelector(":scope > [data-side]:not([data-slot])") ?? null;
+  return dialog.parentElement?.querySelector(":scope > [data-slot=popover-arrow]") ?? null;
 }
 
 /**
