@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode, Ref } from "react";
 import { definedProps } from "../../internal/defined-props";
 import type { ListItemOf, ListItems } from "../../internal/list-items";
 import { ComboboxContent, ComboboxInput, ComboboxRoot } from "../combobox/combobox";
-import type { ComboboxRootProps } from "../combobox/combobox";
+import type { ComboboxInputProps, ComboboxRootProps } from "../combobox/combobox";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 
@@ -25,9 +25,9 @@ type ComboboxFieldOwnedRootProps =
   | "children";
 
 /**
- * Props for `ComboboxField`. It takes the field's props, the input's `placeholder`, `showTrigger`,
- * `showClear` and `ref`, and `Combobox.Root`'s other props for one selection, which it forwards to
- * the Root.
+ * Props for `ComboboxField`. It takes the field's props, the input's `aria-label`,
+ * `aria-labelledby`, `placeholder`, `showTrigger`, `showClear` and `ref`, and the remaining
+ * props of `Combobox.Root` for one selection.
  *
  * @template Items - The `items` array, flat or of groups.
  * @template Filtered - The `filteredItems` array, flat or of groups.
@@ -46,6 +46,10 @@ export type ComboboxFieldProps<
      * `Combobox` parts instead.
      */
     label?: string;
+    /** The input's accessible name when the field has no `label`. */
+    "aria-label"?: ComboboxInputProps["aria-label"];
+    /** The IDs of the elements that name the input when the field has no `label`. */
+    "aria-labelledby"?: ComboboxInputProps["aria-labelledby"];
     /** Supporting text, rendered as `Field.Description` below the error. */
     description?: string;
     /**
@@ -122,11 +126,12 @@ export type ComboboxFieldProps<
 /**
  * Labeled combobox composite over Field and the `Combobox` parts: the label, the input with its
  * options, then the error and the description, laid out like `TextField`, with the label 4px from
- * the input. The input fills the field's width, and the selected option is the value. The props
- * the field does not name itself go to `Combobox.Root`, including `id`, which the label points
- * at. A `ref` goes to the input. The field takes one selection. Use the `Combobox` namespace for
- * multiple selection, chips or a custom layout, such as a label row with an info button or a
- * horizontal field.
+ * the input. The input fills the field's width, and the selected option is the value.
+ * Without `label`, pass `aria-label` or `aria-labelledby` to name `Combobox.Input`.
+ * A `ref` goes to the input. Props the field does not name go to `Combobox.Root`,
+ * including `id`, which the label points at. The field takes one selection. Use the `Combobox`
+ * namespace for multiple selection, chips or a custom layout, such as a label row with an info
+ * button or a horizontal field.
  *
  * Server-renderable: it owns no state, and its parts are client modules.
  *
@@ -142,6 +147,8 @@ export function ComboboxField<
   Value = ListItemOf<Items extends readonly never[] ? Filtered : Items>,
 >({
   label,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledby,
   description,
   errorMessage,
   requiredMessage,
@@ -176,7 +183,11 @@ export function ComboboxField<
         readOnly={isReadOnly}>
         <ComboboxInput
           ref={ref}
-          {...definedProps({ placeholder, className: inputClassName })}
+          {...definedProps({
+            placeholder,
+            className: inputClassName,
+            ...(!label && { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledby }),
+          })}
           showTrigger={showTrigger}
           showClear={showClear}
         />
