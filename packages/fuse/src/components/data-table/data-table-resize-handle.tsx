@@ -15,7 +15,7 @@ import {
   resizeKeyOf,
   sameEntries,
 } from "@elmeragroup/fuse-core/components/data-table/column-resize";
-import type { ColumnWidths } from "@elmeragroup/fuse-core/components/data-table/column-resize";
+import type { ColumnWidths, DragAxis } from "@elmeragroup/fuse-core/components/data-table/column-resize";
 import { formatNumberCell } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
 import { hasResizeRange } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import type {
@@ -27,8 +27,11 @@ import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/i
 import {
   colsOf,
   directionOf,
+  dragAxisOf,
   freezeTable,
   measureColumns,
+  observedColumnWidth,
+  writePreviewWidth,
 } from "@elmeragroup/fuse-core/dom/data-table/column-resize";
 import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
@@ -62,7 +65,7 @@ type DragSession = {
   readonly startX: number;
   readonly startSize: number;
   readonly bounds: ColumnBounds;
-  readonly direction: 1 | -1;
+  readonly axis: DragAxis;
   readonly table: HTMLTableElement | null;
   readonly cols: ReadonlyMap<string, HTMLElement>;
   /** The widths a weighted table freezes at, which the drag previews and commits. */
@@ -127,7 +130,7 @@ function freeze(session: DragSession): void {
     session.thaw = freezeTable(session.table);
   }
   for (const [id, width] of session.snapshot) {
-    session.cols.get(id)?.style.setProperty(PREVIEW_WIDTH, `${String(width)}px`);
+    writePreviewWidth(session.cols.get(id), width);
   }
 }
 
@@ -193,7 +196,8 @@ function ResizeHandleControl({
   // The width a pointer drag previews, which the handle announces until the drag ends. Only the
   // handle renders on a move.
   const [previewSize, setPreviewSize] = useState<number | undefined>(undefined);
-  // The rendered width of a weighted column's header cell, which follows the container.
+  // The rendered width of a weighted column's header cell in px at a 16px root, which follows the
+  // container.
   const [measured, setMeasured] = useState<number | undefined>(undefined);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const handleRef = useMergedRefs(ref, setElement);
@@ -214,8 +218,7 @@ function ResizeHandleControl({
       return undefined;
     }
     const observer = new Observer(([entry]) => {
-      // The border box ignores a transform on an ancestor, as the press's measurement does.
-      setMeasured(entry?.borderBoxSize[0]?.inlineSize);
+      setMeasured(observedColumnWidth(entry));
     });
     observer.observe(cell, { box: "border-box" });
     return () => {
@@ -379,7 +382,7 @@ function ResizeHandleControl({
           startX: event.clientX,
           startSize: start.size,
           bounds: start.bounds,
-          direction: directionOf(handle),
+          axis: dragAxisOf(handle),
           table,
           cols: colsOf(table),
           snapshot: start.snapshot,
@@ -412,8 +415,9 @@ function ResizeHandleControl({
             bounds: session.bounds,
             weighted: session.snapshot !== undefined,
             moved: session.moved,
+            axis: session.axis,
           },
-          (event.clientX - session.startX) * session.direction
+          event.clientX - session.startX
         );
         if (!session.moved) {
           if (size === session.startSize) {
@@ -423,7 +427,7 @@ function ResizeHandleControl({
           freeze(session);
         }
         session.size = size;
-        session.cols.get(column.id)?.style.setProperty(PREVIEW_WIDTH, `${String(session.size)}px`);
+        writePreviewWidth(session.cols.get(column.id), session.size);
         setPreviewSize(session.size);
       }}
       onPointerUp={(event) => {
@@ -482,27 +486,28 @@ function ResizeHandleControl({
 }
 
 /**
- * A column header's resize handle, a focusable vertical `separator` at the header cell's
- * inline-end edge. Dragging it previews the width on the page and commits it to `columnSizing` once,
- * on release, so no row renders during the drag. A drag, Left Arrow and Right Arrow keep the width
- * within the column's bounds. The lower bound is the larger of `minSize` and 32px, which the handle's
- * own 24px target needs, or the current width or `maxSize` when either is smaller, since TanStack
- * applies `maxSize` last when it reads a width. Each Left Arrow or Right
- * Arrow press adds or takes 10px, rounds to a whole pixel and stops at a bound. Home moves it to the
- * lower bound.
+ * A column header's resize handle, a focusable vertical `separator` at the header cell's inline-end
+ * edge. Dragging it previews the width on the page and commits it to `columnSizing` once, on
+ * release, so no row renders during the drag. A drag, Left Arrow and Right Arrow keep the width
+ * within the column's bounds. The lower bound is the larger of `minSize` and 32px, which the
+ * handle's own 24px target needs, or the current width or `maxSize` when either is smaller, since
+ * TanStack applies `maxSize` last when it reads a width. Each Left Arrow or Right Arrow press adds
+ * or takes 10px, rounds to a whole pixel and stops at a bound. Home moves it to the lower bound.
  * End moves it to `maxSize` when `maxSize` is below `Number.MAX_SAFE_INTEGER`, TanStack's default,
- * and leaves it unchanged otherwise. Enter and a double-click reset the column to its default width,
- * which may be narrower than 32px. Enter, Left Arrow, Right Arrow, Home and End do not reach
- * enclosing React `onKeyDown` handlers, and do nothing during the handle's own drag. A chord with
- * Alt, Control or Meta, or a key that an input method is composing, leaves the width alone and
- * reaches those handlers. Its clicks do not reach the header around it. A column that cannot resize
- * renders nothing. In a `DataTable.Root` with
- * `columnWeights`, a weighted column announces and
- * resizes from its rendered width, and the first resize that changes a width saves px widths for all
- * visible columns to `columnSizing`, each within its bounds. A drag there changes nothing until the
- * pointer moves 1px from the press. While it is in progress, the table's other handles, in every view
- * of the table, ignore presses, keys and double-clicks. Its release writes nothing when the app has
- * changed a visible column's saved width since the press, or the handle now resizes another table.
+ * and leaves it unchanged otherwise. Enter and a double-click reset the column to its default
+ * width, which may be narrower than 32px. Its widths, its step and its ARIA values are px at a 16px
+ * root font size, as `columnSizing` stores them, and a drag saves the pointer's travel divided by
+ * the root font size over 16px. Enter, Left Arrow, Right Arrow, Home and End do not reach enclosing
+ * React `onKeyDown` handlers, and do nothing during the handle's own drag. A chord with Alt,
+ * Control or Meta, or a key that an input method is composing, leaves the width alone and reaches
+ * those handlers. Its clicks do not reach the header around it. A column that cannot resize renders
+ * nothing. In a `DataTable.Root` with `columnWeights`, a weighted column announces and resizes from
+ * its rendered width, and the first resize that changes a width saves px widths for all visible
+ * columns to `columnSizing`, each within its bounds. A drag there changes nothing until the pointer
+ * has moved 1px on the screen from the press, at any root font size. While it is in progress, the
+ * table's other handles, in every view of the table, ignore presses, keys and double-clicks. Its
+ * release writes nothing when the app has changed a visible column's saved width since the press,
+ * or the handle now resizes another table.
  */
 export function DataTableResizeHandle({ header, ...props }: DataTableResizeHandleProps): ReactElement | null {
   const { column } = header;

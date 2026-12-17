@@ -17,7 +17,7 @@ import {
 } from "@tanstack/react-table";
 import type { ColumnDef, ColumnSizingState, Row, SortingState } from "@tanstack/react-table";
 import { createPortal } from "react-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
@@ -1510,6 +1510,30 @@ describe("DataTable column resizing", () => {
     expect(widthOf("Subject")).toBe(announced(subject));
   });
 
+  // Oracle: the fixture's px sizes, Ticket's 80px and Subject's 160px, which name widths at a 16px
+  // root, so a 32px root draws each column twice as wide. The 50px drag is 25px at a 16px root, so
+  // it saves 160 + 25 and moves the column's end edge with the pointer.
+  it("scales its column widths with the root font size, and saves a drag in px at a 16px root", async () => {
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    const { sizings } = await renderTickets();
+    const subject = handle("Subject");
+    expect(widthOf("Ticket")).toBe(TICKET_COLUMN_SIZE * 2);
+    expect(widthOf("Subject")).toBe(widthOf("Ticket") * 2);
+
+    // At this root the table is wider than the page, so the drag starts from a handle in view.
+    subject.scrollIntoView({ block: "nearest", inline: "center" });
+    const endBefore = columnHeader("Subject").getBoundingClientRect().right;
+    await dragHandle("Subject", 50);
+
+    expect(sizings).toEqual([{ subject: 185 }]);
+    expect(subject.getAttribute("aria-valuenow")).toBe("185");
+    const moved = columnHeader("Subject").getBoundingClientRect().right - endBefore;
+    expect(Math.abs(moved - 50)).toBeLessThanOrEqual(1);
+  });
+
   it("previews a pointer drag without rendering a row, commits once on release, and leaves sorting alone", async () => {
     const { sizings } = await renderTickets();
     const subject = handle("Subject");
@@ -2310,6 +2334,43 @@ describe("DataTable column resizing", () => {
       expect(subject.getAttribute("aria-valuenow")).toBe("228");
     });
 
+    // Oracle: the split by hand, with the box and every drawn width scaled by the root: twice at
+    // 32px and 1.25 times at 20px. Subject announces 257.5 at either root. A 30px drag is 15 at a
+    // 16px root under the 32px root, so the target 242.5 rounds to 243, and 24 under the 20px root,
+    // so 233.5 rounds to 234. Ticket's 80 and Status's 64.375 save as they render at a 16px root.
+    it.each([
+      { root: 32, box: 803.75, drawn: [160, 515, 128.75], subject: 243, dragged: [160, 486, 128.75] },
+      {
+        root: 20,
+        box: 502.343_75,
+        drawn: [100, 321.875, 80.468_75],
+        subject: 234,
+        dragged: [100, 292.5, 80.468_75],
+      },
+    ] as const)(
+      "measures and saves a weighted table's widths in px at a 16px root under a $root px root font",
+      async ({ root, box, drawn, subject: saved, dragged }) => {
+        document.documentElement.style.fontSize = `${String(root)}px`;
+        onTestFinished(() => {
+          document.documentElement.style.removeProperty("font-size");
+        });
+        const { sizings, onSizing } = recordSizings();
+        await renderInBox(<WeightedTicketTable onSizing={onSizing} />, box);
+        expect(widths()).toEqual(drawn);
+        const subject = handle("Subject");
+        await expect.poll(() => subject.getAttribute("aria-valuenow")).toBe("257.5");
+        // At this root the table may be wider than the page, so the drag starts from a handle in view.
+        subject.scrollIntoView({ block: "nearest", inline: "center" });
+
+        await dragHandle("Subject", -30, () => {
+          expect(widths()).toEqual(dragged);
+        });
+
+        expect(sizings).toEqual([{ id: 80, subject: saved, status: 64.375 }]);
+        expect(subject.getAttribute("aria-valuenow")).toBe(String(saved));
+      }
+    );
+
     // Oracle: the split by hand. Arrow Right adds 10px to Status's rendered 64.375px, not to its 100px
     // `size`, and rounds to 74px. Enter drops the entry, so Status takes the rest of the box again.
     it("resizes a weighted column from its rendered width, and gives it back its weight on Enter", async () => {
@@ -2410,21 +2471,31 @@ describe("DataTable column resizing", () => {
     // 100.109375px when the capped column is last and 100.09375px when it is first. A 100.03125px
     // bound is a whole 64th, and a computed width reads it back as 100.031px. In an 800px box
     // the capped column sits at its maximum, and in a 150px box the 1:1 split of 75px puts the column
-    // with the 100.1px minimum at that minimum. A key toward the bound it sits at saves no width and
-    // moves no column.
+    // with the 100.1px minimum at that minimum. At a 14px root layout draws a 100.2px minimum,
+    // 87.675px, as 87.6875px when B is last, and a 100.3px maximum, 87.7625px, as 87.75px when A is
+    // first. Divided by 0.875 and rounded to a 64th, they measure 100.21875 and 100.28125, each 3/160px
+    // off its bound. A key toward the bound it sits at saves no width and moves no column.
     it.each([
-      ["End", "B", { bMaxSize: 100.1 }, 800],
-      ["End", "B", { bMaxSize: 100.03125 }, 800],
-      ["ArrowRight", "B", { bMaxSize: 100.1 }, 800],
-      ["End", "A", { aMaxSize: 100.1 }, 800],
-      ["ArrowRight", "A", { aMaxSize: 100.1 }, 800],
-      ["Home", "B", { bMinSize: 100.1 }, 150],
-      ["ArrowLeft", "B", { bMinSize: 100.1 }, 150],
-      ["Home", "A", { aMinSize: 100.1 }, 150],
-      ["ArrowLeft", "A", { aMinSize: 100.1 }, 150],
+      ["End", "B", { bMaxSize: 100.1 }, 800, 16],
+      ["End", "B", { bMaxSize: 100.03125 }, 800, 16],
+      ["ArrowRight", "B", { bMaxSize: 100.1 }, 800, 16],
+      ["End", "A", { aMaxSize: 100.1 }, 800, 16],
+      ["ArrowRight", "A", { aMaxSize: 100.1 }, 800, 16],
+      ["Home", "B", { bMinSize: 100.1 }, 150, 16],
+      ["ArrowLeft", "B", { bMinSize: 100.1 }, 150, 16],
+      ["Home", "A", { aMinSize: 100.1 }, 150, 16],
+      ["ArrowLeft", "A", { aMinSize: 100.1 }, 150, 16],
+      ["Home", "B", { bMinSize: 100.2 }, 150, 14],
+      ["ArrowLeft", "B", { bMinSize: 100.2 }, 150, 14],
+      ["End", "A", { aMaxSize: 100.3 }, 800, 14],
+      ["ArrowRight", "A", { aMaxSize: 100.3 }, 800, 14],
     ] as const)(
-      "leaves a column at a fractional bound where it is on %s, column %s",
-      async (key, name, bounds, box) => {
+      "leaves a column at a fractional bound where it is on %s, column %s, %j, in a %dpx box at a %dpx root",
+      async (key, name, bounds, box, root) => {
+        document.documentElement.style.fontSize = `${String(root)}px`;
+        onTestFinished(() => {
+          document.documentElement.style.removeProperty("font-size");
+        });
         const { sizings, onSizing } = recordSizings();
         await renderInBox(<WeightedPairTable {...bounds} onSizing={onSizing} />, box, { last: "B" });
         const bounded = handle(name);
@@ -2553,21 +2624,51 @@ describe("DataTable column resizing", () => {
       expect(sizings).toEqual([{ a: 510, b: 300 }]);
     });
 
-    // Oracle: A's rendered 200.75px, half of a 401.5px box. A press that moves less than 1px, and a
-    // drag that comes back to where it pressed, change no width, so neither commits.
-    it.each([[[0.125]], [[30, 0]]] as const)(
-      "commits nothing for a drag through %j px that ends where it started",
-      async (moves) => {
+    // Oracle: A's rendered 200.75px at a 16px root, half of a 401.5px box, or of a box scaled by
+    // the root and drawn at the same scale. A press that moves less than 1px on the screen, at any
+    // root, and a drag that comes back to where it pressed, change no width, so neither commits.
+    it.each([
+      { root: 16, box: 401.5, moves: [0.125], drawn: 200.75 },
+      { root: 16, box: 401.5, moves: [30, 0], drawn: 200.75 },
+      { root: 14, box: 351.3125, moves: [0.9], drawn: 175.656_25 },
+    ] as const)(
+      "commits nothing for a drag through $moves px at a $root px root that ends where it started",
+      async ({ root, box, moves, drawn }) => {
+        document.documentElement.style.fontSize = `${String(root)}px`;
+        onTestFinished(() => {
+          document.documentElement.style.removeProperty("font-size");
+        });
         const { sizings, onSizing } = recordSizings();
-        await renderInBox(<WeightedPairTable onSizing={onSizing} />, 401.5, { last: "B" });
+        await renderInBox(<WeightedPairTable onSizing={onSizing} />, box, { last: "B" });
         await expect.poll(() => handle("A").getAttribute("aria-valuenow")).toBe("200.75");
 
         await dragHandle("A", moves);
 
         expect(sizings).toEqual([]);
-        expect(pairWidths()).toEqual([200.75, 200.75]);
+        expect(pairWidths()).toEqual([drawn, drawn]);
       }
     );
+
+    // Oracle: A's rendered 200.75px at a 16px root, drawn 401.5px wide at a 32px root in a box of
+    // twice 401.5px. A 1.5px move passes the 1px the screen needs, and is 0.75 at a 16px root. Every
+    // length is a whole 64th of a px, so A's target is exactly 201.5, which rounds to 202, and B saves
+    // its 200.75.
+    it("commits a drag that moves 1.5px at a 32px root", async () => {
+      document.documentElement.style.fontSize = "32px";
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedPairTable onSizing={onSizing} />, 803, { last: "B" });
+      const a = handle("A");
+      await expect.poll(() => a.getAttribute("aria-valuenow")).toBe("200.75");
+      // At this root the table is wider than the page, so the drag starts from a handle in view.
+      a.scrollIntoView({ block: "nearest", inline: "center" });
+
+      await dragHandle("A", 1.5);
+
+      expect(sizings).toEqual([{ a: 202, b: 200.75 }]);
+    });
 
     // Oracle: the layout by hand. Each column of the pair is 400px wide in the 800px box, though a
     // `scale(0.8)` on the box draws it 320px wide, and Arrow Right adds 10px to the layout width.

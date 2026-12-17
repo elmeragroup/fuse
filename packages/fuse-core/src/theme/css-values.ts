@@ -15,8 +15,8 @@ const PLAIN_NUMBER = /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
 const MIN_FONT_WEIGHT = 1;
 const MAX_FONT_WEIGHT = 1000;
 
-// CSS rem resolves against the 16px root font size the library assumes.
-const ROOT_FONT_PX = 16;
+/** The root font size in px the library assumes when it converts between px and rem. */
+export const ROOT_FONT_PX = 16;
 
 /**
  * The custom property a `var(--name)` value refers to.
@@ -57,6 +57,17 @@ export type RemLength = `${number}rem`;
  */
 export function remToPx(length: RemLength): number {
   return Number(length.slice(0, -"rem".length)) * ROOT_FONT_PX;
+}
+
+/**
+ * Writes a length in px at the 16px root as rem, so it grows with the root font size: `96` is
+ * `6rem`.
+ *
+ * @param px - The length in px at the 16px root.
+ * @returns The `rem` length.
+ */
+export function pxToRem(px: number): RemLength {
+  return `${px / ROOT_FONT_PX}rem`;
 }
 
 /**

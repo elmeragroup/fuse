@@ -442,13 +442,22 @@ const shrinkToFitBox = (markup: string, host: "inline-block" | "grid auto track"
 
 describe("DataTable weighted table in a host that sizes to its content", () => {
   // A host that sizes to its content takes the table's minimum, 96 + 160 + 120 + 80 = 456px, so
-  // every column sits at its minimum and nothing scrolls.
-  it.each(["inline-block", "grid auto track"] as const)(
-    "is as wide as its minimum in an auto-width %s",
-    async (host) => {
+  // every column sits at its minimum and nothing scrolls. A 32px root doubles every bound and the
+  // minimum with them.
+  it.each([
+    { host: "inline-block", root: 16, minimums: [96, 160, 120, 80] },
+    { host: "grid auto track", root: 16, minimums: [96, 160, 120, 80] },
+    { host: "inline-block", root: 32, minimums: [192, 320, 240, 160] },
+  ] as const)(
+    "is as wide as its minimum in an auto-width $host at a $root px root",
+    async ({ host, root, minimums }) => {
+      document.documentElement.style.fontSize = `${String(root)}px`;
+      cleanups.push(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
       const inner = shrinkToFitBox(await serverHtml(BOUNDS_PROPS), host);
       const widths = headerWidths(inner);
-      expect(widths).toEqual([96, 160, 120, 80]);
+      expect(widths).toEqual(minimums);
       expect(viewportOf(inner).clientWidth).toBe(widths.reduce((sum, width) => sum + width, 0));
       expect(inner.querySelector("table")?.getBoundingClientRect().height).toBeGreaterThan(0);
       expect(overflow(inner)).toBe(0);

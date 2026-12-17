@@ -19,6 +19,10 @@
  * Chromium and WebKit alike. The browser lays the table out from server markup, and nothing is
  * measured to lay out.
  *
+ * Every width here is in px at a 16px root font size, as TanStack stores it, and the CSS writes each
+ * one in rem, so the columns grow with the root font size, as at 200% text. A weighted width writes
+ * every length but `100cqi` in rem, so at a 32px root each of its bounds and breakpoints doubles.
+ *
  * The table is at least as wide as its pixel columns and the weighted columns' lower bounds
  * together, and below that its viewport scrolls sideways. A size container takes no width from its
  * table, so the container gives a host that sizes to its content that minimum through an empty
@@ -26,6 +30,7 @@
  * maximums together. When every weighted column has a `maxSize`, a wider viewport leaves space after
  * the table.
  */
+import { pxToRem } from "../../theme/css-values";
 
 /** A table's saved column widths in px, by column id, as TanStack's `ColumnSizingState`. */
 export type ColumnSizingState = Readonly<Record<string, number>>;
@@ -39,8 +44,8 @@ export const DEFAULT_MAX_SIZE = Number.MAX_SAFE_INTEGER;
 /**
  * The handle's floor for a column's lower bound. The handle's hit area asks for at least 24px, but
  * its cell caps it at the column's width, so a column narrower than 24px, such as one of 20px,
- * shrinks it to that width. 32px holds the whole hit area up to a 20px host root, where it asks for
- * 1.5rem, 30px. TanStack's default `minSize` of 20 is below it.
+ * shrinks it to that width. 32px renders as 2rem, which holds the hit area, the larger of 1.5rem and
+ * 24px, at a root font size of 12px or more. TanStack's default `minSize` of 20 is below it.
  */
 const HANDLE_MIN_SIZE = 32;
 
@@ -188,29 +193,24 @@ type Flexible = {
   readonly max: number;
 };
 
-/** A px number as CSS. */
-function cssPx(value: number): string {
-  return `${String(value)}px`;
-}
-
 /**
  * A weighted track's width as a CSS length of `100cqi`, the inline size of the viewport that
  * `TableContainer` makes an inline-size container. Each stretch's growth of `fr` is a `clamp()`. A
  * stretch with no end has no upper limit, so its growth is a `max()` with `0px`. A track with no
- * stretch is its base in px.
+ * stretch is its base. Every length from the track's numbers is in rem; see `pxToRem`.
  *
  * @param track - The weighted track.
  * @returns The `<col>` width.
  */
 export function shareWidthCss({ base, weight, stretches }: ShareTrack): string {
   if (stretches.length === 0) {
-    return cssPx(base);
+    return pxToRem(base);
   }
   const terms = stretches.map(({ from, weight: shared, length }) => {
-    const growth = `(100cqi - ${cssPx(from)}) / ${String(shared)}`;
-    return Number.isFinite(length) ? `clamp(0px, ${growth}, ${cssPx(length)})` : `max(0px, ${growth})`;
+    const growth = `(100cqi - ${pxToRem(from)}) / ${String(shared)}`;
+    return Number.isFinite(length) ? `clamp(0px, ${growth}, ${pxToRem(length)})` : `max(0px, ${growth})`;
   });
-  return `calc(${cssPx(base)} + ${String(weight)} * (${terms.join(" + ")}))`;
+  return `calc(${pxToRem(base)} + ${String(weight)} * (${terms.join(" + ")}))`;
 }
 
 /**
@@ -310,11 +310,11 @@ export function resolveTableLayout(
 }
 
 /**
- * A `<col>`'s width: px, or a weighted column's width expression.
+ * A `<col>`'s width: a px column's width in rem, or a weighted column's width expression.
  *
  * @param track - The column's track.
  * @returns The CSS width.
  */
 export function trackWidth(track: PixelTrack | ShareTrack): string {
-  return track._tag === "pixels" ? cssPx(track.px) : shareWidthCss(track);
+  return track._tag === "pixels" ? pxToRem(track.px) : shareWidthCss(track);
 }

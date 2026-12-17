@@ -41,8 +41,9 @@ const RowSelection = Schema.Record(Schema.String, Schema.Literal(true));
 const Visibility = Schema.Record(Schema.String, Schema.Boolean);
 
 /**
- * Column widths in px, by column id, as TanStack's `ColumnSizingState`. A width keeps its fraction,
- * as a weighted table's first resize saves its columns' rendered widths.
+ * Column widths in px at a 16px root font size, by column id, as TanStack's `ColumnSizingState`. A
+ * width keeps its fraction, as a weighted table's first resize saves its columns' rendered widths at
+ * that root, to a 64th of a px.
  */
 export const ColumnSizing = Schema.Record(Schema.String, Schema.Finite);
 
@@ -61,8 +62,8 @@ export const SavedSizing = Schema.Record(Schema.String, Schema.NullOr(Schema.Fin
  * - `columnVisibility`: each column's visibility by column id. A column the map leaves out shows.
  * - `columnToggleOpen`: the `key` of the column toggle whose menu is open, or `null`.
  * - `rowActionsOpen`: the id of the row whose actions menu is open, or `null`.
- * - `columnSizing`: each saved column width in px by column id. A column the map leaves out takes
- *   its `size`, or its share of the width when it has a `weight`.
+ * - `columnSizing`: each saved column width in px at a 16px root font size by column id. A column
+ *   the map leaves out takes its `size`, or its share of the width when it has a `weight`.
  *
  * The fields after `pageSizeOpen` are optional keys that decode to their default, so a model saved
  * before they existed still decodes. A later release adds its fields the same way.

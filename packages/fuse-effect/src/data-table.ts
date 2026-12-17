@@ -83,13 +83,15 @@
  *   widths under `table-layout: fixed`, as React Fuse's table with `columnSizingFeature` does, with
  *   React Fuse's layout from core's `resolveTableLayout`. A column takes TanStack's `size`,
  *   `minSize` and `maxSize`, 150, 20 and `Number.MAX_SAFE_INTEGER` when left out, and a saved
- *   `columnSizing` width wins. A pixel table is exactly as wide as its columns. A column with a
- *   `weight`, React Fuse's `columnWeights`, shares the width the px columns leave by weight within its
- *   bounds: the table fills its viewport between its minimum and maximum widths and hands its
- *   container that minimum, which `TableRoot` draws, so a host that sizes to its content takes it.
- *   The server's HTML lays it out with nothing measured. A sized header cell holds its content in
- *   `data-table-head-content` and `data-table-head-label`, which clip it with an ellipsis, carries
- *   `data-column-id`, and in its `<colgroup>` each `<col>` carries the same.
+ *   `columnSizing` width wins. Each is px at a 16px root font size, which the `<colgroup>` writes
+ *   in rem, so the columns grow with the root font size. A pixel table is exactly as wide as its
+ *   columns. A column with a `weight`, React Fuse's `columnWeights`, shares the width the px
+ *   columns leave by weight within its bounds: the table fills its viewport between its minimum and
+ *   maximum widths and hands its container that minimum, which `TableRoot` draws, so a host that
+ *   sizes to its content takes it. The server's HTML lays it out with nothing measured. A sized
+ *   header cell holds its content in `data-table-head-content` and `data-table-head-label`, which
+ *   clip it with an ellipsis, carries `data-column-id`, and in its `<colgroup>` each `<col>`
+ *   carries the same.
  * - Resize handle: each shown column that may resize draws React Fuse's `DataTable.ResizeHandle`,
  *   `data-table-resize-handle`, at its header's end: a focusable vertical `separator` named "Resize
  *   Subject column", with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and "160 pixels" as
@@ -101,13 +103,16 @@
  *   canceled pointer or a lost capture commits nothing. Left Arrow and Right Arrow move 10px,
  *   mirrored right to left, Home moves to the lower bound and End to a `maxSize` the column sets,
  *   each committing at once. Enter and a double-click send `ColumnSizeReset`, which drops the saved
- *   width. A chord with Alt, Control or Meta, or a key an input method composes, is left to the
+ *   width. Its widths, its step and its ARIA values are px at a 16px root font size, as the State's
+ *   `columnSizing` stores them, and a drag saves the pointer's travel divided by the root font size
+ *   over 16px. A chord with Alt, Control or Meta, or a key an input method composes, is left to the
  *   browser. On a weighted table each input starts from the header cells' rendered widths, and the
  *   first resize that changes a width saves every shown column's px width, held to its bounds. A
- *   weighted drag moves nothing until the pointer has moved 1px, holds the table against its other
- *   handles' input until it ends, and ends without a commit when a bound or the layout changes. Its
- *   commit carries the saved widths at its press as `saved`, and `update` saves nothing when one has
- *   changed, even through a message of the consumer's ahead of the release.
+ *   weighted drag moves nothing until the pointer has moved 1px on the screen, at any root font
+ *   size, holds the table against its other handles' input until it ends, and ends without a commit
+ *   when a bound or the layout changes. Its commit carries the saved widths at its press as
+ *   `saved`, and `update` saves nothing when one has changed, even through a message of the
+ *   consumer's ahead of the release.
  * - Cells: `text`, `number`, `currency`, `date` and `dateTime` draw React Fuse's
  *   `data-table-text`, `data-table-number`, `data-table-currency`, `data-table-date` and
  *   `data-table-date-time` spans through core's formatting, whose style defaults hold for a style
@@ -507,18 +512,21 @@ type ColumnBase<Row> = {
    */
   readonly hideable?: boolean | undefined;
   /**
-   * The column's width in px in a table with `sizing`, unless `columnSizing` saves another or
-   * `weight` shares the width. TanStack's 150 when left out.
+   * The column's width in px at a 16px root font size in a table with `sizing`, unless
+   * `columnSizing` saves another or `weight` shares the width. TanStack's 150 when left out. The
+   * table renders it in rem, so the column grows with the root font size: at a 32px root a `size`
+   * of 96 renders 192px wide.
    */
   readonly size?: number | undefined;
   /**
-   * The narrowest the column may be, in px. TanStack's 20 when left out. A column that may resize
-   * stops at the greater of it and 32px, which its handle's 24px target needs.
+   * The narrowest the column may be, in px at a 16px root font size. TanStack's 20 when left out. A
+   * column that may resize stops at the greater of it and 32px, which its handle's 24px target needs.
    */
   readonly minSize?: number | undefined;
   /**
-   * The widest the column may be, in px. TanStack's `Number.MAX_SAFE_INTEGER` when left out. A
-   * `maxSize` below `minSize` wins, as TanStack reads a width.
+   * The widest the column may be, in px at a 16px root font size. TanStack's
+   * `Number.MAX_SAFE_INTEGER` when left out. A `maxSize` below `minSize` wins, as TanStack reads a
+   * width.
    */
   readonly maxSize?: number | undefined;
   /**
@@ -622,7 +630,10 @@ export type ColumnView = {
   readonly visible: boolean;
   /** Whether a column toggle lists it. */
   readonly canHide: boolean;
-  /** Its width in px, as TanStack reads it: the saved width, else its `size`, within its bounds. */
+  /**
+   * Its width in px at a 16px root font size, as TanStack reads it: the saved width, else its
+   * `size`, within its bounds.
+   */
   readonly size: number;
   /** Its `minSize` and `maxSize`, TanStack's 20 and `Number.MAX_SAFE_INTEGER` when unset. */
   readonly minSize: number;

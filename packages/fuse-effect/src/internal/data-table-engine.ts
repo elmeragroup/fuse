@@ -57,7 +57,9 @@ export type EngineSelectionState = { readonly [rowId: string]: true };
 /** Each column's visibility, by column id. */
 export type EngineFlags = { readonly [id: string]: boolean };
 
-/** Each saved column width in px, by column id, as TanStack's `ColumnSizingState`. */
+/**
+ * Each saved column width in px at a 16px root, by column id, as TanStack's `ColumnSizingState`.
+ */
 export type EngineSizes = { readonly [id: string]: number };
 
 /** The slices the engine controls. */
@@ -113,7 +115,10 @@ export type EngineColumn<Row> = {
   readonly sortable: boolean;
   /** Whether a visibility toggle may hide the column. */
   readonly hideable: boolean;
-  /** The column's width in px, and its bounds, TanStack's 150, 20 and `MAX_SAFE_INTEGER` when unset. */
+  /**
+   * The column's width in px at a 16px root, and its bounds, TanStack's 150, 20 and
+   * `MAX_SAFE_INTEGER` when unset.
+   */
   readonly size?: number | undefined;
   readonly minSize?: number | undefined;
   readonly maxSize?: number | undefined;
@@ -187,7 +192,10 @@ export type EngineColumnState = {
   readonly sorted: "asc" | "desc" | false;
   readonly visible: boolean;
   readonly canHide: boolean;
-  /** Its width in px, as TanStack's `getSize` reads it: the saved width, else its `size`, in its bounds. */
+  /**
+   * Its width in px at a 16px root, as TanStack's `getSize` reads it: the saved width, else its
+   * `size`, in its bounds.
+   */
   readonly size: number;
   /** Whether the column may resize, as TanStack's `getCanResize`. */
   readonly canResize: boolean;

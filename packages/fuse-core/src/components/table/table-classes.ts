@@ -101,12 +101,12 @@ export const tableFocusIndicatorClass = overlayFocusRingClass;
  * container. That drops the viewport's first baseline, so an inline-block parent may align to the
  * table's bottom edge there. Newer engines keep the baseline.
  *
- * While a DataTable resize handle drags, it sets `data-resizing` on the `<table>` and on the table's
- * own viewport, and every `<col>` previews a px width. The viewport is then no container and the box
- * is gone, so a host that sizes to its content grows with the table instead of clipping the moving
- * handle. The viewport carries the mark, so the rule holds when a consumer wraps the table, and a
- * table nested in a cell leaves the outer viewport alone. The release saves px widths, which leave
- * the weighted layout, and a canceled drag removes the attribute.
+ * While a DataTable resize handle drags, it sets `data-resizing` on the `<table>` and on the
+ * table's own viewport, and every `<col>` previews a width in rem. The viewport is then no
+ * container and the box is gone, so a host that sizes to its content grows with the table instead
+ * of clipping the moving handle. The viewport carries the mark, so the rule holds when a consumer
+ * wraps the table, and a table nested in a cell leaves the outer viewport alone. The release saves
+ * px widths, which leave the weighted layout, and a canceled drag removes the attribute.
  */
 export const weightedContainerClass = cn(
   "after:pointer-events-none after:block after:h-0 after:w-(--_table-min-width) after:max-w-full after:flex-none",

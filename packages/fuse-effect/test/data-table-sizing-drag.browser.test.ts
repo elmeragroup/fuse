@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { nextFrames } from "../../fuse/test/animation-frames.ts";
@@ -180,6 +180,30 @@ describe("DataTable column resizing", () => {
     expect(subject.hasAttribute("data-resizing")).toBe(false);
     expect(widthOf("Subject")).toBe(announced(subject));
     expect(roleNamed("columnheader", "Subject").getAttribute("aria-sort")).toBe("none");
+  });
+
+  // Oracle: the fixture's px sizes, Ticket's 80px and Subject's 160px, which name widths at a 16px
+  // root, so a 32px root draws each column twice as wide. The 50px drag is 25px at a 16px root, so
+  // it saves 160 + 25 and moves the column's end edge with the pointer.
+  it("scales its column widths with the root font size, and saves a drag in px at a 16px root", async () => {
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    await mountTable("tickets");
+    const subject = handle("Subject");
+    expect(widthOf("Ticket")).toBe(TICKET_COLUMN_SIZE * 2);
+    expect(widthOf("Subject")).toBe(widthOf("Ticket") * 2);
+
+    // At this root the table is wider than the page, so the drag starts from a handle in view.
+    subject.scrollIntoView({ block: "nearest", inline: "center" });
+    const endBefore = roleNamed("columnheader", "Subject").getBoundingClientRect().right;
+    await dragHandle("Subject", 50);
+
+    await expect.poll(sizings).toEqual([{ subject: 185 }]);
+    expect(subject.getAttribute("aria-valuenow")).toBe("185");
+    const moved = roleNamed("columnheader", "Subject").getBoundingClientRect().right - endBefore;
+    expect(Math.abs(moved - 50)).toBeLessThanOrEqual(1);
   });
 
   it("never shows the column's old width between the release and the commit's render", async () => {
@@ -500,6 +524,42 @@ describe("DataTable column resizing", () => {
       await expect.poll(() => subject.getAttribute("aria-valuenow")).toBe("228");
     });
 
+    // Oracle: the split by hand, with the box and every drawn width scaled by the root: twice at
+    // 32px and 1.25 times at 20px. Subject announces 257.5 at either root. A 30px drag is 15 at a
+    // 16px root under the 32px root, so the target 242.5 rounds to 243, and 24 under the 20px root,
+    // so 233.5 rounds to 234. Ticket's 80 and Status's 64.375 save as they render at a 16px root.
+    it.each([
+      { root: 32, box: 803.75, drawn: [160, 515, 128.75], subject: 243, dragged: [160, 486, 128.75] },
+      {
+        root: 20,
+        box: 502.343_75,
+        drawn: [100, 321.875, 80.468_75],
+        subject: 234,
+        dragged: [100, 292.5, 80.468_75],
+      },
+    ] as const)(
+      "measures and saves a weighted table's widths in px at a 16px root under a $root px root font",
+      async ({ root, box, drawn, subject: saved, dragged }) => {
+        document.documentElement.style.fontSize = `${String(root)}px`;
+        onTestFinished(() => {
+          document.documentElement.style.removeProperty("font-size");
+        });
+        await mountTable("weighted", { width: box });
+        expect(widths()).toEqual(drawn);
+        const subject = handle("Subject");
+        await expect.poll(() => subject.getAttribute("aria-valuenow")).toBe("257.5");
+        // At this root the table may be wider than the page, so the drag starts from a handle in view.
+        subject.scrollIntoView({ block: "nearest", inline: "center" });
+
+        await dragHandle("Subject", -30, () => {
+          expect(widths()).toEqual(dragged);
+        });
+
+        await expect.poll(sizings).toEqual([{ id: 80, subject: saved, status: 64.375 }]);
+        await expect.poll(() => subject.getAttribute("aria-valuenow")).toBe(String(saved));
+      }
+    );
+
     it("shows the weighted widths again when the consumer refuses the first drag", async () => {
       await mountTable("weightedLocked", { width: BOX });
       await expect.poll(() => handle("Subject").getAttribute("aria-valuenow")).toBe("257.5");
@@ -769,19 +829,50 @@ describe("DataTable column resizing", () => {
       await expect.poll(sizings).toEqual([{ a: 510, b: 300 }]);
     });
 
-    it.each([[[0.125]], [[30, 0]]] as const)(
-      "commits nothing for a drag through %j px that ends where it started",
-      async (moves) => {
-        await mountTable("weightedPair", { width: 401.5 }, "B");
+    // Oracle: A's rendered 200.75px at a 16px root, half of a 401.5px box, or of a box scaled by
+    // the root and drawn at the same scale. A press that moves less than 1px on the screen, at any
+    // root, and a drag that comes back to where it pressed, change no width, so neither commits.
+    it.each([
+      { root: 16, box: 401.5, moves: [0.125], drawn: 200.75 },
+      { root: 16, box: 401.5, moves: [30, 0], drawn: 200.75 },
+      { root: 14, box: 351.3125, moves: [0.9], drawn: 175.656_25 },
+    ] as const)(
+      "commits nothing for a drag through $moves px at a $root px root that ends where it started",
+      async ({ root, box, moves, drawn }) => {
+        document.documentElement.style.fontSize = `${String(root)}px`;
+        onTestFinished(() => {
+          document.documentElement.style.removeProperty("font-size");
+        });
+        await mountTable("weightedPair", { width: box }, "B");
         await expect.poll(() => handle("A").getAttribute("aria-valuenow")).toBe("200.75");
 
         await dragHandle("A", moves);
 
         await nextFrames(2);
         expect(sizings()).toEqual([]);
-        expect(pairWidths()).toEqual([200.75, 200.75]);
+        expect(pairWidths()).toEqual([drawn, drawn]);
       }
     );
+
+    // Oracle: A's rendered 200.75px at a 16px root, drawn 401.5px wide at a 32px root in a box of
+    // twice 401.5px. A 1.5px move passes the 1px the screen needs, and is 0.75 at a 16px root. Every
+    // length is a whole 64th of a px, so A's target is exactly 201.5, which rounds to 202, and B saves
+    // its 200.75.
+    it("commits a drag that moves 1.5px at a 32px root", async () => {
+      document.documentElement.style.fontSize = "32px";
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      await mountTable("weightedPair", { width: 803 }, "B");
+      const a = handle("A");
+      await expect.poll(() => a.getAttribute("aria-valuenow")).toBe("200.75");
+      // At this root the table is wider than the page, so the drag starts from a handle in view.
+      a.scrollIntoView({ block: "nearest", inline: "center" });
+
+      await dragHandle("A", 1.5);
+
+      await expect.poll(sizings).toEqual([{ a: 202, b: 200.75 }]);
+    });
 
     it("saves layout widths, not drawn widths, under a scaled ancestor", async () => {
       await mountTable("weightedPair", { width: 800 }, "B");

@@ -289,7 +289,8 @@ const ownValue = <V>(record: { readonly [key: string]: V | undefined }, key: str
 /**
  * The selection column, with id `select`: the select-all checkbox in its header, which covers only
  * the page shown, and each row's checkbox in its cells. It does not sort, and a column toggle does
- * not list it. In a sized table it is 48px wide and does not resize.
+ * not list it. In a sized table it is 3rem wide, 48px at a 16px root font size, and does not
+ * resize.
  *
  * @template Row - The table's row type.
  * @param options - The rows' checkbox names.
@@ -312,9 +313,9 @@ export const selectColumn = <Row>({ getRowLabel }: SelectColumnOptions<Row>) =>
 /**
  * The row-actions column, with id `actions`: each row's actions menu, at the cell's end, and a
  * header whose name is the dictionary's "Actions", visually hidden. The header cell shrinks to the
- * trigger. It does not sort, and a column toggle does not list it. In a sized table it is 76px wide
- * and does not resize. A pick sends `RowActionChosen` through the view's `onEvent`, and a press in
- * the open menu does not press a pressable row.
+ * trigger. It does not sort, and a column toggle does not list it. In a sized table it is 4.75rem
+ * wide, 76px at a 16px root font size, and does not resize. A pick sends `RowActionChosen` through
+ * the view's `onEvent`, and a press in the open menu does not press a pressable row.
  *
  * @template Row - The table's row type.
  * @param options - The row's name and the menu's items.
