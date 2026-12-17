@@ -396,7 +396,7 @@ export const drawLayout = <Row, Msg>(
             chip.field.icon === undefined
               ? null
               : h.span.attr("aria-hidden", "true").class("contents").children(chip.field.icon(h)),
-            chip.field.label
+            h.span.class(slots.subjectText()).children(chip.field.label)
           ),
       operator: () =>
         select === undefined
@@ -465,7 +465,10 @@ export const drawLayout = <Row, Msg>(
                         .children(option.icon?.(h) ?? null)
                     )
                   ),
-            h.span.class(slots.valueText()).children(summary.text)
+            h.span.class(slots.valueText()).children(summary.text),
+            ...(summary.more === undefined
+              ? []
+              : [" ", h.span.class(slots.valueMore()).children(summary.more)])
           );
       },
       remove: () =>

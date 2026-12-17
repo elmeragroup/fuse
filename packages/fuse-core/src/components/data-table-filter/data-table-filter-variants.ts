@@ -44,9 +44,9 @@ export const dataTableFilterVariants = tv({
      * layout. A sentence of segments in one hairline border at the `rounded-md` rung. Outside a
      * press that marks it, as `chips` describes, it never clips, so a segment's focus ring stays
      * whole. A ghost chip is dashed and muted. It rests transparent, as the outline Trigger beside
-     * it does, so both show the surface beneath them.
+     * it does, so both show the surface beneath them. Its value segment reads its `data-kind`.
      */
-    chip: "text-sm shadow-xs flex h-(--control-h-sm) shrink-0 items-stretch rounded-md border border-border bg-transparent data-ghost:border-dashed data-ghost:text-muted-foreground",
+    chip: "group/dtf-chip text-sm shadow-xs flex h-(--control-h-sm) shrink-0 items-stretch rounded-md border border-border bg-transparent data-ghost:border-dashed data-ghost:text-muted-foreground",
     /**
      * control. A chip's button: square inside, the last one rounding its end with the chip's
      * corner less the 1px border, a hairline before each, and raised while focused so its ring
@@ -56,15 +56,31 @@ export const dataTableFilterVariants = tv({
      */
     segment:
       "h-full rounded-none border-0 border-s border-s-border [--button-px-floor:0px] last:rounded-e-[calc(var(--radius-md)-1px)] focus-visible:relative focus-visible:z-10 pointer-coarse:hit-area-[max(0px,calc((44px_-_100%)/2))] pointer-coarse:[--hit-area-l:0px] pointer-coarse:[--hit-area-r:0px]",
-    /** control. Static text, the field's icon and name. It is not focusable. */
+    /**
+     * control. Static text, the field's icon and name. It is not focusable. It caps at half the
+     * bar or 12rem, whichever is wider, and the cap includes the icon and padding. A longer name
+     * truncates, so the operator starts in view in a narrow bar and the strip scrolls to the value
+     * and Remove. The icon stays whole, and content past the cap clips rather than covering the
+     * operator.
+     */
     subject:
-      "font-medium flex items-center gap-(--control-gap-sm) px-(--control-px-sm) whitespace-nowrap select-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+      "font-medium flex max-w-[max(12rem,50cqi)] items-center gap-(--control-gap-sm) overflow-hidden px-(--control-px-sm) whitespace-nowrap select-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+    /** The field's name inside the subject, which truncates at the subject's cap. */
+    subjectText: "min-w-0 truncate",
     /** control. The operator reads quieter than the subject and the value. */
     operator: "font-normal text-muted-foreground",
-    /** control. The summary truncates, and tabular numerals keep number and date summaries still. */
-    value: "max-w-56 min-w-0 gap-(--control-gap-sm) tabular-nums",
+    /**
+     * control. An option, text or boolean value segment caps at 14rem, its padding and icons
+     * included, and its summary truncates. A number or date value takes no cap, since cutting a
+     * bound would hide a value the user set, and the strip scrolls sideways. Tabular numerals keep
+     * number and date summaries still.
+     */
+    value:
+      "max-w-56 min-w-0 gap-(--control-gap-sm) tabular-nums group-data-[kind=date]/dtf-chip:max-w-none group-data-[kind=number]/dtf-chip:max-w-none",
     /** The summary text inside the value segment. */
     valueText: "min-w-0 truncate",
+    /** The "+N" count after an option summary's labels, which stays whole while they truncate. */
+    valueMore: "shrink-0 whitespace-nowrap",
     /** fixed. Up to three option icons before the summary. */
     valueIcons: "flex shrink-0 items-center gap-px",
     /**

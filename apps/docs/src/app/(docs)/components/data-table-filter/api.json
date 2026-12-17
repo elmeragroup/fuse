@@ -322,8 +322,18 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 280,
-      "props": []
+      "forwardedCount": 279,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The subject's content. Defaults to the field's icon and name. The subject caps its width and clips past the cap, so put long text in an element that truncates, such as a `span` with `min-w-0 truncate`.",
+          "required": false
+        }
+      ]
     },
     {
       "name": "DataTableFilter.Operator",
@@ -413,13 +423,11 @@
       "props": [
         {
           "name": "className",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "string | ((state: ToolbarButtonState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "description": "Extra classes for the value segment, or a function of its state that returns them. A number or date value lifts its width cap through a chip variant, which outweighs a plain `max-w-*` class, so a width for one takes `!`, such as `max-w-40!`.",
           "required": false
         },
         {

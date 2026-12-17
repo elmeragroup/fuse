@@ -1,9 +1,9 @@
 // A chip's value summary in the LocaleProvider's locale. No noun takes a form chosen by a count:
-// options list up to two labels and a bare "+N". A date range writes both ends in full and joins
-// them with the locale's `rangeSeparator`, because `Intl.DateTimeFormat#formatRange` shortens a
-// range differently by engine. A range from a day to the same day writes that day once. A name
-// the runtime supplies can still differ by engine, such as a currency's name under
-// `currencyDisplay: "name"`.
+// options list up to two labels, and a bare "+N" apart from them, so the labels can truncate while
+// the count stays in view. A date range writes both ends in full and joins them with the locale's
+// `rangeSeparator`, because `Intl.DateTimeFormat#formatRange` shortens a range differently by
+// engine. A range from a day to the same day writes that day once. A name the runtime supplies can
+// still differ by engine, such as a currency's name under `currencyDisplay: "name"`.
 
 import { dateTimeFormat, listFormat, numberFormat } from "../../internal/intl-cache";
 import { canonicalSpaces } from "../../intl/canonical-spaces";
@@ -16,8 +16,10 @@ import { booleanLabel } from "./option-list";
 
 /** A summary and the whole value it may shorten. */
 export type FilterSummary = {
-  /** The text the chip shows. */
+  /** The text the chip shows. For options, it is the shown labels without the "+N". */
   readonly text: string;
+  /** The "+N" count of the option labels `text` leaves out, when it leaves any out. */
+  readonly more?: string;
   /** The whole value, which the chip also states when `text` is shortened. */
   readonly full: string;
 };
@@ -94,11 +96,11 @@ export function summarize(
       const list = listFormat(locale, { type: "unit", style: "short" });
       const shown = labels.slice(0, VISIBLE_OPTIONS);
       const rest = labels.length - shown.length;
-      const text =
-        rest > 0
-          ? `${list.format(shown)} ${strings.moreValues(numberFormat(locale).format(rest))}`
-          : list.format(shown);
-      return { text, full: list.format(labels) };
+      const text = list.format(shown);
+      const full = list.format(labels);
+      return rest > 0
+        ? { text, more: strings.moreValues(numberFormat(locale).format(rest)), full }
+        : { text, full };
     }
     case "text": {
       const text = strings.quoted(value.values[0]);

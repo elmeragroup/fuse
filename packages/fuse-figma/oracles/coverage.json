@@ -6889,6 +6889,14 @@
       },
       {
         "part": "button",
+        "className": "group-data-[kind=date]/dtf-chip:max-w-none"
+      },
+      {
+        "part": "button",
+        "className": "group-data-[kind=number]/dtf-chip:max-w-none"
+      },
+      {
+        "part": "button",
         "className": "pointer-coarse:[--hit-area-l:0px]"
       },
       {
