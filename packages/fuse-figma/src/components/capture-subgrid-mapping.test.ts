@@ -163,6 +163,18 @@ describe("an Item of a list in columns min(50%, 20rem) auto", () => {
     }
   );
 
+  // Oracle: CSS Grid 1 §6.6. A fixed column already gives its item an automatic minimum of 0, so the
+  // term's explicit 0 leaves its width and the split as they were.
+  it("draws the row as for a cell with no minimum under a term's min-width of 0", async () => {
+    const { variant, coverage } = await buildItem({ term: `${TERM} min-w-0 wrap-break-word` });
+    const [term, details] = variant?.root.children ?? [];
+    expect({ term: sized(term), details: sized(details) }).toEqual({
+      term: { sizing: { horizontal: FILL, vertical: HUG }, maxWidth: literal(320) },
+      details: { sizing: { horizontal: FILL, vertical: HUG }, maxWidth: undefined },
+    });
+    expect(coverage.filter((row) => row.outcome === "unmapped")).toEqual([]);
+  });
+
   it("drops each cell's column start, which places it in source order", async () => {
     const { coverage } = await buildItem({});
     expect([
@@ -192,6 +204,11 @@ describe("an Item of a list in columns min(50%, 20rem) auto", () => {
     ["a place-self on the Item", { item: `${ITEM} place-self-center` }],
     ["a place-content on a cell", { term: `${TERM} place-content-center` }],
     ["a min-width on the Item", { item: `${ITEM} min-w-[400px]` }],
+    ["a min-width above 0 on a cell", { term: `${TERM} min-w-[100px]` }],
+    [
+      "a min-width of 0 on the details, which changes what the auto column takes",
+      { details: `${DETAILS} min-w-0` },
+    ],
     ["a right margin on the Item", { item: `${ITEM} mr-[8px]` }],
     ["a border width on every side of the Item", { item: `${ITEM} border-[8px]` }],
     ["a border shorthand on the Item", { item: `${ITEM} [border:8px_solid_black]` }],

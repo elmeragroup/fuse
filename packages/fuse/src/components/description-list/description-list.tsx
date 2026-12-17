@@ -62,7 +62,7 @@ export type DescriptionListTermProps = ComponentProps<"dt"> & {
   /**
    * The term. It wraps at its spaces and hyphens, so a hyphenated label such as `Målepunkt-ID` can
    * split at the hyphen beside a long value. Write it with a non-breaking hyphen, U+2011, to keep
-   * it whole.
+   * it whole where it fits its column. A word wider than the column breaks inside it.
    */
   children?: ComponentProps<"dt">["children"];
 };
