@@ -192,10 +192,15 @@
     {"property":"padding-left","value":"var(--control-px-button-icon-sm)","important":false,"longhands":["padding-left"],"source":"fuse","layer":"","selector":".has-data-\\[icon\\=inline-start\\]\\:pl-\\(--control-px-button-icon-sm\\):has([data-icon=\"inline-start\"])","className":"has-data-[icon=inline-start]:pl-(--control-px-button-icon-sm)","owner":0},
     {"property":"display","value":"block","important":false,"longhands":["display"],"source":"user-agent","layer":"","selector":"p","className":"user agent","owner":0},
     {"property":"unicode-bidi","value":"isolate","important":false,"longhands":["unicode-bidi"],"source":"user-agent","layer":"","selector":"p","className":"user agent","owner":0},
+    {"property":"max-height","value":"max-content","important":false,"longhands":["max-height"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\>\\[data-slot\\=file-upload-description\\]\\)\\]\\:max-h-max > [data-slot=\"file-upload-description\"])","className":"[:where(&>[data-slot=file-upload-description])]:max-h-max","owner":1},
+    {"property":"max-width","value":"max-content","important":false,"longhands":["max-width"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\>\\[data-slot\\=file-upload-description\\]\\)\\]\\:max-w-max > [data-slot=\"file-upload-description\"])","className":"[:where(&>[data-slot=file-upload-description])]:max-w-max","owner":1},
+    {"property":"flex","value":"10rem","important":false,"longhands":["flex-grow","flex-shrink","flex-basis"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\>\\[data-slot\\=file-upload-description\\]\\)\\]\\:flex-\\[1_1_10rem\\] > [data-slot=\"file-upload-description\"])","className":"[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]","owner":1},
     {"property":"font-size","value":"var(--label-text)","important":false,"longhands":["font-size"],"source":"fuse","layer":"","selector":".text-\\(length\\:--label-text\\)","className":"text-(length:--label-text)","owner":0},
     {"property":"--tw-leading","value":"var(--label-leading)","important":false,"longhands":["--tw-leading"],"source":"fuse","layer":"","selector":".leading-\\(--label-leading\\)","className":"leading-(--label-leading)","owner":0},
     {"property":"line-height","value":"var(--label-leading)","important":false,"longhands":["line-height"],"source":"fuse","layer":"","selector":".leading-\\(--label-leading\\)","className":"leading-(--label-leading)","owner":0},
+    {"property":"overflow-wrap","value":"anywhere","important":false,"longhands":["overflow-wrap"],"source":"fuse","layer":"","selector":".wrap-anywhere","className":"wrap-anywhere","owner":0},
     {"property":"color","value":"var(--muted-foreground)","important":false,"longhands":["color"],"source":"fuse","layer":"","selector":".text-muted-foreground","className":"text-muted-foreground","owner":0},
+    {"property":"flex-wrap","value":"wrap","important":false,"longhands":["flex-wrap"],"source":"fuse","layer":"","selector":".flex-wrap","className":"flex-wrap","owner":0},
     {"property":"border-radius","value":"calc(var(--radius) - var(--radius-step, 0px))","important":false,"longhands":["border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius"],"source":"fuse","layer":"","selector":".rounded-md","className":"rounded-md","owner":0},
     {"property":"--tw-border-style","value":"dashed","important":false,"longhands":["--tw-border-style"],"source":"fuse","layer":"","selector":".border-dashed","className":"border-dashed","owner":0},
     {"property":"border-style","value":"dashed","important":false,"longhands":["border-top-style","border-right-style","border-bottom-style","border-left-style"],"source":"fuse","layer":"","selector":".border-dashed","className":"border-dashed","owner":0},
@@ -261,13 +266,14 @@
         "root": {
           "tag": "div",
           "attributes": {"data-slot":"file-upload-dropzone"},
-          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","flex-wrap","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]","[:where(&>[data-slot=file-upload-description])]:max-w-max","[:where(&>[data-slot=file-upload-description])]:max-h-max","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
           "text": "",
-          "declarations": [87,88,89,92,94,97,126,99,154,131,155,156,157,158,159,160,161,162,163,164,165],
-          "initial": [88,92,97,159,160,162],
+          "declarations": [87,88,89,92,94,97,158,126,99,159,131,160,161,162,163,164,165,166,167,168,169,170],
+          "initial": [88,92,97,164,165,167],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"},"--default-transition-timing-function":{"_tag":"theme"},"--radius":{"_tag":"theme"},"--radius-step":{"_tag":"theme"},"--shell-inner":{"_tag":"element","up":0},"--surface-gap-sm":{"_tag":"element","up":5},"--surface-pad-md":{"_tag":"element","up":5},"--tw-ease":{"_tag":"unset"}},
           "unmatched": ["has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "measured": {"oneLine":true,"oneFlexLine":true},
           "children": [
             {
               "tag": "button",
@@ -298,14 +304,15 @@
             {
               "tag": "p",
               "attributes": {"data-slot":"file-upload-description","id":"_R_l_"},
-              "classes": ["text-(length:--label-text)","leading-(--label-leading)","text-muted-foreground"],
+              "classes": ["text-(length:--label-text)","leading-(--label-leading)","min-w-0","wrap-anywhere","text-muted-foreground"],
               "text": "Drop files here or click to browse (max 3 files)",
               "textIndex": 0,
-              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,153],
-              "initial": [88,91,92,93],
+              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,97,153,154,155,156,157],
+              "initial": [88,91,92,93,97],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":6},"--label-text":{"_tag":"element","up":6},"--muted-foreground":{"_tag":"theme"}},
               "unmatched": [],
+              "measured": {"oneLine":true},
               "children": []
             }
           ]
@@ -347,13 +354,14 @@
         "root": {
           "tag": "div",
           "attributes": {"data-slot":"file-upload-dropzone"},
-          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","flex-wrap","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]","[:where(&>[data-slot=file-upload-description])]:max-w-max","[:where(&>[data-slot=file-upload-description])]:max-h-max","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
           "text": "",
-          "declarations": [87,88,89,92,94,97,126,99,154,131,155,156,158,159,160,161,162,163,164,165,166],
-          "initial": [88,92,97,159,160,162],
+          "declarations": [87,88,89,92,94,97,158,126,99,159,131,160,161,163,164,165,166,167,168,169,170,171],
+          "initial": [88,92,97,164,165,167],
           "pseudo": {},
           "variables": {"--default-transition-timing-function":{"_tag":"theme"},"--muted-foreground":{"_tag":"theme"},"--radius":{"_tag":"theme"},"--radius-step":{"_tag":"theme"},"--shell-inner":{"_tag":"element","up":0},"--surface-gap-sm":{"_tag":"element","up":5},"--surface-pad-md":{"_tag":"element","up":5},"--tw-ease":{"_tag":"unset"}},
           "unmatched": ["has-focus-visible:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "measured": {"oneLine":true,"oneFlexLine":true},
           "children": [
             {
               "tag": "button",
@@ -384,14 +392,15 @@
             {
               "tag": "p",
               "attributes": {"data-slot":"file-upload-description","id":"_R_l_"},
-              "classes": ["text-(length:--label-text)","leading-(--label-leading)","text-muted-foreground"],
+              "classes": ["text-(length:--label-text)","leading-(--label-leading)","min-w-0","wrap-anywhere","text-muted-foreground"],
               "text": "Drop files here or click to browse (max 3 files)",
               "textIndex": 0,
-              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,153],
-              "initial": [88,91,92,93],
+              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,97,153,154,155,156,157],
+              "initial": [88,91,92,93,97],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":6},"--label-text":{"_tag":"element","up":6},"--muted-foreground":{"_tag":"theme"}},
               "unmatched": [],
+              "measured": {"oneLine":true},
               "children": []
             }
           ]
@@ -433,13 +442,14 @@
         "root": {
           "tag": "div",
           "attributes": {"data-slot":"file-upload-dropzone"},
-          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","flex-wrap","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]","[:where(&>[data-slot=file-upload-description])]:max-w-max","[:where(&>[data-slot=file-upload-description])]:max-h-max","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
           "text": "",
-          "declarations": [87,88,89,92,94,97,126,99,154,131,155,156,158,159,160,161,162,163,164,165,174],
-          "initial": [88,92,97,159,160,162],
+          "declarations": [87,88,89,92,94,97,158,126,99,159,131,160,161,163,164,165,166,167,168,169,170,179],
+          "initial": [88,92,97,164,165,167],
           "pseudo": {},
           "variables": {"--default-transition-timing-function":{"_tag":"theme"},"--muted-foreground":{"_tag":"theme"},"--radius":{"_tag":"theme"},"--radius-step":{"_tag":"theme"},"--shell-inner":{"_tag":"element","up":0},"--surface-gap-sm":{"_tag":"element","up":5},"--surface-pad-md":{"_tag":"element","up":5},"--tw-ease":{"_tag":"unset"}},
           "unmatched": ["enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "measured": {"oneLine":true,"oneFlexLine":true},
           "children": [
             {
               "tag": "button",
@@ -447,8 +457,8 @@
               "classes": ["group/button","font-medium","box-border","inline-flex","shrink-0","cursor-pointer","items-center","justify-center","rounded-(--radius-button)","border","border-transparent","p-0","whitespace-nowrap","transition-[color,background-color,border-color,box-shadow,translate,opacity]","select-none","[--button-px-floor:var(--button-label-px-min,0px)]","in-data-[slot=button-group]:rounded-md","in-data-[slot=button-group]:[--button-px-floor:0px]","enabled-active:not-aria-[haspopup]:translate-y-px","[&_svg]:pointer-events-none","[&_svg]:shrink-0","[&_svg:not([class*='size-'])]:size-4","data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden","disabled:cursor-not-allowed","disabled:opacity-50","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50","bg-primary","text-primary-foreground","enabled-hover:bg-primary/80","h-(--control-h-sm)","gap-(--control-gap-sm)","text-sm","px-[max(var(--control-px-button-sm),var(--button-px-floor))]","has-data-[icon=inline-end]:pr-(--control-px-button-icon-sm)","has-data-[icon=inline-start]:pl-(--control-px-button-icon-sm)","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error"],
               "text": "Add files",
               "textIndex": 1,
-              "declarations": [109,110,111,112,113,114,167,168,88,92,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,169,170,171,172,173,147],
-              "initial": [109,110,111,112,113,88,92,116,117,118,119,134,142,143,144,173],
+              "declarations": [109,110,111,112,113,114,172,173,88,92,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,174,175,176,177,178,147],
+              "initial": [109,110,111,112,113,88,92,116,117,118,119,134,142,143,144,178],
               "pseudo": {},
               "variables": {"--button-label-px-min":{"_tag":"theme"},"--button-px-floor":{"_tag":"element","up":0},"--control-gap-sm":{"_tag":"element","up":6},"--control-h-sm":{"_tag":"element","up":6},"--control-px-button-icon-sm":{"_tag":"element","up":6},"--control-px-button-sm":{"_tag":"element","up":6},"--default-transition-duration":{"_tag":"theme"},"--default-transition-timing-function":{"_tag":"theme"},"--font-weight-medium":{"_tag":"theme"},"--primary":{"_tag":"theme"},"--primary-foreground":{"_tag":"theme"},"--radius-button":{"_tag":"theme"},"--ring":{"_tag":"theme"},"--text-sm":{"_tag":"theme"},"--text-sm--line-height":{"_tag":"theme"},"--tw-border-style":{"_tag":"element","up":1},"--tw-duration":{"_tag":"element","up":1},"--tw-ease":{"_tag":"unset"},"--tw-inset-ring-shadow":{"_tag":"unset"},"--tw-inset-shadow":{"_tag":"unset"},"--tw-leading":{"_tag":"unset"},"--tw-ring-color":{"_tag":"element","up":0},"--tw-ring-inset":{"_tag":"unset"},"--tw-ring-offset-shadow":{"_tag":"unset"},"--tw-ring-offset-width":{"_tag":"unset"},"--tw-ring-shadow":{"_tag":"element","up":0},"--tw-shadow":{"_tag":"unset"}},
               "unmatched": ["in-data-[slot=button-group]:rounded-md","in-data-[slot=button-group]:[--button-px-floor:0px]","enabled-active:not-aria-[haspopup]:translate-y-px","data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden","disabled:cursor-not-allowed","disabled:opacity-50","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50","enabled-hover:bg-primary/80","has-data-[icon=inline-end]:pr-(--control-px-button-icon-sm)","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error"],
@@ -470,14 +480,15 @@
             {
               "tag": "p",
               "attributes": {"data-slot":"file-upload-description","id":"_R_l_"},
-              "classes": ["text-(length:--label-text)","leading-(--label-leading)","text-muted-foreground"],
+              "classes": ["text-(length:--label-text)","leading-(--label-leading)","min-w-0","wrap-anywhere","text-muted-foreground"],
               "text": "Drop files here or click to browse (max 3 files)",
               "textIndex": 0,
-              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,153],
-              "initial": [88,91,92,93],
+              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,97,153,154,155,156,157],
+              "initial": [88,91,92,93,97],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":6},"--label-text":{"_tag":"element","up":6},"--muted-foreground":{"_tag":"theme"}},
               "unmatched": [],
+              "measured": {"oneLine":true},
               "children": []
             }
           ]
@@ -519,13 +530,14 @@
         "root": {
           "tag": "div",
           "attributes": {"data-drop-target":"","data-slot":"file-upload-dropzone"},
-          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","flex-wrap","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]","[:where(&>[data-slot=file-upload-description])]:max-w-max","[:where(&>[data-slot=file-upload-description])]:max-h-max","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
           "text": "",
-          "declarations": [87,88,89,92,94,97,126,99,154,131,158,159,160,161,162,163,164,165,175,176,177,178],
-          "initial": [88,92,97,159,160,162],
+          "declarations": [87,88,89,92,94,97,158,126,99,159,131,163,164,165,166,167,168,169,170,180,181,182,183],
+          "initial": [88,92,97,164,165,167],
           "pseudo": {},
           "variables": {"--default-transition-timing-function":{"_tag":"theme"},"--primary":{"_tag":"theme"},"--primary-soft":{"_tag":"theme"},"--radius":{"_tag":"theme"},"--radius-step":{"_tag":"theme"},"--shell-inner":{"_tag":"element","up":0},"--surface-gap-sm":{"_tag":"element","up":5},"--surface-pad-md":{"_tag":"element","up":5},"--tw-ease":{"_tag":"unset"}},
           "unmatched": ["has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "measured": {"oneLine":true,"oneFlexLine":true},
           "children": [
             {
               "tag": "button",
@@ -556,14 +568,15 @@
             {
               "tag": "p",
               "attributes": {"data-slot":"file-upload-description","id":"_R_l_"},
-              "classes": ["text-(length:--label-text)","leading-(--label-leading)","text-muted-foreground"],
+              "classes": ["text-(length:--label-text)","leading-(--label-leading)","min-w-0","wrap-anywhere","text-muted-foreground"],
               "text": "Drop files here or click to browse (max 3 files)",
               "textIndex": 0,
-              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,153],
-              "initial": [88,91,92,93],
+              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,97,153,154,155,156,157],
+              "initial": [88,91,92,93,97],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":6},"--label-text":{"_tag":"element","up":6},"--muted-foreground":{"_tag":"theme"}},
               "unmatched": [],
+              "measured": {"oneLine":true},
               "children": []
             }
           ]
@@ -605,13 +618,14 @@
         "root": {
           "tag": "div",
           "attributes": {"data-disabled":"","data-slot":"file-upload-dropzone"},
-          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
+          "classes": ["rounded-md","border","p-(--surface-pad-md)","[--shell-inner:max(0px,--theme(--radius-md)-1px-var(--surface-pad-md))]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","min-w-0","flex-wrap","items-center","gap-(--surface-gap-sm)","border-dashed","border-border","transition-colors","duration-100","[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]","[:where(&>[data-slot=file-upload-description])]:max-w-max","[:where(&>[data-slot=file-upload-description])]:max-h-max","has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50"],
           "text": "",
-          "declarations": [87,88,89,92,94,97,126,99,154,131,155,156,157,158,159,160,161,162,163,164,165,181,182],
-          "initial": [88,92,97,159,160,162],
+          "declarations": [87,88,89,92,94,97,158,126,99,159,131,160,161,162,163,164,165,166,167,168,169,170,186,187],
+          "initial": [88,92,97,164,165,167],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"},"--default-transition-timing-function":{"_tag":"theme"},"--radius":{"_tag":"theme"},"--radius-step":{"_tag":"theme"},"--shell-inner":{"_tag":"element","up":0},"--surface-gap-sm":{"_tag":"element","up":5},"--surface-pad-md":{"_tag":"element","up":5},"--tw-ease":{"_tag":"unset"}},
           "unmatched": ["has-focus-visible:border-muted-foreground/50","enabled-hover:border-muted-foreground/50","data-drop-target:border-solid","data-drop-target:border-primary","data-drop-target:bg-primary-soft","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error"],
+          "measured": {"oneLine":true,"oneFlexLine":true},
           "children": [
             {
               "tag": "button",
@@ -619,7 +633,7 @@
               "classes": ["group/button","font-medium","box-border","inline-flex","shrink-0","cursor-pointer","items-center","justify-center","rounded-(--radius-button)","border","border-transparent","p-0","whitespace-nowrap","transition-[color,background-color,border-color,box-shadow,translate,opacity]","select-none","[--button-px-floor:var(--button-label-px-min,0px)]","in-data-[slot=button-group]:rounded-md","in-data-[slot=button-group]:[--button-px-floor:0px]","enabled-active:not-aria-[haspopup]:translate-y-px","[&_svg]:pointer-events-none","[&_svg]:shrink-0","[&_svg:not([class*='size-'])]:size-4","data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden","disabled:cursor-not-allowed","disabled:opacity-50","data-invalid:border-error","data-invalid:ring-3","data-invalid:ring-error/20","data-invalid:focus-visible:ring-3","data-invalid:focus-visible:ring-error/20","data-invalid:focus-visible:ring-offset-1","data-invalid:focus-visible:ring-offset-error","data-disabled:cursor-not-allowed","data-disabled:opacity-50","bg-primary","text-primary-foreground","enabled-hover:bg-primary/80","h-(--control-h-sm)","gap-(--control-gap-sm)","text-sm","px-[max(var(--control-px-button-sm),var(--button-px-floor))]","has-data-[icon=inline-end]:pr-(--control-px-button-icon-sm)","has-data-[icon=inline-start]:pl-(--control-px-button-icon-sm)","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","aria-disabled:cursor-not-allowed","aria-disabled:opacity-50","aria-invalid:border-error","aria-invalid:ring-3","aria-invalid:ring-error/20","aria-invalid:focus-visible:ring-3","aria-invalid:focus-visible:ring-error/20","aria-invalid:focus-visible:ring-offset-1","aria-invalid:focus-visible:ring-offset-error"],
               "text": "Add files",
               "textIndex": 1,
-              "declarations": [109,110,111,112,113,114,88,92,115,116,117,118,120,121,122,123,124,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,179,180,147],
+              "declarations": [109,110,111,112,113,114,88,92,115,116,117,118,120,121,122,123,124,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,184,185,147],
               "initial": [109,110,111,112,113,88,92,116,117,118,134,142,143,144],
               "pseudo": {},
               "variables": {"--button-label-px-min":{"_tag":"theme"},"--button-px-floor":{"_tag":"element","up":0},"--control-gap-sm":{"_tag":"element","up":6},"--control-h-sm":{"_tag":"element","up":6},"--control-px-button-icon-sm":{"_tag":"element","up":6},"--control-px-button-sm":{"_tag":"element","up":6},"--default-transition-duration":{"_tag":"theme"},"--default-transition-timing-function":{"_tag":"theme"},"--font-weight-medium":{"_tag":"theme"},"--primary":{"_tag":"theme"},"--primary-foreground":{"_tag":"theme"},"--radius-button":{"_tag":"theme"},"--text-sm":{"_tag":"theme"},"--text-sm--line-height":{"_tag":"theme"},"--tw-border-style":{"_tag":"element","up":1},"--tw-duration":{"_tag":"element","up":1},"--tw-ease":{"_tag":"unset"},"--tw-leading":{"_tag":"unset"}},
@@ -642,14 +656,15 @@
             {
               "tag": "p",
               "attributes": {"data-slot":"file-upload-description","id":"_R_l_"},
-              "classes": ["text-(length:--label-text)","leading-(--label-leading)","text-muted-foreground"],
+              "classes": ["text-(length:--label-text)","leading-(--label-leading)","min-w-0","wrap-anywhere","text-muted-foreground"],
               "text": "Drop files here or click to browse (max 3 files)",
               "textIndex": 0,
-              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,153],
-              "initial": [88,91,92,93],
+              "declarations": [148,149,88,6,89,90,91,92,93,150,151,152,97,153,154,155,156,157],
+              "initial": [88,91,92,93,97],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":6},"--label-text":{"_tag":"element","up":6},"--muted-foreground":{"_tag":"theme"}},
               "unmatched": [],
+              "measured": {"oneLine":true},
               "children": []
             }
           ]

@@ -1168,6 +1168,34 @@
       "className": "auto-cols-[minmax(0%,auto)]",
       "property": "grid-auto-columns",
       "reason": "Figma has no grid track. The title's grid holds one text item in one cell, so its `minmax(0%, auto)` column does not move it. The column lets the text shrink below its longest word, and the captured title `Price alert` fits on one line."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "file-upload-dropzone",
+      "className": "[:where(&>[data-slot=file-upload-description])]:flex-[1_1_10rem]",
+      "property": "flex",
+      "reason": "Figma has no flex basis. The description grows from a 10rem basis up to its text's width, which the kit's hug draws. The capture measured the row on one flex line and the description on one line."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "file-upload-dropzone",
+      "className": "[:where(&>[data-slot=file-upload-description])]:max-w-max",
+      "property": "max-width",
+      "reason": "Figma's maximum width takes a length and cannot read `max-content`. The cap stops the description at its text's width, which the kit's hug draws."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "file-upload-dropzone",
+      "className": "[:where(&>[data-slot=file-upload-description])]:max-h-max",
+      "property": "max-height",
+      "reason": "Figma's maximum height takes a length and cannot read `max-content`. The cap keeps the 10rem basis from setting a height in a column zone, and the captured zone is a row."
+    },
+    {
+      "set": "file-upload-dropzone",
+      "part": "file-upload-description",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a long file name in the description at any character. Figma has no overflow-wrap setting. The captured description fits on one line."
     }
   ],
   "unbound": [
