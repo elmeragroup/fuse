@@ -589,6 +589,62 @@
       "reason": "The row gap spaces the lines the chips box's wrap makes when the input's 64px `min-w-16` breaks the line beside the chips (CSS Flexbox 1 §9.3 step 1, CSS Box Alignment 3 §8). A Figma row never wraps, so it has no second line to space. Chromium sets one line in every captured cell, where the row gap adds nothing, and the build draws that one line."
     },
     {
+      "set": "combobox-chip",
+      "part": "combobox-chip-label",
+      "className": "grow",
+      "property": "flex-grow",
+      "reason": "The chip hugs its content (`w-fit`), so the label has no free space to grow into and is its text's width in every captured cell. The label fills a chip only where a consumer gives the chip a width."
+    },
+    {
+      "set": "combobox-chip",
+      "part": "combobox-chip-label",
+      "className": "min-w-0",
+      "property": "min-width",
+      "reason": "The label shrinks below its text only where the chip reaches the chips box's width (`max-w-full`). No captured chip reaches it, so the label keeps its text's width in every cell."
+    },
+    {
+      "set": "combobox-chip",
+      "part": "combobox-chip-label",
+      "className": "truncate",
+      "property": "overflow",
+      "reason": "The label clips only where the chip reaches the chips box's width and the label shrinks below its text. No captured label overflows, and the kit's label hugs its text, so the clip cuts nothing."
+    },
+    {
+      "set": "combobox-chip",
+      "part": "combobox-chip-label",
+      "className": "truncate",
+      "property": "text-overflow",
+      "reason": "The label ends in an ellipsis only where the chip reaches the chips box's width and the label shrinks below its text. No captured label overflows, and the kit's label hugs its text, so no ellipsis shows."
+    },
+    {
+      "set": "combobox-chips",
+      "part": "combobox-chip-label",
+      "className": "grow",
+      "property": "flex-grow",
+      "reason": "The chip hugs its content (`w-fit`), so the label has no free space to grow into and is its text's width in every captured cell. The label fills a chip only where a consumer gives the chip a width."
+    },
+    {
+      "set": "combobox-chips",
+      "part": "combobox-chip-label",
+      "className": "min-w-0",
+      "property": "min-width",
+      "reason": "The label shrinks below its text only where the chip reaches the chips box's width (`max-w-full`). No captured chip reaches it, so the label keeps its text's width in every cell."
+    },
+    {
+      "set": "combobox-chips",
+      "part": "combobox-chip-label",
+      "className": "truncate",
+      "property": "overflow",
+      "reason": "The label clips only where the chip reaches the chips box's width and the label shrinks below its text. No captured label overflows, and the kit's label hugs its text, so the clip cuts nothing."
+    },
+    {
+      "set": "combobox-chips",
+      "part": "combobox-chip-label",
+      "className": "truncate",
+      "property": "text-overflow",
+      "reason": "The label ends in an ellipsis only where the chip reaches the chips box's width and the label shrinks below its text. No captured label overflows, and the kit's label hugs its text, so no ellipsis shows."
+    },
+    {
       "set": "date-range-picker",
       "part": "field-group",
       "className": "flex-wrap",
@@ -7229,6 +7285,14 @@
       {
         "part": "button",
         "className": "enabled-hover:opacity-100"
+      },
+      {
+        "part": "combobox-chip",
+        "className": "[:where(&:has(>:first-child_.truncate)>:first-child)]:min-w-0"
+      },
+      {
+        "part": "combobox-chip",
+        "className": "[:where(&>:is(svg,img,:empty))]:shrink-0"
       }
     ],
     "combobox-chips": [

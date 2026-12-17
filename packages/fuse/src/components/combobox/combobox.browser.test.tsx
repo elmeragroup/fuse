@@ -473,6 +473,25 @@ describe("Combobox", () => {
     expect(page.getByRole("button", { name: "Remove [object Object]", exact: true }).query()).toBeNull();
   });
 
+  it("draws a chip label of several strings in the label span and names its remove button with the whole label", async () => {
+    const first = "Ada";
+    const last = "Lovelace";
+    renderCombobox(
+      <Combobox.Root multiple defaultValue={["ada"]}>
+        <Combobox.Chips aria-label="Selected people">
+          <Combobox.Chip>
+            {first} {last}
+          </Combobox.Chip>
+          <Combobox.ChipsInput aria-label="People" />
+        </Combobox.Chips>
+      </Combobox.Root>
+    );
+    await expect
+      .element(page.getByRole("button", { name: "Remove Ada Lovelace", exact: true }))
+      .toBeInTheDocument();
+    expect(document.querySelector("[data-slot=combobox-chip-label]")?.textContent).toBe("Ada Lovelace");
+  });
+
   // The dictionary's copy in every locale is pinned once in `combobox.test.ts`. One non-default
   // locale proves each part reads its default from the provider's locale and the right key.
   it("renders the Empty, Clear, chip-remove and caret-trigger defaults in the provider locale", async () => {

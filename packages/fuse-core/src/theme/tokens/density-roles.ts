@@ -337,6 +337,7 @@ export const PART_DENSITY = {
   "combobox-separator": "fixed",
   "combobox-chips": "control",
   "combobox-chip": "fixed",
+  "combobox-chip-label": "layout",
   "combobox-chip-remove": "fixed",
   "combobox-chip-input": "layout",
   "input-group-button": "control",

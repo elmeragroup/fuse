@@ -1274,8 +1274,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 275,
+      "forwardedCount": 274,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The chip's label. A label of strings and numbers truncates with an ellipsis when the chip reaches the width of `Combobox.Chips`, and the remove button's default name includes all of it. Other content renders as passed. Give its text the `truncate` class, on an element directly in the chip or inside a flex wrapper at the chip's start, where the chip finds the text by that class. Other elements beside it, such as a `Badge` or an icon, keep their width. Text written bare beside an element can't shrink, so a long one, such as an email after an avatar, pushes the remove button past `Combobox.Chips`.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {

@@ -58,11 +58,26 @@ const AppProps = Schema.Struct({
   field: Schema.Boolean,
   /** The main combobox's form `name`, which draws its input in the kit's form span. */
   name: Schema.optional(Schema.String),
+  /**
+   * Whether each chip's label is its fruit's label, then `false`, then `" (ripe)"`. The `false` is
+   * what `isSoldOut && " (sold out)"` gives for a fruit in stock.
+   */
+  chipLabelWithHole: Schema.optional(Schema.Boolean),
+  /** A label every chip passes in place of its fruit's label. */
+  chipLabel: Schema.optional(Schema.String),
 });
 
 type AppProps = typeof AppProps.Type;
 
 const DEFAULTS: AppProps = { multiple: false, disabled: false, value: [], copy: false, field: false };
+
+/** The label a chip passes to `chipRow`, empty when it uses its fruit's label. */
+const chipLabelOf = (props: AppProps, value: string): ReadonlyArray<string | false> => {
+  if (props.chipLabelWithHole === true) {
+    return [FRUITS.find((fruit) => fruit.value === value)?.label ?? value, false, " (ripe)"];
+  }
+  return props.chipLabel === undefined ? [] : [props.chipLabel];
+};
 
 /**
  * A "Before" button, a Fuse combobox whose open state, value and text live in the model, and the
@@ -123,11 +138,14 @@ const App = Html.component({
         const body = props.multiple
           ? parts.chips(h.div.attr("aria-label", "Selected fruit")).children(
               ...parts.selectedItems.map(({ value }) =>
-                parts.chipRow({
-                  element: h.div,
-                  value,
-                  removeLabel: props.copy ? `Drop ${value}` : undefined,
-                })
+                parts.chipRow(
+                  {
+                    element: h.div,
+                    value,
+                    removeLabel: props.copy ? `Drop ${value}` : undefined,
+                  },
+                  ...chipLabelOf(props, value)
+                )
               ),
               parts.chipsInput(h.input.attr("aria-label", "Fruit"))
             )
@@ -433,6 +451,19 @@ describe("Combobox with chips", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(chip("Apple")));
     await userEvent.keyboard("{ArrowRight}");
     await expect.element(input()).toHaveFocus();
+  });
+
+  it("draws a chip label with a false hole in the label span and names its remove button with the whole label", async () => {
+    mount({ multiple: true, value: ["apple"], chipLabelWithHole: true });
+    await expect.element(button("Remove Apple (ripe)")).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-slot="combobox-chip"] > [data-slot="combobox-chip-label"]')?.textContent
+    ).toBe("Apple (ripe)");
+  });
+
+  it("names a blank chip label's remove button with the item's label", async () => {
+    mount({ multiple: true, value: ["apple"], chipLabel: " " });
+    await expect.element(button("Remove Apple")).toBeInTheDocument();
   });
 });
 
