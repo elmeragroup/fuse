@@ -28,7 +28,10 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { styled } from "./internal/styled";
 
-/** The track and thumb size Fuse's Switch draws: a 32px by 18.4px track, or 24px by 14px at `sm`. */
+/**
+ * The track and thumb size Fuse's Switch draws: at a 16px root font size, a 32px by 18.4px
+ * track, or 24px by 14px at `sm`. Both grow with the root font size.
+ */
 export type SwitchSize = "default" | "sm";
 
 /** Options for `Switch`: the kit's options, Fuse's `size`, and a `view` over the styled parts. */
