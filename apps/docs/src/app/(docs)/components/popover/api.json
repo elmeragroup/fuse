@@ -293,7 +293,7 @@
           "type": "string | ((state: PopoverPopupState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "Classes for the popup, merged after its recipe, so a conflicting one wins. The default width narrows to the room on the popup's side, and a width class replaces it. An auto width, such as `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot narrow to that room, such as a table or a fixed-width image, runs past the popup's edge. Hold it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it, as `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`.",
+          "description": "Classes for the popup, merged after its recipe, so a conflicting one wins. The default width narrows to the room on the popup's side, and a width class replaces it. An auto width, such as `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot narrow to that room, such as a table or a fixed-width image, scrolls the whole popup sideways. Hold it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it, as `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`. The popup is at most as tall as the room on its side and scrolls its content past that, and a `max-h-*` class replaces the cap. A part in the popup keeps its own height, unless a class on it sets its `flex-shrink`.",
           "required": false
         },
         {
@@ -302,7 +302,7 @@
           "type": "CollisionAvoidance | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "How the popup avoids the edge of the viewport or its clipping ancestor: whether it flips to the other side or shifts along it, per axis. Defaults to Base UI's popover setting, which flips on both axes and then tries the side at the end of the other axis.",
+          "description": "How the popup avoids the edge of the viewport or its clipping ancestor: whether it flips to the other side or shifts along it, per axis. Defaults to Base UI's popover setting, which flips on both axes and then tries the side at the end of the other axis. So a popup taller than the room above and below the trigger opens beside it. Pass `{ fallbackAxisSide: \"none\" }` to keep it above or below, where it scrolls.",
           "required": false
         },
         {
