@@ -106,17 +106,14 @@ function invoiceColumns(open: (invoice: Invoice) => void) {
       cell: ({ cell }) => <cell.DateCell />,
     }),
     columns.accessor("total", {
-      // Amounts line up on their last digit, so the header and the figures sit at the end.
+      // As the table cell's direct child, the amount ends on the column's end edge, so the digits
+      // line up. Only the header needs aligning.
       header: ({ header }) => (
         <span className="flex justify-end">
           <header.SortButton>Amount</header.SortButton>
         </span>
       ),
-      cell: ({ cell }) => (
-        <span className="block text-right">
-          <cell.CurrencyCell currency="NOK" currencyDisplay="narrowSymbol" />
-        </span>
-      ),
+      cell: ({ cell }) => <cell.CurrencyCell currency="NOK" currencyDisplay="narrowSymbol" />,
     }),
   ]);
 }

@@ -32,8 +32,8 @@
  * row's height above and below its content, past a sort button's 2px focus ring and a checkbox's
  * hit area, and the outer block cuts it at the cell. The inner block's end padding is at least the
  * handle's width, so text and a sort button stop before the handle. Both paddings shrink in a
- * column narrower than they are, so the content stays inside it. At a 16px root the sort button
- * moves 6px toward the inline start, so 2px of the dense 8px start padding stay before it, room for
+ * column narrower than they are, so the content stays inside it. In a column wide enough to keep
+ * its header's full start padding, the sort button starts at least 2px inside the cell, room for
  * its 2px focus ring inside the clip.
  *
  * In the sized `<thead>`, the handle's hit area, its `::before`, ends at the column's end. It asks
@@ -58,12 +58,16 @@
  * selector, and the handle's inset reads it. The handle moves 2px toward the end only where it is
  * raised, and a consumer's `end-*` class on the handle still replaces the inset.
  */
+import { compactCornerClass } from "@elmeragroup/fuse-core/styles/corner-radius";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 export const dataTableVariants = tv({
   slots: {
-    row: "",
+    // A body cell whose direct child is a number or currency span ends its text on the column's end
+    // edge, so the amounts of a column line up.
+    row: "[&>td:has(>[data-slot=data-table-number],>[data-slot=data-table-currency])]:text-end",
     // The actions column shrinks to its trigger, as Table does for a checkbox column.
     head: "has-[[data-slot=data-table-actions-header]]:w-px",
     actionsCell: "flex justify-end",
@@ -78,13 +82,26 @@ export const dataTableVariants = tv({
       "pr-[calc(var(--table-edge-px,var(--row-px))+100%-min(100%,var(--table-visible-from-left,100%)))]",
     ],
     skeleton: "h-4 w-full max-w-32",
-    // The label truncates, so a sort button fits a column narrower than its label.
-    sortButton: "-ms-2 max-w-full gap-1.5",
+    // The label truncates, so a sort button fits a column narrower than its label. Its negative start
+    // margin is its start padding plus its 1px border, so its label starts on the column's text. The
+    // start padding is the `sm` Button's, at most the cell's start padding less 3px. In a column wide
+    // enough to keep the header's full start padding, the button then starts at least 2px inside the
+    // cell, so its 2px focus ring stays inside the cell. It takes the corner of a compact toolbar
+    // button, as the xs Toggle does, in place of Button's corner, so it zeroes Button's branded label
+    // floor.
+    // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- the label-to-icon gap is part spacing, 6px at both densities
+    sortButton: [
+      "max-w-full gap-1.5 [--button-px-floor:0px]",
+      compactCornerClass,
+      "[--_data-table-sort-ps:min(var(--control-px-button-sm),max(0px,calc(var(--table-cell-edge-ps,var(--table-cell-ps,var(--row-px)))_-_3px)))]",
+      "-ms-[calc(var(--_data-table-sort-ps)_+_1px)] ps-(--_data-table-sort-ps)",
+    ],
     sortLabel: "truncate",
     sortIcon: "text-muted-foreground",
-    pagination: "text-sm flex flex-wrap items-center justify-end gap-x-6 gap-y-2",
+    pagination: "flex flex-wrap items-center justify-end gap-x-6 gap-y-2",
     pageSize: "w-auto",
-    pageStatus: "font-medium whitespace-nowrap tabular-nums",
+    // The status takes the label type pair, as the rows-per-page label beside it does.
+    pageStatus: [labelTypeClass, "font-medium whitespace-nowrap tabular-nums"],
     pageControls: "flex items-center gap-1",
     cellNumber: "tabular-nums",
     sizedTable: "table-fixed",
@@ -127,7 +144,7 @@ export const dataTableVariants = tv({
     },
     sized: {
       true: {
-        head: ["relative p-0", "**:data-[slot=data-table-sort-button]:-ms-1.5"],
+        head: "relative p-0",
       },
     },
   },

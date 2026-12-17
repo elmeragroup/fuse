@@ -303,6 +303,63 @@ describe("DataTable pagination", () => {
   });
 });
 
+/**
+ * The box of an element's inline content. A range over an element's children takes a block child's
+ * whole border box, so pass the block itself to measure the text inside it.
+ */
+function textBoxOf(element: Element): DOMRect {
+  const text = document.createRange();
+  text.selectNodeContents(element);
+  return text.getBoundingClientRect();
+}
+
+describe("DataTable column alignment", () => {
+  // Oracle: the text of the column's body cells, which the header label starts on, and the table's
+  // scrolling viewport, which clips whatever passes its edge. Customer leads its table, so only the
+  // cell's start padding lies between its sort button's focus ring and the viewport's edge.
+  it.each([
+    ["dense", "an unsized", () => <RegisteredTable />, "Customer", "Bergen"],
+    ["comfortable", "an unsized", () => <RegisteredTable />, "Customer", "Bergen"],
+    ["dense", "a sized", () => <ResizableTicketTable />, "Subject", "Invoice copy"],
+    ["comfortable", "a sized", () => <ResizableTicketTable />, "Subject", "Invoice copy"],
+  ] as const)(
+    "starts a %s sort label in %s header on its column's text, with the focus ring whole",
+    async (density, _table, render, column, cellText) => {
+      stampDensity(density);
+      renderInEnglish(render());
+      await expect.element(page.getByRole("button", { name: column, exact: true })).toBeInTheDocument();
+
+      const sortButton = roleNamed("button", column);
+      const label = page.getByText(column, { exact: true }).element();
+      expect(textBoxOf(label).left).toBe(textBoxOf(roleNamed("cell", cellText)).left);
+      expectUnclipped(sortButton, ringBoxOf(sortButton), `${column} sort button's focus ring`);
+    }
+  );
+
+  // Oracle: the text of the amounts themselves, measured over each number span's contents. 1,234.5,
+  // 20 and 300 differ in width, so only end alignment puts their last digits on one edge.
+  it("ends the amounts of a number column on one edge", async () => {
+    renderInEnglish(<RegisteredTable />);
+    await expect.element(page.getByRole("cell", { name: "1,234.5", exact: true })).toBeInTheDocument();
+
+    const ends = ["1,234.5", "20", "300"].map((amount) => {
+      const number = roleNamed("cell", amount).querySelector("[data-slot=data-table-number]");
+      if (!number) throw new Error(`Expected the number span of ${amount}`);
+      return textBoxOf(number).right;
+    });
+    expect(new Set(ends).size).toBe(1);
+  });
+
+  // Oracle: the row's plain text, written out: its cells joined by a tab on one line, as a copy of
+  // the row reads it. A number that lays out as a block moves to a line of its own.
+  it("keeps an amount on its row's line in the row's plain text", async () => {
+    renderInEnglish(<RegisteredTable />);
+    await expect.element(page.getByRole("cell", { name: "1,234.5", exact: true })).toBeInTheDocument();
+
+    expect(roleNamed("cell", "Bergen").closest("tr")?.innerText).toBe("Bergen\t1,234.5");
+  });
+});
+
 describe("DataTable registered pagination", () => {
   function SelectorTable(): ReactElement {
     const table = useFuseTable({ columns: registeredColumns, data: ORDERS_25 }, (state) => ({

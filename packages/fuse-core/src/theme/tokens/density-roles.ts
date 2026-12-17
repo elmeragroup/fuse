@@ -388,7 +388,7 @@ export const PART_DENSITY = {
   "data-table-actions-header": "fixed",
   "data-table-column-toggle": "control",
   "data-table-pagination": "layout",
-  "data-table-page-status": "fixed",
+  "data-table-page-status": "label",
   "data-table-page-controls": "layout",
   "description-list": "layout",
   "description-list-heading": "fixed",

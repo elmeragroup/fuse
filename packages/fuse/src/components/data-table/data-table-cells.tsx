@@ -70,7 +70,10 @@ export function DataTableText({ value, className }: DataTableTextProps): ReactEl
   );
 }
 
-/** A number cell, formatted for the active locale with tabular figures. */
+/**
+ * A number cell, formatted for the active locale with tabular figures. When it is the table cell's
+ * direct child in a `DataTable` row, the cell's content ends on its column's end edge.
+ */
 export function DataTableNumber({ value, className, ...options }: DataTableNumberProps): ReactElement {
   const { locale } = useLocale();
   return (
@@ -80,7 +83,10 @@ export function DataTableNumber({ value, className, ...options }: DataTableNumbe
   );
 }
 
-/** An amount in a currency, formatted for the active locale with tabular figures. */
+/**
+ * An amount in a currency, formatted for the active locale with tabular figures. When it is the
+ * table cell's direct child in a `DataTable` row, the cell's content ends on its column's end edge.
+ */
 export function DataTableCurrency({
   value,
   currency,
