@@ -35,7 +35,17 @@ const ZONE_CONFIG = {
   kwh: { label: "Forbruk", color: "chart-1", format: { preset: "energy", unit: "kWh" } },
 } as const satisfies ChartConfig;
 
-const Data = Schema.Literals(["none", "ramp", "ramp3", "signed", "pick", "letters", "zones"]);
+const Data = Schema.Literals([
+  "none",
+  "ramp",
+  "ramp3",
+  "signed",
+  "pick",
+  "letters",
+  "zones",
+  "halves",
+  "small",
+]);
 type Data = typeof Data.Type;
 
 /** A spoke row: its name and the readings of whichever series a fixture names. */
@@ -64,9 +74,13 @@ const DATA: Fixtures = {
     { spoke: "NO2", kwh: 1.5 },
     { spoke: "NO3", kwh: 7 },
   ],
+  // Under the `tenths` config the radius ticks every 0.5 from 0 to 2.
+  halves: rows([0.5, 1, 2]),
+  // Under the `whole` config the radius steps to [0, 1], and a `max` of 0.5 ends it there.
+  small: rows([0.2, 0.3, 0.4]),
 };
 
-const Config = Schema.Literals(["one", "two", "spokes", "zones"]);
+const Config = Schema.Literals(["one", "two", "spokes", "zones", "tenths", "whole"]);
 /** Each fixture's config, by its name. */
 type Configs = Readonly<Record<typeof Config.Type, ChartConfig>>;
 
@@ -75,9 +89,22 @@ const CONFIGS: Configs = {
   two: TWO,
   spokes: SPOKE_CONFIG,
   zones: ZONE_CONFIG,
+  tenths: { a: { label: "A", color: "chart-1", format: { maximumFractionDigits: 1 } } },
+  whole: { a: { label: "A", color: "chart-1", format: { maximumFractionDigits: 0 } } },
 };
 
-const Body = Schema.Literals(["line", "lines", "follow", "grid", "tooltip", "turning", "table", "none"]);
+const Body = Schema.Literals([
+  "line",
+  "lines",
+  "follow",
+  "grid",
+  "tooltip",
+  "turning",
+  "table",
+  "radius",
+  "rings",
+  "none",
+]);
 type Body = typeof Body.Type;
 
 const body = <Msg>(radar: RadarChartParts<Msg>, parts: Body) => {
@@ -96,6 +123,10 @@ const body = <Msg>(radar: RadarChartParts<Msg>, parts: Body) => {
       return [radar.line({ dataKey: "v" }), radar.table()];
     case "turning":
       return [radar.line({ dataKey: "a" }), radar.line({ dataKey: "b" }), radar.tooltip()];
+    case "radius":
+      return [radar.line({ dataKey: "a" }), radar.radiusAxis({ format: { maximumFractionDigits: 0 } })];
+    case "rings":
+      return [radar.grid(), radar.line({ dataKey: "a" }), radar.radiusAxis()];
     case "none":
       return [];
   }
@@ -271,6 +302,25 @@ describe("the radar's marks", () => {
     expect(line.querySelector(":scope > g:last-of-type > [data-outgoing]")).not.toBeNull();
     // The live drawing snaps to the three new spokes at once.
     expect(pathPoints(layerPath(line, "solid").getAttribute("d") ?? "")).toHaveLength(3);
+  });
+});
+
+describe("the radar's radius axis", () => {
+  it("keeps the ring values its own whole-number format prints", async () => {
+    const host = mountRadar({ data: "halves", config: "tenths", body: "radius" });
+    await nextFrames(1);
+    // The series' tenths ring every 0.5, which whole numbers print as 0, 1, 1, 2 and 2.
+    const labels = [...host.querySelectorAll('[data-slot="radar-chart-radius-label"]')];
+    expect(labels.map((label) => label.textContent)).toEqual(["0", "1", "2"]);
+  });
+
+  it("keeps every ring up to max and labels only the whole ring values", async () => {
+    const host = mountRadar({ data: "small", config: "whole", body: "rings", max: 0.5 });
+    await nextFrames(1);
+    // [0, 0.5] rings every 0.1, and only 0 among those values is whole.
+    expect(host.querySelectorAll('[data-slot="radar-chart-grid-ring"]')).toHaveLength(5);
+    const labels = [...host.querySelectorAll('[data-slot="radar-chart-radius-label"]')];
+    expect(labels.map((label) => label.textContent)).toEqual(["0"]);
   });
 });
 

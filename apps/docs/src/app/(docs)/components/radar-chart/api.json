@@ -228,7 +228,7 @@
           "type": "ValueFormat | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The tick label format. The first series' `format` is the default.",
+          "description": "The tick label format. The first series' `format` is the default. Without Root's `max`, the series' format also sets the finest ring step. Under `max`, the rings take the steps that fit the radius, whatever the format. The axis shows only the ring values this format prints without rounding. A format coarser than the series' can leave the axis with one label or none, and so can a `max` whose rings fall between the values this format prints.",
           "required": false
         },
         {

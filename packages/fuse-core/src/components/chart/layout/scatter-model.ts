@@ -4,7 +4,8 @@
  * row, and the model keeps one walk order over every series, by x, then y, then series in config
  * order, then row. A point's id is its place in the concatenation of the sorted series, so every
  * structure that follows a point, the walk, the spatial index and the marks, shares one number.
- * The domains are d3-niced extents with no baseline, because a scatter usually leaves 0 out.
+ * The domains are d3-niced extents with no baseline, because a scatter usually leaves 0 out. Each
+ * domain steps no finer than its axis's format prints.
  */
 import type { ChartRow } from "../chart-types";
 import type { PointShares } from "./point-index";
@@ -28,6 +29,10 @@ export type ScatterModelInput = {
   readonly xInclude: readonly number[];
   /** Values the y domain must reach. */
   readonly yInclude: readonly number[];
+  /** The smallest step Root's `xFormat` prints, from `valueTickStep`, or 0 for no limit. */
+  readonly xFinestStep: number;
+  /** The smallest step Root's `valueFormat` prints, from `valueTickStep`, or 0 for no limit. */
+  readonly yFinestStep: number;
 };
 
 /** One series' points, sorted by x, then y, then row. */
@@ -187,12 +192,14 @@ export function buildScatterModel(input: ScatterModelInput): ScatterModel {
       baseline: "none",
       include: input.xInclude,
       count: X_TICK_COUNT,
+      finestStep: input.xFinestStep,
     }),
     y: valueDomain({
       values: count === 0 ? [] : [lowY, highY],
       baseline: "none",
       include: input.yInclude,
       count: Y_TICKS,
+      finestStep: input.yFinestStep,
     }),
     count,
     order,

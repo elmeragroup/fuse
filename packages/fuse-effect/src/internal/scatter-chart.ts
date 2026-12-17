@@ -59,7 +59,8 @@ import type {
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
-import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { formatValue, valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { layoutTicks } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import { valueTop } from "@elmeragroup/fuse-core/components/chart/layout/plot-geometry";
 import type { ReferenceForm } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
@@ -131,9 +132,15 @@ export type ScatterChartProps<Row extends ChartRowOf<Row>, C extends ChartConfig
   readonly yKey: ChartSeriesKey<Row>;
   /** The string column that names each row's series, one of the config keys. */
   readonly seriesKey: ChartCategoryKey<Row>;
-  /** How x values print on the axis, in the tooltip, the options and the table. */
+  /**
+   * How x values print on the axis, in the tooltip, the options and the table. The x axis steps
+   * its ticks no finer than this format prints.
+   */
   readonly xFormat?: ValueFormat | undefined;
-  /** How y values print. A series' config `format` overrides it. */
+  /**
+   * How y values print. A series' config `format` overrides it. The y axis steps its ticks no finer
+   * than this format prints.
+   */
   readonly valueFormat?: ValueFormat | undefined;
   /**
    * The x measure's name, which the tooltip, the options, the description and the table's header
@@ -181,7 +188,11 @@ export type ScatterChartGridOptions<Msg, R> = PolarLayerOptions<Msg, R> & {
 export type ScatterChartXAxisOptions<Msg, R> = {
   /** The axis element, a `div`. */
   readonly element?: TagBuilder<Msg, R, "div"> | undefined;
-  /** The tick label format. Root's `xFormat` is the default. */
+  /**
+   * The tick label format. Root's `xFormat` is the default and sets the finest tick step. The
+   * axis shows only the ticks this format prints without rounding, so a format coarser than Root's
+   * can leave a narrow axis with one label or none.
+   */
   readonly format?: ValueFormat | undefined;
   /** The axis title, such as "Ukemiddeltemperatur (°C)". */
   readonly label?: string | undefined;
@@ -193,7 +204,11 @@ export type ScatterChartXAxisOptions<Msg, R> = {
 export type ScatterChartYAxisOptions<Msg, R> = {
   /** The axis element, a `div`. */
   readonly element?: TagBuilder<Msg, R, "div"> | undefined;
-  /** The tick label format. Root's `valueFormat` is the default. */
+  /**
+   * The tick label format. Root's `valueFormat` is the default and sets the finest tick step. The
+   * axis shows only the ticks this format prints without rounding, so a format coarser than Root's
+   * can leave a narrow axis with one label or none.
+   */
   readonly format?: ValueFormat | undefined;
   /** The axis title, such as "kWh per uke". */
   readonly label?: string | undefined;
@@ -441,14 +456,27 @@ const tables = new WeakMap<ScatterText, Map<string, ChartTableModel>>();
 
 /**
  * The chart's model, the same object for the same rows and inputs, so a render that changes only
- * the walk rebuilds no path and no index. The model reads the config's keys alone.
+ * the walk rebuilds no path and no index. The model reads the config's keys and the finest step of
+ * each Root format, so a format change that keeps its digits keeps the model.
  */
 const modelOf = <Row extends ChartRowOf<Row>, C extends ChartConfig>(props: ScatterChartProps<Row, C>) => {
   const { data, xKey, yKey, seriesKey, xInclude = [], yInclude = [] } = props;
   const keys = Object.keys(props.config);
-  const key = JSON.stringify([xKey, yKey, seriesKey, keys, xInclude, yInclude]);
+  const xFinestStep = valueTickStep(props.xFormat ?? {});
+  const yFinestStep = valueTickStep(props.valueFormat ?? {});
+  const key = JSON.stringify([xKey, yKey, seriesKey, keys, xInclude, yInclude, xFinestStep, yFinestStep]);
   return models(data, key, [], () =>
-    buildScatterModel({ rows: data, xKey, yKey, seriesKey, keys, xInclude, yInclude })
+    buildScatterModel({
+      rows: data,
+      xKey,
+      yKey,
+      seriesKey,
+      keys,
+      xInclude,
+      yInclude,
+      xFinestStep,
+      yFinestStep,
+    })
   );
 };
 
@@ -674,11 +702,13 @@ export const ScatterChart = <Msg, Row extends ChartRowOf<Row>, const C extends C
               label: title,
               tick = "none",
             }: ScatterChartXAxisOptions<Msg, R> = {}) => {
-              const { domain, ticks } = scatter.x;
+              const { domain } = scatter.x;
+              const effective = format ?? text.xFormat;
+              const ticks = layoutTicks(scatter.x, effective);
               const labels = thinValueTicks(
                 ticks,
                 domain,
-                ticks.map((value) => formatValue(locale, value, format ?? text.xFormat, "tick").text)
+                ticks.map((value) => formatValue(locale, value, effective, "tick").text)
               );
               return element
                 .attrs({ "data-slot": "chart-x-axis", "data-tick": tick, "aria-hidden": "true" })
@@ -705,10 +735,11 @@ export const ScatterChart = <Msg, Row extends ChartRowOf<Row>, const C extends C
               label: title,
               side = "start",
             }: ScatterChartYAxisOptions<Msg, R> = {}) => {
-              const { domain, ticks } = scatter.y;
-              const labels = ticks.map((value) => ({
+              const { domain } = scatter.y;
+              const effective = format ?? yFormatOf(text, undefined);
+              const labels = layoutTicks(scatter.y, effective).map((value) => ({
                 value,
-                printed: formatValue(locale, value, format ?? yFormatOf(text, undefined), "tick").text,
+                printed: formatValue(locale, value, effective, "tick").text,
               }));
               return element
                 .attrs({ "data-slot": "chart-y-axis", "data-side": side, "aria-hidden": "true" })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ChartRow } from "../chart-types";
+import type { ChartRow, ValueFormat } from "../chart-types";
+import { formatValue } from "../format/value-format";
 import { buildScatterModel, carryWalk, focusPoint, pointOf, stepPoint, walkPosition } from "./scatter-model";
 import type { ScatterModel, ScatterModelInput } from "./scatter-model";
 
@@ -14,6 +15,9 @@ function model(rows: readonly ChartRow[], keys: readonly string[], extra: Partia
     keys,
     xInclude: [],
     yInclude: [],
+    // Intl's default three fraction digits.
+    xFinestStep: 0.001,
+    yFinestStep: 0.001,
     ...extra,
   });
 }
@@ -87,6 +91,73 @@ describe("the scatter domains", () => {
     expect(scatter.count).toBe(0);
     expect(scatter.x.domain).toEqual([0, 1]);
     expect(scatter.y.domain).toEqual([0, 1]);
+  });
+});
+
+describe("the scatter ticks at each axis's format", () => {
+  // Unit under test: buildScatterModel's x and y ticks under the finest steps of Root's xFormat
+  // and valueFormat. Oracle: the labels each axis prints, worked by hand. Ticks closer than the
+  // format's last digit round onto one label, so each axis steps by no less than that digit.
+  const labels = (ticks: readonly number[], format: ValueFormat): string[] =>
+    ticks.map((tick) => formatValue("en-US", tick, format, "tick").text);
+  const whole = { maximumFractionDigits: 0 } as const;
+  const energy = { preset: "energy", unit: "kWh", maximumFractionDigits: 0 } as const;
+
+  it("steps a whole-number x axis over 0 to 3 by 1", () => {
+    // 3 / 10 = 0.3 would step by 0.2, and 0.2 to 2.8 print as 0, 1, 2 or 3.
+    const scatter = model(
+      [
+        { t: 0, v: 10, s: "a" },
+        { t: 3, v: 20, s: "a" },
+      ],
+      ["a"],
+      { xFinestStep: 1 }
+    );
+    expect(labels(scatter.x.ticks, whole)).toEqual(["0", "1", "2", "3"]);
+    expect(scatter.x.domain).toEqual([0, 3]);
+  });
+
+  it("steps a whole-kWh y axis over −1 to 1 by 1", () => {
+    // 2 / 5 = 0.4 would step by 0.5, and ±0.5 print as ±1.
+    const scatter = model(
+      [
+        { t: 0, v: -1, s: "a" },
+        { t: 10, v: 1, s: "a" },
+      ],
+      ["a"],
+      { yFinestStep: 1 }
+    );
+    expect(labels(scatter.y.ticks, energy)).toEqual(["−1\u00a0kWh", "0\u00a0kWh", "1\u00a0kWh"]);
+    expect(scatter.y.domain).toEqual([-1, 1]);
+  });
+
+  it("leaves a whole kWh either side of one point at 0.4 kWh", () => {
+    // 0.4 ± 0.04 would tick by 0.02, and every such tick prints as 0 kWh. 0.4 lies between 0 and
+    // 1, and a whole step past each of those reaches −1 and 2.
+    const scatter = model([{ t: 1, v: 0.4, s: "a" }], ["a"], { yFinestStep: 1 });
+    expect(labels(scatter.y.ticks, energy)).toEqual([
+      "−1\u00a0kWh",
+      "0\u00a0kWh",
+      "1\u00a0kWh",
+      "2\u00a0kWh",
+    ]);
+    expect(scatter.y.domain).toEqual([-1, 2]);
+  });
+
+  it("prints thousandths on an unformatted axis", () => {
+    // An x axis over 0.0001 to 0.0005 would tick by 0.00005, and Intl's default prints three
+    // fraction digits. The extent lies between 0 and 0.001, and a thousandth past each of those
+    // reaches −0.001 and 0.002.
+    const scatter = model(
+      [
+        { t: 0.0001, v: 0.0001, s: "a" },
+        { t: 0.0005, v: 0.0005, s: "a" },
+      ],
+      ["a"]
+    );
+    expect(labels(scatter.x.ticks, {})).toEqual(["−0.001", "0", "0.001", "0.002"]);
+    expect(scatter.x.domain).toEqual([-0.001, 0.002]);
+    expect(scatter.y.domain).toEqual([-0.001, 0.002]);
   });
 });
 

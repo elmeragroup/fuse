@@ -436,6 +436,134 @@ describe("a data update", () => {
   });
 });
 
+/**
+ * Points at (1, −1) and (7, 1), one array in every render. At tenths, x ticks every 0.5 from 1 to 7
+ * and y every 0.5 from −1 to 1.
+ */
+const SPAN: readonly Row[] = [
+  { t: 1, kwh: -1, s: "now" },
+  { t: 7, kwh: 1, s: "now" },
+];
+
+/**
+ * Points at (−0.6, −0.6) and (0.6, 0.6), one array in every render, so only a format can change the
+ * model. At tenths each axis spans −0.6 to 0.6, and at whole numbers −1 to 1.
+ */
+const NARROW: readonly Row[] = [
+  { t: -0.6, kwh: -0.6, s: "now" },
+  { t: 0.6, kwh: 0.6, s: "now" },
+];
+
+const FormatMessage = UiSchema.TaggedEnum({ SetWhole: { axis: Schema.Literals(["x", "y"]) } });
+
+/**
+ * A scatter chart whose Root prints tenths on both axes. Without `own`, it draws NARROW, and one
+ * button switches `xFormat` to whole degrees and another `valueFormat` to whole kWh. With `own`, it
+ * draws SPAN, and each axis part prints whole numbers instead.
+ */
+const FormatScene = Html.component({
+  name: "FormatScene",
+  props: Schema.Struct({ own: Schema.Boolean }),
+  model: Schema.Struct({ xWhole: Schema.Boolean, yWhole: Schema.Boolean }),
+  message: FormatMessage,
+}).make({
+  init: () => ({ xWhole: false, yWhole: false }),
+  update: {
+    SetWhole: ($, { axis }) =>
+      axis === "x" ? $.evolve({ xWhole: () => true }) : $.evolve({ yWhole: () => true }),
+  },
+  view: (h, model) =>
+    h.div.children(
+      h.button
+        .attr("type", "button")
+        .on("click", FormatMessage.SetWhole({ axis: "x" }))
+        .children("Hele grader"),
+      h.button
+        .attr("type", "button")
+        .on("click", FormatMessage.SetWhole({ axis: "y" }))
+        .children("Hele kWh"),
+      LocaleProvider(h, {
+        props: { locale: "nb-NO" },
+        view: () =>
+          h.div.attr("style", "width:200px").children(
+            ScatterChart(h, {
+              label: "Forbruk mot temperatur",
+              props: {
+                data: h.props.own ? SPAN : NARROW,
+                config: CONFIG,
+                xKey: "t",
+                yKey: "kwh",
+                seriesKey: "s",
+                xFormat: { maximumFractionDigits: model.xWhole ? 0 : 1 },
+                valueFormat: { maximumFractionDigits: model.yWhole ? 0 : 1 },
+                intro: "none",
+              },
+              view: (scatter) => {
+                const own = h.props.own ? { format: { maximumFractionDigits: 0 } } : {};
+                return scatter.root(
+                  h.figure.attr("style", "--chart-plot-height:140px"),
+                  scatter.points({ dataKey: "now" }),
+                  scatter.xAxis(own),
+                  scatter.yAxis(own)
+                );
+              },
+            })
+          ),
+      })
+    ),
+});
+
+/** Each axis's tick texts, by slot, since the axes are aria-hidden plot output. */
+const axisTexts = (host: HTMLElement) => () => {
+  const texts = (slot: string) =>
+    [...host.querySelectorAll(`[data-slot="${slot}"]`)].map((tick) => tick.textContent);
+  return { x: texts("chart-x-tick"), y: texts("chart-y-tick") };
+};
+
+describe("the value format", () => {
+  it("steps each axis by the last digit its changed Root format prints", async () => {
+    const { host } = mountEffect((container, key) =>
+      BrowserHost.mount(FormatScene, { own: false }, container, { key })
+    );
+    // At tenths x ticks every 0.1 and y every 0.2 over −0.6 to 0.6. At whole numbers each axis
+    // widens to −1 to 1 and ticks every 1, so a model kept from tenths would show only 0.
+    const tenthsY = ["\u22120,6", "\u22120,4", "\u22120,2", "0", "0,2", "0,4", "0,6"];
+    await expect.poll(axisTexts(host)).toEqual({
+      x: [
+        "\u22120,6",
+        "\u22120,5",
+        "\u22120,4",
+        "\u22120,3",
+        "\u22120,2",
+        "\u22120,1",
+        "0",
+        "0,1",
+        "0,2",
+        "0,3",
+        "0,4",
+        "0,5",
+        "0,6",
+      ],
+      y: tenthsY,
+    });
+    await userEvent.click(page.getByRole("button", { name: "Hele grader" }));
+    await expect.poll(axisTexts(host)).toEqual({ x: ["\u22121", "0", "1"], y: tenthsY });
+    await userEvent.click(page.getByRole("button", { name: "Hele kWh" }));
+    await expect.poll(axisTexts(host)).toEqual({ x: ["\u22121", "0", "1"], y: ["\u22121", "0", "1"] });
+  });
+
+  it("keeps the ticks an axis part's own whole-number format prints", async () => {
+    const { host } = mountEffect((container, key) =>
+      BrowserHost.mount(FormatScene, { own: true }, container, { key })
+    );
+    // Root's tenths tick every 0.5, which whole numbers print as repeats, so each axis keeps the
+    // whole ticks of the same domain.
+    await expect
+      .poll(axisTexts(host))
+      .toEqual({ x: ["1", "2", "3", "4", "5", "6", "7"], y: ["\u22121", "0", "1"] });
+  });
+});
+
 describe("the table", () => {
   it("lists every point in the walk order, under the measures' names", async () => {
     mountScatter({ body: "table" });

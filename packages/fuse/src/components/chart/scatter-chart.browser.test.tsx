@@ -163,6 +163,45 @@ describe("ScatterChart Root", () => {
   });
 });
 
+describe("the axes at their own format", () => {
+  it("keeps the ticks each axis part's whole-number format prints", async () => {
+    // Root's tenths tick every 0.5 over x 1 to 7 and y −1 to 1, which whole numbers print as
+    // repeats, so each axis keeps the whole ticks of the same domain.
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 200 }}>
+          <ScatterChart.Root
+            data={[
+              { t: 1, kwh: -1, s: "now" },
+              { t: 7, kwh: 1, s: "now" },
+            ]}
+            config={CONFIG}
+            xKey="t"
+            yKey="kwh"
+            seriesKey="s"
+            xFormat={{ maximumFractionDigits: 1 }}
+            valueFormat={{ maximumFractionDigits: 1 }}
+            data-intro="none"
+            aria-label="Forbruk mot temperatur"
+            style={{ "--chart-plot-height": "140px" }}>
+            <ScatterChart.Points dataKey="now" />
+            <ScatterChart.XAxis format={{ maximumFractionDigits: 0 }} />
+            <ScatterChart.YAxis format={{ maximumFractionDigits: 0 }} />
+          </ScatterChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    await nextFrames(1);
+    // The axes are aria-hidden plot output, so their slots are the only locators.
+    const texts = (slot: string) =>
+      [...host.querySelectorAll(`[data-slot="${slot}"]`)].map((tick) => tick.textContent);
+    expect({ x: texts("chart-x-tick"), y: texts("chart-y-tick") }).toEqual({
+      x: ["1", "2", "3", "4", "5", "6", "7"],
+      y: ["\u22121", "0", "1"],
+    });
+  });
+});
+
 // ScatterChart's readout in Chromium: the single-option keyboard walk, where Left and Right walk the
 // focused series by x, then y, Up and Down cycle the series focus with all series first, and Home
 // and End reach the ends, the pointer's nearest-point pick, the tooltip, the active dot, the legend

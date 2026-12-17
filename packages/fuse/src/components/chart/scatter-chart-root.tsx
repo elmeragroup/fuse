@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { createChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import { createDomainGlide } from "@elmeragroup/fuse-core/components/chart/layout/domain-glide";
 import type { ScatterDomains } from "@elmeragroup/fuse-core/components/chart/layout/domain-glide";
 import { issueMessage, issueRecords } from "@elmeragroup/fuse-core/components/chart/layout/errors";
@@ -93,9 +94,15 @@ export type ScatterChartRootProps<
     yKey: TYKey;
     /** The string column that names each row's series, one of the config keys. */
     seriesKey: TSeriesKey;
-    /** How x values print on the axis, in the tooltip, the options and the table. */
+    /**
+     * How x values print on the axis, in the tooltip, the options and the table. The x axis steps
+     * its ticks no finer than this format prints.
+     */
     xFormat?: ValueFormat;
-    /** How y values print. A series' config `format` overrides it. */
+    /**
+     * How y values print. A series' config `format` overrides it. The y axis steps its ticks no
+     * finer than this format prints.
+     */
     valueFormat?: ValueFormat;
     /**
      * The x measure's name, such as "Ukemiddeltemperatur", which the tooltip, the options, the
@@ -197,8 +204,11 @@ export function ScatterChartRoot<
   const modelConfig = useSteady<ChartConfig>(config, sameConfig);
   const steadyX = useSteady(xInclude, sameItems);
   const steadyY = useSteady(yInclude, sameItems);
-  // The model reads the keys alone, so a label, color, format or icon change keeps it.
+  // The model reads the keys and the finest step of each Root format, so a label, color, series
+  // format or icon change keeps it, and so does a format change that keeps its digits.
   const keys = useSteady(Object.keys(config), sameItems);
+  const xFinestStep = valueTickStep(xFormat ?? {});
+  const yFinestStep = valueTickStep(valueFormat ?? {});
   const model = useMemo(
     () =>
       buildScatterModel({
@@ -209,8 +219,10 @@ export function ScatterChartRoot<
         keys,
         xInclude: steadyX ?? [],
         yInclude: steadyY ?? [],
+        xFinestStep,
+        yFinestStep,
       }),
-    [data, xKey, yKey, seriesKey, keys, steadyX, steadyY]
+    [data, xKey, yKey, seriesKey, keys, steadyX, steadyY, xFinestStep, yFinestStep]
   );
   const issues = useMemo(
     () => issueRecords("ScatterChart.Root", model.issues, scatterMessage),
