@@ -432,6 +432,7 @@ export function labelElementHolder(
     unbounded: keepsWidth || hugsUncapped(row),
     // The rule above decides the element's sizing.
     widthKnown: true,
+    oneFlexLine: false,
   };
   return { _tag: "Own", holder };
 }

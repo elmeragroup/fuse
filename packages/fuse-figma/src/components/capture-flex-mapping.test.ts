@@ -648,7 +648,10 @@ describe("a two-layer row's one-word text before an ml-auto icon", () => {
   }
 
   /** Build the row, winning the given classes too, with the label before a frame part of the given tag and classes. */
-  function buildBesideFrame(frame: string, { tag = "div", row = "" }: { tag?: string; row?: string } = {}) {
+  function buildBesideFrame(
+    frame: string,
+    { tag = "div", row = "", measured }: { tag?: string; row?: string; measured?: MeasuredFacts } = {}
+  ) {
     return buildCaptured(
       chip({ label: LABEL, parts: [{ ...part(), after: "label" }] }),
       rest({
@@ -656,7 +659,7 @@ describe("a two-layer row's one-word text before an ml-auto icon", () => {
         classes: `justify-between ${ROW} ${row}`,
         text: "Share",
         textIndex: 0,
-        measured: { freeAlongMain: true },
+        measured: measured ?? { freeAlongMain: true },
         children: [{ tag, slot: "chip-dot", classes: frame }],
       }),
       FONT_SANS
@@ -802,6 +805,17 @@ describe("a two-layer row's one-word text before an ml-auto icon", () => {
   it("reads an icon named as the label as the layer after it, which can shrink", async () => {
     const built = await buildSpaced("", LABEL.name);
     expect(drawn(built)).toEqual({ label: HUG, unmapped: [["flex", "display"]] });
+  });
+
+  // Oracle: CSS Flexbox 1 §9.3. Items that fit on one line stay together under `wrap`. The label
+  // gets the same room as under `nowrap`, but Figma cannot move the shortcut down for longer text.
+  it("fills the room before the shortcut when the capture measures one flex line", async () => {
+    const { variant, coverage } = await buildBesideFrame("inline-flex shrink-0 ml-auto px-[8px]", {
+      row: "flex-wrap",
+      measured: { oneFlexLine: true, fitsAlongMain: true, freeAlongMain: true },
+    });
+    expect([textOf(variant?.root)?.sizing.horizontal, variant?.root.primaryAlign]).toEqual([FILL, "MIN"]);
+    expect(notesOf(coverage, "flex-wrap").map(([, outcome]) => outcome)).toEqual(["unmapped"]);
   });
 
   // Each frame's CSS width can differ from the width it draws, or the build reads none for it, so a

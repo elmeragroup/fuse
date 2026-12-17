@@ -1,6 +1,6 @@
 /**
- * Package-private menu-row classes shared by Select, Combobox and DropdownMenu. They read
- * row metrics, so they live apart from the overlay chrome in `overlay-classes.ts`.
+ * Shared menu-row classes. This module is package-private. The classes read row metrics, so they
+ * live apart from the overlay chrome in `overlay-classes.ts`.
  */
 
 import { tv } from "../../styles/tv";
@@ -37,16 +37,21 @@ import { tv } from "../../styles/tv";
  * would mark that row.
  *
  * A row reads the row metrics. It is at least `--row-h` tall, pads with `--row-px` and `--row-py`,
- * and grows when its text wraps. A row with a trailing indicator adds `indicatorRoom`, and an
- * inset row or label adds `inset`, both the row inset plus a 16px indicator or icon and its 8px
- * gap. A row is an inner part, so it rounds with `rounded-inner`, from the `--inner-corner` its
- * family's padded popup part publishes.
+ * and grows when its text wraps. A word breaks only when it cannot fit on a line by itself, and a
+ * shortcut that cannot fit beside the label moves to a line of its own.
+ * A row with a trailing indicator adds `indicatorRoom`, and an inset row or label adds `inset`,
+ * both the row inset plus a 16px indicator or icon and its 8px gap. A row is an inner part, so
+ * it rounds with `rounded-inner`, from the `--inner-corner` its family's padded popup part publishes.
  */
 const overlayMenuVariants = tv({
   slots: {
     item: [
       // oxlint-disable-next-line elmera/no-local-focus-ring -- `outline-none` drops the UA outline and the forced-colors outline `outline-hidden` would draw on every row, since the highlighted row shows a fill there and a later entry outlines a focused row; the normal highlight face and ring stay with the consuming family
       "text-sm relative box-border flex min-h-(--row-h) cursor-default items-center gap-2 rounded-inner px-(--row-px) py-(--row-py) outline-none select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      // Bare label text forms an anonymous flex item. It inherits `wrap-anywhere` from the row so it can shrink below the width of its longest word. An element part, such as a dial code or a shortcut's keys, keeps its words whole. `:where()` keeps that rule at zero specificity, so a wrap utility on the part wins.
+      "wrap-anywhere [:where(&>*)]:wrap-break-word",
+      // A shortcut that cannot fit beside the label moves to a line of its own, so the label keeps the row's width.
+      "has-[>[data-slot$=-shortcut]]:flex-wrap",
       // The forced-colors fill of an enabled highlighted row, under the pointer and the keyboard alike.
       "data-highlighted:not-data-disabled:forced-highlight",
       // The outline of a focused row in forced colors. On a row with the `forced-highlight` fill, the highlighted row or an open sub-trigger that has lost `data-highlighted`, the utility's `!important` `HighlightText` outline replaces it.

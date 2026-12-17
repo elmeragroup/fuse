@@ -123,22 +123,23 @@ function takesNoRoom(value: string | undefined): boolean {
  * The declarations that hold the layer after a spaced row's label at the width that layer draws,
  * however the label wraps, where the build can establish that it keeps that width. The layer's
  * share must be a length or its own width, and `widthHeldBy` in `flex-item-width.ts` must read its
- * flex, limits and box as holding it there. The row must not wrap, since a wrapped row sets each
- * layer on a line of its own (CSS Flexbox 1 §9.3). The layer must take no margin along the row but
+ * flex, limits and box as holding it there. A wrapping row qualifies only where the capture measures
+ * both layers fitting on one line (CSS Flexbox 1 §9.3). Figma wraps longer text beside the other
+ * layer where CSS would move that layer down. The layer must take no margin along the row but
  * the `auto` start margin that ends the row with it, since a margin of a length moves the room the
  * label has, and an `auto` end margin sets the layer right after a short label (§8.1). A control or
  * replaced element must set a literal `width`, since it otherwise takes its own intrinsic width. A
  * part's `flex` that moves its size stays unmapped where the box reads its growth, so the label
  * does not fill beside it either.
  *
- * @param row - The row's style.
+ * @param row - The row holding both layers.
  * @param after - The layer after the label.
  * @param drawn - The width the layer draws, as the box mapping reads it.
  * @returns The declarations, or undefined where the build cannot establish that the layer keeps
  *   the width it draws.
  */
 function heldAfter(
-  row: LayerStyle,
+  row: Holder,
   after: RowLayer,
   drawn: DrawnWidth
 ): readonly HoldingDeclaration[] | undefined {
@@ -147,7 +148,7 @@ function heldAfter(
   const fits =
     style !== undefined &&
     (share.kind === "pixels" || share.kind === "hugs") &&
-    (longhandValue(row, "flex-wrap") ?? "nowrap") === "nowrap" &&
+    (row.oneFlexLine || (longhandValue(row.style, "flex-wrap") ?? "nowrap") === "nowrap") &&
     (normalizeCss(style.resolved("margin-left") ?? "") === "auto" ||
       takesNoRoom(style.resolved("margin-left"))) &&
     takesNoRoom(style.resolved("margin-right")) &&
@@ -484,7 +485,7 @@ export function readLabelLayout(
   const holding =
     after?.style === undefined
       ? undefined
-      : heldAfter(style, after, drawnWidths.get(after.style) ?? DECLARED_WIDTH);
+      : heldAfter(holder, after, drawnWidths.get(after.style) ?? DECLARED_WIDTH);
   const ownWidth =
     placed !== undefined &&
     item === "flex" &&

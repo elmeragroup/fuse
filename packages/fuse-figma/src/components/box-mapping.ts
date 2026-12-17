@@ -892,6 +892,7 @@ function mapBoxBeforeClip(
     widthCap: room.widthCap,
     unbounded: room.unbounded,
     widthKnown: known.horizontal,
+    oneFlexLine: cascade.measured?.oneFlexLine === true && longhandValue(reader, "flex-wrap") === "wrap",
   };
   const growth = readItemSizing(
     holder,
@@ -924,7 +925,7 @@ function mapBoxBeforeClip(
       ? last.cascade.style
       : undefined;
   const fitsOneLine = cascade.measured?.fitsOneLine;
-  const oneLine = wrapsOnOneLine(holder, cascade.measured?.oneFlexLine === true);
+  const oneLine = wrapsOnOneLine(holder);
   const grower = growing === undefined ? undefined : flowing[growing];
   readWraps(
     holder,
@@ -1116,11 +1117,7 @@ function mapBoxBeforeClip(
         )
       : undefined;
   // A wrapping row the capture measured on one line in every mode stretches its parts to that line.
-  const lineCount =
-    lines === "one" ||
-    (cascade.measured?.oneFlexLine === true && longhandValue(reader, "flex-wrap") === "wrap")
-      ? "one"
-      : "several";
+  const lineCount = lines === "one" || holder.oneFlexLine ? "one" : "several";
   // A part that stretches itself across a row that hugs its height takes the row's line. Beside a
   // layer that keeps its own height, an icon, the label, a part the row does not stretch or a frame
   // the open row stretches that maps at its own height, which may set the line, it fills, as
@@ -1844,17 +1841,15 @@ const STRETCHES_LINES: ReadonlySet<string> = new Set(["", "normal", "stretch"]);
  * Figma row clips, which is a known limit.
  *
  * @param holder - The box.
- * @param measured - Whether the capture measured the row on one line in every mode.
  * @returns True where the row lays its items out as a row that does not wrap.
  */
-function wrapsOnOneLine(holder: Holder, measured: boolean): boolean {
+function wrapsOnOneLine(holder: Holder): boolean {
   const { style, layout, sizing } = holder;
   return (
-    measured &&
+    holder.oneFlexLine &&
     layout.flex &&
     layout.direction === "HORIZONTAL" &&
     sizing.vertical.kind === "fixed" &&
-    longhandValue(style, "flex-wrap") === "wrap" &&
     STRETCHES_LINES.has(longhandValue(style, "align-content") ?? "")
   );
 }
