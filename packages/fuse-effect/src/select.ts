@@ -206,18 +206,29 @@ export type SelectParts<Msg, V extends string = string> = KitSelectParts<V> & {
   /**
    * The consumer's `h.button`, drawn as the trigger with the caret after the consumer's children,
    * at the trigger's `size`, as React Fuse's `Select.Trigger` draws it. It draws the `trigger` part
-   * at that size, and the caret in place of the `icon` part.
+   * at that size, and the caret in place of the `icon` part. In a flex row beside other controls,
+   * give the builder `min-w-0`, so a long value ends in an ellipsis instead of pushing the row
+   * wider.
    */
   readonly triggerWithCaret: <R = never>(
     element: TagBuilder<Msg, R, "button">,
     options?: SelectTriggerOptions
   ) => TagBuilder<Msg, R, "button">;
-  /** The consumer's `h.span`, drawn as the selected option's label, or the placeholder. */
+  /**
+   * The consumer's `h.span`, drawn as the selected option's label, or the placeholder. Text too
+   * long for the trigger ends in an ellipsis. A value with element children, such as an icon beside
+   * the label, lays them out in a row, centered and 6px apart. That row clips its text. To end the
+   * text in an ellipsis, put it in its own element with `truncate`.
+   */
   readonly value: KitSelectParts<V>["value"];
   /**
    * The consumer's `h.div`, drawn as an option with its label and its check while it is selected,
    * as React Fuse's `Select.Item` draws it. The label is `label`, or the option's label in `items`
-   * when left out. It draws the `item`, `itemText` and `itemIndicator` parts.
+   * when left out. It draws the `item`, `itemText` and `itemIndicator` parts. A long label wraps
+   * inside the row. An element with content beside it, such as a dial code or an icon in a
+   * wrapper, shrinks once the label wraps, so give it `shrink-0`. An empty element, such as a color
+   * dot or an `<img>`, keeps its size, and so does an `<svg>`. A Fuse part beside the label other
+   * than `Span` or `Text`, such as a `Badge`, breaks only between words.
    */
   readonly itemRow: <R = never, const C extends ReadonlyArray<View.Input<Msg, unknown>> = []>(
     options: { readonly element: TagBuilder<Msg, R, "div">; readonly value: V },

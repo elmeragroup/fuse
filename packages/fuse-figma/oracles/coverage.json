@@ -750,25 +750,25 @@
       "reason": "The `w-fit` Label instance holds `Stay` under the field text's `wrap-anywhere`, which lets CSS break the word at any character, so its min-content width is one character and `fit-content` sets it narrower than its one line wherever the column is narrower than the word (CSS Sizing 3 §5.2, CSS Text 3 §5.5). The build reads a hugging inner root as the fill its composite draws only under no `overflow-wrap`, so the composite's fill and the Label variant's hug stay apart. The 384px sample holds `Stay` on one line in every mode, and the instance draws the variant's hug."
     },
     {
-      "set": "select-item",
-      "part": "select-item",
-      "className": "[:where(&>*)]:wrap-break-word",
-      "property": "overflow-wrap",
-      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+      "set": "select-trigger",
+      "part": "select-trigger",
+      "className": "max-w-full",
+      "property": "max-width",
+      "reason": "The trigger stops at its container's width only where its value is wider than the container, and no Figma field reads a percentage maximum. The captured `Pick a fruit` is narrower than the sample, so a trigger that hugs its content is its content's width in each `width=hug` cell, and the cap never narrows it. In the `width=fill` cells the build drops the cap, which is no less than the trigger's width."
     },
     {
-      "set": "select-popup",
-      "part": "select-item",
-      "className": "[:where(&>*)]:wrap-break-word",
-      "property": "overflow-wrap",
-      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+      "set": "select-trigger",
+      "part": "select-value",
+      "className": "flex-1",
+      "property": "flex",
+      "reason": "A trigger that hugs its content (`w-fit`) leaves the value no free space to grow into, so the value is its text's width in each `width=hug` cell. The build drops a growing layer's `flex` as having no room only in a box with no limit along the row, and the trigger's `max-w-full` is a limit it cannot rule out, so the row stays unmapped. The cap never binds on the captured `Pick a fruit`. In the `width=fill` cells the build maps the `flex`: the value fills the room beside the caret."
     },
     {
       "set": "select-open",
-      "part": "select-item",
-      "className": "[:where(&>*)]:wrap-break-word",
-      "property": "overflow-wrap",
-      "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+      "part": "select-value",
+      "className": "flex-1",
+      "property": "flex",
+      "reason": "The open select draws its trigger as an instance of the Select trigger set, whose variant sets the value's sizing. In the `width=hug` cells the trigger hugs its content (`w-fit`), which leaves the value no free space to grow into, and the build leaves the `flex` unmapped since the trigger's `max-w-full` is a limit it cannot rule out. The cap never binds on the captured `Pick a fruit`, so the value is its text's width."
     },
     {
       "set": "dropdown-menu-item",
@@ -1352,20 +1352,6 @@
       "className": "aria-invalid:ring-error/20",
       "property": "--tw-ring-color",
       "reason": "The control draws no visible ring, its group draws the field's ring, so no paint takes the ring color."
-    },
-    {
-      "set": "menu-separator",
-      "part": "menu-separator",
-      "className": "-mx-(--surface-pad-sm)",
-      "property": "margin-left",
-      "reason": "The margin narrows the root to its container's width less the margin, which the root's width draws, and binds no variable of its own."
-    },
-    {
-      "set": "menu-separator",
-      "part": "menu-separator",
-      "className": "-mx-(--surface-pad-sm)",
-      "property": "margin-right",
-      "reason": "The margin narrows the root to its container's width less the margin, which the root's width draws, and binds no variable of its own."
     },
     {
       "set": "number-field-stepper",
@@ -4086,6 +4072,18 @@
       {
         "part": "select-trigger",
         "className": "[&_svg:not([class*='size-'])]:size-4"
+      },
+      {
+        "part": "select-value",
+        "className": "has-[>*]:flex"
+      },
+      {
+        "part": "select-value",
+        "className": "has-[>*]:items-center"
+      },
+      {
+        "part": "select-value",
+        "className": "has-[>*]:gap-1.5"
       }
     ],
     "sidebar-group-label": [
@@ -7411,6 +7409,14 @@
       {
         "part": "select-item",
         "className": "has-[>[data-slot$=-shortcut]]:flex-wrap"
+      },
+      {
+        "part": "text",
+        "className": "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere"
+      },
+      {
+        "part": "text",
+        "className": "[:where(&>:empty)]:shrink-0"
       }
     ],
     "dropdown-menu-item": [
