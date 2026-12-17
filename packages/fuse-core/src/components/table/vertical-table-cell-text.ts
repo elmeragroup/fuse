@@ -3,5 +3,5 @@
  * entry does not export it.
  */
 export function verticalTableCellText(text: "default" | "truncate"): string {
-  return text === "truncate" ? "truncate" : "whitespace-normal";
+  return text === "truncate" ? "truncate" : "whitespace-normal wrap-break-word";
 }
