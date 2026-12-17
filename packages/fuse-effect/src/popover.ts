@@ -26,8 +26,10 @@
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
  *   ancestor does not confine the popup, as in Fuse's Dialog for Effect UI. The positioner takes the
  *   shared overlay layer class, as in React Fuse. The portal is an empty box at the document's
- *   origin, so the positioner is `max-content` wide, up to `--available-width`, the room on its
- *   side. A popup without a set width is as wide as its content and no wider than that room.
+ *   origin, so the positioner's content box is `max-content` wide, up to `--available-width`, the
+ *   room on its side. The kit's `sideOffset` padding sits outside that box. A popup without a set
+ *   width is as wide as its content and no wider than that room. One that fills the room keeps the
+ *   `sideOffset` gap to the trigger, as in React Fuse.
  * - Focus: a press on the trigger moves focus into the popup, to the kit's `initialFocus` part, else
  *   the first element Tab reaches, else the popup. Escape and a press outside on something that
  *   takes no focus return focus to the trigger. A press on an element outside that takes focus from
@@ -49,6 +51,13 @@
  * - Fractional offsets: the kit rounds the positioner to the nearest device pixel before adding
  *   the `sideOffset` padding. React Fuse rounds the popup's final position, so a fractional gap
  *   can place the popup on a different pixel.
+ * - Shifted placement: with a `"shift"` side, or `sticky` with a `collisionAvoidance.align` other
+ *   than `"none"`, the kit's `--available-width` is the viewport less the collision padding, and the
+ *   `sideOffset` padding still sits beside the popup. A popup that fills it stays inside the
+ *   collision padding. On the trigger's left in a left-to-right page, or its right in a
+ *   right-to-left page, a `sideOffset` larger than `collisionPadding` puts the padding past the
+ *   viewport's edge, and the page scrolls by the difference (#1604). React Fuse's popup stays
+ *   inside the collision padding and does not scroll the page.
  * - The placement options are props of the popover, not of `content`, because the kit's `Popover`
  *   owns its `Positioning` and takes them as props.
  * - `anchor` is the `id` of an element or a `Rect` in the viewport, because the kit's
@@ -193,8 +202,12 @@ export const Popover = <Msg, RV = never, RF = never>(
             excluded,
             // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
             // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
-            // content's widest size instead, up to the room on its side.
-            positionerClass: cn(overlayPositionerClass, "w-max max-w-(--available-width)"),
+            // content's widest size instead, up to the room on its side. Unless the kit may shift
+            // the popup, its `--available-width` leaves out the `sideOffset` padding it writes on the
+            // positioner, so `box-content` keeps that padding outside the cap, where a host's
+            // `border-box` reset would take it out of the popup's room. The record's "Shifted
+            // placement" covers the shifted case (#1604).
+            positionerClass: cn(overlayPositionerClass, "box-content w-max max-w-(--available-width)"),
             view: ({ positioner, portal }) => {
               // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which
               // the recipe measures from React Fuse's unpadded positioner, are measured from the popup

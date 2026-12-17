@@ -3,7 +3,7 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as Positioning from "effect/ui/kit/Positioning";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
@@ -31,6 +31,7 @@ const DetailsProps = Schema.Struct({
   side: Schema.optional(Positioning.Side),
   align: Schema.optional(Positioning.Align),
   collisionPadding: Schema.optional(Positioning.CollisionPadding),
+  collisionAvoidance: Schema.optional(Positioning.CollisionAvoidance),
   sideOffset: Schema.optional(Schema.Finite),
   showArrow: Schema.Boolean,
   /**
@@ -410,6 +411,31 @@ describe("Popover", () => {
     // with the trigger, and the default padding would leave it 5px in.
     await vi.waitFor(() => {
       expect(dialog.getBoundingClientRect().left).toBeCloseTo(trigger.getBoundingClientRect().left + 40, 0);
+    });
+  });
+
+  it("keeps the sideOffset gap under a border-box reset when the popup fills the room on the trigger's left", async () => {
+    // Unit under test: the positioner's box when the popup is as wide as the room on the trigger's
+    // left, under a preflight's `border-box`, which would take the kit's sideOffset padding out of
+    // that room. Oracle: the popup starts at the viewport's edge plus the default 5px
+    // collisionPadding, so it fills the room, and ends 4px short of the trigger, the default
+    // sideOffset. The side is held, because the kit's flip counts 1px of overflow for a popup that
+    // fills its side, as Base UI's does, and would move it below.
+    const preflight = document.createElement("style");
+    preflight.textContent = "*, ::before, ::after { box-sizing: border-box; }";
+    document.head.append(preflight);
+    onTestFinished(() => preflight.remove());
+    mount({ side: "left", at: "end", collisionAvoidance: { side: "none" } });
+    const dialog = await open();
+    dialog.style.width = "var(--available-width)";
+    const trigger = elementOf(named("Details")).getBoundingClientRect();
+    await vi.waitFor(() => {
+      expect(dialog.getAttribute("data-side")).toBe("left");
+      expect(dialog.getBoundingClientRect().left).toBeCloseTo(
+        document.documentElement.getBoundingClientRect().left + 5,
+        0
+      );
+      expect(dialog.getBoundingClientRect().right).toBeCloseTo(trigger.left - 4, 0);
     });
   });
 
