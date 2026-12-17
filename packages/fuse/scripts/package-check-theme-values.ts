@@ -2,7 +2,8 @@
  * The packed `@elmeragroup/fuse/theme-values` entry in plain Node, with no peer and no dependency
  * installed. The tarball is extracted alone into an empty consumer's `node_modules`, so the import
  * fails if the entry's code reaches React, the color library or any other package. The expected
- * values come from Fuse's published DTCG export and its density metric table, not from the entry.
+ * values come from Fuse's published DTCG export, its density metric table and the dense heading
+ * type that the `Heading` docs list, not from the entry.
  */
 import { NodeRuntime } from "@effect/platform-node";
 import * as Console from "effect/Console";
@@ -18,11 +19,11 @@ import { ArtifactError } from "./packed-artifact";
 import { packageRootFromScript } from "./paths";
 
 /**
- * The consumer module. It checks one theme value, one density value and one Button against the
- * expected values, and a mismatch exits non-zero with the assertion's diff.
+ * The consumer module. It checks one theme value, one density value, one Button and one dense
+ * heading against the expected values, and a mismatch exits non-zero with the assertion's diff.
  */
 const PROBE = `import { deepStrictEqual } from "node:assert/strict";
-import { buttonValues, densityValues, themeValues } from "@elmeragroup/fuse/theme-values";
+import { buttonValues, densityValues, headingValues, themeValues } from "@elmeragroup/fuse/theme-values";
 
 const theme = { identity: "branded", brand: "fkas", segment: "private" };
 deepStrictEqual(themeValues(theme).color.primary, { hex: "#5C1900", alpha: 1 });
@@ -38,6 +39,7 @@ deepStrictEqual(buttonValues({ theme, density: "comfortable" }), {
   background: { hex: "#5C1900", alpha: 1 },
   foreground: { hex: "#FFFFFF", alpha: 1 },
 });
+deepStrictEqual(headingValues({ theme, density: "dense" })[1], { fontSize: 24, lineHeight: 32, fontWeight: 500 });
 `;
 
 const step = <A>(name: string, run: () => A) =>

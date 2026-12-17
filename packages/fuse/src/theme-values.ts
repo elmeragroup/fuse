@@ -1,9 +1,11 @@
-export { buttonValues, densityValues, themeValues } from "./theme/theme-values";
+export { buttonValues, densityValues, headingValues, themeValues } from "./theme/theme-values";
 export type {
   ButtonValues,
   ButtonValuesInput,
   ColorValue,
   DensityValues,
+  HeadingValues,
+  HeadingValuesInput,
   ThemeValues,
 } from "./theme/theme-values";
 export type { ColorRole, DensityMetric, DimensionRole, FontWeightRole } from "./theme/light-theme-values";

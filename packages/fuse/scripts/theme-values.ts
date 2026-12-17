@@ -1,8 +1,8 @@
 /**
  * The light-scheme value table `src/theme/light-theme-values.ts`, rendered from
- * `resolveThemeCatalog()`. The `theme-values` entry reads the table, so its published closure
- * imports neither the token contract nor `@elmeragroup/color`: this script converts every value
- * at generation time. `writeThemeValues` writes the table, and `themeValuesCurrent` reports
+ * `resolveThemeCatalog()` and `DENSE_HEADINGS`. The `theme-values` entry reads the table, so its
+ * published closure imports neither the token contract nor `@elmeragroup/color`: this script
+ * converts every value at generation time. `writeThemeValues` writes the table, and `themeValuesCurrent` reports
  * whether the committed one matches a fresh render.
  */
 import * as Effect from "effect/Effect";
@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import { join } from "node:path";
 
 import * as Hex from "@elmeragroup/color/hex";
+import { DENSE_HEADINGS } from "@elmeragroup/fuse-core/theme/tokens/dense-headings";
 
 import { resolveThemeCatalog } from "../src/theme/resolve-theme-catalog.ts";
 import type { ResolvedScheme, ResolvedThemeCatalog, TokenEntry } from "../src/theme/resolve-theme-catalog.ts";
@@ -115,6 +116,16 @@ const distinctRows = (catalog: ResolvedThemeCatalog) => {
   return { rows: [...rows.values()], slugs };
 };
 
+/** Every heading level, in `DENSE_HEADINGS` order. */
+const headingLevels = (): string => DENSE_HEADINGS.map(({ level }) => String(level)).join(", ");
+
+/** One line per heading level with its dense type. */
+const denseHeadingLines = (): string =>
+  DENSE_HEADINGS.map(
+    ({ level, size, leading, weight }) =>
+      `  ${String(level)}: { fontSize: ${String(size)}, lineHeight: ${String(leading)}, fontWeight: ${String(weight)} },`
+  ).join("\n");
+
 /** The table's source, from a resolved catalog. */
 const renderTable = (catalog: ResolvedThemeCatalog): string => {
   const [first] = catalog.themes;
@@ -135,9 +146,11 @@ const renderTable = (catalog: ResolvedThemeCatalog): string => {
   const themes = slugs.map(({ slug, row }) => `  ${slugKey(slug)}: ${row},`).join("\n");
   return `/**
  * AUTO-GENERATED FILE. DO NOT EDIT DIRECTLY. \`pnpm --filter @elmeragroup/fuse generate:theme-values\`
- * writes it from \`resolveThemeCatalog()\`, and the test beside it fails when it is stale.
+ * writes it from \`resolveThemeCatalog()\` and \`DENSE_HEADINGS\`, and the test beside it fails when
+ * it is stale.
  *
- * Every legal theme's role tokens in the light scheme, and every density metric at both densities.
+ * Every legal theme's role tokens in the light scheme, every density metric at both densities, and
+ * the dense type of every heading level.
  * A color is \`#RRGGBB\` in capitals with a separate alpha, a dimension and a metric are px at the
  * 16px root, and a font weight is the CSS number. \`buttonLabelPxMin\` is the identity's Button label
  * floor in px. The \`theme-values\` entry reads this table, so its published code imports neither the
@@ -166,6 +179,9 @@ ${tupleLines(rolesOfKind(light, "fontWeight"))}
 const DENSITY_METRIC_KEYS = [
 ${tupleLines(metricNames)}
 ] as const;
+
+/** Every heading level, in \`DENSE_HEADINGS\` order. */
+const HEADING_LEVELS = [${headingLevels()}] as const;
 
 /** A table key, the name it spells with \`-\` restored. */
 export type KeyName<Key extends string> = Key extends \`\${infer Head}_\${infer Tail}\`
@@ -196,6 +212,9 @@ export type FontWeightRole = KeyName<FontWeightKey>;
 /** A density metric, such as the md control height. */
 export type DensityMetric = KeyName<DensityMetricKey>;
 
+/** A heading level, \`1\` to \`6\`. */
+export type HeadingLevel = (typeof HEADING_LEVELS)[number];
+
 /** One theme's light-scheme values, keyed by table key. */
 type LightThemeRecord = {
   /** Every color role as \`#RRGGBB\` in capitals and an alpha from 0 to 1. */
@@ -217,6 +236,15 @@ type LightThemeTable = { readonly [S in ThemeSlug]: LightThemeRecord };
 /** Every density metric in px at the 16px root, per density. */
 type DensityValueTable = { readonly [D in Density]: { readonly [K in DensityMetricKey]: number } };
 
+/** Every heading level's dense type, in px at the 16px root, with its weight as the CSS number. */
+type DenseHeadingTable = {
+  readonly [L in HeadingLevel]: {
+    readonly fontSize: number;
+    readonly lineHeight: number;
+    readonly fontWeight: number;
+  };
+};
+
 ${rowConstants}
 
 /**
@@ -235,6 +263,15 @@ ${densityRecord("dense")}
   comfortable: {
 ${densityRecord("comfortable")}
   },
+};
+
+/**
+ * Every heading level's dense type, in px at the 16px root, with its weight as the CSS number.
+ * \`fuse.css\` sets it on a dense document. A comfortable document resets it, so its headings read
+ * the theme's heading roles.
+ */
+export const DENSE_HEADING_VALUES: DenseHeadingTable = {
+${denseHeadingLines()}
 };
 `;
 };

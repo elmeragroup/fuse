@@ -787,18 +787,20 @@ makes.
 When an email or PDF renderer cannot read Fuse's custom properties, import
 `@elmeragroup/fuse/theme-values` for the values they resolve to. `themeValues` returns every role
 token of a theme, `densityValues` returns every density metric, and `buttonValues` returns the
-default Button at its default size, label floor included. Every value is the light scheme. A color
-is `#RRGGBB` with a separate alpha, and a length is px at the 16px root. The entry imports neither
-React nor a stylesheet, so it runs in plain Node, and each function checks its input as
-`documentAttributes` does.
+default Button at its default size, label floor included. `headingValues` returns the font size,
+line height and font weight of the default Heading at levels `1` to `6`, keyed by level. Every
+value is the light scheme. A color is `#RRGGBB` with a separate alpha, and a length is px at the
+16px root. The entry imports neither React nor a stylesheet, so it runs in plain Node, and each
+function checks its input as `documentAttributes` does.
 
 {/* prettier-ignore */}
 ```ts
-import { buttonValues, themeValues } from "@elmeragroup/fuse/theme-values";
+import { buttonValues, headingValues, themeValues } from "@elmeragroup/fuse/theme-values";
 
 const theme = { identity: "branded", brand: "fkas", segment: "private" } as const;
 const { color } = themeValues(theme);
 const button = buttonValues({ theme, density: "comfortable" });
+const title = headingValues({ theme, density: "comfortable" })[1];
 
 const pageStyle = `background-color: ${color.background.hex}; color: ${color.foreground.hex}`;
 // One centered line of label fills the box, as the web Button centers it.
@@ -815,6 +817,7 @@ const buttonStyle = [
   `font-weight: ${button.fontWeight}`,
   `line-height: ${button.height - 2 * button.borderWidth}px`,
 ].join("; ");
+const titleStyle = `font-size: ${title.fontSize}px; line-height: ${title.lineHeight}px; font-weight: ${title.fontWeight}`;
 ```
 
 <h2 id="in-these-docs">In these docs</h2>
