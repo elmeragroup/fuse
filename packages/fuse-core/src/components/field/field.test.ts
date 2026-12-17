@@ -12,7 +12,14 @@ describe("fieldVariants orientation", () => {
     // horizontal outputs. Tailwind cannot build the literal from them, so only this check
     // keeps a change to horizontal from skipping responsive.
     const vertical = rootTokens("vertical");
-    const horizontal = rootTokens("horizontal");
+    // The md row resets each child to its own width, so it leaves out the horizontal sizing beside
+    // a message.
+    const horizontalSizing = [
+      "has-[>:is([data-slot=field-error],[data-slot=field-description])]:has-[>:is([data-slot=input],[data-slot=input-group],[data-slot=textarea],textarea[data-slot=field-control]):where(.w-full)]:*:data-field-heading:flex-initial",
+      "has-[>:is([data-slot=field-error],[data-slot=field-description])]:[&>:is([data-slot=input],[data-slot=input-group]:not(:has(>textarea))):where(.w-full)]:flex-[1_1_max-content]",
+      "has-[>:is([data-slot=field-error],[data-slot=field-description])]:[&>:is([data-slot=textarea],textarea[data-slot=field-control],[data-slot=input-group]:has(>textarea)):where(.w-full)]:flex-[1_1_12rem]",
+    ];
+    const horizontal = rootTokens("horizontal").filter((token) => !horizontalSizing.includes(token));
     const verticalOnly = vertical.filter((token) => !horizontal.includes(token));
     const horizontalOnly = horizontal.filter((token) => !vertical.includes(token));
     const shared = vertical.filter((token) => horizontal.includes(token));

@@ -21,7 +21,14 @@
  *   is the consumer's, such as a `Validation` rule's.
  * - Focus: the kit's `Form` focuses the first invalid control after a submit.
  * - Orientation: `vertical`, `horizontal` or `responsive`, which is vertical until the nearest
- *   `FieldGroup` is 28rem wide, then horizontal, as in React Fuse.
+ *   `FieldGroup` is 28rem wide, then horizontal, as in React Fuse. An `error` or `description`
+ *   placed directly in a horizontal root takes a full line below the label and the control. Beside
+ *   such a message, an `Input`, `InputGroup` or `Textarea` moves below its label when the two do
+ *   not fit on one line, and grows to fill the line when they do. A `Textarea` counts as 12rem wide
+ *   for that, whatever it holds. A `Checkbox`, `Switch` or radio stays on its label's line. A text
+ *   control sized with a width class, such as `w-10`, keeps that width. One sized with a breakpoint
+ *   class such as `sm:w-24`, an inline style or the app's own CSS grows beside a message unless a
+ *   `max-width`, such as `max-w-24`, caps it. Effect has no `FieldContent` part yet (#1555).
  * - Set and group: `FieldSet` is React Fuse's `Field.Set` on the kit's `Fieldset`: a native
  *   `<fieldset>` named by its legend, which disables every field inside it, and lists its description
  *   after the ids the consumer's own `aria-describedby` lists. `FieldGroup` is React Fuse's
