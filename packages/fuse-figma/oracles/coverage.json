@@ -972,6 +972,69 @@
       "className": "[--input-group-min:4rem]",
       "property": "--input-group-min",
       "reason": "The property sets the 4rem in the input's `min(4rem, 100%)` minimum width and in the width of a rail that holds only a label, which no captured cell shows. No Figma field reads the minimum."
+    },
+    {
+      "set": "meter",
+      "part": "header",
+      "className": "flex",
+      "property": "align-items",
+      "reason": "CSS stretches the label and the value to the row's height, which the value's 20px minimum height can set. Each is one 20px line in every captured cell, so stretching changes neither height."
+    },
+    {
+      "set": "meter",
+      "part": "header",
+      "className": "[--meter-label-width:25%]",
+      "property": "--meter-label-width",
+      "reason": "The property feeds only the label's 25% width, which caps its automatic minimum width, and no Figma field reads a percentage of the row."
+    },
+    {
+      "set": "meter",
+      "part": "header",
+      "className": "[--meter-value-width:calc(75%-var(--spacing)*2)]",
+      "property": "--meter-value-width",
+      "reason": "The property feeds only the value's width of 75% less the gap, which caps its automatic minimum width, and no Figma field reads a percentage of the row."
+    },
+    {
+      "set": "meter",
+      "part": "meter-label",
+      "className": "w-[var(--meter-label-width,fit-content)]",
+      "property": "width",
+      "reason": "The 25% width only caps the label's automatic minimum width, so a long word can break. The label starts at its fitted width through its `fit-content` basis, which the kit's hug draws."
+    },
+    {
+      "set": "meter",
+      "part": "meter-label",
+      "className": "basis-[var(--meter-basis,auto)]",
+      "property": "flex-basis",
+      "reason": "Figma has no flex basis. The `fit-content` basis starts the label at its fitted width, which the kit's hug draws."
+    },
+    {
+      "set": "meter",
+      "part": "meter-label",
+      "className": "wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a long word in the label. Figma has no overflow-wrap setting. No captured label needs a word break."
+    },
+    {
+      "set": "meter",
+      "part": "meter-value",
+      "className": "w-[var(--meter-value-width,auto)]",
+      "property": "width",
+      "reason": "The width of 75% less the gap only caps the value's automatic minimum width, so a long word can break. The value starts at its fitted width through its `fit-content` basis, which the kit's hug draws."
+    },
+    {
+      "set": "meter",
+      "part": "meter-value",
+      "className": "basis-[var(--meter-basis,auto)]",
+      "property": "flex-basis",
+      "reason": "Figma has no flex basis. The `fit-content` basis starts the value at its fitted width, which the kit's hug draws."
+    },
+    {
+      "set": "meter",
+      "part": "meter-value",
+      "className": "wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a long word in the value. Figma has no overflow-wrap setting. No captured value needs a word break."
     }
   ],
   "unbound": [
