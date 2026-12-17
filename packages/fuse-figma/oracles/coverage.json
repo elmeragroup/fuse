@@ -1035,6 +1035,118 @@
       "className": "wrap-break-word",
       "property": "overflow-wrap",
       "reason": "CSS can break a long word in the value. Figma has no overflow-wrap setting. No captured value needs a word break."
+    },
+    {
+      "set": "number-field",
+      "part": "group",
+      "className": "[--number-room:calc(50%-max(var(--control-h-xs),24px))]",
+      "property": "--number-room",
+      "reason": "The property is half the group's width less one stepper, which the input's and the unit's `clamp()` paddings read, and no Figma field reads a percentage of the group."
+    },
+    {
+      "set": "number-field",
+      "part": "group",
+      "className": "[--number-inset:var(--field-px,var(--control-px-md))]",
+      "property": "--number-inset",
+      "reason": "The property feeds the field's inline inset into the input's and the unit's `clamp()` paddings, which no Figma field reads."
+    },
+    {
+      "set": "number-field",
+      "part": "group",
+      "className": "[--number-min-ems:1.5]",
+      "property": "--number-min-ems",
+      "reason": "The property feeds the input's 1.5em minimum width and the `clamp()` paddings, and no Figma field reads a length in ems or a `clamp()`."
+    },
+    {
+      "set": "number-field",
+      "part": "group",
+      "className": "[--number-input-min:calc(var(--number-min-ems)*1em)]",
+      "property": "--number-input-min",
+      "reason": "The property feeds the input's 1.5em minimum width and the `clamp()` paddings, and no Figma field reads a length in ems or a `clamp()`."
+    },
+    {
+      "set": "number-field",
+      "part": "group",
+      "className": "[--number-input-px:clamp(0px,var(--number-room)-var(--number-input-min)/2,var(--number-inset))]",
+      "property": "--number-input-px",
+      "reason": "The property holds the input's inline padding as a `clamp()` over half the group's width, which no Figma field reads."
+    },
+    {
+      "set": "number-field",
+      "part": "denomination",
+      "className": "[--unit-space:calc(2*(var(--number-room)-var(--number-inset))-var(--number-min-ems)*var(--field-text,var(--control-text))-2em)]",
+      "property": "--unit-space",
+      "reason": "The property feeds the unit's inline padding through a `clamp()` over half the group's width, which no Figma field reads."
+    },
+    {
+      "set": "number-field",
+      "part": "denomination",
+      "className": "[--unit-ps:clamp(0px,var(--unit-space)-var(--control-px-xs),var(--control-px-xs))]",
+      "property": "--unit-ps",
+      "reason": "The property feeds the unit's inline padding through a `clamp()` over half the group's width, which no Figma field reads."
+    },
+    {
+      "set": "number-field",
+      "part": "denomination",
+      "className": "[--unit-pe:clamp(0px,var(--unit-space),var(--control-px-xs))]",
+      "property": "--unit-pe",
+      "reason": "The property feeds the unit's inline padding through a `clamp()` over half the group's width, which no Figma field reads."
+    },
+    {
+      "set": "number-field",
+      "part": "input",
+      "className": "min-w-[var(--number-input-min,0px)]",
+      "property": "min-width",
+      "reason": "Figma's minimum width takes one length and cannot read 1.5em of the input's font. The input fills the room the unit and the steppers leave, far wider than the minimum in the 384px sample."
+    },
+    {
+      "set": "number-field",
+      "part": "denomination",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS lets the unit break at any character so it can shrink. Figma has no overflow-wrap setting, and the captured unit `kWh` fits on one line."
+    },
+    {
+      "set": "number-field",
+      "part": "input",
+      "className": "px-[var(--number-input-px,var(--field-px,var(--control-px-md)))]",
+      "property": "padding-left",
+      "reason": "The input's start padding reads `--number-input-px`, a `clamp()` the browser resolves to its maximum, `control-px-md`, in every captured cell. The capture holds no resolved padding and the kit cannot tell the clamp sits at its maximum, so it draws 0. Listed on #922 (Number field insets)."
+    },
+    {
+      "set": "number-field",
+      "part": "input",
+      "className": "px-[var(--number-input-px,var(--field-px,var(--control-px-md)))]",
+      "property": "padding-right",
+      "reason": "The input's end padding reads `--number-input-px`, a `clamp()` the browser resolves to its maximum, `control-px-md`, in every captured cell. The capture holds no resolved padding and the kit cannot tell the clamp sits at its maximum, so it draws 0. Listed on #922 (Number field insets)."
+    },
+    {
+      "set": "number-field",
+      "part": "denomination",
+      "className": "ps-[var(--unit-ps,var(--control-px-xs))]",
+      "property": "padding-left",
+      "reason": "The unit's start padding reads `--unit-ps`, a `clamp()` the browser resolves to its maximum, `control-px-xs`, in every captured cell. The capture holds no resolved padding and the kit cannot tell the clamp sits at its maximum, so it draws 0. Listed on #922 (Number field insets)."
+    },
+    {
+      "set": "number-field",
+      "part": "denomination",
+      "className": "pe-[var(--unit-pe,var(--control-px-xs))]",
+      "property": "padding-right",
+      "reason": "The unit's end padding reads `--unit-pe`, a `clamp()` the browser resolves to its maximum, `control-px-xs`, in every captured cell. The capture holds no resolved padding and the kit cannot tell the clamp sits at its maximum, so it draws 0. Listed on #922 (Number field insets)."
+    },
+    {
+      "set": "number-field",
+      "part": "group",
+      "className": "[--field-px:initial]",
+      "property": "--field-px",
+      "reason": "The group resets `--field-px`, so the input's `clamp()` padding takes `control-px-md` as its maximum. The browser resolves that `clamp()` to its maximum in every captured cell. The capture holds no resolved padding and the kit cannot tell the clamp sits at its maximum, so it draws the input's padding as 0. Listed on #922 (Number field insets)."
+    },
+    {
+      "set": "number-field",
+      "part": "group",
+      "className": "[--field-text:initial]",
+      "property": "--field-text",
+      "reason": "The group resets `--field-text`, so the unit's `clamp()` paddings measure the input's minimum in `control-text`. The browser resolves those `clamp()`s to their maximum, `control-px-xs`, in every captured cell. The capture holds no resolved padding and the kit cannot tell the clamps sit at their maximum, so it draws the unit's paddings as 0. Listed on #922 (Number field insets)."
     }
   ],
   "unbound": [
