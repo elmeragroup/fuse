@@ -150,7 +150,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"vertical\"",
-          "description": "How the options line up. `vertical` stacks them `--surface-gap-sm` apart, and joins `RadioItem` rows into one card with a line between rows. `horizontal` wraps them in a row `--surface-gap-lg` apart, and each `RadioItem` row is a card of its own. The cards share the line in equal widths. A `basis-*` class on a row sets the width below which it wraps.",
+          "description": "How the options line up. `vertical` stacks them `--surface-gap-sm` apart, and joins `RadioItem` rows into one card with a line between rows. `horizontal` wraps them in a row `--surface-gap-lg` apart, and each `RadioItem` row is a card of its own. The cards share the line equally down to each card's own minimum width, then wrap. A `basis-*` class on a row sets the width below which it wraps.",
           "required": false,
           "values": [
             "horizontal",
@@ -573,7 +573,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"vertical\"",
-          "description": "How the options line up. `vertical` stacks them `--surface-gap-sm` apart, and joins `RadioItem` rows into one card with a line between rows. `horizontal` wraps them in a row `--surface-gap-lg` apart, and each `RadioItem` row is a card of its own. The cards share the line in equal widths. A `basis-*` class on a row sets the width below which it wraps.",
+          "description": "How the options line up. `vertical` stacks them `--surface-gap-sm` apart, and joins `RadioItem` rows into one card with a line between rows. `horizontal` wraps them in a row `--surface-gap-lg` apart, and each `RadioItem` row is a card of its own. The cards share the line equally down to each card's own minimum width, then wrap. A `basis-*` class on a row sets the width below which it wraps.",
           "required": false,
           "values": [
             "horizontal",

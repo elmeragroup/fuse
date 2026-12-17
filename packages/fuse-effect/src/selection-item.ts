@@ -276,7 +276,7 @@ const Description = <B extends View.PartTarget<string>>(element: B): ReturnType<
 
 /**
  * A row's trailing content, such as a price or a badge, at least one first line of the row tall,
- * so one line of text centers on the title's first line.
+ * so one line of text centers on the title's first line when it sits beside the title.
  *
  * @param element - The consumer's builder, such as `h.div`.
  * @returns The builder, styled.
