@@ -47,6 +47,8 @@
  *   Fuse's `Combobox.Content` defaults, and takes the field box's width.
  * - Locale: `props.locale` filters the items and words the strings. Left out, it is the nearest
  *   `LocaleProvider`'s, as React Fuse passes its provider's locale to Base UI.
+ *   The popup's visually hidden dismiss button uses the locale's "Close" string unless
+ *   `props.dismissLabel` names it.
  *
  * **Decided differences from React Fuse**
  *
@@ -101,6 +103,7 @@ import {
   comboboxVariants,
 } from "@elmeragroup/fuse-core/components/combobox/combobox-variants";
 import { comboboxStrings } from "@elmeragroup/fuse-core/components/combobox/intl/index";
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { chipRemoveShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/listbox";
@@ -310,7 +313,12 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
     const { view, size = "default", ...kit } = comboboxOptions;
     const draw = (locale: string, excluded: boolean): ReturnType<typeof KitCombobox<Msg, RV, RF>> => {
       const strings = new LocalizedStringFormatter(locale, comboboxStrings);
-      const props: KitComboboxProps<V> = { ...withListPlacement(kit.props), locale };
+      const props: KitComboboxProps<V> = {
+        ...withListPlacement(kit.props),
+        locale,
+        dismissLabel:
+          kit.props.dismissLabel ?? new LocalizedStringFormatter(locale, overlayCloseStrings).format("close"),
+      };
       const labels = new Map<string, string>(
         [...(props.filteredItems ?? []), ...props.items].map((item) => [item.value, item.label])
       );
@@ -542,6 +550,7 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
       key: kit.key,
       view: (reader) =>
         OverlayExclusionReader(h, {
+          ...failureBoundary(kit),
           view: ({ excluded }) => draw(kit.props.locale ?? reader.locale ?? DEFAULT_LOCALE, excluded),
         }),
     });
