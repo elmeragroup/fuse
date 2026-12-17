@@ -273,8 +273,8 @@ describe("Slider", () => {
   it("shows and announces a formatOptions value after a key step: 25%, not 0.25", async () => {
     mount({ label: "Opacity", initial: 0.25, min: 0, max: 1, step: 0.05, percent: true, showValue: true });
     await expect.element(page.getByText("25%", { exact: true })).toBeInTheDocument();
-    const output = page.getByText("25%", { exact: true }).element();
-    expect(output.tagName).toBe("OUTPUT");
+    const output = page.getByText("25%", { exact: true }).element().closest("output");
+    expect(output?.dataset.slot).toBe("slider-value");
     expect(sliderNamed("Opacity").getAttribute("aria-valuetext")).toBe("25%");
     sliderNamed("Opacity").focus();
     await userEvent.keyboard("{ArrowRight}");

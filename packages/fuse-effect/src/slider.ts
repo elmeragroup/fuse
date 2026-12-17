@@ -14,15 +14,18 @@
  *   counterpart. A form reset leaves the inputs at the model's value.
  * - Parts: `slider` on the root with `data-skeleton-part`, `slider-value`, `slider-control` with
  *   `data-slider-control`, `slider-track`, `slider-indicator` and `slider-thumb`, as React Fuse writes
- *   them, and `labelRow`, Fuse's unslotted row that holds the Field's label and the value. Draw the
- *   thumbs in the control beside the track, as React Fuse does: the track clips what it holds. The
- *   kit sets no layout, so Fuse writes the position of the indicator and of each thumb in `style`,
- *   bound to the kit's `--slider-indicator-*` and `--slider-thumb-position`, after the consumer's
- *   `style`. The focused thumb of a range sits over the other; Base UI also raises the thumb used
- *   last.
+ *   them, and `labelRow`, Fuse's unslotted row that holds the Field's label and the value. The row
+ *   caps the width of every child but the last, as React Fuse's does, so a node the consumer adds
+ *   after the label, ahead of the value, is capped too. Draw the thumbs in the control beside the
+ *   track, as React Fuse does: the track clips what it holds. The kit sets no layout, so Fuse
+ *   writes the position of the indicator and of each thumb in `style`, bound to the kit's
+ *   `--slider-indicator-*` and `--slider-thumb-position`, after the consumer's `style`. The focused
+ *   thumb of a range sits over the other; Base UI also raises the thumb used last.
  * - Value text: each input's `aria-valuetext` and the value part's text are the value formatted with
  *   `formatOptions` in `locale`, or in the nearest `LocaleProvider`'s, as Base UI formats them. The
- *   value part joins a range's values with an en dash, after any children the consumer gives it.
+ *   value part draws each value in a span of its own, as React Fuse's does, after any children the
+ *   consumer gives it. Each span but the last ends with an en dash, so a range wraps after a dash. A
+ *   row too narrow for a value and its dash puts the dash on a line of its own.
  *   Base UI's `<output>` also points `for` at the inputs, whose ids are the consumer's here.
  * - Names: a single thumb takes the Field label, through the input the consumer draws with
  *   `field.control`. A range's inputs default to the `slider.*` strings joined to `label`, such as
@@ -69,7 +72,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { attributed, styled, withDefaults, withForward } from "./internal/styled";
+import { attributed, decorativeElement, styled, withDefaults, withForward } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("Slider");
 
@@ -108,8 +111,9 @@ export type SliderOptions<Msg, RV, RF> = Omit<Parameters<typeof KitSlider<Msg, R
   readonly invalid?: boolean | undefined;
   /**
    * The slider's name, as its Field label shows it. A range's default thumb names start with it,
-   * and the value part sits at the label row's end beside it. A single thumb takes its name from
-   * the Field label, so this only places the value.
+   * and the value part sits at the label row's end beside it, or on a line of its own when it does
+   * not fit there. A single thumb takes its name from the Field label, so this only places the
+   * value.
    */
   readonly label?: string | undefined;
   /** A range's thumb names, by index, over the `slider.*` strings. */
@@ -162,9 +166,21 @@ const thumbLayout = (vertical: boolean, zIndex: number | undefined): string =>
 const withStyle = <B extends View.PartTarget<string>>(element: B, own: string): ReturnType<B["attr"]> =>
   withForward(element, (node) => ({ attrs: { style: joinStyle(node.elementAttrs.style, own) } }));
 
-// Adds `text` after the output's children, when the element is built.
-const withText = <B extends View.PartTarget<"output">>(element: B, text: string): ReturnType<B["attr"]> =>
-  withForward(element, () => ({ append: [text] }));
+// Adds the formatted values after the output's children, when the element is built, each in its
+// own span, as React Fuse's value draws them. Each span but the last ends with the en dash.
+const withValues = <B extends View.PartTarget<"output">>(
+  element: B,
+  values: ReadonlyArray<string>,
+  valueText: string
+): ReturnType<B["attr"]> =>
+  withForward(element, () => ({
+    append: values.flatMap((formatted, index) => {
+      const span = decorativeElement("span")
+        .class(valueText)
+        .children(index < values.length - 1 ? `${formatted} –` : formatted);
+      return index === 0 ? [span] : [" ", span];
+    }),
+  }));
 
 // Base UI writes the Field's invalid state on every slider part; the thumb's face reads it.
 const INVALID = { "data-invalid": "" } as const;
@@ -188,14 +204,14 @@ const thumbName = (drawing: Drawing, index: number, count: number): string => {
 };
 
 const fuseParts = (parts: KitSliderParts, drawing: Drawing): SliderParts => {
-  const slots = sliderVariants({ orientation: drawing.orientation });
+  const slots = sliderVariants({ orientation: drawing.orientation, labeled: drawing.label !== undefined });
   const vertical = drawing.orientation === "vertical";
   const range = parts.values.length > 1;
-  const text = parts.values.map(drawing.format).join(" – ");
+  const texts = parts.values.map(drawing.format);
   const invalid = drawing.invalid ? INVALID : VALID;
   return {
     ...parts,
-    labelRow: (element) => styled(element, cn(frameSlots.labelRow(), "gap-2")),
+    labelRow: (element) => styled(element, cn(frameSlots.labelRow(), slots.labelRow())),
     root: (element) =>
       parts.root(
         styled(element, cn(frameSlots.content(), slots.root()), {
@@ -206,19 +222,10 @@ const fuseParts = (parts: KitSliderParts, drawing: Drawing): SliderParts => {
       ),
     value: (element) =>
       parts.value(
-        withText(
-          styled(
-            element,
-            cn(
-              slots.value(),
-              // Beside a label, the value grows from a zero basis and ends at the row's end, so it
-              // wraps before the label does. Alone, it keeps the row's start.
-              "wrap-anywhere",
-              drawing.label !== undefined && "min-w-[min(6rem,50%)] flex-1 text-end"
-            ),
-            { "data-slot": "slider-value", ...invalid }
-          ),
-          text
+        withValues(
+          styled(element, slots.value(), { "data-slot": "slider-value", ...invalid }),
+          texts,
+          slots.valueText()
         )
       ),
     control: (element) =>
