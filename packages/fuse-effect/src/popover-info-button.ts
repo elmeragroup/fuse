@@ -105,7 +105,10 @@ export type PopoverInfoButtonOptions<Msg, RV, RF> = Omit<
   readonly label?: string | undefined;
   /** The locale the default name is in, over the nearest `LocaleProvider`'s. */
   readonly locale?: SupportedLocale | undefined;
-  /** The popup's maximum width. `default`, `max-w-md`, when left out. */
+  /**
+   * The popup's maximum width. `default`, `max-w-md`, when left out. The popup is as wide as its
+   * content up to that cap and no wider than the room on its side.
+   */
   readonly contentSize?: PopoverInfoButtonContentSize | undefined;
   /** The trigger's size. `icon-inline`, as tall as the line it sits in, when left out. */
   readonly size?: ButtonSize | undefined;
@@ -124,7 +127,8 @@ export type PopoverInfoButtonOptions<Msg, RV, RF> = Omit<
   readonly element?: TagBuilder<Msg, never, "button"> | undefined;
   /**
    * Draws the popover's body. Inline content flows as one paragraph, and consecutive blocks sit the
-   * small surface gap apart.
+   * small surface gap apart. Content that cannot narrow to the popover's width, such as a table or
+   * a fixed-width image, runs past its edge, so hold it in an element with `overflow-x-auto`.
    */
   readonly view: (parts: PopoverInfoButtonParts<Msg>) => View.Input<NoInfer<Msg>, RV>;
 };

@@ -645,6 +645,20 @@
       "reason": "The label ends in an ellipsis only where the chip reaches the chips box's width and the label shrinks below its text. No captured label overflows, and the kit's label hugs its text, so no ellipsis shows."
     },
     {
+      "set": "tooltip-content",
+      "part": "tooltip-content",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word wider than the tooltip's line at any character (CSS Text 3 §5.5). The kit has no overflow-wrap setting. Each captured tooltip's text fits its line without breaking a word."
+    },
+    {
+      "set": "tooltip-open",
+      "part": "tooltip-content",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word wider than the tooltip's line at any character (CSS Text 3 §5.5). The kit has no overflow-wrap setting. Each captured tooltip's text fits its line without breaking a word."
+    },
+    {
       "set": "date-range-picker",
       "part": "field-group",
       "className": "flex-wrap",
@@ -8524,6 +8538,18 @@
       "at": ["popover-open/side=bottom 1/around/1"]
     },
     {
+      "set": "popover-open",
+      "part": "div",
+      "declarations": [
+        {
+          "className": "max-w-(--available-width)",
+          "property": "max-width"
+        }
+      ],
+      "reason": "Base UI's positioner around the popup stops at the room it measures on the popup's side (`--available-width`), so a popup with no set width narrows to the screen. The kit draws a popup with room and places it by the placement rule, so the cap draws nothing.",
+      "at": ["popover-open/side=bottom 1/around/1"]
+    },
+    {
       "set": "popover-content",
       "part": "div",
       "className": "tailwind preflight",
@@ -9014,6 +9040,23 @@
       ],
       "reason": "An open composite's `<div>`s around its roots are the sample's host, which centres the trigger and gives it room, and Base UI's positioner. The kit draws the composite's own box: it places the popup by the placement rule and takes the anchor's width as the capture measured it, so their layout, `isolate`, `z-50`, `outline-none` and their preflight and base-layer resets draw nothing.",
       "at": ["tooltip-open/side=top 1/around/1", "tooltip-open/side=bottom 1/around/1"]
+    },
+    {
+      "set": "tooltip-open",
+      "part": "div",
+      "declarations": [
+        {
+          "className": "max-w-(--available-width)",
+          "property": "max-width"
+        }
+      ],
+      "reason": "Base UI's positioner around the popup stops at the room it measures on the popup's side (`--available-width`), so a popup with no set width narrows to the screen. The kit draws a popup with room and places it by the placement rule, so the cap draws nothing.",
+      "at": [
+        "tooltip-open/side=top 0/around/1",
+        "tooltip-open/side=bottom 0/around/1",
+        "tooltip-open/side=left 0/around/1",
+        "tooltip-open/side=right 0/around/1"
+      ]
     },
     {
       "set": "alert-dialog-open",

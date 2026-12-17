@@ -7,6 +7,7 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { tooltipVariants } from "@elmeragroup/fuse-core/components/tooltip/tooltip-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
@@ -15,6 +16,11 @@ import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
 
 const slots = tooltipVariants();
+
+// Base UI places the positioner at the start of its containing block and moves it with a
+// transform, so a popup without a set width could grow as wide as that whole block and end past
+// the collision padding. The cap holds it to the width Base UI reports free on its side.
+const positionerClass = cn(overlayPositionerClass, "max-w-(--available-width)");
 
 /** Shared popup id so the trigger's `aria-describedby` points at the tooltip. */
 type TooltipDescription = {
@@ -107,6 +113,13 @@ export type TooltipContentProps = Omit<ComponentProps<typeof TooltipPrimitive.Po
     id?: ComponentProps<typeof TooltipPrimitive.Popup>["id"];
     /** The side of the trigger the popup opens on. */
     side?: ComponentProps<typeof TooltipPrimitive.Positioner>["side"];
+    /**
+     * The popup's content. Hold text and the inline elements among it, such as a `<kbd>` or
+     * `<strong>`, in one `<span>`, as in `<span>Copy <strong>…</strong> to the clipboard</span>`, so
+     * its words wrap at spaces. The popup breaks a word too long for its line anywhere, and lays out
+     * each bare text run beside an element as its own item, which may then split a short word.
+     */
+    children?: ComponentProps<typeof TooltipPrimitive.Popup>["children"];
   } & OverlayContainerProps;
 
 /**
@@ -144,7 +157,7 @@ export function TooltipContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        className={overlayPositionerClass}>
+        className={positionerClass}>
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           ref={mergedRef}

@@ -17,6 +17,12 @@ import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/o
 
 const popoverSlots = popoverVariants();
 
+// Base UI places the positioner at the start of its containing block and moves it with a
+// transform, so a popup without a set width, such as PopoverInfoButton's, could grow as wide as
+// that whole block and end past the collision padding. The cap holds it to the width Base UI
+// reports free on its side.
+const positionerClass = cn(overlayPositionerClass, "max-w-(--available-width)");
+
 /** The popover's root, which holds its open state and connects its trigger to its popup. */
 export function PopoverRoot(props: ComponentProps<typeof PopoverPrimitive.Root>): ReactElement {
   return <PopoverPrimitive.Root {...props} />;
@@ -41,6 +47,16 @@ export function PopoverTrigger({
 
 export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Popup> &
   OverlayPositionerProps<ComponentProps<typeof PopoverPrimitive.Positioner>> & {
+    /**
+     * Classes for the popup, merged after its recipe, so a conflicting one wins. The default width
+     * narrows to the room on the popup's side, and a width class replaces it. An auto width, such
+     * as `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot
+     * narrow to that room, such as a table or a fixed-width image, runs past the popup's edge. Hold
+     * it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it, as
+     * `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair it with
+     * `max-w-(--available-width)`.
+     */
+    className?: ComponentProps<typeof PopoverPrimitive.Popup>["className"];
     /**
      * Whether the popup shows an arrow on its edge that points at the trigger, or at `anchor` when
      * set.
@@ -96,7 +112,7 @@ export function PopoverContent({
         sideOffset={sideOffset}
         anchor={anchor}
         {...definedProps({ collisionPadding, collisionAvoidance })}
-        className={overlayPositionerClass}>
+        className={positionerClass}>
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={mergeClassName(className, popoverSlots.content())}

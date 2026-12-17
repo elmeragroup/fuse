@@ -30,7 +30,6 @@ const tokenKnobs = tv({
     // Decorative: the color the token resolves to on the edited scheme. The button names it.
     swatch: "size-4 shrink-0 rounded-sm border border-border bg-(--swatch)",
     value: "text-xs min-w-0 truncate font-mono",
-    popup: "w-72",
     stack: "flex flex-col gap-3",
     pickerRow: "flex items-center gap-2",
     // The platform picker, the one native control in the studio: Fuse has no color picker.
@@ -275,7 +274,7 @@ export function ColorKnob({ name, css, color, parse, onCommit }: ColorKnobProps)
         </Tooltip.Trigger>
         {css === undefined ? null : <Tooltip.Content className={styles.tooltip()}>{css}</Tooltip.Content>}
       </Tooltip.Root>
-      <Popover.Content className={styles.popup()} align="end">
+      <Popover.Content align="end">
         <Popover.Header>
           <Popover.Title>{`--${name}`}</Popover.Title>
         </Popover.Header>

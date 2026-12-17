@@ -345,7 +345,16 @@ export function DatePickerTrigger({
 }
 
 /** Props for `DatePicker.Popup`: Popover's content props. */
-export type DatePickerPopupProps = PopoverContentProps;
+export type DatePickerPopupProps = PopoverContentProps & {
+  /**
+   * Classes for the popup, merged after its recipe, so a conflicting one wins. The popup is at
+   * least as wide as its calendar, and grows past the room on its side, such as at 200% text on a
+   * phone, rather than squeeze the calendar. A width or `max-w-*` class cannot make it narrower than
+   * the calendar. A `min-w-*` class replaces that floor, so keep it at least as wide as the
+   * calendar.
+   */
+  className?: PopoverContentProps["className"];
+};
 
 /**
  * The popup the trigger opens: a Popover `dialog` named as the trigger is, such as "Calendar Start
@@ -391,7 +400,11 @@ export function DatePickerPopup({
           finalFocus ?? (() => (openerRef.current?.isConnected === true ? openerRef.current : true))
         }
         ref={mergedRef}
-        className={mergeClassName(className, styles.popup())}
+        // The Popover's positioner is no wider than the room on its side. `min-w-min` keeps the
+        // popup at least as wide as its calendar, so where the calendar needs more, such as at
+        // 200% text on a phone, the popup grows past that room and keeps the calendar inside its
+        // edge.
+        className={mergeClassName(className, styles.popup(), "min-w-min")}
         {...definedProps(props)}>
         {children}
       </PopoverContent>
