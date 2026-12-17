@@ -41,6 +41,11 @@
  *
  * **Decided differences from React Fuse**
  *
+ * - `Field` exposes the kit's parts, which currently have no counterpart to React Fuse's
+ *   `Field.Content`. Issue #1555 tracks the proposed part. In a horizontal field, a plain `div`
+ *   around the label and description leaves no gap between them. The field centers a checkbox,
+ *   switch or radio vertically beside the whole block. With `Field.Content` as a direct child of
+ *   the field root, React Fuse top-aligns the control beside the text.
  * - `Field.Legend`'s `variant` is an option of the `Field` or `FieldSet` that draws the legend,
  *   `legend`, because the kit's `legend` part takes only the builder.
  * - A `FieldSet` holds one description, its `description` part, which describes the fieldset once
