@@ -76,6 +76,7 @@ const TIMELINE_ROUND_SUPPORTED = "@supports (width:round(1px,1px))";
 const TIMELINE_UNROUNDED =
   "Below Chrome 125 and Firefox 118 the unrounded value before it applies, as it did before rounding: at a 16px root every lane, gap, lead and inner dot is already a whole pixel, and at another root size a mark may draw off the pixel grid by a fraction of a pixel.";
 const TIMELINE_HORIZONTAL_ITEM = ':where([data-timeline-part="root"][data-layout="horizontal"])>';
+const SAFE_ALIGNMENT_MISSING = "@supports not (justify-content:safe flex-end)";
 const TAILWIND_SUPPORTS_TEST =
   "A @supports test in Tailwind's own output: an engine without a feature it tests reads that test false, which is the answer the condition selects on.";
 
@@ -581,6 +582,33 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
     features: ["css.selectors.-webkit-inner-spin-button"],
     fallback: { kind: "none" },
     reason: "Chromium and WebKit's own number-spinner hook; Firefox drops the rule.",
+  },
+  {
+    sheet: "styles.css",
+    within: ["@media (min-width:40rem)"],
+    where: ".sm\\:justify-end-safe",
+    property: "justify-content",
+    value: "safe flex-end",
+    features: ["css.properties.justify-content.safe"],
+    fallback: {
+      kind: "rule",
+      within: ["@media (min-width:40rem)", SAFE_ALIGNMENT_MISSING],
+      where:
+        ":where(.sm\\:not-supports-\\[justify-content\\:safe_flex-end\\]\\:\\[\\:where\\(\\&\\)\\]\\:justify-end)",
+      property: "justify-content",
+      value: "flex-end",
+    },
+    reason:
+      "Below Chrome 115 and Safari 17.6 a Dialog or AlertDialog footer row ends at the popup's end, as before safe alignment. Chrome parses safe flex-end and aligns to the end, and an engine that doesn't parse it takes the companion. A line of actions wider than the popup then overflows its start edge (#1569). The companion has zero specificity, so a consumer's own justify-* utility on the footer wins.",
+  },
+  {
+    sheet: "styles.css",
+    within: ["@media (min-width:40rem)"],
+    where: SAFE_ALIGNMENT_MISSING,
+    features: ["css.properties.justify-content.safe"],
+    fallback: { kind: "none" },
+    reason:
+      "An engine that doesn't parse `safe flex-end` matches this `@supports` test, and its block ends a Dialog or AlertDialog footer row at the popup's end. Chrome before 115 parses the value and reads it false.",
   },
   // chart.css
   {

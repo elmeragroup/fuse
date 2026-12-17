@@ -380,6 +380,22 @@ describe("a grid in one column", () => {
     expect(rows).toEqual(["display: literal", "grid-auto-rows: dropped", "grid-template-columns: dropped"]);
   });
 
+  // Oracle: CSS Grid 1 §11.7 and §12.5, Chromium and WebKit. A `minmax(0, 1fr)` track takes the free
+  // space of a grid of definite width, and its `0` floor reads no item's least width: both engines lay
+  // a 256px grid whose item holds a 400px box out with a 256px column, under the template alone or
+  // repeated once, where a bare `1fr` makes it 400px. So the item fills across the column.
+  it.each(["grid-cols-1", "grid-cols-[minmax(0px,1fr)]"])(
+    "draws a column whose items fill across under %s, and drops the template",
+    async (template) => {
+      const { root, rows } = await build(`grid ${template} auto-rows-min`, ITEM, FITS);
+      expect(root?.direction).toEqual("VERTICAL");
+      expect(
+        root?.children.map((child) => (child.kind === "frame" ? child.sizing.horizontal : undefined))
+      ).toEqual([FILL]);
+      expect(rows).toEqual(["display: literal", "grid-auto-rows: dropped", "grid-template-columns: dropped"]);
+    }
+  );
+
   // Each template here is one track as wide as the grid, so a real capture can measure `trackFits`
   // under it. A bare `1fr` is `minmax(auto,1fr)`, whose `auto` floor widens the column past the grid
   // for a wide item (§12.5). A fixed floor keeps the column at the grid's width for a wide item but
