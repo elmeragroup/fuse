@@ -221,7 +221,7 @@
           "type": "CollisionAvoidance | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "How the popup avoids the viewport edge: whether it flips or shifts, per axis.",
+          "description": "How the popup avoids the viewport edge, whether it flips or shifts on each axis. By default, a centered step shifts on both axes.",
           "required": false
         },
         {

@@ -16,6 +16,8 @@ import type * as View from "effect/ui/View";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import type { TourDefinitionStep } from "@elmeragroup/fuse-core/components/tour/tour-definition";
 import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import { CENTER_COLLISION_AVOIDANCE } from "@elmeragroup/fuse-core/components/tour/tour-popup";
+import { keepTourFocusInView } from "@elmeragroup/fuse-core/dom/tour/tour-focus";
 import { glideTourPopup } from "@elmeragroup/fuse-core/dom/tour/tour-glide";
 import { followTourHighlight } from "@elmeragroup/fuse-core/dom/tour/tour-highlight";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
@@ -100,6 +102,10 @@ export const TourPopupProps = Schema.Struct({
   sideOffset: Schema.optional(Schema.Finite),
   alignOffset: Schema.optional(Schema.Finite),
   collisionPadding: Schema.optional(Positioning.CollisionPadding),
+  /**
+   * How the popup avoids the viewport edge, whether it flips or shifts on each axis.
+   * By default, a centered step shifts on both axes.
+   */
   collisionAvoidance: Schema.optional(Positioning.CollisionAvoidance),
   /**
    * Dims the page around the step's element, leaving a lit hole `padding` pixels around it, 8 when
@@ -135,14 +141,17 @@ type TourPopupMessage = typeof TourPopupMessage.Type;
 // between steps while focus is in the popup and not in a field that keeps them, and the forward key
 // does nothing where the popup shows Done. When the step changes while the popup stays open, the
 // popup glides to the next step's element. The mount reads the popup's box before the commit that
-// moves the anchor, so the glide starts from where the popup was.
+// moves the anchor, so the glide starts from where the popup was. Each step opens scrolled to its
+// top. Core's `keepTourFocusInView` keeps keyboard focus in view until the step changes, the popup
+// unmounts or the user scrolls the popup.
 const PopupBehavior = Mount.makeStream(
   "FuseTourPopup",
   { args: { showsDone: Schema.Boolean, step: Schema.String }, beforeCommit: true },
   (node: HTMLElement, args, changes) =>
     Stream.callback<TourPopupMessage>((queue) => {
       let current = args;
-      let stop: (() => void) | undefined;
+      let stopGlide: (() => void) | undefined;
+      let stopKeeping = args.step === "" ? undefined : keepTourFocusInView(node);
       const onKeyDown = (event: KeyboardEvent): void => {
         if (
           event.defaultPrevented ||
@@ -167,24 +176,25 @@ const PopupBehavior = Mount.makeStream(
       const follow = (next: typeof args): void => {
         const previous = current.step;
         current = next;
-        // An ending clears the step, and the same step is no change.
-        if (
-          next.step === "" ||
-          previous === "" ||
-          previous === next.step ||
-          matchMedia(REDUCED_MOTION).matches
-        ) {
-          return;
-        }
-        stop?.();
-        stop = glideTourPopup(node);
+        if (previous === next.step) return;
+        stopKeeping?.();
+        stopKeeping = undefined;
+        if (next.step === "") return;
+        // Each step opens at its top. A tour restarted while the popup fades out reuses the popup,
+        // which still holds the last step's scroll.
+        node.scrollTop = 0;
+        stopKeeping = keepTourFocusInView(node);
+        if (previous === "") return;
+        stopGlide?.();
+        stopGlide = matchMedia(REDUCED_MOTION).matches ? undefined : glideTourPopup(node);
       };
       node.addEventListener("keydown", onKeyDown);
       return Stream.runForEach(changes, (next) => Effect.sync(() => follow(next))).pipe(
         Effect.ensuring(
           Effect.sync(() => {
             node.removeEventListener("keydown", onKeyDown);
-            stop?.();
+            stopKeeping?.();
+            stopGlide?.();
           })
         ),
         Effect.forkScoped
@@ -346,7 +356,7 @@ export const TourPopupReader = Html.component({
           .on("mousedown", () => undefined, { preventDefault: inert ? "always" : false })
           .on("click", TourPopupMessage.Pressed({ control: name }))
       );
-    // The popup's own behavior: the Arrow keys and the glide between steps.
+    // The popup's own behavior: the Arrow keys, the glide between steps and the scroll.
     const popupPart = p.part("div", (b) =>
       b
         .attr("data-placement", centered ? "center" : "target")
@@ -372,7 +382,7 @@ export const TourPopupReader = Html.component({
         sideOffset: centered ? 0 : (p.props.sideOffset ?? SIDE_OFFSET),
         alignOffset: p.props.alignOffset ?? 0,
         collisionPadding: p.props.collisionPadding,
-        collisionAvoidance: p.props.collisionAvoidance,
+        collisionAvoidance: p.props.collisionAvoidance ?? (centered ? CENTER_COLLISION_AVOIDANCE : undefined),
         anchor: view === null ? undefined : centered ? centerId : (target ?? undefined),
       },
       onEmit: {

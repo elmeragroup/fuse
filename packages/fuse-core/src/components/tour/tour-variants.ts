@@ -1,3 +1,6 @@
+/* oxlint-disable elmera/no-hardcoded-density-metrics -- The popup reads `--control-h-sm` only as its
+height floor. The tour's gaps and dots are its own layout, not control metrics. */
+
 import {
   overlayGlidingPopupClass,
   overlayLayer,
@@ -14,11 +17,20 @@ const tourOutlineClass = cn("ring-2 ring-primary");
  * The module-private recipe for the tour popup and its parts.
  *
  * - `popup` is the shared gliding popup on the Popover shell, `Popover.Content`'s timed popup with
- *   the glide between steps, 320px wide or the viewport less 32px, with its parts 12px apart.
+ *   the glide between steps. It is 320px wide, or the viewport less 32px, with its parts 12px apart.
+ *   It scrolls at the available height. Its parts keep their own height, so a part that clips its
+ *   overflow, such as a clamped description, scrolls with the rest instead of losing its end. A
+ *   part's own flex class, such as `flex-1`, wins over that default.
+ *   The popup never shrinks below `--control-h-sm`, the height of Close and the footer's buttons.
+ *   That height is 64px dense and 72px comfortable at 200% text. Where a tall target leaves less
+ *   room, each of them still shows whole once scrolled to. A floor that also fit the insets, 114px
+ *   and 138px, would start the popup above the viewport where the positioner offers about 100px
+ *   above a target.
  * - `header` sets the progress at the start and the close button at the end.
- * - `progress` is the muted count with its dots; `dot` marks the shown step in the primary color.
- * - `title` and `description` match Popover's.
- * - `footer` sets Skip at the start and Prev and Next at the end.
+ * - `progress` is the muted count, on one line, with its dots, which wrap when the count needs the
+ *   room; `dot` marks the shown step in the primary color.
+ * - `title` and `description` match Popover's, and break a word too long for the line.
+ * - `footer` sets Skip at the start and Prev and Next at the end, and wraps them when they don't fit.
  * - `announcement` hides the live region that announces the step.
  * - `outline` rings a step's lit element in the primary color, so the spotlight's hole reads on any
  *   page, dark ones included, where the scrim's tint barely shows.
@@ -35,15 +47,16 @@ export const tourVariants = tv({
       selfFocusRingClass,
       overlayGlidingPopupClass,
       popoverShellClass,
-      "text-sm flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3",
+      "text-sm flex max-h-[max(var(--available-height),var(--control-h-sm))] w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto [:where(&>*)]:shrink-0",
     ],
     header: "flex items-center justify-between gap-2",
-    progress: "text-xs flex items-center gap-2 text-muted-foreground tabular-nums",
-    dots: "flex items-center gap-1",
+    progress:
+      "text-xs flex min-w-0 flex-wrap items-center gap-2 whitespace-nowrap text-muted-foreground tabular-nums",
+    dots: "flex min-w-0 flex-wrap items-center gap-1",
     dot: "size-1.5 rounded-full mark-fill-muted-foreground/30 data-current:forced-highlight data-current:mark-fill-primary",
-    title: "font-medium text-balance",
-    description: "text-pretty text-muted-foreground",
-    footer: "flex items-center justify-end gap-2",
+    title: "font-medium text-balance wrap-anywhere",
+    description: "text-pretty wrap-anywhere text-muted-foreground",
+    footer: "flex flex-wrap items-center justify-end gap-2",
     skip: "me-auto",
     announcement: "sr-only",
     outline: tourOutlineClass,
