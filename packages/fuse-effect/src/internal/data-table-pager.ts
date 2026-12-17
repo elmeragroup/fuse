@@ -7,8 +7,10 @@ import type { LocalizedStringFormatter } from "@internationalized/string";
 import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
 
+import { formatNumberCell } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
 import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { Button } from "../button";
 import type { PaginationOptions } from "../data-table";
@@ -41,6 +43,7 @@ export type PagerInput<Msg> = {
   readonly pageSize: number;
   /** The `key` of the pager whose rows-per-page list is open, or `null`. */
   readonly pageSizeOpen: string | null;
+  readonly locale: SupportedLocale;
   readonly strings: LocalizedStringFormatter;
   readonly moved: (to: PageMoveTo) => Msg;
   readonly pageSizeChanged: (size: number) => Msg;
@@ -72,16 +75,20 @@ export const drawPager = <Msg, R>(
     lastPageLabel,
   }: PaginationOptions<Msg, R>
 ): TagBuilder<Msg, R, "div"> => {
-  const { page, pageSize, strings } = input;
+  const { page, pageSize, locale, strings } = input;
   const { status } = page;
   const sizes = [...new Set([...pageSizes.filter(isPageSize), pageSize])].toSorted(
     (left, right) => left - right
   );
+  const formatNumber = (value: number) => formatNumberCell(locale, value, {});
   const statusText =
     formatStatus?.(status) ??
     (status.kind === "known"
-      ? strings.format("pageOf", { page: status.page, pageCount: status.pageCount })
-      : strings.format("page", { page: status.page }));
+      ? strings.format("pageOf", {
+          page: formatNumber(status.page),
+          pageCount: formatNumber(status.pageCount),
+        })
+      : strings.format("page", { page: formatNumber(status.page) }));
   const moves = [
     { to: "first", label: firstPageLabel ?? strings.format("goToFirstPage"), icon: CaretDoubleLeft },
     { to: "previous", label: previousPageLabel ?? strings.format("goToPreviousPage"), icon: CaretLeft },
@@ -117,10 +124,18 @@ export const drawPager = <Msg, R>(
                 "data-slot": "field-label",
                 "data-field-heading": "",
               }).children(rowsPerPageLabel ?? strings.format("rowsPerPage")),
-              select.triggerWithCaret(field.member(h.button), { size: "sm" }).children(select.value(h.span)),
+              select
+                .triggerWithCaret(field.member(h.button), { size: "sm" })
+                .children(select.value(h.span.class(slots.cellNumber())).children(formatNumber(pageSize))),
               select.content(
                 {},
-                sizes.map((size) => select.itemRow({ element: h.div.key(String(size)), value: String(size) }))
+                sizes.map((size) => {
+                  const value = String(size);
+                  return select.itemRow(
+                    { element: h.div.key(value).class(slots.cellNumber()), value },
+                    formatNumber(size)
+                  );
+                })
               )
             ),
         }),

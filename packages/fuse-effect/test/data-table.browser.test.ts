@@ -121,6 +121,7 @@ const Scenario = Schema.Literals([
   "iconHeaders",
   "tagged",
   "oddCells",
+  "serverLarge",
   "serverFar",
   "serverShrunk",
 ]);
@@ -129,6 +130,7 @@ type Scenario = typeof Scenario.Type;
 const TableProps = Schema.Struct({
   scenario: Scenario,
   provider: Schema.NullOr(SupportedLocaleSchema),
+  locale: Schema.optionalKey(SupportedLocaleSchema),
   pageSize: Schema.Finite,
 });
 type TableOptions = typeof TableProps.Type;
@@ -190,6 +192,17 @@ const scenarioOf = (scenario: Scenario, pageIndex: number) => {
       return { definition: Tagged, source: { data: ORDERS }, loading: false, empty: undefined };
     case "oddCells":
       return { definition: OddCells, source: { data: ORDERS.slice(0, 1) }, loading: false, empty: undefined };
+    case "serverLarge":
+      return {
+        definition: ServerPaged,
+        source: {
+          data: ordersOf(10),
+          total: { kind: "known", pageCount: 12840 } satisfies DataTable.PaginationTotal,
+        },
+        loading: false,
+        empty: undefined,
+        pageSizes: [10, 100, 1000],
+      };
     case "serverFar":
       // A cursor server that always has more, at the largest safe page index.
       return {
@@ -219,6 +232,8 @@ const scenarioOf = (scenario: Scenario, pageIndex: number) => {
 /** The page index a scenario's state starts at. */
 const firstPageIndex = (scenario: Scenario): number => {
   switch (scenario) {
+    case "serverLarge":
+      return 1283;
     case "serverFar":
       return Number.MAX_SAFE_INTEGER;
     case "serverShrunk":
@@ -253,7 +268,7 @@ const Table = Html.component({
     const snapshot = DataTable.derive(definition, source, model.table);
     const table = DataTable.view(
       h,
-      { definition, snapshot, toMsg: (intent) => TableMessage.Table({ intent }) },
+      { definition, snapshot, locale: h.props.locale, toMsg: (intent) => TableMessage.Table({ intent }) },
       (parts) =>
         h.div.children(
           "twice" in scenario ? parts.pagination({ key: "above" }) : null,
@@ -424,6 +439,32 @@ describe("DataTable pagination", () => {
     expect(page.getByText("Page 1 of 1", { exact: true }).elements()).toHaveLength(2);
   });
 
+  it.each([
+    ["en-US", "Page 1,284 of 12,840", "Rows per page", "1,000"],
+    ["nb-NO", "Side 1\u00a0284 av 12\u00a0840", "Rader per side", "1\u00a0000"],
+  ] as const)("groups page numbers and page sizes in %s", async (locale, status, label, size) => {
+    mount({ scenario: "serverLarge", provider: "en-US", locale });
+    await expect.element(page.getByRole("status")).toBeVisible();
+    expect.soft(statusRegion().textContent).toBe(status);
+
+    const trigger = named("combobox", label);
+    await userEvent.click(trigger);
+    const option = page.getByRole("option").last();
+    await expect.element(option).toBeVisible();
+    expect(option.element().textContent).toBe(size);
+    await userEvent.click(option);
+    await expect.poll(() => trigger.textContent).toBe(size);
+  });
+
+  it("selects a grouped page size by typing digits on the closed trigger", async () => {
+    mount({ scenario: "serverLarge", locale: "en-US" });
+    await expect.element(page.getByRole("combobox")).toBeVisible();
+    const trigger = named("combobox", "Rows per page");
+    trigger.focus();
+    await userEvent.keyboard("1000");
+    await expect.poll(() => trigger.textContent).toBe("1,000");
+  });
+
   it("names its controls in the provider locale", async () => {
     mount({ scenario: "paged", provider: "nb-NO" });
     await expect.element(page.getByText("Side 1 av 3", { exact: true })).toBeVisible();
@@ -433,7 +474,7 @@ describe("DataTable pagination", () => {
 
   it("disables Next at the largest safe page index, though the server has more", async () => {
     mount({ scenario: "serverFar" });
-    await expect.element(page.getByText("Page 9007199254740992", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Page 9,007,199,254,740,992", { exact: true })).toBeVisible();
     expect(disabledMoves()).toEqual([false, false, true, true]);
   });
 
