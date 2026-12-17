@@ -72,6 +72,7 @@ function Dial({
   data = hours(VALUES),
   config = { kwh: { label: "kWh", color: "chart-1" } },
   scale,
+  stackOffset,
   inner,
   now,
   defaultActiveX,
@@ -81,6 +82,7 @@ function Dial({
 }: {
   readonly data?: readonly Record<string, number | string | null>[];
   readonly config?: ChartConfig;
+  readonly stackOffset?: "diverging" | "expand";
   readonly scale?: "radial" | "linear";
   /** The hole's radius as a share of the outer radius, 0.3 by default. */
   readonly inner?: number;
@@ -101,6 +103,7 @@ function Dial({
           xKey="start"
           cycle="day"
           interval="hour"
+          stackOffset={stackOffset}
           radiusScale={scale}
           innerRadius={inner}
           now={now}
@@ -116,6 +119,46 @@ function Dial({
 }
 
 describe("the dial's geometry", () => {
+  it.each(["expanded", "override"] as const)("labels only whole kWh on the %s radius axis", async (kind) => {
+    const whole = { preset: "energy", unit: "kWh", maximumFractionDigits: 0 } as const;
+    const format = kind === "expanded" ? whole : { maximumFractionDigits: 1 };
+    const { host } = renderThemed(
+      <Dial
+        data={hours([1])}
+        config={{ kwh: { label: "kWh", color: "chart-1", format } }}
+        stackOffset={kind === "expanded" ? "expand" : "diverging"}>
+        <ClockChart.RadiusAxis format={kind === "override" ? whole : undefined} />
+      </Dial>
+    );
+    await expect
+      .poll(() =>
+        [...host.querySelectorAll('[data-slot="clock-chart-radius-label"]')].map((label) => label.textContent)
+      )
+      .toEqual(["0\u00a0kWh", "1\u00a0kWh"]);
+  });
+
+  it.each([
+    [5, 1],
+    [0, 0.30015],
+  ] as const)(
+    "scales 0.0001 MW to a series with %s fraction digits",
+    async (maximumFractionDigits, radius) => {
+      const format = { preset: "power", unit: "MW", maximumFractionDigits } as const;
+      const { host } = renderThemed(
+        <Dial data={hours([0.0001])} config={{ kwh: { label: "MW", color: "chart-1", format } }}>
+          <ClockChart.Dots dataKey="kwh" />
+        </Dial>
+      );
+      // The domain reaches 0.0001 or 1. The hole takes 0.3 of the radius.
+      await expect
+        .poll(() => {
+          const [dot] = dotPoints(clockPath(clockLayer(host, "clock-chart-dots"), "step-0"));
+          return dot && Math.hypot(dot.x, dot.y);
+        })
+        .toBeCloseTo(radius, 3);
+    }
+  );
+
   it("picks the slot under the pointer's angle, whatever its distance from the center", async () => {
     const { host } = renderThemed(
       <Dial>

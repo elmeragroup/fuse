@@ -254,18 +254,7 @@ const build = (input: DeriveInput, configKey: string): Derived => {
   const range = input.xRange ?? input.defaultXRange;
   const model = buildCartesianModel({
     rows: data,
-    series: Object.entries(config).map(
-      ([key, entry]) =>
-        [
-          key,
-          {
-            stack: entry.stack,
-            qualityKey: entry.qualityKey,
-            projectedFrom: entry.projectedFrom,
-            interval: entry.interval,
-          },
-        ] as const
-    ),
+    series: Object.entries(config),
     xKey,
     ...(linear
       ? { linear: { include: input.xInclude ?? [] } }

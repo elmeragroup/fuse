@@ -58,9 +58,10 @@ function dayModel(day: "2026-03-29" | "2025-10-25" | "2025-10-26") {
 function cycleModel(
   cycle: "day" | "week" | "year",
   interval: "quarter-hour" | "hour" | "day" | "month",
-  period: readonly [number, number]
+  period: readonly [number, number],
+  value = 1
 ): ClockDrawing {
-  const rows = [{ start: period[0], kwh: 1 }];
+  const rows = [{ start: period[0], kwh: value }];
   const model = buildCartesianModel({
     rows,
     series: [["kwh", {}]],
@@ -94,6 +95,11 @@ function cycleModel(
 function labels(clock: ClockDrawing): [string, number][] {
   return clock.labels.map(({ text, angle }) => [text.text, Math.round(angle * 1000) / 1000]);
 }
+
+it("scales an unformatted 0.0001 reading to the default format's thousandths", () => {
+  const clock = cycleModel("day", "hour", [0, 86_400_000], 0.0001);
+  expect(clock.domain).toEqual([0, 0.001]);
+});
 
 describe("a day dial across the DST changes", () => {
   it.each([

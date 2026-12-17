@@ -199,6 +199,23 @@ function visualOptions(format: ValueFormat): Intl.NumberFormatOptions {
 }
 
 /**
+ * The smallest decimal step the format prints, in the series' units. Fraction digits depend on the
+ * style and currency, so the shared formatter can resolve them in any locale.
+ *
+ * @param format - The series' number options or preset.
+ * @returns The step, or 0 when the notation or significant digits make it vary by magnitude.
+ */
+export function valueTickStep(format: ValueFormat): number {
+  const { notation, maximumFractionDigits, roundingPriority, style } = numberFormat(
+    "en-US",
+    visualOptions(format)
+  ).resolvedOptions();
+  if (notation !== "standard" || maximumFractionDigits === undefined || roundingPriority === "morePrecision")
+    return 0;
+  return 1 / 10 ** (maximumFractionDigits + (style === "percent" ? 2 : 0));
+}
+
+/**
  * A format's unit around a value's number: the Intl options the visual and the spoken number print
  * with, and the unit's text after the number in either form, such as ` kWh` and ` kilowattimer`.
  */

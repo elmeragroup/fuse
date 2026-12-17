@@ -17,7 +17,8 @@ import { dataMessage, issueMessage } from "./errors";
 import type { RowSubjectIssue } from "./errors";
 import { pathNumber } from "./rounding";
 import { heightY } from "./scatter-frame";
-import { isBoundedValue } from "./value-domain";
+import { domainShare } from "./tick-fit";
+import { NARROW, isBoundedValue } from "./value-domain";
 import { instantOf } from "./x-domain";
 
 /** One reading: its instant in epoch milliseconds and its value. */
@@ -322,18 +323,73 @@ const LIVE_DOMAIN_PAD = 0.12;
  * A live domain is never niced. Nice ends would jump a whole tick step as a reading crosses one,
  * where this domain eases with the data.
  *
- * @param extent - The lowest and highest value.
+ * Two printable steps on either side of the middle leave the neighboring ticks clear of the
+ * 16 px fades even on a plot just 64 px tall.
+ *
+ * @param extent - The lowest and highest value, or null before the first reading.
+ * @param finestStep - The smallest step the value format prints.
  * @returns The domain.
  */
-export function liveDomain(extent: readonly [number, number]): readonly [number, number] {
-  const [low, high] = extent;
-  const pad = (high - low) * LIVE_DOMAIN_PAD;
-  // A span too small to move either end in floating point, such as 1e-7 at 1e9, counts as flat.
-  if (low - pad < low && high + pad > high) return [low - pad, high + pad];
-  const spread = Math.max(Math.abs(low), Math.abs(high)) / 10;
-  if (low - spread < low && high + spread > high) return [low - spread, high + spread];
+export function liveDomain(
+  extent: readonly [number, number] | null,
+  finestStep = 0
+): readonly [number, number] {
+  if (extent === null && finestStep < 1) return [0, 1];
+  const [low, high] = extent ?? [0, 0];
+  const span = high - low;
+  const pad = span * LIVE_DOMAIN_PAD;
+  // Even when the padding moves both ends, the tick indices can exceed safe integer precision.
+  const magnitude = Math.max(Math.abs(low), Math.abs(high));
+  const spread = span <= magnitude * NARROW ? magnitude / 10 : pad;
   // At 0, or so near it that a tenth underflows, the domain reaches 1 past either end.
-  return [low - 1, high + 1];
+  const margin = Math.max(spread === 0 ? 1 : spread, 2 * finestStep - span / 2);
+  return [low - margin, high + margin];
+}
+
+/** The window's readings and tip, a domain held through a gap, or no reading yet. */
+export type LiveFit = {
+  readonly kind: "readings" | "gap";
+  readonly range: readonly [number, number];
+} | null;
+
+/** A retained domain already has padding. Widen it only if the new precision needs more room. */
+function retainedDomain(range: readonly [number, number], finestStep: number): readonly [number, number] {
+  const [low, high] = range;
+  if (high - low >= 4 * finestStep) return range;
+  const middle = (low + high) / 2;
+  return [middle - 2 * finestStep, middle + 2 * finestStep];
+}
+
+/** A gliding axis uses the target's step. A paused axis uses the shown domain's step. */
+export type LiveTickDomain = {
+  readonly shown: readonly [number, number];
+  readonly gliding: boolean;
+};
+
+type TickVisibility = { readonly fade: number; readonly previous: readonly number[] };
+
+/**
+ * Fit the shared domain and choose its printable ticks. Sizers include ticks in the edge fades.
+ * An axis override changes the step within the shared domain.
+ *
+ * @param fit - What the clock fits, frozen while paused.
+ * @param finestStep - The smallest step Root prints.
+ * @returns The domain and its ticks on demand, so frames without guides compute no ticks.
+ */
+export function liveValueScale(fit: LiveFit, finestStep = 0) {
+  const domain =
+    fit?.kind === "gap" ? retainedDomain(fit.range, finestStep) : liveDomain(fit?.range ?? null, finestStep);
+  return {
+    finestStep,
+    // The next change of precision during a gap starts from the domain now on screen.
+    fit: fit?.kind === "gap" ? { ...fit, range: domain } : fit,
+    domain,
+    ticks: (axisStep = finestStep, drawing?: LiveTickDomain | (LiveTickDomain & TickVisibility)) => {
+      const shown = drawing?.shown ?? domain;
+      const visibility = drawing && "fade" in drawing ? drawing : undefined;
+      return liveValueTicks(drawing?.gliding ? domain : shown, shown, 5, axisStep, visibility);
+    },
+  };
 }
 
 /**
@@ -347,31 +403,46 @@ export function liveDomain(extent: readonly [number, number]): readonly [number,
  * @param rest - The domain the glide rests at.
  * @param shown - The domain the frame shows.
  * @param count - How many ticks a domain aims for.
+ * @param finestStep - The smallest step the value format prints.
+ * @param visibility - The edge fade as a share of plot height and the previous ticks. Omit for sizing.
  * @returns The tick values in rising order, on the decimals d3 writes them at.
  */
 export function liveValueTicks(
   rest: readonly [number, number],
   shown: readonly [number, number],
-  count: number
+  count: number,
+  finestStep = 0,
+  visibility?: TickVisibility
 ): number[] {
   const [low, high] = shown;
   const resting = tickIncrement(rest[0], rest[1], count);
   const crowded = (high - low) / Math.abs(resting < 0 ? 1 / resting : resting) > 2 * count;
   // d3's increment: a positive step, or for a step under 1 its reciprocal negated, so a tick is
   // an integer times or over it and lands on its decimal exactly.
-  const increment = crowded ? tickIncrement(low, high, count) : resting;
+  let increment = crowded ? tickIncrement(low, high, count) : resting;
+  if ((increment < 0 ? -1 / increment : increment) < finestStep) {
+    increment = finestStep < 1 ? -Math.round(1 / finestStep) : finestStep;
+  }
   if (!Number.isFinite(increment) || increment === 0) return [];
   const ticks: number[] = [];
-  if (increment > 0) {
-    // Adding 0 turns the -0 that `Math.ceil` gives just below 0 into 0.
-    for (let index = Math.ceil(low / increment) + 0; index * increment <= high; index += 1) {
-      ticks.push(index * increment);
-    }
-  } else {
-    const per = -increment;
-    for (let index = Math.ceil(low * per) + 0; index / per <= high; index += 1) ticks.push(index / per);
+  const first = Math.ceil(increment > 0 ? low / increment : low * -increment);
+  // The crowding check allows at most twice the target count of intervals. Count offsets
+  // because incrementing a large absolute index can leave it unchanged during a glide.
+  for (let offset = 0; offset <= 2 * count; offset += 1) {
+    const index = first + offset;
+    const value = increment > 0 ? index * increment : index / -increment;
+    if (value > high) break;
+    if (value >= low && value !== ticks.at(-1)) ticks.push(value);
   }
-  return ticks;
+  if (visibility === undefined) return ticks;
+  const { fade, previous } = visibility;
+  // A resting label needs full opacity for contrast. A tick leaving the resting domain can
+  // fade out, but it can only join the list while opaque.
+  return ticks.filter((value) =>
+    value < rest[0] || value > rest[1]
+      ? previous.includes(value) || edgeFade(domainShare(shown, value), fade) === 1
+      : edgeFade(domainShare(rest, value), fade) === 1
+  );
 }
 
 /** The coarsest tick step, a day, which a window too long for any finer step takes. */

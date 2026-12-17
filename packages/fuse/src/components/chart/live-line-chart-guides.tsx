@@ -1,12 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 
 import type { LiveMode } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import { hairline } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import type { LiveLineChartTimeFormat } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
-import { liveSizerLabels } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
+import { createLiveSizer, liveSizerFit } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
 import {
   createLiveGrid,
   createLiveTimeAxis,
@@ -22,7 +22,7 @@ import type {
 
 import { sameShallow, useSteady } from "./chart-steady";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { useLiveFrame, useLivePlot, useLiveRoot, useShownFeed } from "./live-line-chart-context";
+import { useLiveFrame, useLivePlot, useLiveRoot } from "./live-line-chart-context";
 import { WidestSizer } from "./live-line-chart-sizer";
 
 /**
@@ -190,11 +190,15 @@ export function LiveLineChartYAxis({
   const axis = useRef<HTMLDivElement>(null);
   const writer = useRef<LiveFrameWriter<LiveValueAxisOptions> | null>(null);
   // Root's format is steady already, and inline options that name the same fields are no change.
-  const valueFormat = useSteady(format, sameShallow) ?? context.text.valueFormat;
-  const { locale, timeZone } = context.text;
-  const feed = useShownFeed(context);
-  const sizer = useMemo(() => liveSizerLabels(feed, locale, valueFormat), [feed, locale, valueFormat]);
-  const { mode } = context;
+  const { locale, timeZone, valueFormat: rootFormat } = context.text;
+  const valueFormat = useSteady(format, sameShallow) ?? rootFormat;
+  const { clock, mode } = context;
+  const labels = useMemo(
+    () => createLiveSizer(locale, valueFormat, rootFormat),
+    [locale, valueFormat, rootFormat]
+  );
+  const snapshot = () => labels(liveSizerFit(clock.get(), mode));
+  const sizer = useSyncExternalStore(clock.subscribe, snapshot, snapshot);
   useLiveFrame(context, plot, (frame, geometry) => {
     const node = axis.current;
     if (node === null) return;

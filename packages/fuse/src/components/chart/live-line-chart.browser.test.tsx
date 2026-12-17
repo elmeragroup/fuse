@@ -7,8 +7,10 @@
 // 100, 200 and 300 px across, and whose domain [−12, 112] puts a value v at 112 − v px from the
 // top; the line layer's box read against the plot's box and the stroke width the path computes;
 // and names, sentences, tick labels and rows written by hand.
+import { Profiler } from "react";
 import type { ReactNode } from "react";
 
+import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -18,6 +20,7 @@ import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, useFakeFramesAt } from "../../../test/animation-frames";
 import { axFocused, axNodes, axProperty } from "../../../test/ax-tree";
+import { settleScheduledWork } from "../../../test/browser-render";
 import { CaughtError, caughtError } from "../../../test/caught-error";
 import { pointerAt } from "../../../test/chart/marks";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
@@ -96,6 +99,11 @@ function Live({
     </LocaleProvider>
   );
 }
+
+const axisSizer = (host: HTMLElement) =>
+  [...host.querySelectorAll('[data-slot="chart-y-axis"] [data-slot="chart-axis-sizer"] > *')].map(
+    (label) => label.textContent
+  );
 
 /** The line's `d`. The line is aria-hidden plot output, so its slot is the only locator. */
 function lineD(host: HTMLElement): string | null {
@@ -294,6 +302,139 @@ describe("the axes", () => {
     ].map((tick) => tick.textContent);
     expect(yTicks).toEqual(["20", "40", "60", "80"]);
     expect(host.querySelectorAll('[data-slot="chart-grid-line"]')).toHaveLength(4);
+  });
+
+  it("scrolls past successive minima without rendering the reading feed", () => {
+    const step = useFakeFramesAt(NOON);
+    const data = Array.from({ length: 101 }, (_, index) => ({
+      time: NOON - 1600 + index * 16,
+      value: index / 1000,
+    }));
+    let commits = 0;
+    const { host } = renderThemed(
+      <Profiler
+        id="scroll"
+        onRender={() => {
+          commits += 1;
+        }}>
+        <Live data={data} paused={false} windowMs={1600} />
+      </Profiler>
+    );
+    const before = lineD(host);
+    commits = 0;
+    for (let frame = 1; frame <= 100; frame += 1) {
+      vi.mocked(Date.now).mockReturnValue(NOON + frame * 16);
+      flushSync(() => step(1));
+    }
+    expect(lineD(host)).not.toBe(before);
+    expect(commits).toBe(0);
+  });
+
+  it.each([0, 1])("pauses %i frames after a precision change with printable ticks", async (frames) => {
+    const step = useFakeFramesAt(NOON);
+    const data = [{ time: NOON, value: -0.5 }];
+    const chart = (digits: number, paused: boolean) => (
+      <Live data={data} valueFormat={{ maximumFractionDigits: digits }} paused={paused}>
+        <LiveLineChart.Grid />
+        <LiveLineChart.YAxis />
+      </Live>
+    );
+    const { host, rerender } = renderThemed(chart(1, false));
+    expect(labelsOf(host)).toEqual(["−0,6", "−0,5", "−0,4"]);
+    rerender(chart(0, false));
+    step(frames);
+    rerender(chart(0, true));
+    await settleScheduledWork();
+    expect(labelsOf(host)).toEqual(["−1", "0"]);
+    expect(staying(host, "chart-grid-line")).toHaveLength(2);
+  });
+
+  it("keeps minus signs inside the figure when a pause freezes a wider domain", async () => {
+    const step = useFakeFramesAt(NOON);
+    const data = [{ time: NOON, value: 0.3 }];
+    const chart = (digits: number, paused: boolean) => (
+      <Live
+        data={data}
+        paused={paused}
+        valueFormat={{ minimumFractionDigits: digits, maximumFractionDigits: digits }}>
+        <LiveLineChart.YAxis />
+      </Live>
+    );
+    const { host, rerender } = renderThemed(chart(0, false));
+    rerender(chart(1, false));
+    step(1);
+    rerender(chart(1, true));
+    await settleScheduledWork();
+    expect(labelsOf(host)).toEqual(["−1,0", "0,0", "1,0"]);
+    const left = roleNamed("figure", "Spotpris nå").getBoundingClientRect().left;
+    const overflow = Math.max(
+      0,
+      ...staying(host, "chart-y-tick").map((tick) => left - tick.getBoundingClientRect().left)
+    );
+    expect(overflow).toBe(0);
+  });
+
+  it("keeps the paused reading and its distinct tip in the fit across format changes", async () => {
+    const chart = (digits: number) => (
+      <Live
+        data={[{ time: NOON, value: 0 }]}
+        value={7}
+        valueFormat={{ minimumFractionDigits: digits, maximumFractionDigits: digits }}>
+        <LiveLineChart.YAxis />
+      </Live>
+    );
+    const { host, rerender } = renderThemed(chart(0));
+    await expect.poll(() => labelsOf(host)).toEqual(["2", "4", "6"]);
+    rerender(chart(1));
+    await expect.poll(() => labelsOf(host)).toEqual(["2,0", "4,0", "6,0"]);
+    expect(axisSizer(host)).toEqual(["0,0", "2,0", "4,0", "6,0"]);
+    rerender(chart(0));
+    await expect.poll(() => labelsOf(host)).toEqual(["2", "4", "6"]);
+  });
+
+  it("sizes the retained domain when precision changes during a gap", async () => {
+    const chart = (data: readonly LiveLineChartPoint[], digits: number) => (
+      <Live
+        data={data}
+        paused={false}
+        valueFormat={{ minimumFractionDigits: digits, maximumFractionDigits: digits }}>
+        <LiveLineChart.YAxis />
+      </Live>
+    );
+    const { host, rerender } = renderThemed(chart([{ time: NOON, value: 12_345 }], 1));
+    await expect.poll(() => labelsOf(host)).toHaveLength(4);
+    rerender(chart([], 1));
+    await expect.poll(() => page.getByRole("option").all()).toHaveLength(0);
+    rerender(chart([], 0));
+    await expect.poll(() => labelsOf(host)).toEqual(["11 500", "12 000", "12 500", "13 000"]);
+    await expect.poll(() => axisSizer(host)).toEqual(["11 500", "12 000", "12 500", "13 000", "13 500"]);
+  });
+
+  it("updates the paused axis and grid at the new precision without taking new readings", async () => {
+    const chart = (value: number, digits: number) => (
+      <Live
+        data={[{ time: NOON, value }]}
+        valueFormat={{ minimumFractionDigits: digits, maximumFractionDigits: digits }}>
+        <LiveLineChart.Grid />
+        <LiveLineChart.YAxis />
+      </Live>
+    );
+    const { host, rerender } = renderThemed(chart(7, 1));
+    await expect.poll(() => labelsOf(host)).toEqual(["6,6", "6,8", "7,0", "7,2", "7,4"]);
+    rerender(chart(100, 0));
+    await expect.poll(() => labelsOf(host).toSorted()).toEqual(["6", "7", "8"]);
+    expect(staying(host, "chart-grid-line")).toHaveLength(3);
+    rerender(chart(100, 1));
+    await expect.poll(() => axisSizer(host)).toEqual(["6,4", "6,6", "6,8", "7,0", "7,2", "7,4", "7,6"]);
+  });
+
+  it("shows only the whole tick inside the decimal domain when the live axis overrides Root", async () => {
+    const { host } = renderThemed(
+      <Live data={[{ time: NOON, value: 7 }]} valueFormat={{ maximumFractionDigits: 1 }}>
+        <LiveLineChart.YAxis format={WHOLE} />
+      </Live>
+    );
+    await expect.poll(() => labelsOf(host)).toEqual(["7"]);
   });
 
   it("leaves out a value tick that comes to rest in the fade, and keeps one the domain carries out until it leaves", () => {

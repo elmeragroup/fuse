@@ -7,7 +7,7 @@
  */
 import type { ValueFormat } from "../../components/chart/chart-types";
 import { offsetAt } from "../../components/chart/format/time-format";
-import { formatValue } from "../../components/chart/format/value-format";
+import { formatValue, valueTickStep } from "../../components/chart/format/value-format";
 import { labelBound } from "../../components/chart/layout/label-bound";
 import { labelWidth } from "../../components/chart/layout/label-width";
 import type { LiveFrame, LiveMode } from "../../components/chart/layout/live-clock";
@@ -17,7 +17,6 @@ import {
   liveAreaPath,
   liveLinePath,
   livePixel,
-  liveValueTicks,
   liveY,
   tickStep,
   timeShare,
@@ -26,10 +25,8 @@ import {
 } from "../../components/chart/layout/live-window";
 import type { LiveGeometry, LiveLineChartCurve, LiveWindow } from "../../components/chart/layout/live-window";
 import type { ChartPlot } from "../../components/chart/layout/plot-frame";
-import { domainShare } from "../../components/chart/layout/tick-fit";
 import { liveTimeText } from "../../components/chart/live-line-chart-text";
 import type { LiveLineChartTimeFormat, LiveText } from "../../components/chart/live-line-chart-text";
-import { LIVE_VALUE_TICKS } from "../../components/chart/live-line-sizer";
 import { liveNamedIndex, livePlaceOf, liveReadoutOf } from "../../components/chart/live-line-store";
 import type { LiveActive, LiveStore } from "../../components/chart/live-line-store";
 import type { SupportedLocale } from "../../intl/supported-locale";
@@ -87,16 +84,15 @@ function frameValueTicks(
   frame: LiveFrame,
   geometry: LiveGeometry,
   mode: LiveMode,
-  shown: readonly number[]
+  shown: readonly number[],
+  finestStep?: number
 ): number[] {
-  const rest = mode === "live" ? frame.rest : frame.domain;
-  const [low, high] = rest;
-  const fade = valueFade(geometry);
-  return liveValueTicks(rest, frame.domain, LIVE_VALUE_TICKS).filter((value) =>
-    value < low || value > high
-      ? shown.includes(value) || valueTickOpacity(geometry, liveY(geometry, value)) === 1
-      : edgeFade(domainShare(rest, value), fade) === 1
-  );
+  return frame.scale.ticks(finestStep, {
+    shown: frame.domain,
+    gliding: mode === "live",
+    fade: valueFade(geometry),
+    previous: shown,
+  });
 }
 
 /**
@@ -247,7 +243,9 @@ export type LiveValueAxisOptions = {
 export function createLiveValueAxis(node: Element): LiveFrameWriter<LiveValueAxisOptions> {
   let labels: Labels<ValueFormat> | null = null;
   let shown: readonly number[] = [];
+  let finestStep = 0;
   return (frame, geometry, { mode, locale, timeZone, format }) => {
+    if (labels?.format !== format) finestStep = valueTickStep(format);
     labels = labelsFor(
       labels,
       node,
@@ -257,7 +255,7 @@ export function createLiveValueAxis(node: Element): LiveFrameWriter<LiveValueAxi
       (value) => formatValue(locale, value, format, "tick").text,
       "chart-y-tick"
     );
-    shown = frameValueTicks(frame, geometry, mode, shown);
+    shown = frameValueTicks(frame, geometry, mode, shown, finestStep);
     // Every mounted label, a leaving one included, takes its place in this frame from its value,
     // centered on its height by a translation, so a frame lays nothing out.
     for (const [value, label] of labels.list.sync(shown)) {

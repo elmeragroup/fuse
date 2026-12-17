@@ -6,21 +6,25 @@
  */
 import type { ChartRow, ChartScalar } from "../chart-types";
 import type { Interval } from "../format/time-format";
+import { valueTickStep } from "../format/value-format";
+import type { ValueFormat } from "../format/value-format";
 import { coarseSlots } from "./coarse-slots";
 import type { CoarseSlots } from "./coarse-slots";
 import type { CellIssue, Reading } from "./readings";
 import { readSeries } from "./readings";
+import { seriesOf } from "./series-of";
 import { effectiveWindow } from "./slot-window";
 import type { SlotWindow } from "./slot-window";
 import { stackSeries } from "./stack";
 import type { Extent, StackOffset } from "./stack";
-import { EMPTY_DOMAIN, X_TICK_COUNT, valueDomain } from "./value-domain";
+import { X_TICK_COUNT, valueDomain } from "./value-domain";
 import type { Baseline, ValueDomain } from "./value-domain";
 import { LINEAR_AXIS, placeRows, projectedSlot } from "./x-domain";
 import type { RowIssue, RowPlacer, XDomain } from "./x-domain";
 
 /** The fields of one config entry the model reads. */
 export type ModelSeriesConfig = {
+  readonly format?: ValueFormat | undefined;
   readonly stack?: string | undefined;
   readonly qualityKey?: string | undefined;
   readonly projectedFrom?: ChartScalar | undefined;
@@ -62,6 +66,8 @@ export type ModelInput = AxisInput & {
 
 /** One config key's place in the model. */
 export type SeriesModel = {
+  /** The default value format when this series comes first in a layout. */
+  readonly format?: ValueFormat | undefined;
   readonly key: string;
   /** The key's position in config order, which the dim rules and the series focus read. */
   readonly seriesIndex: number;
@@ -177,6 +183,7 @@ export function buildCartesianModel(input: ModelInput, place: RowPlacer = placeR
   const series = read.map(({ key, readings, coarse }, seriesIndex): SeriesModel => ({
     key,
     seriesIndex,
+    format: configOf.get(key)?.format,
     stack: stackedKey.get(key),
     readings,
     extents: extents.get(key) ?? [],
@@ -281,14 +288,21 @@ export type LayoutInput = {
  *
  * @param model - The model's window, series, emptiness and stack offset.
  * @param layout - The layout's keys, baseline and `yInclude`.
- * @returns The niced domain and its ticks, `[0, 1]` when the chart is empty.
+ * @returns The niced domain and its ticks at the layout's precision.
  */
 export function layoutDomain(
   model: Pick<CartesianModel, "window" | "series" | "empty"> & { readonly stackOffset: StackOffset },
   layout: LayoutInput
 ): ValueDomain {
   const { window } = model;
-  if (model.empty || window === null) return EMPTY_DOMAIN;
+  // Match yTicks, including a Panel whose keys differ in order from Root's.
+  const first = layout.keys[0];
+  const format = first === undefined ? undefined : seriesOf(model, first)?.format;
+  const axis = model.stackOffset === "expand" ? ({ style: "percent" } as const) : format;
+  // With no format, yTicks prints with Intl's defaults, so the domain leaves room for those ticks too.
+  const finestStep = valueTickStep(axis ?? {});
+  const baseline = layout.baseline;
+  if (model.empty || window === null) return valueDomain({ values: [], baseline, finestStep });
   const keys = new Set(layout.keys);
   const members = model.series.filter(({ key }) => keys.has(key));
   // The domain reads only the lowest and the highest finite value, so the loop keeps just those two.
@@ -315,5 +329,24 @@ export function layoutDomain(
     }
   }
   const values = low > high ? [] : [low, high];
-  return valueDomain({ values, baseline: layout.baseline, include: layout.include });
+  return valueDomain({ values, baseline, include: layout.include, finestStep });
+}
+
+/**
+ * The layout's grid ticks that an axis can print without rounding. Every axis keeps the
+ * domain the marks and grid use.
+ *
+ * @param layout - The shared value domain and ticks.
+ * @param format - The format the axis prints with.
+ * @returns The ticks on printable multiples of the axis step.
+ */
+export function layoutTicks(layout: ValueDomain, format: ValueFormat): readonly number[] {
+  const { ticks } = layout;
+  const [first, second] = ticks;
+  if (first === undefined || second === undefined) return ticks;
+  const step = valueTickStep(format);
+  if (second - first >= step) return ticks;
+  // Compare in series units because 0.29 * 100 falls just short of 29.
+  const per = Math.round(1 / step);
+  return ticks.filter((value) => Math.round(value * per) / per === value);
 }

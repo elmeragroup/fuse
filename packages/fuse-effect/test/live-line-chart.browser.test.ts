@@ -11,10 +11,10 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { nextFrames, pollFrames } from "../../fuse/test/animation-frames";
+import { nextFrames, pollFrames, useFakeFramesAt } from "../../fuse/test/animation-frames";
 import { pointerAt } from "../../fuse/test/chart/marks";
 import { roleNamed } from "../../fuse/test/role-named.ts";
 import "../dist/chart.css";
@@ -22,6 +22,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { LiveLineChart } from "../src/chart";
 import type { LiveLineChartPoint } from "../src/chart";
+import { LiveCoreMessage } from "../src/internal/live-line-model";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
 import { tabIntoPlot } from "./plot-tab";
@@ -55,12 +56,17 @@ const feeds = new Map<string, readonly LiveLineChartPoint[]>([
   // A minute on, with none of the three readings left.
   ["moved", [{ time: NOON + 80 * SECOND, value: 7 }]],
   ["empty", []],
+  ["zero", [{ time: NOON, value: 0 }]],
+  ["fraction", [{ time: NOON, value: 0.3 }]],
+  ["price", [{ time: NOON, value: -0.5 }]],
+  ["large", [{ time: NOON, value: 12_345 }]],
 ]);
 
 const Body = Schema.Literals([
   "default",
   "readout",
   "axes",
+  "late-axis",
   "own-formats",
   "two-formats",
   "formatted",
@@ -93,6 +99,8 @@ const Scene = UiSchema.TaggedEnum({
 
 const SceneProps = Schema.Struct({
   body: Body,
+  value: Schema.NullOr(Schema.Finite),
+  digits: Schema.Finite,
   width: Schema.Finite,
   data: Schema.String,
   paused: Schema.Boolean,
@@ -136,8 +144,8 @@ const LiveScene = Html.component({
   init: ({ props }) => ({
     data: props.data,
     paused: props.paused,
-    value: null,
-    digits: 0,
+    value: props.value,
+    digits: props.digits,
     curve: "linear" as const,
     area: false,
     name: "Pris",
@@ -169,7 +177,7 @@ const LiveScene = Html.component({
                 data: feeds.get(model.data) ?? [],
                 value: model.value ?? undefined,
                 label: model.name,
-                valueFormat: { maximumFractionDigits: model.digits },
+                valueFormat: { minimumFractionDigits: model.digits, maximumFractionDigits: model.digits },
                 paused: model.paused,
                 windowMs: h.props.windowMs,
               },
@@ -188,6 +196,8 @@ const LiveScene = Html.component({
                     );
                   case "readout":
                     return live.root(root, live.line({ curve: "linear" }), live.badge(), live.tooltip());
+                  case "late-axis":
+                    return live.root(root, live.badge(), model.lead === "none" ? null : live.yAxis());
                   case "axes":
                     return live.root(root, live.grid(), live.yAxis(), live.xAxis());
                   case "own-formats":
@@ -230,6 +240,8 @@ const LiveScene = Html.component({
 const mountLive = (scene: Partial<SceneProps> = {}, parent?: ParentNode) => {
   const props: SceneProps = {
     body: "default",
+    value: null,
+    digits: 0,
     width: 300,
     data: "three",
     paused: true,
@@ -247,6 +259,24 @@ const mountLive = (scene: Partial<SceneProps> = {}, parent?: ParentNode) => {
 const press = (id: (typeof ACTIONS)[number][0]) => {
   document.getElementById(id)?.click();
 };
+
+/**
+ * Waits until the work the page can run now has drained. Effect UI renders in posted tasks, and a
+ * background-priority task runs only once no task of higher priority is runnable. Under faked
+ * frames a test waits this way, because `expect.poll` would move the fake frame clock.
+ */
+const drained = () => scheduler.postTask(() => undefined, { priority: "background" });
+
+const axisSizer = (host: HTMLElement) =>
+  [...host.querySelectorAll('[data-slot="chart-y-axis"] [data-slot="chart-axis-sizer"] > *')].map(
+    (label) => label.textContent
+  );
+
+const valueTicks = (host: HTMLElement) => [
+  ...host.querySelectorAll('[data-slot="chart-y-tick"]:not([data-leaving])'),
+];
+
+const labelsOf = (host: HTMLElement) => valueTicks(host).map((tick) => tick.textContent);
 
 /** The line's `d`. The line is aria-hidden plot output, so its slot is the only locator. */
 const lineD = (host: HTMLElement) =>
@@ -322,6 +352,107 @@ describe("LiveLineChart", () => {
     expect(host.querySelectorAll('[data-slot="chart-grid-line"]')).toHaveLength(4);
   });
 
+  it("scrolls past successive minima without rendering the reading feed", async () => {
+    const step = useFakeFramesAt(NOON);
+    const data = Array.from({ length: 101 }, (_, index) => ({
+      time: NOON - 1600 + index * 16,
+      value: index / 1000,
+    }));
+    feeds.set("scroll", data);
+    const host = mountLive({ data: "scroll", paused: false, windowMs: 1600 });
+    await drained();
+    expect(lineD(host)).toBeTruthy();
+    const before = lineD(host);
+    using showed = vi.spyOn(LiveCoreMessage, "ShowedFeed");
+    for (let frame = 1; frame <= 100; frame += 1) {
+      vi.mocked(Date.now).mockReturnValue(NOON + frame * 16);
+      step(1);
+    }
+    expect(lineD(host)).not.toBe(before);
+    expect(showed).toHaveBeenCalledTimes(0);
+  });
+
+  it.each([0, 1])("pauses %i frames after a precision change with printable ticks", async (frames) => {
+    const step = useFakeFramesAt(NOON);
+    const host = mountLive({ body: "axes", data: "price", digits: 1, paused: false });
+    await drained();
+    expect(labelsOf(host)).toEqual(["−0,6", "−0,5", "−0,4"]);
+    press("digits-0");
+    await drained();
+    expect(axisSizer(host)).toEqual(["−2", "−1", "0", "1"]);
+    step(frames);
+    press("pause");
+    await drained();
+    expect(labelsOf(host)).toEqual(["−1", "0"]);
+    expect(host.querySelectorAll('[data-slot="chart-grid-line"]:not([data-leaving])')).toHaveLength(2);
+  });
+
+  it("keeps minus signs inside the figure when a pause freezes a wider domain", async () => {
+    const step = useFakeFramesAt(NOON);
+    const host = mountLive({ body: "axes", data: "fraction", paused: false });
+    await drained();
+    expect(labelsOf(host)).toEqual(["−1", "0", "1"]);
+    press("digits-1");
+    await drained();
+    expect(axisSizer(host)).toContain("0,3");
+    step(1);
+    press("pause");
+    await drained();
+    expect(labelsOf(host)).toEqual(["−1,0", "0,0", "1,0"]);
+    const left = roleNamed("figure", "Spotpris nå").getBoundingClientRect().left;
+    const overflow = Math.max(0, ...valueTicks(host).map((tick) => left - tick.getBoundingClientRect().left));
+    expect(overflow).toBe(0);
+  });
+
+  it("sizes a newly mounted axis from readings that changed while it was absent", async () => {
+    const step = useFakeFramesAt(NOON);
+    const host = mountLive({ body: "late-axis", data: "large", paused: false });
+    const badge = () =>
+      host.querySelector('[data-slot="live-line-chart-badge"] [data-slot="chart-axis-sizer"] > *')
+        ?.textContent;
+    await drained();
+    expect(badge()).toBe(`12${NBSP}345`);
+    press("data-moved");
+    await drained();
+    step(1);
+    await drained();
+    expect(badge()).toBe("7");
+    step(100);
+    press("lead-same");
+    await drained();
+    expect(labelsOf(host)).toEqual(["6", "7", "8"]);
+    expect(axisSizer(host)).toEqual(["5", "6", "7", "8", "9"]);
+  });
+
+  it("keeps the paused reading and its distinct tip in the fit across format changes", async () => {
+    const host = mountLive({ body: "axes", data: "zero", value: 7 });
+    await expect.poll(() => labelsOf(host)).toEqual(["2", "4", "6"]);
+    press("digits-1");
+    await expect.poll(() => labelsOf(host)).toEqual(["2,0", "4,0", "6,0"]);
+    expect(axisSizer(host)).toEqual(["0,0", "2,0", "4,0", "6,0"]);
+    press("digits-0");
+    await expect.poll(() => labelsOf(host)).toEqual(["2", "4", "6"]);
+  });
+
+  it("sizes the retained domain when precision changes during a gap", async () => {
+    const host = mountLive({ body: "axes", data: "large", digits: 1, paused: false });
+    await expect.poll(() => labelsOf(host)).toHaveLength(4);
+    press("data-empty");
+    await expect.poll(() => page.getByRole("option").all()).toHaveLength(0);
+    press("digits-0");
+    await expect.poll(() => labelsOf(host)).toEqual(["11 500", "12 000", "12 500", "13 000"]);
+    await expect.poll(() => axisSizer(host)).toEqual(["11 500", "12 000", "12 500", "13 000", "13 500"]);
+  });
+
+  it("updates the paused axis and grid at the new precision without taking new readings", async () => {
+    const host = mountLive({ body: "axes", data: "moved", digits: 1 });
+    await expect.poll(() => labelsOf(host)).toEqual(["6,6", "6,8", "7,0", "7,2", "7,4"]);
+    press("data-three");
+    press("digits-0");
+    await expect.poll(() => labelsOf(host).toSorted()).toEqual(["6", "7", "8"]);
+    expect(host.querySelectorAll('[data-slot="chart-grid-line"]:not([data-leaving])')).toHaveLength(3);
+  });
+
   it("prints each axis in its own format over Root's", async () => {
     // The same window as above: time ticks at 14:00:00 and 14:00:10 and value ticks from 20 to 80,
     // printed as minutes and seconds and with one decimal in Bokmål, where Root prints none.
@@ -355,24 +486,23 @@ describe("LiveLineChart", () => {
     const width = () => shown()?.getBoundingClientRect().width ?? Number.NaN;
     await expect.poll(() => labels(shown())).toEqual(new Set(["0", "20", "40", "60", "80", "100"]));
     const wide = width();
-    // The single reading of 7 widens by a tenth to the domain [6.3, 7.7], which ticks every 0.2 from
-    // 6.4 to 7.6, and Root's format rounds those to 6, 7 and 8. The axis still prints the 100 it held,
-    // so its column keeps its width.
-    const held = new Set(["6", "7", "8", "100"]);
+    // Root prints whole numbers, so the domain leaves two whole steps on each side of 7.
+    // The sizer prints every integer from 5 to 9 and keeps 100 to hold the column's width.
+    const held = new Set(["5", "6", "7", "8", "9", "100"]);
     press("data-moved");
     press("run");
     await expect.poll(() => labels(shown())).toEqual(held);
+    // The sizer targets 7 before the tip gets there. Pause only once the axis has settled too.
+    await pollFrames(() => labelsOf(host).toSorted(), ["6", "7", "8"], 120);
     expect(width()).toBe(wide);
     // A hidden axis in the same format arrives before it.
     press("lead-same");
     await expect.poll(() => axes()).toHaveLength(2);
     expect(labels(shown())).toEqual(held);
     expect(width()).toBe(wide);
-    // That axis takes a format of its own, so it prints the same ticks with one decimal.
+    // The hidden axis prints the shared ticks with one decimal in its own format.
     press("lead-other");
-    await expect
-      .poll(() => labels(axes()[0]))
-      .toEqual(new Set(["6,4", "6,6", "6,8", "7,0", "7,2", "7,4", "7,6"]));
+    await expect.poll(() => labels(axes()[0])).toEqual(new Set(["5,0", "6,0", "7,0", "8,0", "9,0"]));
     expect(labels(shown())).toEqual(held);
     expect(width()).toBe(wide);
     press("pause");
@@ -390,13 +520,13 @@ describe("LiveLineChart", () => {
     await expect.poll(() => axes()).toHaveLength(1);
     expect(labels(shown())).toEqual(held);
     expect(width()).toBe(wide);
-    // Another format starts over from the labels it prints, and so does the first one when it returns.
+    // The decimal domain spans 6.3 to 7.7. Switching back must not restore the old widest label.
     press("digits-1");
     await expect
       .poll(() => labels(shown()))
-      .toEqual(new Set(["6,4", "6,6", "6,8", "7", "7,2", "7,4", "7,6"]));
+      .toEqual(new Set(["6,4", "6,6", "6,8", "7,0", "7,2", "7,4", "7,6"]));
     press("digits-0");
-    await expect.poll(() => labels(shown())).toEqual(new Set(["6", "7", "8"]));
+    await expect.poll(() => labels(shown())).toEqual(new Set(["5", "6", "7", "8", "9"]));
     expect(width()).toBeLessThan(wide);
   });
 });
@@ -519,7 +649,7 @@ describe("live motion", () => {
     commits.disconnect();
     expect(widths).toEqual(new Set([wide]));
     press("digits-1");
-    await expect.poll(() => sizer()?.textContent).toBe("7");
+    await expect.poll(() => sizer()?.textContent).toBe("7,0");
     expect(width()).toBeLessThan(wide);
   });
 

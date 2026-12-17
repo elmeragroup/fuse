@@ -4,15 +4,13 @@ import type { SupportedLocale } from "../../intl/supported-locale";
  * the widest label it has printed under one locale and format, on the server and in every engine.
  */
 import type { ValueFormat } from "./chart-types";
-import { formatValue } from "./format/value-format";
+import { formatValue, valueTickStep } from "./format/value-format";
 import { labelWidth } from "./layout/label-width";
-import { linearScale, scaleTicks } from "./layout/linear-scale";
-import type { LiveFeed } from "./layout/live-clock";
-import { liveDomain, liveExtent } from "./layout/live-window";
+import type { LiveFeed, LiveFrame, LiveMode } from "./layout/live-clock";
+import { liveExtent, liveValueScale } from "./layout/live-window";
+import type { LiveFit, LiveTickDomain } from "./layout/live-window";
+import { sameItems } from "./layout/same-items";
 import { latestWindow } from "./live-line-chart-text";
-
-/** The value ticks a domain aims for. */
-export const LIVE_VALUE_TICKS = 5;
 
 /** The widest label a sizer has held, and the scope it printed in: its locale and format. */
 export type LiveWidest = { readonly text: string | null; readonly scope: string };
@@ -70,18 +68,70 @@ export function liveSizerTexts(texts: readonly string[], widest: string | null):
   return [...new Set(widest === null ? texts : [...texts, widest])];
 }
 
+/** The server and the clock both end the initial window at the latest reading. */
+export function initialLiveFit(feed: LiveFeed): LiveFit {
+  return feed.tip === null
+    ? null
+    : {
+        kind: "readings",
+        range: liveExtent(feed.points, latestWindow(feed.points, feed.duration), feed.tip),
+      };
+}
+
+/** The reading fit and, during a glide or a pause mid-glide, the domain the axis shows. */
+export type LiveSizerFit = (NonNullable<LiveFit> & { readonly drawing?: LiveTickDomain }) | null;
+
 /**
- * The tick labels of the domain the latest window's readings fit, which size the value axis column.
+ * Keep the shown domain separate so a precision change can still refit the original readings.
  *
- * @param feed - The shown feed.
+ * @param frame - The frame on screen.
+ * @param mode - Only a running axis uses the target's tick step during a glide.
+ * @returns The inputs for sizing both sets of labels.
+ */
+export function liveSizerFit({ scale, domain }: LiveFrame, mode: LiveMode): LiveSizerFit {
+  if (scale.fit === null || sameItems(scale.domain, domain)) return scale.fit;
+  return { ...scale.fit, drawing: { shown: domain, gliding: mode === "live" } };
+}
+
+/**
+ * A value axis's sizer. The fit can change every frame as readings leave the window.
+ * Keep the same snapshot until the labels change, and format only a new set of ticks.
+ *
  * @param locale - The locale.
  * @param format - The axis's format.
- * @returns The labels, none for a feed with no value.
+ * @param rootFormat - Root's current format, which can change before the clock publishes a frame.
+ * @returns The labels for a fit, including the initial domain before the first reading.
  */
-export function liveSizerLabels(feed: LiveFeed, locale: SupportedLocale, format: ValueFormat): string[] {
-  if (feed.tip === null) return [];
-  const extent = liveExtent(feed.points, latestWindow(feed.points, feed.duration), feed.tip);
-  return scaleTicks(linearScale(liveDomain(extent), [0, 1]), LIVE_VALUE_TICKS).map(
-    (value) => formatValue(locale, value, format, "tick").text
-  );
+export function createLiveSizer(locale: SupportedLocale, format: ValueFormat, rootFormat: ValueFormat) {
+  const rootStep = valueTickStep(rootFormat);
+  const axisStep = format === rootFormat ? rootStep : valueTickStep(format);
+  let previous: LiveSizerFit | undefined;
+  let ticks: readonly number[] = [];
+  let labels: readonly string[] = [];
+  return (fit: LiveSizerFit): readonly string[] => {
+    if (
+      previous === fit ||
+      (fit !== null &&
+        previous?.kind === fit.kind &&
+        sameItems(previous.range, fit.range) &&
+        previous.drawing?.gliding === fit.drawing?.gliding &&
+        sameItems(previous.drawing?.shown, fit.drawing?.shown))
+    ) {
+      return labels;
+    }
+    previous = fit;
+    const scale = liveValueScale(fit, rootStep);
+    const next = scale.ticks(axisStep);
+    if (fit?.drawing !== undefined) {
+      for (const tick of scale.ticks(axisStep, fit.drawing)) {
+        if (!next.includes(tick)) next.push(tick);
+      }
+    }
+    if (!sameItems(ticks, next)) {
+      ticks = next;
+      const texts = ticks.map((value) => formatValue(locale, value, format, "tick").text);
+      if (!sameItems(labels, texts)) labels = texts;
+    }
+    return labels;
+  };
 }

@@ -1,7 +1,7 @@
 // The live line chart's headless core: what React Fuse's live line Root keeps in React state, the
 // shown feed, the active reading, the option handoff, the table and the announcement, as one model.
 // The clock, the pointer and every frame live in the frame's mount, which reports here when the
-// shown feed or the active reading changes, so a clock frame that changes neither renders nothing.
+// shown feed, the active reading or a value axis's sizing labels change.
 import * as Html from "effect/ui/html/Html";
 
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
@@ -10,6 +10,7 @@ import {
   liveDescription,
   liveOptionName,
 } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
+import { initialLiveFit } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
 import { liveNamedIndex } from "@elmeragroup/fuse-core/components/chart/live-line-store";
 import { withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
@@ -30,6 +31,8 @@ const stepOf = (model: LiveCoreModel, message: LiveCoreMessage): LiveCoreModel =
   switch (message._tag) {
     case "ShowedFeed":
       return { ...model, shown: message.feed };
+    case "SizedAxes":
+      return { ...model, sizerFit: message.fit };
     case "Activated": {
       const { active } = message;
       // A key opens the tooltip at once, and a pointer with its entrance, so the popup keeps what
@@ -74,6 +77,7 @@ export const LiveCore = Html.component({
 }).make({
   init: ({ props }) => ({
     shown: props.feed,
+    sizerFit: initialLiveFit(props.feed),
     active: null,
     options: [],
     optionCount: 0,

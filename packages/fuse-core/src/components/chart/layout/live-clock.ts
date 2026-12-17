@@ -26,8 +26,8 @@
 import type { MotionHost } from "../chart-motion";
 import {
   indexAt,
-  liveDomain,
   liveExtent,
+  liveValueScale,
   liveVertices,
   valueRange,
   visibleSpan,
@@ -42,10 +42,10 @@ export type LiveClockHost = MotionHost & { readonly epoch: () => number };
 /** What a frame draws. */
 export type LiveFrame = {
   /**
-   * The feed the frame draws, the same object until the clock takes another. Every readout that
+   * The feed the frame draws, stable while the window scrolls. Every readout that
    * names a reading reads it, so a paused chart names what it shows. `span` indexes its readings.
    */
-  readonly feed: LiveFeed;
+  readonly feed: Omit<LiveFeed, "finestStep">;
   /** The clock, the window's end, in epoch milliseconds. */
   readonly now: number;
   readonly window: LiveWindow;
@@ -59,11 +59,8 @@ export type LiveFrame = {
   readonly span: LiveSpan;
   /** The value domain as it shows now. */
   readonly domain: readonly [number, number];
-  /**
-   * The value domain the domain's glide comes to rest at, whose tick step the value ticks keep under
-   * a live clock.
-   */
-  readonly rest: readonly [number, number];
+  /** The resting domain and the tick step the guides use through the glide. */
+  readonly scale: ReturnType<typeof liveValueScale>;
   /** The tip's value as it shows now, or null with no reading. */
   readonly tip: number | null;
   /** The value each gliding reading shows now, by its time: the live one and any still settling. */
@@ -78,6 +75,8 @@ export type LiveFeed = {
   readonly points: readonly LivePoint[];
   /** The latest value, null exactly when there is no reading. */
   readonly tip: number | null;
+  /** The smallest step the value format prints. */
+  readonly finestStep?: number;
   /** The window's length in milliseconds. */
   readonly duration: number;
 };
@@ -142,9 +141,6 @@ function resting(domain: readonly [number, number]): DomainGlide {
   return { from: domain, to: domain, at: Number.NEGATIVE_INFINITY };
 }
 
-/** The domain of a chart with no reading. */
-const EMPTY_DOMAIN: readonly [number, number] = [0, 1];
-
 /**
  * What the last frame drew. It is the latest reading, which tells a new reading from a corrected one,
  * and the tip's glide.
@@ -183,12 +179,14 @@ type Composed = { readonly at: number; readonly duration: number };
  * @returns The clock.
  */
 export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClock {
-  let feed = initial;
+  let feed: LiveFrame["feed"] = initial;
+  let finestStep = initial.finestStep ?? 0;
   // No mode until the owner sets one, so the first "still" redraws at the wall clock.
   let mode: LiveMode | null = null;
   let visible = true;
   let handle: number | null = null;
-  let domain = resting(EMPTY_DOMAIN);
+  let domain = resting(liveValueScale(null, finestStep).domain);
+  let hasDrawn = false;
   // What the last frame drew, or null when it drew no reading.
   let drawn: Drawn | null = null;
   // The readings that glide to their own value, by time, each on its own glide.
@@ -283,8 +281,12 @@ export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClo
     const span = visibleSpan(points, window);
     const newest = points.at(-1);
     if (newest === undefined || target === null) {
-      // With no reading the frame draws nothing, and the domain rests where it showed.
-      domain = resting(domainAt(domain, time));
+      // A gap holds the last domain. Before the first reading the format sets its width.
+      const scale = liveValueScale(
+        hasDrawn ? { kind: "gap", range: domainAt(domain, time) } : null,
+        finestStep
+      );
+      domain = resting(scale.domain);
       drawn = null;
       settling.clear();
       return {
@@ -294,20 +296,21 @@ export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClo
         holds,
         span,
         domain: domain.to,
-        rest: domain.to,
+        scale,
         tip: null,
         held: new Map(),
         vertices: [],
       };
     }
-    const fit = liveDomain(liveExtent(points, span, target));
+    hasDrawn = true;
+    const scale = liveValueScale({ kind: "readings", range: liveExtent(points, span, target) }, finestStep);
     if (!glides || drawn === null) {
       // Without motion, or with nothing drawn to glide from, everything rests on its target.
-      domain = resting(fit);
+      domain = resting(scale.domain);
       settling.clear();
       drawn = { newest, tip: still(target) };
     } else {
-      drawn = retarget(drawn, newest, target, fit, span, time);
+      drawn = retarget(drawn, newest, target, scale.domain, span, time);
     }
     const held = heldAt(time);
     const tip = glideAt(drawn.tip, time);
@@ -324,7 +327,18 @@ export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClo
     // A widened domain is what the frame showed, so the glide goes on from it: a value that leaves
     // eases the domain back in rather than snapping it.
     if (shown !== showing) domain = { from: shown, to: domain.to, at: time };
-    return { feed, now, window, holds, span, domain: shown, rest: domain.to, tip, held, vertices };
+    return {
+      feed,
+      now,
+      window,
+      holds,
+      span,
+      domain: shown,
+      scale,
+      tip,
+      held,
+      vertices,
+    };
   };
 
   // The first frame rests at the latest reading, so the server and every browser draw it alike.
@@ -333,6 +347,31 @@ export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClo
   const show = (next: LiveFrame): void => {
     frame = next;
     for (const listener of listeners) listener();
+  };
+
+  /** A pending feed can change precision before pause stops the next live frame. */
+  const refitPaused = (): void => {
+    if (frame.scale.finestStep === finestStep) {
+      // A glide can already target the new precision while the shown domain is still too narrow.
+      const { domain: widened } = liveValueScale({ kind: "gap", range: frame.domain }, finestStep);
+      if (!sameRange(widened, frame.domain)) {
+        domain = resting(widened);
+        show({ ...frame, domain: widened });
+      }
+      return;
+    }
+    const { vertices, tip } = frame;
+    let fit = frame.scale.fit;
+    if (fit?.kind === "readings" && tip !== null) {
+      // The last vertex can replace the latest reading with the tip. Keep the original
+      // extent as well as any values frozen partway through a glide.
+      const [low, high] = fit.range;
+      const range = valueRange(vertices, 0, vertices.length, [Math.min(low, tip), Math.max(high, tip)]);
+      fit = { kind: "readings", range };
+    }
+    const scale = liveValueScale(fit, finestStep);
+    domain = resting(scale.domain);
+    show({ ...frame, domain: scale.domain, scale });
   };
 
   /**
@@ -381,15 +420,19 @@ export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClo
     },
     feed(next) {
       const wasEmpty = feed.points.length === 0;
-      feed = next;
+      finestStep = next.finestStep ?? 0;
+      // A format change affects the scale alone. Reading subscribers keep their snapshot.
+      if (feed.points !== next.points || feed.tip !== next.tip || feed.duration !== next.duration)
+        feed = next;
       measure();
-      // A live clock draws the feed in its next frame, and a paused one holds its frame.
-      if (mode === "still" || (mode === "live" && wasEmpty)) redraw();
+      if (mode === "paused") refitPaused();
+      else if (mode === "still" || (mode === "live" && wasEmpty)) redraw();
     },
     setMode(next) {
       if (next === mode) return;
       mode = next;
-      if (mode === "still") redraw();
+      if (mode === "paused") refitPaused();
+      else if (mode === "still") redraw();
       schedule();
     },
     setVisible(next) {

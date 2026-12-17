@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import { yTicks } from "../chart-axis-ticks";
 import type { ChartRow } from "../chart-types";
 import { buildCartesianModel, layoutDomain } from "./cartesian-model";
 import type { ModelInput } from "./cartesian-model";
@@ -219,6 +220,107 @@ describe("buildCartesianModel", () => {
       })
     );
     expect(model.series[0]?.readings.map(({ kind }) => kind)).toEqual(["reading", "pending", "pending"]);
+  });
+});
+
+describe("value ticks at the series format's precision", () => {
+  const energy = { preset: "energy", unit: "kWh", maximumFractionDigits: 0 } as const;
+  const price = { preset: "unit-price", currency: "NOK", minor: true, vat: "included" } as const;
+
+  it.each([
+    ["opposite readings", [-1, 1], [-1, 0, 1]],
+    ["no rows", [], [-1, 0, 1]],
+    ["missing readings", [null, null], [-1, 0, 1]],
+    ["an ordinary range", [12, 87], [0, 20, 40, 60, 80, 100]],
+  ] as const)("prints whole kWh for %s", (_, values, ticks) => {
+    const rows = values.map((a, index) => ({ x: day(index + 1), a }));
+    const model = buildCartesianModel(base(rows, { series: [["a", { format: energy }]] }));
+    expect(model.y.ticks).toEqual(ticks);
+  });
+
+  it.each([
+    [0.2, [0.1, 0.2, 0.3]],
+    [0.3, [0.2, 0.3, 0.4]],
+  ] as const)("leaves one tenth either side of a flat price of %s", (a, ticks) => {
+    const { y } = buildCartesianModel(
+      base([{ x: day(1), a }], { baseline: "none", series: [["a", { format: price }]] })
+    );
+    expect(y.ticks).toEqual(ticks);
+  });
+
+  const axis = {
+    locale: "en-US",
+    orientation: "vertical",
+    stackOffset: "diverging",
+    config: {},
+    keys: ["a"],
+  } as const;
+
+  it("keeps the small domain when significant digits can print finer ticks", () => {
+    const format = {
+      maximumFractionDigits: 0,
+      maximumSignificantDigits: 3,
+      roundingPriority: "morePrecision",
+    } as const;
+    const { y } = buildCartesianModel(base([{ x: day(1), a: 0.001 }], { series: [["a", { format }]] }));
+    expect(y.domain).toEqual([0, 0.001]);
+  });
+
+  it("leaves room for printable default ticks around a flat unformatted reading", () => {
+    const { y } = buildCartesianModel(base([{ x: day(1), a: 0.0005 }], { baseline: "none" }));
+    const { labels } = yTicks({ ...axis, y }, undefined);
+    expect(labels.map(({ text }) => text)).toEqual(["−0.001", "0", "0.001", "0.002"]);
+  });
+
+  it("prints thousandths by default without widening the unformatted domain", () => {
+    const { y } = buildCartesianModel(base([{ x: day(1), a: 0.001 }]));
+    expect(y.domain).toEqual([0, 0.001]);
+    const { labels } = yTicks({ ...axis, y }, undefined);
+    expect(labels.map(({ text }) => text)).toEqual(["0", "0.001"]);
+  });
+
+  it("places a whole-kWh axis on the shared scale when the series allows fractions", () => {
+    const { y } = buildCartesianModel(
+      base([
+        { x: day(1), a: -1 },
+        { x: day(2), a: 1 },
+      ])
+    );
+    const { ticks } = yTicks({ ...axis, y }, energy);
+    expect(ticks.map(({ text, at }) => [text, at])).toEqual([
+      ["−1\u00a0kWh", 100],
+      ["0\u00a0kWh", 50],
+      ["1\u00a0kWh", 0],
+    ]);
+  });
+
+  it("keeps the grid ticks when a finer axis would scale their indices beyond safe integers", () => {
+    const { y } = buildCartesianModel(base([{ x: day(1), a: 100 }]));
+    const { ticks } = yTicks({ ...axis, y }, { maximumFractionDigits: 30 });
+    expect(ticks.map(({ text }) => text)).toEqual(["0", "20", "40", "60", "80", "100"]);
+  });
+
+  it("steps by one percentage point for a format with no fraction digits", () => {
+    const model = buildCartesianModel(
+      base([{ x: day(1), a: 0.018 }], { series: [["a", { format: { style: "percent" } }]] })
+    );
+    expect(model.y.ticks).toEqual([0, 0.01, 0.02]);
+  });
+
+  it("uses a Panel's first key to widen a flat price by a tenth of an øre on each side", () => {
+    const model = buildCartesianModel(
+      base([{ x: day(1), a: -0.5, b: -0.5 }], {
+        series: [
+          ["a", { format: energy }],
+          ["b", { format: price }],
+        ],
+      })
+    );
+    const panel = layoutDomain(
+      { ...model, stackOffset: "diverging" },
+      { keys: ["b", "a"], baseline: "none", include: [] }
+    );
+    expect(panel.ticks).toEqual([-0.6, -0.5, -0.4]);
   });
 });
 

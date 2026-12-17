@@ -42,14 +42,18 @@ const hours = (values: readonly number[], start = DAY): HourRow[] =>
 /** 24 values: 4, 0, 2, 1 and then 1s. */
 const VALUES = [4, 0, 2, 1, ...Array.from({ length: 20 }, () => 1)];
 
-const Data = Schema.Literals(["day", "stack", "long", "gap"]);
+const Data = Schema.Literals(["expanded", "override", "day", "stack", "long", "gap", "precise", "whole"]);
 type Data = typeof Data.Type;
 
 /** Each fixture's rows, by its name. */
 type Fixtures = Readonly<Record<Data, readonly HourRow[]>>;
 
 const DATA: Fixtures = {
+  expanded: hours([1]),
+  override: hours([1]),
   day: hours(VALUES),
+  precise: hours([0.0001]),
+  whole: hours([0.0001]),
   // Household 2 and cabin 1 at every hour stack to 3.
   stack: hours(Array.from({ length: 24 }, () => 2)).map((row) => ({ ...row, cabin: 1 })),
   long: hours([...VALUES, 1], LONG_DAY),
@@ -62,8 +66,18 @@ type Configs = Readonly<Record<Data, ChartConfig>>;
 
 const ONE = { kwh: { label: "kWh", color: "chart-1" } } as const satisfies ChartConfig;
 
+const whole = { preset: "energy", unit: "kWh", maximumFractionDigits: 0 } as const;
+
 const CONFIGS: Configs = {
+  expanded: { kwh: { ...ONE.kwh, format: whole } },
+  override: { kwh: { ...ONE.kwh, format: { maximumFractionDigits: 1 } } },
   day: ONE,
+  precise: {
+    kwh: { label: "MW", color: "chart-1", format: { preset: "power", unit: "MW", maximumFractionDigits: 5 } },
+  },
+  whole: {
+    kwh: { label: "MW", color: "chart-1", format: { preset: "power", unit: "MW", maximumFractionDigits: 0 } },
+  },
   long: ONE,
   gap: { ...ONE, spare: { label: "Reserve", color: "chart-2" } },
   stack: {
@@ -73,6 +87,8 @@ const CONFIGS: Configs = {
 };
 
 const Body = Schema.Literals([
+  "expanded",
+  "override",
   "dots",
   "column",
   "line",
@@ -90,6 +106,10 @@ type Body = typeof Body.Type;
 
 const body = <Msg>(h: Html.H<Msg>, clock: ClockChartParts<Msg>, parts: Body, band: boolean) => {
   switch (parts) {
+    case "expanded":
+      return [clock.radiusAxis()];
+    case "override":
+      return [clock.radiusAxis({ format: whole })];
     case "dots":
       return [clock.line({ dataKey: "kwh" }), clock.dots({ dataKey: "kwh" })];
     case "column":
@@ -156,6 +176,7 @@ const ClockScene = Html.component({
                 xKey: "start",
                 cycle: "day",
                 interval: "hour",
+                stackOffset: model.data === "expanded" ? "expand" : "diverging",
                 now: h.props.now,
                 intro: "none",
               },
@@ -203,6 +224,29 @@ const rayPoint = (angle: number, radius: number) => {
 const radial = (value: number) => Math.sqrt(0.09 + (0.91 * value) / 4);
 
 describe("the dial's geometry", () => {
+  it.each(["expanded", "override"] as const)("labels only whole kWh on the %s radius axis", async (kind) => {
+    const host = mountClock({ data: kind, body: kind });
+    await expect
+      .poll(() =>
+        [...host.querySelectorAll('[data-slot="clock-chart-radius-label"]')].map((label) => label.textContent)
+      )
+      .toEqual(["0\u00a0kWh", "1\u00a0kWh"]);
+  });
+
+  it.each([
+    ["precise", 1],
+    ["whole", 0.30015],
+  ] as const)("scales 0.0001 MW to the %s series format", async (data, radius) => {
+    const host = mountClock({ data });
+    // The domain reaches 0.0001 or 1. The hole takes 0.3 of the radius.
+    await expect
+      .poll(() => {
+        const [dot] = dotPoints(clockPath(clockLayer(host, "clock-chart-dots"), "step-0"));
+        return dot && Math.hypot(dot.x, dot.y);
+      })
+      .toBeCloseTo(radius, 3);
+  });
+
   it("puts each reading's dot at its slot's middle and its value's area-true radius", async () => {
     const host = mountClock();
     await nextFrames(1);
