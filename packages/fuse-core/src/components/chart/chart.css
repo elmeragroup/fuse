@@ -3541,16 +3541,39 @@
     widest label, clipped to the active one. data-shown and data-covered lead their compounds, so a
     step restyles only the pill and the ticks.
   */
-  /* The pill keeps the x axis's row, which it shares with the axis, so a legend below never meets it. */
+  /*
+    The pill keeps the x axis's row, which it shares with the axis, so a legend below never meets
+    it. The label's box starts at the plot's left edge, which `measureLabel` measures from. It spans
+    the plot and the value axis's column right of it, and leaves out the side legends' columns. The
+    pill's box spans the widest label, and each part's box spans its widest value. The label's box
+    clips both, so neither widens the page. A label wider than that room starts at the plot's left
+    edge and is cut at the room's right edge.
+  */
   [data-slot="chart-slot-label"] {
     grid-area: under;
     position: relative;
+    overflow-x: clip;
     z-index: 1;
     align-self: start;
     height: calc(1rem + 0.5rem);
     pointer-events: none;
     opacity: 0;
     font-variant-numeric: tabular-nums;
+  }
+
+  /*
+    Slots run left to right in either direction, and a right-to-left frame numbers its columns from
+    the right, so there the box spans the plot and the column before it. The chart's `dir` picks the
+    rule, as `:dir()` reads it. A left-to-right chart inside a right-to-left page takes the
+    left-to-right rule. A direction set only in CSS takes the left-to-right rule too. Below Chrome
+    120 neither rule applies, and the box keeps the plot's column.
+  */
+  [data-slot="chart-slot-label"]:dir(ltr) {
+    grid-column: plot / span 2;
+  }
+
+  [data-slot="chart-slot-label"]:dir(rtl) {
+    grid-column: span 2 / plot;
   }
 
   [data-shown][data-slot="chart-slot-label"] {
