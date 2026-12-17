@@ -13,7 +13,8 @@ import { menuItemClass } from "../overlay/menu-row-classes";
  * - `item` is the shared menu row, highlighted by Base UI's `data-highlighted`.
  * - `empty` is a row-inset message that collapses while the list has matches.
  * - `status` is a line under the input, inset to the rows' text, that collapses while it is empty.
- * - `footer` and `hint` lay out the key hints under the list.
+ * - `footer` and `hint` lay out the key hints under the list. A hint wider than the footer moves
+ *   its label to a line under its caps, where the label wraps across the footer's width.
  * - `content` is the palette popup's layout, placed near the top of the viewport so the input
  *   stays put while the results shrink. `Command.Content` composes it after the modal face it
  *   shares with Dialog, which provides the surface, elevation and motion.
@@ -30,7 +31,7 @@ export const commandVariants = tv({
       "text-sm flex shrink-0 items-center gap-2 px-[calc(var(--surface-gap-sm)+var(--row-px))] py-(--surface-gap-sm) text-muted-foreground empty:p-0",
     footer:
       "text-xs flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-[calc(var(--surface-gap-sm)+var(--row-px))] py-(--surface-gap-sm) text-muted-foreground",
-    hint: "inline-flex items-center gap-1.5",
+    hint: "inline-flex flex-wrap items-center gap-x-1.5 gap-y-1",
     content:
       "max-w-xl fixed top-[max(--spacing(4),12dvh)] left-1/2 flex max-h-[calc(100dvh-2*max(--spacing(4),12dvh))] w-[calc(100%-2rem)] -translate-x-1/2 flex-col overflow-hidden",
   },
