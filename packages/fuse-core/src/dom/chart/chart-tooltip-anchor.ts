@@ -34,6 +34,11 @@ export type ClientPoint = { readonly x: number; readonly y: number };
 
 const STRAIGHT: GlideRoute = { kind: "straight" };
 
+/** Whether a scale from plot pixels to client pixels is above zero and finite. */
+function onScreen(scale: number): boolean {
+  return scale > 0 && Number.isFinite(scale);
+}
+
 /**
  * Where a mounted tooltip's popup rested. Every measure at one slot starts from the place the popup
  * rested before the step to that slot, and the step to the next slot starts from the place last
@@ -134,7 +139,14 @@ export function measureCartesianAnchor(input: CartesianAnchorInput): AnchorMeasu
   // Under anchor="top" and with Panels, a vertical anchor runs the plot's whole height.
   // Otherwise it runs from the popup's resting edge down to the plot's bottom, so the popup
   // touches it there.
-  if (roofed === null) return { box: client(start, 0, end - start, box.height), shift: 0, route: STRAIGHT };
+  // A plot whose client box has no width or height, as under a transform that collapses it, maps
+  // no client pixel back to a plot pixel, so it has no roof to rest on. Until it shows again, the
+  // popup keeps the top lane with no bridge, and the measure skips the roof and the rest memory.
+  const shown = onScreen(scaleX) && onScreen(scaleY);
+  if (!shown && positioner !== null) writeStyle(positioner, "--_bridge", "0px");
+  if (roofed === null || !shown) {
+    return { box: client(start, 0, end - start, box.height), shift: 0, route: STRAIGHT };
+  }
   const outer = roofed.getBoundingClientRect();
   const popup = positioner?.getBoundingClientRect() ?? new DOMRect();
   const width = popup.width / scaleX;
