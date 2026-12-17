@@ -16,7 +16,7 @@ stampDocumentPerTest();
 
 const SWITCH = SWITCH_DEFAULTS;
 
-/** A class that conflicts with the track recipe's `h-[18.4px]`. */
+/** A class that conflicts with the track recipe's height class. */
 const TALL = "h-7";
 /** A class that conflicts with the dialog popup recipe's `gap-6`. */
 const TIGHT = "gap-2";

@@ -9,8 +9,10 @@ import { selfFocusRingClass } from "../../styles/utils";
  * `default`. It is not exported from `@elmeragroup/fuse/switch`, and the workspace-only recipe
  * catalog re-exports it for the Figma component sync.
  *
- * - `root` is the track, 32px by 18.4px at `default` and 24px by 14px at `sm`. Its `max-w-*`
- *   caps a wider `className` width at the size's, as Checkbox's `max-w-4` does.
+ * - `root` is the track, 32px by 18.4px at `default` and 24px by 14px at `sm` at a 16px root
+ *   font size. It takes its size from the spacing scale, as the thumb does, so the two grow
+ *   together with the root font size and the thumb stays inside the track. Its `max-w-*` caps a wider
+ *   `className` width at the size's, as Checkbox's `max-w-4` does.
  * - `thumb` is the 16px or 12px dot. It sits at the track's start while unchecked, drawn at 75%,
  *   and at its end while checked. The checked thumb's translate measures from the track's start,
  *   so `root` sets `justify-start` itself: a parent's zero-weight child rule, such as the docs
@@ -46,8 +48,9 @@ export const switchVariants = tv({
   },
   variants: {
     size: {
-      default: { root: "h-[18.4px] w-[32px] max-w-[32px]", thumb: "size-4" },
-      sm: { root: "h-[14px] w-[24px] max-w-[24px]", thumb: "size-3" },
+      default: { root: "h-[--spacing(4.6)] w-8 max-w-8", thumb: "size-4" },
+      // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- the switch takes no control size; its track grows with the spacing scale, as its thumb does
+      sm: { root: "h-3.5 w-6 max-w-6", thumb: "size-3" },
     },
   },
   defaultVariants: {
