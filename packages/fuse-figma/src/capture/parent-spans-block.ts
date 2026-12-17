@@ -28,9 +28,15 @@ import type { Stacking } from "./stacking.ts";
  *   nearest positioned ancestor, within a layout unit.
  * - That ancestor is the captured root or an element below it, so the set draws the block.
  * - From the parent up to that ancestor, each element is the only element child of the one above
- *   it, overflows visibly and sets no `clip-path`. No later sibling then paints over the element in
- *   Figma where CSS paints the element over it (CSS 2.1 Appendix E), and nothing between clips the
- *   element in Figma where CSS does not clip it (CSS Overflow 3 §3).
+ *   it and sets no `clip-path`, and each above the parent overflows visibly. No later sibling then
+ *   paints over the element in Figma where CSS paints the element over it (CSS 2.1 Appendix E), and
+ *   nothing between clips the element in Figma where CSS does not clip it (CSS Overflow 3 §3).
+ * - The parent may clip its overflow, as Sheet's scrolling column does, where the element's border
+ *   box lies inside the parent's padding box, the edge it clips at, and the element casts no shadow
+ *   and draws no outline. CSS neither clips nor scrolls the element with the parent, since its
+ *   containing block lies above the parent (CSS 2.1 §11.1.1), and the parent's frame then cuts
+ *   nothing of the element either. The page reads the element's own border box, not a box inside it
+ *   that overflows it.
  * - From the parent up to that ancestor, the ancestor included, no element generates a `::before`
  *   or `::after` box, nor another box an author can position: a scroller's buttons, marker group
  *   or markers, a `details` element's content or a picker's icon. Above the parent, Figma draws
@@ -99,15 +105,19 @@ export function parentSpansBlock(
     return false;
   }
   const { parent, between, block: positioned } = found;
+  const visible = (own: CSSStyleDeclaration): boolean =>
+    own.overflowX === "visible" && own.overflowY === "visible";
   const clear = between.every((each) => {
     const own = getComputedStyle(each);
     return (
       each.parentElement?.children.length === 1 &&
-      own.overflowX === "visible" &&
-      own.overflowY === "visible" &&
+      (each === parent || visible(own)) &&
       own.clipPath === "none"
     );
   });
+  const itself = getComputedStyle(element);
+  const clips = !visible(getComputedStyle(parent));
+  const inked = itself.boxShadow !== "none" || itself.outlineStyle !== "none";
   const unpainted = [...between, positioned].every(
     (each) => helpers.generatedBoxes(each, stacking).length === 0
   );
@@ -143,7 +153,7 @@ export function parentSpansBlock(
       !(each.parentElement !== null && getComputedStyle(each.parentElement).display.includes("grid"))
     );
   });
-  if (!clear || !unpainted || !follows || !definite(positioned)) {
+  if (!clear || !unpainted || !follows || !definite(positioned) || (clips && inked)) {
     return false;
   }
   if (helpers.boxesOver(element, root, stacking, helpers.generatedBoxes)?.length !== 0) {
@@ -154,7 +164,16 @@ export function parentSpansBlock(
     const outer = parent.getBoundingClientRect();
     const parentEdges = [outer.top, outer.right, outer.bottom, outer.left];
     const padding = helpers.paddingEdges(positioned);
+    const own = element.getBoundingClientRect();
+    const [top, right, bottom, left] = helpers.paddingEdges(parent);
+    const inside =
+      !clips ||
+      (own.top > top - unit &&
+        own.right < right + unit &&
+        own.bottom < bottom + unit &&
+        own.left > left - unit);
     return (
+      inside &&
       derived?.every(
         (edge, index) =>
           Math.abs(edge - (parentEdges[index] ?? Number.NaN)) < unit &&

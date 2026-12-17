@@ -855,6 +855,34 @@
       "reason": "CSS reserves room for the corner close button. The control height plus 1.5rem less the header padding gives 40px at dense and 36px at comfortable. No synced variable holds that inset. The captured title fits on one line at the left edge either way. A longer title could run under the close button in the kit."
     },
     {
+      "set": "sheet-content",
+      "part": "sheet-content",
+      "className": "grid-rows-[minmax(0,1fr)]",
+      "property": "grid-template-rows",
+      "reason": "The panel lays out as a grid only at `data-side=top` or `data-side=bottom`, where the row lets a capped panel shrink its column. Every cell of the set shows a right panel, a flex column, where a row template does nothing."
+    },
+    {
+      "set": "sheet-open",
+      "part": "sheet-content",
+      "className": "grid-rows-[minmax(0,1fr)]",
+      "property": "grid-template-rows",
+      "reason": "The panel lays out as a grid only at `data-side=top` or `data-side=bottom`, where the row lets a capped panel shrink its column. Every cell of the set shows a right panel, a flex column, where a row template does nothing."
+    },
+    {
+      "set": "list-detail-sheet",
+      "part": "list-detail-detail",
+      "className": "grid-rows-[minmax(0,1fr)]",
+      "property": "grid-template-rows",
+      "reason": "The panel lays out as a grid only at `data-side=top` or `data-side=bottom`, where the row lets a capped panel shrink its column. Every cell of the set shows a right panel, a flex column, where a row template does nothing."
+    },
+    {
+      "set": "list-detail-open",
+      "part": "list-detail-detail",
+      "className": "grid-rows-[minmax(0,1fr)]",
+      "property": "grid-template-rows",
+      "reason": "The panel lays out as a grid only at `data-side=top` or `data-side=bottom`, where the row lets a capped panel shrink its column. Every cell of the set shows a right panel, a flex column, where a row template does nothing."
+    },
+    {
       "set": "list-detail-sheet",
       "part": "list-detail-title",
       "className": "wrap-anywhere",
@@ -1777,10 +1805,6 @@
       {
         "part": "sheet-content-inner",
         "className": "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]"
-      },
-      {
-        "part": "sheet-content-inner",
-        "className": "[:is([data-side=top],[data-side=bottom])>&]:overflow-y-auto"
       },
       {
         "part": "sheet-content-inner",
@@ -7146,10 +7170,6 @@
       {
         "part": "sheet-content-inner",
         "className": "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]"
-      },
-      {
-        "part": "sheet-content-inner",
-        "className": "[:is([data-side=top],[data-side=bottom])>&]:overflow-y-auto"
       },
       {
         "part": "sheet-content-inner",
