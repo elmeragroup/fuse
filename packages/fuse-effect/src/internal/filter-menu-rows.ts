@@ -122,8 +122,11 @@ export const FollowSearchHighlight = Mount.makeStream(
 export const fieldRowContent = <Row, Msg>(h: Html.H<Msg>, field: Field<Row>, active: boolean) => [
   field.icon === undefined
     ? null
-    : h.span.attr("aria-hidden", "true").class("contents text-muted-foreground").children(field.icon(h)),
-  h.span.class("min-w-0 truncate").children(field.label),
+    : h.span
+        .attr("aria-hidden", "true")
+        .class(cn(slots.rowIcon(), "text-muted-foreground"))
+        .children(field.icon(h)),
+  h.span.class(slots.rowLabel()).children(field.label),
   active ? h.span.attr("aria-hidden", "true").class(slots.activeDot()) : null,
 ];
 
@@ -167,9 +170,9 @@ export const drawValueRow = <Row, Msg>(
       menu
         .checkboxItemIndicator({ element: h.span.class(menuItemIndicatorClass), value: row.item })
         ?.children(Check(h)),
-      icon === undefined ? null : h.span.attr("aria-hidden", "true").class("contents").children(icon(h)),
+      icon === undefined ? null : h.span.attr("aria-hidden", "true").class(slots.rowIcon()).children(icon(h)),
       h.span
-        .class("min-w-0 truncate")
+        .class(slots.rowLabel())
         .children(
           row.path
             ? [

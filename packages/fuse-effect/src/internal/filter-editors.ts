@@ -437,8 +437,8 @@ const drawOptionEditor = <Row, Msg>(
       },
       option.icon === undefined
         ? null
-        : h.span.attr("aria-hidden", "true").class("contents").children(option.icon(h)),
-      h.span.class("min-w-0 truncate").children(option.label),
+        : h.span.attr("aria-hidden", "true").class(slots.rowIcon()).children(option.icon(h)),
+      h.span.class(slots.rowLabel()).children(option.label),
       count === undefined ? null : drawCount(ctx, count)
     );
   };

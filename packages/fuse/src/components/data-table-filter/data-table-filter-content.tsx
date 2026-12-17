@@ -418,11 +418,11 @@ function FieldRowContent({
   return (
     <>
       {field.icon === undefined ? null : (
-        <span aria-hidden className="contents text-muted-foreground">
+        <span aria-hidden className={cn(slots.rowIcon(), "text-muted-foreground")}>
           {field.icon}
         </span>
       )}
-      <span className="min-w-0 truncate">{field.label}</span>
+      <span className={slots.rowLabel()}>{field.label}</span>
       {active ? <span aria-hidden className={slots.activeDot()} /> : null}
     </>
   );
@@ -666,11 +666,11 @@ function ValueItem({
         <Check aria-hidden />
       </MenuPrimitive.CheckboxItemIndicator>
       {option.icon === undefined ? null : (
-        <span aria-hidden className="contents">
+        <span aria-hidden className={slots.rowIcon()}>
           {option.icon}
         </span>
       )}
-      <span className="min-w-0 truncate">
+      <span className={slots.rowLabel()}>
         {path ? (
           <>
             <span className={slots.pathSeparator()}>{field.label}</span>

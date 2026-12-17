@@ -1,4 +1,16 @@
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
+/**
+ * Keeps a menu row's other parts on its label's first line while the label wraps. The row aligns
+ * its parts to the top, and `--dtf-line` is one line of the row's text. Each part hidden from
+ * assistive technology, such as the check, an icon, the count, the dot, the caret or the switch,
+ * moves down by half the difference between that line and its own height. On a one-line row that
+ * puts each part where centering would.
+ */
+const firstLineClass = cn(
+  "items-start [--dtf-line:calc(var(--text-sm)*var(--text-sm--line-height))] *:aria-hidden:translate-y-[calc((var(--dtf-line)-100%)/2)]"
+);
 
 /**
  * The filter's one recipe. Each slot names its density role, the row it has in
@@ -103,10 +115,23 @@ export const dataTableFilterVariants = tv({
     list: "-mx-(--surface-pad-sm) mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--surface-pad-sm) [&_[role=group][hidden]]:hidden",
     /**
      * row. A menu row lights on `data-highlighted`, not on focus, since a filtering menu keeps real
-     * focus in its search and moves a virtual highlight. It is 44px tall under a coarse pointer.
+     * focus in its search and moves a virtual highlight. Its label wraps, and its other parts stay
+     * on the label's first line. It is at least 44px tall under a coarse pointer, where its block
+     * padding centers one line in that height, and each further line adds its height.
      */
-    // oxlint-disable-next-line fuse/forced-state-arm -- `menuItemClass` gives an enabled highlighted row its `forced-highlight` and a highlighted disabled row a CanvasText outline.
-    row: "data-highlighted:bg-accent data-highlighted:text-accent-foreground pointer-coarse:min-h-11",
+    row: [
+      firstLineClass,
+      // oxlint-disable-next-line fuse/forced-state-arm -- `menuItemClass` gives an enabled highlighted row its `forced-highlight` and a highlighted disabled row a CanvasText outline.
+      "data-highlighted:bg-accent data-highlighted:text-accent-foreground pointer-coarse:min-h-11 pointer-coarse:py-[calc((2.75rem-var(--dtf-line))/2)]",
+    ],
+    /**
+     * A row's label: a field's name, an option's label, or a quick-search row's field and option.
+     * It wraps inside the menu's fixed width. The row's `wrap-break-word` breaks a word only when
+     * the word cannot fit on a line by itself.
+     */
+    rowLabel: "min-w-0",
+    /** A row's icon, in a box that the row can move onto the label's first line. */
+    rowIcon: "flex shrink-0",
     /** row. A field row stays lit while its value submenu is open. */
     fieldRow:
       // oxlint-disable-next-line fuse/forced-state-arm -- the companion covers only an enabled field row; one disabled while its popup is open drops the fill and shows its GrayText disabled face
@@ -240,8 +265,11 @@ export const dataTableFilterVariants = tv({
       "group/combobox-content flex flex-col has-data-[slot=data-table-filter-values-footer]:min-h-0",
     /** The option editor's search, 4px inside the popover. */
     editorSearch: "px-(--surface-pad-sm) pt-(--surface-pad-sm)",
-    /** row. An option editor row. A count of 0 mutes its label too. */
-    editorOption: "gap-(--control-gap-md) data-zero:text-muted-foreground",
+    /**
+     * row. An option editor row. A count of 0 mutes its label too. Its label wraps, and its other
+     * parts stay on the label's first line.
+     */
+    editorOption: [firstLineClass, "gap-(--control-gap-md) data-zero:text-muted-foreground"],
     /** The option editor's empty state. */
     editorEmpty: "flex empty:hidden",
     /**
