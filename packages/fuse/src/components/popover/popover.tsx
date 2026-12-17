@@ -82,7 +82,9 @@ export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Popup> 
     /**
      * How the popup avoids the edge of the viewport or its clipping ancestor: whether it flips to
      * the other side or shifts along it, per axis. Defaults to Base UI's popover setting, which flips
-     * on both axes and then tries the side at the end of the other axis.
+     * on both axes and then tries the side at the end of the other axis. So a popup taller than the
+     * room above and below the trigger opens beside it. Pass `{ fallbackAxisSide: "none" }` to keep
+     * it above or below, where it scrolls.
      */
     collisionAvoidance?: ComponentProps<typeof PopoverPrimitive.Positioner>["collisionAvoidance"];
   } & OverlayContainerProps;

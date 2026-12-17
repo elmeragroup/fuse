@@ -135,7 +135,9 @@ export type PopoverContentOptions = {
    * in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it. A set
    * width, such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`. The popup
    * is at most as tall as the room on its side and scrolls its content past that, and a `max-h-*`
-   * class replaces the cap. A part in the popup keeps its own height, unless a class on it sets its
+   * class replaces the cap. A popup taller than the room above and below the trigger opens beside
+   * it, so pass `collisionAvoidance: { fallbackAxisSide: "none" }` in `props` to keep it above or
+   * below. A part in the popup keeps its own height, unless a class on it sets its
    * `flex-shrink`.
    */
   readonly class?: string | undefined;

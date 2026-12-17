@@ -128,7 +128,8 @@ export type PopoverInfoButtonOptions<Msg, RV, RF> = Omit<
   /**
    * Draws the popover's body. Inline content flows as one paragraph, and consecutive blocks sit the
    * small surface gap apart. Content that cannot narrow to the popover's width, such as a table or
-   * a fixed-width image, runs past its edge, so hold it in an element with `overflow-x-auto`.
+   * a fixed-width image, scrolls the whole popover sideways, so hold it in an element with
+   * `overflow-x-auto`.
    */
   readonly view: (parts: PopoverInfoButtonParts<Msg>) => View.Input<NoInfer<Msg>, RV>;
 };
