@@ -208,7 +208,9 @@ describe("Sidebar focus while collapsed", () => {
 
     latest?.setOpen(false);
     await expect.poll(() => sidebarRoot().getAttribute("data-state")).toBe("collapsed");
-    expect(sidebarRoot().contains(document.activeElement)).toBe(false);
+    // The panel is `visibility: hidden`, so focus leaves it at the browser's next focus fixup,
+    // after the commit.
+    await expect.poll(() => sidebarRoot().contains(document.activeElement)).toBe(false);
     await userEvent.keyboard("{Tab}");
     expect(document.activeElement).toBe(roleNamed("button", "Toggle sidebar"));
 
