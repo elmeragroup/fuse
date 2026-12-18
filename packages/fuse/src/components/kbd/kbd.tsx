@@ -10,9 +10,9 @@ const styles = kbdVariants();
 /** Props for `Kbd`, which takes a native `kbd` element's props. */
 export type KbdProps = Omit<ComponentProps<"kbd">, "children" | "aria-hidden"> & {
   /**
-   * The key: a word such as `Esc`, a glyph such as `⌘`, or an icon. Kbd never detects the
-   * platform, so the server and the browser render the same cap. Pass `⌘` or `Ctrl` where the
-   * app knows the platform.
+   * The key: a word such as `Esc`, a glyph such as `⌘`, or an icon. The cap keeps its key on one
+   * line. Kbd never detects the platform, so the server and the browser render the same cap. Pass
+   * `⌘` or `Ctrl` where the app knows the platform.
    */
   children?: ReactNode;
   /**
