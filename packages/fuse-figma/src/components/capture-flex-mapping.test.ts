@@ -650,7 +650,12 @@ describe("a two-layer row's one-word text before an ml-auto icon", () => {
   /** Build the row, winning the given classes too, with the label before a frame part of the given tag and classes. */
   function buildBesideFrame(
     frame: string,
-    { tag = "div", row = "", measured }: { tag?: string; row?: string; measured?: MeasuredFacts } = {}
+    {
+      tag = "div",
+      row = "",
+      measured,
+      frameMeasured,
+    }: { tag?: string; row?: string; measured?: MeasuredFacts; frameMeasured?: MeasuredFacts } = {}
   ) {
     return buildCaptured(
       chip({ label: LABEL, parts: [{ ...part(), after: "label" }] }),
@@ -660,7 +665,9 @@ describe("a two-layer row's one-word text before an ml-auto icon", () => {
         text: "Share",
         textIndex: 0,
         measured: measured ?? { freeAlongMain: true },
-        children: [{ tag, slot: "chip-dot", classes: frame }],
+        children: [
+          { tag, slot: "chip-dot", classes: frame, ...(frameMeasured && { measured: frameMeasured }) },
+        ],
       }),
       FONT_SANS
     );
@@ -817,6 +824,30 @@ describe("a two-layer row's one-word text before an ml-auto icon", () => {
     expect([textOf(variant?.root)?.sizing.horizontal, variant?.root.primaryAlign]).toEqual([FILL, "MIN"]);
     expect(notesOf(coverage, "flex-wrap").map(([, outcome]) => outcome)).toEqual(["unmapped"]);
   });
+
+  // Oracle: CSS Box Sizing 3 §5.2 and CSS Flexbox 1 §9.2. A percentage `max-width` reads the row's
+  // width, which the label does not move in a row that does not hug, so a maximum the capture
+  // measured never narrowing the frame leaves it at the width it draws however the label wraps.
+  it.each([
+    ["the capture measured never narrowing it", { underMaxWidth: true }, { label: FILL, unmapped: [] }],
+    [
+      "the build cannot read",
+      {},
+      {
+        label: HUG,
+        unmapped: [
+          ["max-w-full", "max-width"],
+          ["flex", "display"],
+        ],
+      },
+    ],
+  ] as const)(
+    "sizes the label beside a frame whose percentage maximum %s",
+    async (_case, frameMeasured, expected) => {
+      const built = await buildBesideFrame("inline-flex shrink-0 px-[8px] max-w-full", { frameMeasured });
+      expect(drawn(built)).toEqual(expected);
+    }
+  );
 
   // Each frame's CSS width can differ from the width it draws, or the build reads none for it, so a
   // typed label of several words that wraps in CSS beside it has no Figma sizing that draws the same.

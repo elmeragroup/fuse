@@ -181,13 +181,20 @@ export type HoldingDeclaration = (typeof FLEX_FACTORS)[number] | "min-width" | "
  * limit beside it, which keeps its content's width when it neither grows nor shrinks. Padding and
  * borders count inside the width only under `box-sizing: border-box`, as `borderBoxInsets` reads them.
  *
+ * A `max-width` the caller knows never narrows the item reads as `none`, whatever its value.
+ *
  * @param style - The item's style.
  * @param drawn - The width the item's layer draws.
+ * @param underMaximum - Whether the item's `max-width` never narrows it, as the capture measured.
  * @returns The declarations that hold the width: the item's flex declarations and each limit without
  *   which the clamped width would differ. Undefined where the item may take another width than the
  *   layer draws.
  */
-export function widthHeldBy(style: LayerStyle, drawn: DrawnWidth): readonly HoldingDeclaration[] | undefined {
+export function widthHeldBy(
+  style: LayerStyle,
+  drawn: DrawnWidth,
+  underMaximum: boolean
+): readonly HoldingDeclaration[] | undefined {
   const factors = readFlexFactors(style);
   if (factors?.grow !== 0) {
     return undefined;
@@ -198,7 +205,7 @@ export function widthHeldBy(style: LayerStyle, drawn: DrawnWidth): readonly Hold
     return unset.includes(written) ? "none" : lengthOf(written);
   };
   const minimum = limit("min-width", ["auto", "0", "0px"]);
-  const maximum = limit("max-width", ["none"]);
+  const maximum = underMaximum ? "none" : limit("max-width", ["none"]);
   if (minimum === undefined || maximum === undefined) {
     return undefined;
   }

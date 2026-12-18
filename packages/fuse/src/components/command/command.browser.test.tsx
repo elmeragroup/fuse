@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ComponentProps, CSSProperties, ReactElement, ReactNode } from "react";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -745,5 +745,50 @@ describe("Command highlighted row in forced-colors mode", () => {
         "pointer-highlighted row"
       );
     });
+  });
+});
+
+describe("Command shortcut at 200% text", () => {
+  it("wraps a shortcut wider than its row and keeps every key inside the row, at the row's end", () => {
+    // A 32px root font size is 200% text, since the row and its caps size in rem.
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    renderPalette(
+      <div style={{ width: "360px" }}>
+        <Command.Root items={["Next page"]}>
+          <Command.Input aria-label="Commands" />
+          <Command.List>
+            {(item: string) => (
+              <Command.Item key={item} value={item}>
+                {item}
+                <Command.Shortcut>
+                  <Kbd>Ctrl</Kbd>
+                  <Kbd>Shift</Kbd>
+                  <Kbd>Alt</Kbd>
+                  <Kbd>Page Down</Kbd>
+                </Command.Shortcut>
+              </Command.Item>
+            )}
+          </Command.List>
+        </Command.Root>
+      </div>
+    );
+    const row = roleNamed("option", "Next page");
+    const keys = [...row.querySelectorAll("[data-slot=kbd]")];
+    expect(keys).toHaveLength(4);
+    // Oracle: the row's content box, the row's border box less its padding.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const start = box.left + Number.parseFloat(style.paddingLeft);
+    const end = box.right - Number.parseFloat(style.paddingRight);
+    for (const key of keys) {
+      const rect = key.getBoundingClientRect();
+      expect(rect.left, key.textContent).toBeGreaterThanOrEqual(start);
+      expect(rect.right, key.textContent).toBeLessThanOrEqual(end);
+    }
+    // The last key ends its line at the row's end.
+    expect(keys.at(-1)?.getBoundingClientRect().right).toBeCloseTo(end, 0);
   });
 });

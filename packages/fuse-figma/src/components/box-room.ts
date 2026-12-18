@@ -157,6 +157,11 @@ export type RowLayer = {
   readonly style: LayerStyle | undefined;
   /** The tag of a part's element, where the capture holds one, or undefined for an icon or the label. */
   readonly tag: string | undefined;
+  /**
+   * Whether the capture measured the part as wide with its `max-width` lower, in every mode, so the
+   * maximum never narrows it. False for an icon or the label.
+   */
+  readonly underMaxWidth: boolean;
 };
 
 /**

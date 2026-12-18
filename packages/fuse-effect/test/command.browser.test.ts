@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { expectFocusRing } from "../../fuse/test/assert-focus-ring.ts";
@@ -712,5 +712,73 @@ describe("Command focus ring and forced-colors highlight", () => {
       await vi.waitFor(() => expect(highlightedLabel()?.startsWith("Cold")).toBe(true));
       await expectStateFill(option("Cold"), option("Hold"), "pointer-highlighted row");
     });
+  });
+});
+
+describe("Command shortcut at 200% text", () => {
+  const WideMessage = UiSchema.TaggedEnum({ Typed: { value: Schema.String } });
+
+  /** A palette in a 360px pane whose one row ends in a four-key shortcut. */
+  const WideShortcut = Html.component({
+    name: "WideShortcut",
+    model: Schema.Struct({ query: Schema.String }),
+    message: WideMessage,
+  }).make({
+    init: () => ({ query: "" }),
+    update: { Typed: ($, { value }) => $.evolve({ query: () => value }) },
+    view: (h, model) =>
+      h.div.style({ width: "360px" }).children(
+        Command(h, {
+          props: { value: model.query, items: [{ value: "next", label: "Next page" }], label: "Commands" },
+          onEmit: { Updated: ({ value }) => WideMessage.Typed({ value }), Picked: () => undefined },
+          view: (command) =>
+            h.div.children(
+              command.searchInput(),
+              command
+                .list(h.div)
+                .children(
+                  command.items.map((item) =>
+                    command
+                      .item({ element: h.div.key(item.value), value: item.value })
+                      .children(
+                        item.label,
+                        command
+                          .shortcut(h.kbd)
+                          .children(
+                            ...["Ctrl", "Shift", "Alt", "Page Down"].map((key) =>
+                              command.key(h.kbd).children(key)
+                            )
+                          )
+                      )
+                  )
+                )
+            ),
+        })
+      ),
+  });
+
+  it("wraps a shortcut wider than its row and keeps every key inside the row, at the row's end", async () => {
+    // A 32px root font size is 200% text, since the row and its caps size in rem.
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    const { host } = mountEffect((container, key) => BrowserHost.mount(WideShortcut, {}, container, { key }));
+    stampTheme(host, fkasPrivate);
+    const row = await page.getByRole("option", { name: "Next page", exact: true }).findElement();
+    const keys = [...row.querySelectorAll("[data-slot=kbd]")];
+    expect(keys).toHaveLength(4);
+    // Oracle: the row's content box, the row's border box less its padding.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const start = box.left + Number.parseFloat(style.paddingLeft);
+    const end = box.right - Number.parseFloat(style.paddingRight);
+    for (const key of keys) {
+      const rect = key.getBoundingClientRect();
+      expect(rect.left, key.textContent).toBeGreaterThanOrEqual(start);
+      expect(rect.right, key.textContent).toBeLessThanOrEqual(end);
+    }
+    // The last key ends its line at the row's end.
+    expect(keys.at(-1)?.getBoundingClientRect().right).toBeCloseTo(end, 0);
   });
 });

@@ -929,12 +929,13 @@ function mapBoxBeforeClip(
   if (spaced !== undefined && columnGap !== undefined) {
     reader.mark(columnGap.declaration, "dropped", ZERO_GAP_BESIDE_MARGINS, []);
   }
-  const partLayer = ({ name, cascade: { style, elementTag } }: ShownPart): RowLayer => ({
+  const partLayer = ({ name, cascade: { style, elementTag, measured } }: ShownPart): RowLayer => ({
     kind: "part",
     name,
     share: partShare(style),
     style,
     tag: elementTag,
+    underMaxWidth: measured?.underMaxWidth === true,
   });
   const iconLayer = ({ name, share, style }: DrawnIcon): RowLayer => ({
     kind: "icon",
@@ -942,6 +943,7 @@ function mapBoxBeforeClip(
     share,
     style,
     tag: undefined,
+    underMaxWidth: false,
   });
   const holder: Holder = {
     style: reader,
@@ -961,6 +963,7 @@ function mapBoxBeforeClip(
               share: UNREAD_SHARE,
               style: undefined,
               tag: undefined,
+              underMaxWidth: false,
             },
           ]),
       ...end.map(iconLayer),

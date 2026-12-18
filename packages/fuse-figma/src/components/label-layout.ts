@@ -425,7 +425,16 @@ export function labelElementHolder(
     sizing: { horizontal: fills ? { kind: "fill" } : { kind: "hug" }, vertical: { kind: "hug" } },
     limits: NO_LIMITS,
     extent: { horizontal: undefined, vertical: undefined },
-    layers: [{ kind: "label", name: label.name, share: UNREAD_SHARE, style: undefined, tag: undefined }],
+    layers: [
+      {
+        kind: "label",
+        name: label.name,
+        share: UNREAD_SHARE,
+        style: undefined,
+        tag: undefined,
+        underMaxWidth: false,
+      },
+    ],
     widthCap: { kind: "none" },
     // A row that hugs with nothing bounding it lays the element out at its max-content width, and so
     // does an element that keeps its one line's width.
