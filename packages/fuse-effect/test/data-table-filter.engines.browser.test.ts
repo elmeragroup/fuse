@@ -19,6 +19,7 @@ import {
   menuOpen,
   mountSuiteOrders,
   openMenu,
+  settleOpen,
   visibleOrders,
 } from "./data-table-filter-suite-fixture";
 import "./mount";
@@ -74,6 +75,7 @@ it("opens a field on a direct click without a fresh hover", async () => {
   await commands.pointerDown();
   await commands.pointerUp();
   await expect.poll(() => status.getAttribute("aria-expanded")).toBe("true");
+  await settleOpen();
   await userEvent.click(roleNamed("menuitemcheckbox", "Paid"));
   await expect.poll(visibleOrders).toBe("1 3");
 });

@@ -8,8 +8,9 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { nextFrames } from "../../fuse/test/animation-frames";
+import { nextFrames, pollFrames } from "../../fuse/test/animation-frames";
 import { pointHeld } from "../../fuse/test/clock-neutral-input.ts";
+import { finishMotion } from "../../fuse/test/document-motion.ts";
 import { whilePointerPressed } from "../../fuse/test/pointer-press.ts";
 import { roleNamed } from "../../fuse/test/role-named.ts";
 import { withTouchscreen } from "../../fuse/test/touch-input.ts";
@@ -562,10 +563,22 @@ export const dropPaidFromCode = () => {
   );
 };
 
-/** Opens the add menu with a press, with focus in its search. */
+/**
+ * Waits until the overlay that just opened rests where it stays. It holds its starting style for a
+ * few frames and then moves and grows into place, so a press before then lands where a control
+ * was, beside it or on its parent. Call it once the overlay is in the page, since before that no
+ * starting style is there to wait for, and with real animation frames, since it waits on them.
+ */
+export const settleOpen = async () => {
+  await pollFrames(() => document.querySelector("[data-starting-style]") === null, true);
+  await finishMotion();
+};
+
+/** Opens the add menu with a press, with focus in its search, and waits for it to rest. */
 export const openMenu = async () => {
   await userEvent.click(roleNamed("button", "Filter"));
   await expect.poll(() => focusIs("searchbox", "Search fields")).toBe(true);
+  await settleOpen();
 };
 
 /** A chip's Value: its one button that is neither its Operator nor its Remove. */
