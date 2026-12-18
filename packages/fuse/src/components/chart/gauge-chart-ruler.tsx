@@ -14,6 +14,7 @@ import {
   GAUGE_RADII,
   gaugeAngle,
   reached,
+  rulerLabelFit,
   rulerSpacing,
   rulerTicks,
 } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
@@ -94,11 +95,18 @@ export function GaugeChartRuler({
   const top = outside ? 1 : GAUGE_RADII.rulerInside;
   const width = box.right - box.left;
   const height = box.bottom - box.top;
+  const text = (mark: RulerTick): string => formatUnitless(model.locale, mark.value, labelFormat).text;
+  // An outside ruler's labels ask the frame for the gutter their numbers need. The frame keeps it
+  // down to the narrowest figure that shows a number asking for it. Each label hides in a figure
+  // too narrow to hold it.
+  const fit = outside ? rulerLabelFit(sweep, marks, text) : undefined;
   return (
     <div
       ref={layer}
       data-slot="gauge-chart-ruler"
       data-variant={variant}
+      data-room={fit?.room}
+      data-room-from={fit?.roomFrom}
       data-polar-layer=""
       aria-hidden="true"
       className={className}
@@ -143,6 +151,7 @@ export function GaugeChartRuler({
             key={index}
             data-slot="gauge-chart-ruler-label"
             data-tick={index}
+            data-min={fit?.shownFrom[index]}
             data-passed={reached(mark.offset, firstRest) ? "" : undefined}
             style={{
               "--_x": pathNumber(at.x),
@@ -150,7 +159,7 @@ export function GaugeChartRuler({
               "--_dx": pathNumber(away.x),
               "--_dy": pathNumber(away.y),
             }}>
-            {formatUnitless(model.locale, mark.value, labelFormat).text}
+            {text(mark)}
           </span>
         );
       })}

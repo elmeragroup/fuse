@@ -172,7 +172,7 @@ export const clockMarkParts = <Msg>(
                 .attrs({
                   ...chartPart("clock-value-label"),
                   style: styleOf([
-                    ["--_x", `${left.toFixed(3)}%`],
+                    ["--_x", `${left.toFixed(3)}cqi`],
                     ["--_y", `${top.toFixed(3)}%`],
                     ["--_align-x", `${String(-alignX * 100)}%`],
                     ["--_align-y", `${String(-alignY * 100)}%`],

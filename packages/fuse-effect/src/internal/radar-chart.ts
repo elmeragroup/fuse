@@ -70,7 +70,11 @@ import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label
 import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
 import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
 import { boxPercent, polarPoint, sweepOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { rayLabelOffset } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
+import {
+  rayLabelMaxWidth,
+  rayLabelOffset,
+  spokeLabelsRoom,
+} from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
 import { TRACK_GROW, TRACK_GROW_DURATION } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
 import {
   radarCover,
@@ -487,12 +491,15 @@ export const RadarChart = <Msg, Row extends ChartRowOf<Row>, const C extends Cha
             angleAxis: (options = {}) => {
               const radar = radarDrawingIn(polar, "RadarChart.AngleAxis");
               const shown = spokeLabelFit(radar);
+              // The labels ask the frame for the gutter their widest on the nominal dial needs.
+              const room = spokeLabelsRoom(radar.labels, shown);
               return core
                 .labelInk(options.element ?? h.div)
                 .attrs({
                   "data-slot": "radar-chart-angle-axis",
                   "data-polar-layer": "",
                   "data-outside": "",
+                  "data-room": room === undefined ? undefined : String(room),
                   "aria-hidden": "true",
                 })
                 .children(
@@ -513,6 +520,7 @@ export const RadarChart = <Msg, Row extends ChartRowOf<Row>, const C extends Cha
                           ["--_y", `calc(${top} + ${offset.y})`],
                           ["--_align-x", "-50%"],
                           ["--_align-y", "-50%"],
+                          ["--_max-w", rayLabelMaxWidth(angle)],
                           ["--chart-slot", index],
                         ]),
                       })

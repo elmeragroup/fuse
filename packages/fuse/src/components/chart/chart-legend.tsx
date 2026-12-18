@@ -33,7 +33,9 @@ import type {
 export type ChartLegendProps = ChartDomProps<"ul"> & {
   /**
    * Where the legend sits around the plot. In a polar chart narrower than
-   * 30rem, a `"start"` or `"end"` legend moves under the dial, so the dial keeps its size.
+   * 30rem, a `"start"` or `"end"` legend moves under the dial, so the dial keeps its size. In a pie
+   * or radar chart whose outside labels need more room than the default gutter, a `"start"` or
+   * `"end"` legend moves under the dial at any width.
    */
   side?: "top" | "bottom" | "start" | "end";
 };
@@ -88,7 +90,10 @@ export type ChartLegendShareProps = ChartDomProps<"span"> & {
 export type ChartLegendToggleGroupProps = ChartLayerProps & {
   /** The group's name. Defaults to the dictionary's `Serier`. */
   "aria-label"?: string;
-  /** Where the group sits around the plot. */
+  /**
+   * Where the group sits around the plot. In a pie or radar chart whose outside labels need more
+   * room than the default gutter, a `"start"` or `"end"` group moves under the dial.
+   */
   side?: ChartLegendProps["side"];
   /**
    * LegendToggle parts. Without children, one per config key, or per kept category in a folded pie.

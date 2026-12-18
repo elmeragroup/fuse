@@ -10,7 +10,11 @@ import type { ReactElement } from "react";
 import { radarDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
 import { boxPercent, polarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { rayLabelOffset } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
+import {
+  rayLabelMaxWidth,
+  rayLabelOffset,
+  spokeLabelsRoom,
+} from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
 import { spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
 import { spokeLabelFit } from "@elmeragroup/fuse-core/components/chart/radar-chart-dial";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
@@ -37,12 +41,15 @@ export function RadarChartAngleAxis({ className, style }: RadarChartAngleAxisPro
   const radar = radarDrawingIn(model, "RadarChart.AngleAxis");
   const shown = spokeLabelFit(radar);
   const measured = useLabelWidths();
+  // The labels ask the frame for the gutter their widest on the nominal dial needs.
+  const room = spokeLabelsRoom(radar.labels, shown);
   return (
     <div
       ref={measured}
       data-slot="radar-chart-angle-axis"
       data-polar-layer=""
       data-outside=""
+      data-room={room}
       aria-hidden="true"
       className={className}
       style={style}>
@@ -63,6 +70,7 @@ export function RadarChartAngleAxis({ className, style }: RadarChartAngleAxisPro
               "--_y": `calc(${top} + ${offset.y})`,
               "--_align-x": "-50%",
               "--_align-y": "-50%",
+              "--_max-w": rayLabelMaxWidth(angle),
               "--chart-slot": index,
             }}>
             {label.text}

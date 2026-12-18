@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { nextFrames, pollFrames } from "../../fuse/test/animation-frames";
@@ -409,6 +409,94 @@ describe("the marks' readouts", () => {
       /^Klokkediagram med 1\u00a0serie\. /u
     );
     expect(host.querySelectorAll("tbody tr")).toHaveLength(24);
+  });
+});
+
+describe("a value label beside the dial", () => {
+  const PeakProps = Schema.Struct({
+    width: Schema.Finite,
+    hour: Schema.Finite,
+    peak: Schema.Finite,
+    axis: Schema.Boolean,
+  });
+
+  /** A day dial in a box of a given width whose highest reading, at its hour, has a value label. */
+  const PeakScene = Html.component({
+    name: "ClockPeakScene",
+    props: PeakProps,
+    model: Schema.Struct({}),
+    message: Schema.Never,
+  }).make({
+    init: () => ({}),
+    update: ($) => $.model,
+    view: (h) =>
+      LocaleProvider(h, {
+        props: { locale: "nb-NO", timeZone: "Europe/Oslo" },
+        view: () =>
+          h.div.style({ width: `${String(h.props.width)}px` }).children(
+            ClockChart(h, {
+              label: "Døgn",
+              props: {
+                data: hours(
+                  Array.from({ length: 24 }, (_, hour) => (hour === h.props.hour ? h.props.peak : 1))
+                ),
+                config: ONE,
+                xKey: "start",
+                cycle: "day",
+                interval: "hour",
+                intro: "none",
+              },
+              view: (clock) =>
+                clock.root(
+                  h.figure,
+                  h.props.axis ? clock.angleAxis() : null,
+                  clock.line({ dataKey: "kwh" }),
+                  clock.marker({ dataKey: "kwh", at: "max" }),
+                  clock.valueLabel({ dataKey: "kwh", at: "max" })
+                ),
+            })
+          ),
+      }),
+  });
+
+  /** The label's box, its figure's and its dial's: the value-labels layer covers the dial. */
+  const boxes = (host: HTMLElement) => {
+    const label = host.querySelector('[data-slot="clock-chart-value-label"]');
+    const dial = host.querySelector('[data-slot="clock-chart-value-labels"]');
+    if (label === null || dial === null) throw new Error("no value label");
+    return {
+      label: label.getBoundingClientRect(),
+      figure: figureOf(host).getBoundingClientRect(),
+      dial: dial.getBoundingClientRect(),
+    };
+  };
+
+  it("slides in to stay inside a phone-wide chart at 200% text", async () => {
+    // A 1,284,567 kWh peak at 06:00 sits on the dial's right edge, and its label, twice its
+    // usual size, is wider than the figure right of the dial.
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    const { host } = mountEffect((container, key) =>
+      BrowserHost.mount(PeakScene, { width: 343, hour: 6, peak: 1_284_567, axis: true }, container, {
+        key,
+      })
+    );
+    await nextFrames(2);
+    const { label, figure } = boxes(host);
+    expect(label.left).toBeGreaterThanOrEqual(figure.left - 0.5);
+    expect(label.right).toBeLessThanOrEqual(figure.right + 0.5);
+  });
+
+  it("keeps its place past the rim where it fits beside the dial of a wide chart", async () => {
+    // A dial with no AngleAxis keeps no gutter, and the 12.5 kWh peak at 18:00 prints left of it.
+    const { host } = mountEffect((container, key) =>
+      BrowserHost.mount(PeakScene, { width: 900, hour: 18, peak: 12.5, axis: false }, container, { key })
+    );
+    await nextFrames(2);
+    const { label, dial } = boxes(host);
+    expect(label.right).toBeLessThanOrEqual(dial.left + 0.5);
   });
 });
 

@@ -22,6 +22,7 @@ import {
   nominalPieLabel,
   PIE_LABEL_LINE,
   PIE_NOMINAL_CELL,
+  placedPieLabelRoom,
   placePieLabels,
 } from "@elmeragroup/fuse-core/components/chart/pie-chart-labels";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
@@ -76,20 +77,16 @@ export function PieChartLabels({
   const { locale } = useLocale();
   const layer = useRef<HTMLDivElement>(null);
   const width = box.right - box.left;
-  // The server places every label from the width table at the cell's nominal size.
-  const placed = useMemo(
-    () =>
-      placePieLabels(
-        pie,
-        pie.slices.map((_, index) => ({
-          width: labelWidth(nominalPieLabel(pie, index)),
-          height: PIE_LABEL_LINE,
-        })),
-        PIE_NOMINAL_CELL / width,
-        position
-      ),
-    [pie, width, position]
-  );
+  // The server places every label from the width table at the cell's nominal size, and asks for
+  // the gutter those labels need.
+  const { placed, room } = useMemo(() => {
+    const sizes = pie.slices.map((_, index) => ({
+      width: labelWidth(nominalPieLabel(pie, index)),
+      height: PIE_LABEL_LINE,
+    }));
+    const at = placePieLabels(pie, sizes, PIE_NOMINAL_CELL / width, position);
+    return { placed: at, room: placedPieLabelRoom(pie, at, sizes) };
+  }, [pie, width, position]);
   // The pie's frame, which reports the angles each slice draws as it tweens.
   const [frame] = useState(() =>
     pieFrameOf(polar.motion, {
@@ -112,6 +109,7 @@ export function PieChartLabels({
       data-polar-layer=""
       data-polar-mark=""
       data-outside={placed.some((at) => at?.placement === "outside") ? "" : undefined}
+      data-room={room}
       aria-hidden="true"
       className={className}
       style={style}>

@@ -250,6 +250,57 @@ describe("a datum on a coarse reading", () => {
   });
 });
 
+describe("a value label beside the dial", () => {
+  /** The label's box, its figure's and its dial's: the value-labels layer covers the dial. */
+  const boxes = (host: HTMLElement) => {
+    const label = host.querySelector('[data-slot="clock-chart-value-label"]');
+    const dial = host.querySelector('[data-slot="clock-chart-value-labels"]');
+    if (label === null || dial === null) throw new Error("no value label");
+    return {
+      label: label.getBoundingClientRect(),
+      figure: polarFigure(host).getBoundingClientRect(),
+      dial: dial.getBoundingClientRect(),
+    };
+  };
+
+  it("slides in to stay inside a phone-wide chart at 200% text", async () => {
+    // A 1,284,567 kWh peak at 06:00 sits on the dial's right edge, and its label, twice its
+    // usual size, is wider than the figure right of the dial.
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    const { host } = renderThemed(
+      <Dial data={hours(Array.from({ length: 24 }, (_, hour) => (hour === 6 ? 1_284_567 : 1)))} width={343}>
+        <ClockChart.AngleAxis />
+        <ClockChart.Line dataKey="kwh" />
+        <ClockChart.Marker dataKey="kwh" at="max">
+          <ClockChart.ValueLabel />
+        </ClockChart.Marker>
+      </Dial>
+    );
+    await nextFrames(2);
+    const { label, figure } = boxes(host);
+    expect(label.left).toBeGreaterThanOrEqual(figure.left - 0.5);
+    expect(label.right).toBeLessThanOrEqual(figure.right + 0.5);
+  });
+
+  it("keeps its place past the rim where it fits beside the dial of a wide chart", async () => {
+    // A dial with no AngleAxis keeps no gutter, and the 12.5 kWh peak at 18:00 prints left of it.
+    const { host } = renderThemed(
+      <Dial data={hours(Array.from({ length: 24 }, (_, hour) => (hour === 18 ? 12.5 : 1)))} width={900}>
+        <ClockChart.Line dataKey="kwh" />
+        <ClockChart.Marker dataKey="kwh" at="max">
+          <ClockChart.ValueLabel />
+        </ClockChart.Marker>
+      </Dial>
+    );
+    await nextFrames(2);
+    const { label, dial } = boxes(host);
+    expect(label.right).toBeLessThanOrEqual(dial.left + 0.5);
+  });
+});
+
 describe("a ReferenceArea's label", () => {
   it("prints a time sector's range in Root's locale and zone through the label's {value}", async () => {
     // The sector holds the hours from 17:00 to 19:00 in Oslo, so it runs from 17:00 to 20:00, which

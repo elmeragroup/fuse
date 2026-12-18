@@ -86,6 +86,22 @@
   initial-value: 1;
 }
 
+/*
+  A polar frame's gutter beside the dial and its figure's width compute to lengths where the frame
+  declares them, so a cqi in either reads the figure, even in a label inside a dial's own container.
+*/
+@property --_room-x {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --_figure-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* The crosshair reads its width once per layout, as a length. */
 @property --chart-crosshair-width {
   syntax: "<length>";
@@ -886,6 +902,7 @@
     */
     --_room-x: var(--chart-slice-pop);
     --_room-y: var(--chart-slice-pop);
+    --_figure-w: 100cqi;
     grid-template-columns:
       [legend-start] auto
       [plot] minmax(0, calc(var(--chart-polar-size) + 2 * var(--_room-x)))
@@ -932,13 +949,118 @@
   }
 
   /*
-    A label past the rim sits 6 px out, its center on its ray, so the room
-    above and below the dial holds the gap and its 16 px line, and the room beside it the gap and the
-    widest label.
+    While a layer's labels need more room past the dial than the default gutter, a start or end
+    legend or toggle group moves under the dial at any width, so neither shares the dial's row with
+    that room. A toggle group there spans the dial's columns, as a legend does, so its toggles wrap
+    instead of widening the side columns.
   */
+  [data-slot="chart-polar-frame"]:has(> [data-room])
+    > [data-slot="chart-legend"]:is([data-side="start"], [data-side="end"]) {
+    grid-area: legend-bottom;
+    flex-direction: row;
+    padding: 0.5rem 0 0;
+    contain: inline-size;
+    justify-self: stretch;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room]) > [data-slot="chart-legend-toggle-group"] {
+    contain: inline-size;
+    min-width: 100%;
+    justify-content: center;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room])
+    > [data-slot="chart-legend-toggle-group"]:is([data-side="start"], [data-side="end"]) {
+    grid-area: toggles-bottom;
+    flex-direction: row;
+  }
+
+  /*
+    A label past the rim sits 6 px out, its center on its ray, so the room above and below the
+    dial holds the gap and its 16 px line, and the room beside it the gap and the widest label. A
+    layer whose widest label needs more names it in data-room, one of LABEL_ROOMS in
+    polar-labels.ts, and the gutter grows to it. The gutter takes at most 28% of the figure's width
+    on each side, and a label wider than its gutter wraps. While a layer names a room, a start or
+    end legend or toggle group moves under the dial. The gutter above and below grows by a line for
+    each line, up to 4, that a wrapped label's box reaches past it, which the layer names in
+    data-room-y.
+  */
+  [data-slot="chart-polar-frame"]:has(> [data-room="2.5"]) {
+    --_label-room: 2.5rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="3"]) {
+    --_label-room: 3rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="3.5"]) {
+    --_label-room: 3.5rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="4"]) {
+    --_label-room: 4rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="4.5"]) {
+    --_label-room: 4.5rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="5"]) {
+    --_label-room: 5rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="5.5"]) {
+    --_label-room: 5.5rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="6"]) {
+    --_label-room: 6rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="7"]) {
+    --_label-room: 7rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="8"]) {
+    --_label-room: 8rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="10"]) {
+    --_label-room: 10rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="12"]) {
+    --_label-room: 12rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="16"]) {
+    --_label-room: 16rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room="24"]) {
+    --_label-room: 24rem;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room-y="1"]) {
+    --_label-lines: 1;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room-y="2"]) {
+    --_label-lines: 2;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room-y="3"]) {
+    --_label-lines: 3;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room-y="4"]) {
+    --_label-lines: 4;
+  }
+
   [data-slot="chart-polar-frame"]:has(> [data-polar-layer][data-outside]) {
-    --_room-x: calc(var(--chart-slice-pop) + 4.5rem);
-    --_room-y: calc(var(--chart-slice-pop) + 1.375rem);
+    --_room-x: min(calc(var(--chart-slice-pop) + max(4.5rem, var(--_label-room, 0rem))), 28cqi);
+    --_room-y-base: calc(var(--chart-slice-pop) + 1.375rem);
+    --_room-y: calc(var(--_room-y-base) + var(--_label-lines, 0) * 1rem);
   }
 
   /*
@@ -1250,10 +1372,37 @@
 
   [data-slot="pie-chart-label"][data-side="end"] {
     translate: 0.25rem -50%;
+    text-align: left;
   }
 
   [data-slot="pie-chart-label"][data-side="start"] {
     translate: calc(-100% - 0.25rem) -50%;
+    text-align: right;
+  }
+
+  /*
+    An outside label wraps at word breaks to the room between its leader's end at rest and the
+    gutter's outer edge, and breaks a word only where one word is wider. Its value and share never
+    wrap. The client writes the leader's end at rest as --_edge-rest, its distance from the dial's
+    edge on its side, which holds still while a tween moves --_x or turns the label to the other
+    side, so the label keeps its size as it follows its slice. The server's place is the rest.
+  */
+  [data-slot="pie-chart-label"][data-placement="outside"] {
+    width: max-content;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  [data-slot="pie-chart-label"][data-placement="outside"][data-side="end"] {
+    max-width: calc(var(--_edge-rest, 100% - var(--_x)) + var(--_room-x) - 0.25rem);
+  }
+
+  [data-slot="pie-chart-label"][data-placement="outside"][data-side="start"] {
+    max-width: calc(var(--_edge-rest, var(--_x)) + var(--_room-x) - 0.25rem);
+  }
+
+  [data-slot="pie-chart-label"] :is([data-slot="chart-legend-value"], [data-slot="chart-legend-share"]) {
+    white-space: nowrap;
   }
 
   /* A label hides while its slice draws no arc, as a slice waits for its entrance. */
@@ -1372,11 +1521,14 @@
     --_gauge-close: var(--_gauge-closed);
   }
 
-  /* An outside ruler's labels stand past the rim, in a gutter round the dial. */
+  /*
+    An outside ruler's labels stand past the rim, in a gutter round the dial. The gutter grows to the
+    ruler's data-room, down to its data-room-from, and stops at the polar cap of 28% of the figure.
+  */
   [data-slot="gauge-chart"]
     > [data-slot="chart-polar-frame"]:has(> [data-slot="gauge-chart-ruler"][data-variant="outside"]) {
     --_gauge-rim-ruler: 1;
-    --_room-x: 2.25rem;
+    --_room-x: min(max(2.25rem, var(--_label-room, 0rem)), 28cqi);
     --_room-y: 1.25rem;
   }
 
@@ -1636,6 +1788,133 @@
     color: var(--_label-hold, var(--foreground));
   }
 
+  /*
+    An outside ruler label hides whole in a figure too narrow to hold it beside the dial, so it
+    never shows a number cut at the figure's edge. Its data-min names the narrowest figure that
+    holds it, one of RULER_FIGURE_WIDTHS in gauge.ts, in CSS pixels at a 16 px root. A ruler's
+    data-room-from names the narrowest figure that shows the labels its data-room is for, and a
+    narrower figure keeps the ruler's own gutter.
+  */
+  @container polar-figure (width < 7.5rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="120"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="120"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 10rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="160"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="160"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 12.5rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="200"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="200"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 15rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="240"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="240"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 17.5rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="280"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="280"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 20rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="320"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="320"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 22.5rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="360"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="360"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 25rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="400"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="400"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 30rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="480"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="480"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 40rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="640"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="640"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 50rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="800"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="800"]) {
+      --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 60rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="960"] {
+      display: none;
+    }
+
+    [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="960"]) {
+      --_label-room: 0rem;
+    }
+  }
+
   /* The needle, in the foreground role, keeps a 3 px line at any size, and hides with no reading. */
   [data-slot="gauge-chart-needle"] line {
     stroke: var(--foreground);
@@ -1882,9 +2161,18 @@
     white-space: nowrap;
   }
 
+  /*
+    A spoke label wraps at word breaks to the room its ray leaves in the gutters, which its axis
+    writes as --_max-w, and breaks a word only where one word is wider.
+  */
   [data-slot="radar-chart-angle-label"] {
     color: var(--foreground);
     translate: var(--_align-x) var(--_align-y);
+    width: max-content;
+    max-width: var(--_max-w, none);
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: center;
   }
 
   [data-slot="radar-chart-radius-label"] {
@@ -2260,7 +2548,8 @@
     [data-slot="clock-chart-radius-axis"],
     [data-slot="radar-chart-angle-axis"],
     [data-slot="radar-chart-radius-axis"],
-    [data-slot="clock-chart-now"]
+    [data-slot="clock-chart-now"],
+    [data-slot="clock-chart-value-labels"]
   ) {
     container: polar-dial / inline-size;
   }
@@ -2339,6 +2628,23 @@
     background: var(--surface, var(--background));
     color: var(--foreground);
     font-variant-numeric: tabular-nums;
+  }
+
+  /*
+    A value label slides inward to stay within the figure, whose edges lie half the figure's width
+    less the dial's on each side of its layer, as they do while the dial sits centered. Its --_x is
+    in cqi of the layer, so the clamp reads it as a length. A label slides only where the figure
+    beside the dial is narrower than it, as at 200% text in a phone-wide chart, and may then cover
+    its marker. The child combinator matches the placement rule's two attributes, so this later
+    rule wins.
+  */
+  [data-slot="clock-chart-value-labels"] > [data-slot="clock-chart-value-label"] {
+    translate: clamp(
+        calc((100cqi - var(--_figure-w)) / 2 - var(--_x)),
+        var(--_align-x, 0.25rem),
+        calc((100cqi + var(--_figure-w)) / 2 - var(--_x) - 100%)
+      )
+      var(--_align-y, -50%);
   }
 
   @container polar-dial (width < 7.5rem) {

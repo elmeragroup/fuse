@@ -1,6 +1,6 @@
 // A gauge's geometry. Unit under test: gaugeOffset, gaugePlace, litMarks, notchLayout,
-// rulerSpacing, rulerTicks, rangeOffsets, dotRings, reached and bandPath. Oracles, written by hand:
-// a 270° sweep reads 3.9 of 0 to 5 kWh at 0.78 · 270 = 210.6°; 40 notches light
+// rulerSpacing, rulerTicks, rangeOffsets, dotRings, reached, bandPath and rulerLabelFit. Oracles,
+// written by hand: a 270° sweep reads 3.9 of 0 to 5 kWh at 0.78 · 270 = 210.6°; 40 notches light
 // round(40 · 0.78) = 31, and any reading above `min` lights one; a 2 px gap at the notches' inner
 // edge, 0.84 of a 100 px radius, spans 2 / 84 rad; the round ruler steps of 0 to 5 kWh (1 kWh,
 // minors of 0.2), 0 to 300 øre (50, minors of 10), 0 to 100 % (20, minors of 5), and 0 to 11 kW
@@ -8,19 +8,28 @@
 // sit near 0.07 apart along a 270° arc: 0.76 · 3π/2 / 0.07 ≈ 51.2 gaps, so 52 dots, and
 // 0.69 · 3π/2 / 0.07 ≈ 46.4, so 47; a full turn, which closes on itself: 40 notches and 40 gaps at
 // 9° a pair, and no mark on max; and a band at a rim of 120 CSS px at 1 device pixel each, which
-// keeps 1/120 rad of arc.
+// keeps 1/120 rad of arc. An outside ruler's labels take the label bound's whole pixels: a digit
+// is 8, "−" 11, and "," and "." 4. Each label reaches (1 + |x|) / 2 · w + 4|x| from its anchor at
+// x = sin θ toward its own side. A figure W px wide with a gutter of G px draws a dial
+// d = min(240, W − 2G) with (W − d) / 2 beside it. On a ±135° sweep the dial's radius covers
+// d / 2 · (1 − |x|) of the reach. chart.css's rules must reproduce RULER_FIGURE_WIDTHS and
+// GAUGE_POLAR_SIZE.
 import fc from "fast-check";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
   bandPath,
   dotRings,
+  GAUGE_POLAR_SIZE,
   gaugeOffset,
   gaugePlace,
   notchCenter,
   notchLayout,
   rangeOffsets,
   reached,
+  RULER_FIGURE_WIDTHS,
+  rulerLabelFit,
   rulerSpacing,
   rulerTicks,
 } from "./gauge";
@@ -210,5 +219,92 @@ describe("bandPath", () => {
     const [endX, endY] = rimEnd(bandPath(400, SQUARE, GAUGE, MEASURED));
     expect(endX).toBeCloseTo(x, 3);
     expect(endY).toBeCloseTo(y, 3);
+  });
+});
+
+describe("an outside ruler's gutter", () => {
+  /** A ruler tick at an offset from the sweep's start, with the label it prints. */
+  const tick = (offset: number, text: string, major = true) => ({ value: offset, offset, major, text });
+  const fit = (ticks: readonly ReturnType<typeof tick>[], sweep = GAUGE) =>
+    rulerLabelFit(sweep, ticks, (mark) => ticks.find(({ offset }) => offset === mark.offset)?.text ?? "");
+
+  it("asks for none while the ruler's 2.25 rem holds short labels, which show from the narrowest figure", () => {
+    // "0" at −135°, 8 px wide, reaches 0.8536 · 8 + 2.83 = 9.7 px. A 120 px figure gives 33.6 px
+    // beside a 52.8 px dial.
+    expect(fit([tick(0, "0"), tick(135, "", false), tick(270, "5")])).toEqual({
+      room: undefined,
+      roomFrom: undefined,
+      shownFrom: [120, undefined, 120],
+    });
+  });
+
+  it("asks for the least gutter that shows a long label in the figure below the first the ruler's own holds it in", () => {
+    // −1,000,000.00 at −135°, 95 px wide, reaches 0.8536 · 95 + 2.83 = 83.9 px. The ruler's own
+    // gutter holds it from 360 px, 60 + 120 · 0.2929 = 95.1 px, and not at 320 px, 40 + 35.1 px.
+    // At 320 px, 3 rem gives 48 + 112 · 0.2929 = 80.8 px and 3.5 rem gives 56 + 104 · 0.2929 =
+    // 86.5 px. At 280 px, 56 + 84 · 0.2929 = 80.6 px, so the gutter drops below 320 px.
+    expect(fit([tick(0, "−1,000,000.00")])).toEqual({
+      room: 3.5,
+      roomFrom: 320,
+      shownFrom: [320],
+    });
+  });
+
+  it("keeps the widest label's gutter down to the narrowest figure that shows a label asking for one", () => {
+    // −500,000.00 at −67.5°, 83 px wide, reaches 0.9619 · 83 + 3.70 = 83.5 px, which the ruler's
+    // own gutter holds from 400 px, 80 + 120 · 0.0761 = 89.1 px. At 360 px, 4.5 rem gives 72 +
+    // 108 · 0.0761 = 80.2 px and 5 rem 80 + 7.6 = 87.6 px. With 5 rem, it shows down to 320 px,
+    // 80 + 6.1 = 86.1 px, and −1,000,000.00, which asks for 3.5 rem as above, down to 280 px,
+    // 78.4 + 61.6 · 0.2929 = 96.4 px. At 240 px, 67.2 + 15.5 = 82.7 px, so only 0.00 at 0°, 14 px
+    // a side, shows, and the gutter drops.
+    expect(fit([tick(0, "−1,000,000.00"), tick(67.5, "−500,000.00"), tick(135, "0.00")])).toEqual({
+      room: 5,
+      roomFrom: 280,
+      shownFrom: [280, 320, 120],
+    });
+  });
+
+  it("asks for the width and the gap of a label straight beside the dial", () => {
+    // At 90°, −500,000.00 reaches 83 + 4 = 87 px, and the dial's rim runs no further out. The
+    // ruler's own gutter holds it from 480 px, 120 px, and not at 400 px, 80 px, where 5.5 rem,
+    // 88 px, does. A 280 px figure caps the gutter at 78.4 px.
+    expect(fit([tick(225, "−500,000.00")])).toEqual({ room: 5.5, roomFrom: 320, shownFrom: [320] });
+  });
+
+  it("holds a label at the top of an uneven sweep on the side the dial leaves bare", () => {
+    // A 0 to 90° sweep's box starts at the dial's center, so −1,000,000.00 at 0° reaches half its
+    // 95 px past the cell on the start side, 47.5 px. The ruler's own gutter holds it from 360 px,
+    // 60 px, and not at 320 px, 40 px, where 3 rem, 48 px, does. A 160 px figure caps the gutter
+    // at 44.8 px.
+    expect(fit([tick(0, "−1,000,000.00")], sweepOf(0, 90))).toEqual({
+      room: 3,
+      roomFrom: 200,
+      shownFrom: [200],
+    });
+  });
+});
+
+describe("a gauge's dial size", () => {
+  // Unit under test: chart.css's gauge polar size. Oracle: GAUGE_POLAR_SIZE, which the ruler's fit
+  // reads.
+  it("sizes a gauge's dial by GAUGE_POLAR_SIZE", () => {
+    const css = readFileSync(new URL("../chart.css", import.meta.url), "utf8");
+    const size = /\[data-slot="gauge-chart"\] \{\s*--chart-polar-size: ([\d.]+)rem;/u.exec(css)?.[1];
+    expect(Number(size)).toBe(GAUGE_POLAR_SIZE);
+  });
+});
+
+describe("chart.css's ruler figure rules", () => {
+  // Unit under test: chart.css's polar-figure container rules for ruler labels. Oracle:
+  // RULER_FIGURE_WIDTHS, each width, in rem at a 16 px root, a rule that hides the labels naming it
+  // below that width and one that drops the gutter of a ruler naming it to the ruler's own.
+  it("holds one rem rule per width that hides its labels and drops its gutter", () => {
+    const css = readFileSync(new URL("../chart.css", import.meta.url), "utf8");
+    const rules = [
+      ...css.matchAll(
+        /@container polar-figure \(width < ([\d.]+)rem\) \{\s*\[data-slot="gauge-chart-ruler-label"\]\[data-min="(\d+)"\] \{\s*display: none;\s*\}\s*\[data-slot="gauge-chart"\] > \[data-slot="chart-polar-frame"\]:has\(> \[data-room-from="(\d+)"\]\) \{\s*--_label-room: 0rem;/gu
+      ),
+    ].map((match) => [Number(match[1]) * 16, Number(match[2]), Number(match[3])]);
+    expect(rules).toEqual(RULER_FIGURE_WIDTHS.map((width) => [width, width, width]));
   });
 });

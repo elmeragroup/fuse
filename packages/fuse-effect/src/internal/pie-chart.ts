@@ -86,6 +86,7 @@ import {
   nominalPieLabel,
   PIE_LABEL_LINE,
   PIE_NOMINAL_CELL,
+  placedPieLabelRoom,
   placePieLabels,
 } from "@elmeragroup/fuse-core/components/chart/pie-chart-labels";
 import { lookOf, restPath, targetsOf } from "@elmeragroup/fuse-core/components/chart/pie-chart-marks";
@@ -394,23 +395,22 @@ export const PieChart = <Msg, Row extends ChartRowOf<Row>, const C extends Chart
               const { position = "inside", content } = options;
               const width = box.right - box.left;
               const { entryOf } = legendEntries(h, itemReadout(core, polar.reader.source), props.config);
-              // The server places every label from the width table at the cell's nominal size, and
-              // the runtime places them again from their measured boxes.
-              const placed = placePieLabels(
-                pie,
-                pie.slices.map((_, index) => ({
-                  width: labelWidth(nominalPieLabel(pie, index)),
-                  height: PIE_LABEL_LINE,
-                })),
-                PIE_NOMINAL_CELL / width,
-                position
-              );
+              // The server places every label from the width table at the cell's nominal size and
+              // asks for the gutter those labels need, and the runtime places them again from their
+              // measured boxes.
+              const sizes = pie.slices.map((_, index) => ({
+                width: labelWidth(nominalPieLabel(pie, index)),
+                height: PIE_LABEL_LINE,
+              }));
+              const placed = placePieLabels(pie, sizes, PIE_NOMINAL_CELL / width, position);
+              const room = placedPieLabelRoom(pie, placed, sizes);
               const draw = content ?? ((entry: ChartLegendEntry<Msg>) => [entry.label(), " ", entry.share()]);
               return attributed(options.element ?? h.div, {
                 "data-slot": "pie-chart-labels",
                 "data-polar-layer": "",
                 "data-polar-mark": "",
                 "data-outside": placed.some((at) => at?.placement === "outside") ? "" : undefined,
+                "data-room": room === undefined ? undefined : String(room),
                 "aria-hidden": "true",
                 [PIE_LABELS_POSITION]: position,
               }).children(
