@@ -17,7 +17,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`.",
+          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`. Without one or a `width` or `height` attribute, the face is `1em` square. It keeps its width in a flex row, and a `shrink` class lets it shrink.",
           "required": false
         },
         {
@@ -46,7 +46,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`.",
+          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`. Without one or a `width` or `height` attribute, the face is `1em` square. It keeps its width in a flex row, and a `shrink` class lets it shrink.",
           "required": false
         },
         {
@@ -75,7 +75,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`.",
+          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`. Without one or a `width` or `height` attribute, the face is `1em` square. It keeps its width in a flex row, and a `shrink` class lets it shrink.",
           "required": false
         },
         {
@@ -104,7 +104,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`.",
+          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`. Without one or a `width` or `height` attribute, the face is `1em` square. It keeps its width in a flex row, and a `shrink` class lets it shrink.",
           "required": false
         },
         {
@@ -133,7 +133,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`.",
+          "description": "Extra classes. Size the face with a `size-*` class, such as `size-5`. Without one or a `width` or `height` attribute, the face is `1em` square. It keeps its width in a flex row, and a `shrink` class lets it shrink.",
           "required": false
         },
         {

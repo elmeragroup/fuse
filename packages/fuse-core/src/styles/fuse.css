@@ -411,6 +411,16 @@
     --inner-corner: initial;
   }
 }
+/* An Emoji face: unsqueezed in a flex row, 1em square unless sized. Any class wins. */
+@layer utilities {
+  :where(svg[data-slot="emoji"]) {
+    flex-shrink: 0;
+  }
+  :where(svg[data-slot="emoji"]:not([width], [height])) {
+    width: 1em;
+    height: 1em;
+  }
+}
 
 /* Fuse ships no preflight, and Tailwind v4 borders default to `currentcolor`, the text color,
    so this gives every border the border role. It sits in the base layer, so every utility
