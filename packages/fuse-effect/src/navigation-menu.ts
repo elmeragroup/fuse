@@ -83,6 +83,11 @@
  *   start-align a bar that fits, or the last item `me-0` to end-align it. Once the items outgrow the
  *   list, it scrolls sideways in its own box from its start edge, and the root shrinks with its
  *   container. Give a wrapper around the root in a flex row `min-w-0` for the bar to scroll.
+ * - Bar clip: once the list mounts, a bar clips only while it has a sideways scroll range, and an
+ *   adornment that a trigger or link positions above or below itself, within the bar's width, shows
+ *   whole while the bar fits. The list carries `data-fits` then. Before the list mounts, as in the
+ *   server's HTML, the bar clips, as React Fuse's `NavigationMenu.List` does. A consumer's
+ *   `overflow-*` class on the list wins in both cases.
  * - Bar scroll: core's `watchNavigationBar` scrolls the active link into view at mount and each time
  *   another link turns active. It also scrolls a trigger or link into view as it takes focus. When
  *   the bar or one of its items resizes, as when the bar first shows or a web font swaps in, it

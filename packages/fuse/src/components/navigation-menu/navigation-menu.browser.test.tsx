@@ -854,3 +854,63 @@ describe("NavigationMenu bar wider than its box", () => {
     expectInside(trigger, list(), "the open trigger in the bar");
   });
 });
+
+/** A badge set 0.5rem above its trigger's top, as a "New" label on a bar trigger is. */
+const BADGE_STYLE = {
+  position: "absolute",
+  insetBlockStart: "-0.5rem",
+  insetInlineEnd: "0.25rem",
+  fontSize: "0.625rem",
+  lineHeight: "1rem",
+} as const;
+
+describe("NavigationMenu bar that fits", () => {
+  it("draws a badge set above a trigger whole, so the badge takes a pointer at its top", async () => {
+    // The room above the bar keeps the badge's top inside the viewport, where it can take a pointer.
+    renderThemed(
+      <div style={{ paddingBlockStart: 32 }}>
+        <NavigationMenu.Root aria-label="Site">
+          <NavigationMenu.List>
+            <NavigationMenu.Item>
+              <NavigationMenu.Link href="#overview">Overview</NavigationMenu.Link>
+            </NavigationMenu.Item>
+            <NavigationMenu.Item value="reports">
+              <NavigationMenu.Trigger>
+                Reports
+                <span data-testid="badge" style={BADGE_STYLE}>
+                  New
+                </span>
+              </NavigationMenu.Trigger>
+              <NavigationMenu.Content>
+                <NavigationMenu.Link href="#quarterly">Quarterly reports</NavigationMenu.Link>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+        </NavigationMenu.Root>
+      </div>
+    );
+    await nextTaskAfterFrame();
+    const badge = page.getByTestId("badge").element();
+    const top = badge.getBoundingClientRect();
+    // Oracle: the badge's own box. A list that clips it hit-tests the element above the bar there.
+    const hit = document.elementFromPoint(top.left + top.width / 2, top.top + 1);
+    expect(hit === null ? false : badge.contains(hit), "the badge under its top edge").toBe(true);
+  });
+
+  it("lets a consumer's overflow class on the list win", async () => {
+    renderThemed(
+      <NavigationMenu.Root aria-label="Site">
+        <NavigationMenu.List className="overflow-x-hidden">
+          <NavigationMenu.Item>
+            <NavigationMenu.Link href="#overview">Overview</NavigationMenu.Link>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
+    );
+    await nextTaskAfterFrame();
+    const list = document.querySelector('[data-slot="navigation-menu-list"]');
+    if (!(list instanceof HTMLElement)) throw new Error("Expected the bar's list");
+    expect(list.hasAttribute("data-fits"), "the bar fits").toBe(true);
+    expect(getComputedStyle(list).overflowX).toBe("hidden");
+  });
+});

@@ -112,13 +112,19 @@ export const navigationMenuVariants = tv({
     // to zero once they do not, so the bar starts at the box's start edge, where every item can be
     // scrolled to. They weigh nothing, so a consumer's margin on an item wins.
     //
-    // The box clips on both axes. It pads 2px, in px as the ring is, for the 2px focus ring, and in
-    // forced colors for the outline the bar items draw at no offset in its place. Its bottom pads the
-    // height of the indicator under a trigger, in rem as the indicator is. Negative block margins keep
-    // the bar's height where the scrollbar takes no room. A scrollbar that takes room, as on Windows
-    // or with a mouse on macOS, adds its height while the bar overflows. The bar keeps it, because it
-    // is the only pointer path to a hidden item without a sideways wheel. An inline Root's list sits
-    // beside its viewport and keeps its width.
+    // Once the bar's watch runs, the box clips on both axes only while it has a sideways scroll
+    // range. The watch marks a list whose items fit `data-fits`, and the list does not clip there, so
+    // an adornment above or below a trigger or link, within the bar's width, shows whole. A list with
+    // no watch, as in the server's HTML, clips. Both overflow rules have zero specificity, so a
+    // consumer's `overflow-*` class on the list wins whether the bar fits or not.
+    //
+    // The box pads 2px, in px as the ring is, for the 2px focus ring, and in forced colors for the
+    // outline the bar items draw at no offset in its place. Its bottom pads the height of the
+    // indicator under a trigger, in rem as the indicator is. Negative block margins keep the bar's
+    // height where the scrollbar takes no room. A scrollbar that takes room, as on Windows or with a
+    // mouse on macOS, adds its height while the bar overflows. The bar keeps it, because it is the
+    // only pointer path to a hidden item without a sideways wheel. An inline Root's list sits beside
+    // its viewport and keeps its width.
     //
     // A link directly in an item of the bar is as wide as its label, as the bar trigger is, so the
     // label keeps one line. The bar's list sets that width, so a link in a list that does not scroll,
@@ -128,7 +134,8 @@ export const navigationMenuVariants = tv({
       true: {
         root: "min-w-0 basis-auto",
         list: [
-          "min-w-0 scroll-px-[2px] justify-normal overflow-x-auto overscroll-x-contain",
+          "min-w-0 scroll-px-[2px] justify-normal overscroll-x-contain",
+          "[:where(&:not([data-fits]))]:overflow-x-auto [:where(&[data-fits])]:overflow-x-visible",
           "-mt-[2px] -mb-1.5 px-[2px] pt-[2px] pb-1.5",
           "[:where(&>:first-child)]:ms-auto [:where(&>:last-child)]:me-auto",
           "[:where(&>*>[data-slot=navigation-menu-link])]:w-max",

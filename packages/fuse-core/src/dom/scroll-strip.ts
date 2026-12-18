@@ -23,7 +23,8 @@ export type StripActive = {
   readonly item?: ((strip: HTMLElement, node: Node) => Element | undefined) | undefined;
   /**
    * Called with whether the strip has a sideways scroll range, at the start of the watch and each
-   * time that changes.
+   * time that changes. The watch calls it before it scrolls the strip, so a strip whose style
+   * scrolls only while it overflows can turn into a scrolling box first.
    */
   readonly overflows?: ((overflowing: boolean) => void) | undefined;
 };
@@ -140,18 +141,29 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
   // Whether the user has not scrolled the strip since the watch last scrolled it.
   let following = true;
 
-  // Records where the strip rests. Reading `scrollLeft` first applies any clamp a layout change
-  // left pending, so the clamp's later `scroll` finds the strip where the watch saw it rest.
-  const rest = (): void => {
-    rested = strip.scrollLeft;
-    range = scrollRange(strip);
-    if (overflowing !== range > 0) {
-      overflowing = range > 0;
+  // Tells `active.overflows` when the strip gains or loses its scroll range. A callback that turns
+  // the strip into a scrolling box or back changes its range, so the watch reads the strip's
+  // geometry only after this.
+  const syncOverflow = (): void => {
+    const next = scrollRange(strip) > 0;
+    if (overflowing !== next) {
+      overflowing = next;
       active.overflows?.(overflowing);
     }
   };
 
+  // Records where the strip rests. Reading the layout first applies any clamp a layout change left
+  // pending, so the clamp's later `scroll` finds the strip where the watch saw it rest.
+  const rest = (): void => {
+    syncOverflow();
+    rested = strip.scrollLeft;
+    range = scrollRange(strip);
+  };
+
+  // A strip that scrolls only while it overflows, such as a navigation bar, cannot scroll until the
+  // watch reports the overflow, so the watch syncs it before the scroll.
   const reveal = (item: Element): void => {
+    syncOverflow();
     revealInStrip(strip, item);
     shown = item;
     rest();
