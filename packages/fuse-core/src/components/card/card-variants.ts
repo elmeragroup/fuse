@@ -28,6 +28,21 @@ import {
  * card pads and gaps its sections with the same tier.
  * The title is `leading-snug` in both directions, as `Heading` and `Item.Title` are, so a title
  * that wraps keeps space between its lines.
+ * A vertical header takes `wrap-anywhere`, so a word wider than the card, such as a URL or an ID,
+ * breaks inside it. The vertical content and footer and the sections take it too, and set
+ * `wrap-break-word` on their element children at zero specificity, as a menu row does. Bare text
+ * then breaks anywhere, and a nested component keeps its words whole unless one is wider than its
+ * line, so a nested Item still moves its actions below a title that does not fit beside them. The
+ * footer is a row that wraps its items, and its children also take `min-w-0`, so a note shrinks to
+ * the footer's width. `Card.Root` adds `cardRootClass`, so as a grid or flex item it can shrink
+ * below its content's width. `base` leaves it out, so a composer's root, such as TextField's card,
+ * keeps the automatic minimum.
+ * A header with a `Card.Action` child that has no `hidden` attribute puts the text in a
+ * `minmax(0,1fr)` column beside the action. An action that a class hides keeps the two columns,
+ * and the part after the title takes the action's column.
+ * Below 16rem of the header's content width the action moves to its own row after the text, in
+ * document order. The width is in `rem`, so the action moves at a wider header when the root font
+ * size grows.
  */
 export const cardVariants = tv({
   slots: {
@@ -35,23 +50,41 @@ export const cardVariants = tv({
       cardShellClass,
       "flex flex-col border-card-border bg-card text-card-foreground shadow-[0_1px_2px_0_--theme(--color-card-shadow)] [--surface-muted-foreground:--theme(--color-muted-foreground)] [--surface:--theme(--color-card)]",
     ],
-    cardHeader:
-      "@container/card-header grid auto-rows-min items-start gap-1.5 has-data-[slot=card-action]:grid-cols-[1fr_auto]",
+    cardHeader: [
+      "@container/card-header grid auto-rows-min items-start gap-1.5 has-[>[data-slot=card-action]:not([hidden])]:grid-cols-[minmax(0,1fr)_auto]",
+      // A container cannot query itself, so the rule sits on the header's children. Each spans
+      // both columns, and auto-placement keeps document order, so the action takes its own row
+      // after the text and the visual order matches the reading order. It applies only beside an
+      // action that is a shown child of the header, as the two columns do, so a header without
+      // one, or with one hidden or inside a nested card, keeps a consumer's columns. An action
+      // nested in a child of the header keeps its place there.
+      "has-[>[data-slot=card-action]:not([hidden])]:@max-[16rem]/card-header:*:col-span-full",
+      "has-[>[data-slot=card-action]:not([hidden])]:@max-[16rem]/card-header:[&>[data-slot=card-action]]:row-auto has-[>[data-slot=card-action]:not([hidden])]:@max-[16rem]/card-header:[&>[data-slot=card-action]]:justify-self-start",
+    ],
     cardTag: "text-sm font-semibold text-muted-foreground",
     cardTitle: "font-semibold leading-snug",
     cardDescription: "text-muted-foreground",
     cardAction: "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
     cardContent: "",
-    cardFooter: "flex items-center",
+    cardFooter: "flex flex-wrap items-center",
   },
   variants: {
     direction: {
       vertical: {
-        cardHeader: cardSectionShellClass,
+        cardHeader: [cardSectionShellClass, "wrap-anywhere"],
         // Inside a `Card.Section` the content is the section's column and the section pads, so
         // the content drops its own tier there.
-        cardContent: [cardSectionShellClass, "not-first:pt-0", "[:where([data-slot=card-section])>&]:p-0"],
-        cardFooter: [cardSectionShellClass, "not-first:pt-0"],
+        cardContent: [
+          cardSectionShellClass,
+          "wrap-anywhere [:where(&>*)]:wrap-break-word",
+          "not-first:pt-0",
+          "[:where([data-slot=card-section])>&]:p-0",
+        ],
+        cardFooter: [
+          cardSectionShellClass,
+          "not-first:pt-0",
+          "wrap-anywhere [:where(&>*)]:min-w-0 [:where(&>*)]:wrap-break-word",
+        ],
       },
       horizontal: {
         base: [
@@ -75,15 +108,39 @@ export const cardVariants = tv({
   },
 });
 
-// A `Card.SectionMedia` child makes a section a two-column grid, the media centered beside the content.
+/**
+ * Module-private class for the two `Card.Root` implementations: `min-w-0` at zero specificity, so
+ * a consumer's `min-w-min` wins. It stays off `cardVariants`' `base`, because TextField's card
+ * variant composes `base` and its field keeps the automatic minimum, so its input never runs under
+ * a sibling. It needs no `data-slot`, so a root that a consumer renames keeps it.
+ */
+export const cardRootClass = cn("[:where(&)]:min-w-0");
+
+// A `Card.SectionMedia` child makes a section a two-column grid, the media centered beside the
+// content. The media's column is at most 40% of the row, so a wide image narrows to it, and the
+// content keeps the rest. Media content with a wider minimum width, such as `min-width: 180px`,
+// widens the column to it. A grid, unlike a row that wraps, keeps bare text beside the media too.
+// A hidden media takes no column, as the media's own rule hides it, so the text gets the row.
+// When the media is the first child and one element follows it, that element sits in the second
+// column, and the gap is the media's inline-end margin, so a media that a consumer class hides,
+// such as `hidden sm:flex`, leaves an empty first column with no gap. Any other element keeps
+// auto-placement, so a consumer's own section grid places its cells. Bare text after the media is
+// an anonymous item that no selector can place, so it still fills the first column. The first
+// column adds the margin to its 40% cap.
 const sectionMediaGridClass = cn(
-  "has-[>[data-slot=card-section-media]]:grid has-[>[data-slot=card-section-media]]:grid-cols-[auto_minmax(0,1fr)] has-[>[data-slot=card-section-media]]:items-center has-[>[data-slot=card-section-media]]:gap-x-(--surface-gap-md)"
+  "has-[>[data-slot=card-section-media]:not([hidden]:not([hidden=until-found]))]:grid has-[>[data-slot=card-section-media]:not([hidden]:not([hidden=until-found]))]:grid-cols-[fit-content(calc(40%+var(--surface-gap-md)))_minmax(0,1fr)] has-[>[data-slot=card-section-media]:not([hidden]:not([hidden=until-found]))]:items-center",
+  "[:where(&>[data-slot=card-section-media]:first-child:not([hidden]:not([hidden=until-found]))+:last-child)]:col-start-2"
 );
 
 /**
  * Module-private recipe for the stacked section parts, kept off the public `cardVariants`.
  * `section` is the static `Card.Section` and `button` the interactive `Card.SectionButton`; both
- * take the stacked shell, and a `Card.SectionMedia` child makes either a two-column grid.
+ * take the stacked shell, and a `Card.SectionMedia` child makes either a two-column grid. Both
+ * break text as the vertical content does, so a URL in a section breaks inside the card. An image
+ * or a video in the media is no wider than the media's column, and one with a `width` attribute
+ * keeps its aspect ratio, at zero specificity, so a consumer's `h-*` or `max-w-*` class on it
+ * wins. One with only a `height` attribute keeps that height, unless a reset such as Tailwind's
+ * preflight gives every image `height: auto`.
  * Fuse ships no preflight, so `button` resets a native button's face, font and alignment itself.
  * The typed `*-[…:inherit]` font utilities, as on Button's `icon-inline`, let tailwind-merge
  * replace them with a consumer's `text-*`, `font-*` or `leading-*` class. The button takes Item's
@@ -92,10 +149,15 @@ const sectionMediaGridClass = cn(
  */
 export const cardSectionVariants = tv({
   slots: {
-    section: [cardStackedSectionShellClass, sectionMediaGridClass],
+    section: [
+      cardStackedSectionShellClass,
+      sectionMediaGridClass,
+      "wrap-anywhere [:where(&>*)]:wrap-break-word",
+    ],
     button: [
       cardStackedSectionShellClass,
       sectionMediaGridClass,
+      "wrap-anywhere [:where(&>*)]:wrap-break-word",
       "box-border block w-full cursor-pointer bg-transparent text-start text-inherit no-underline transition-colors duration-100 enabled-hover:bg-muted",
       "font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-[weight:inherit]",
       // oxlint-disable-next-line elmera/no-local-focus-ring -- the shared self ring, drawn inset
@@ -104,7 +166,7 @@ export const cardSectionVariants = tv({
     ],
     // Without preflight the media's own `flex` beats the user-agent `[hidden]` rule.
     media:
-      "flex shrink-0 items-center justify-center [&>svg]:size-5 [&[hidden]:not([hidden=until-found])]:hidden",
+      "me-(--surface-gap-md) flex max-w-full shrink-0 items-center justify-center [&>svg]:size-5 [&[hidden]:not([hidden=until-found])]:hidden [:where(&_img,&_video)]:max-w-full [:where(&_img[width],&_video[width])]:h-auto",
   },
 });
 

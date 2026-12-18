@@ -4,6 +4,7 @@ import type { VariantProps } from "tailwind-variants";
 
 import {
   cardDescriptionVariants,
+  cardRootClass,
   cardSectionVariants,
   cardTitleVariants,
   cardVariants,
@@ -53,9 +54,26 @@ type CardRootProps = CardDivProps & {
    * `--card-shadow` on the `ThemeScope` or another element around them. A `bg-*` class that
    * changes the fill should set `--surface` and `--surface-muted-foreground` to match, as in
    * `className="bg-muted [--surface:var(--muted)] [--surface-muted-foreground:var(--muted-foreground)]"`,
-   * so a chart inside cuts its seams out of the new fill.
+   * so a chart inside cuts its seams out of the new fill. The card takes `min-w-0`, so as a grid
+   * or flex item it can shrink below its content's width, and a long word in its parts breaks to
+   * fit. Content of a fixed width, such as a canvas in `Card.Content`, then overflows the card,
+   * so add `min-w-min` to a card that holds it.
    */
   className?: HTMLAttributes<HTMLDivElement>["className"];
+};
+
+type CardHeaderProps = CardDivProps & {
+  /**
+   * The header's parts, such as a `Card.Title` and a `Card.Description`. Put a `Card.Action`
+   * last, as a child of the header itself. The action sits in a column after the text, and moves
+   * to its own row after the text when the header's content width, its width less its padding,
+   * is under `16rem`. Keep the action to a short label, a `Badge` or an icon button, because the
+   * title's column narrows by the action's width. An action with the `hidden` attribute takes
+   * no column. One that a class hides, such as `hidden sm:block`, still makes the header two
+   * columns, so the part after the title moves into the action's column. Below `16rem` each part
+   * then takes its own row.
+   */
+  children?: HTMLAttributes<HTMLDivElement>["children"];
 };
 
 type CardTitleLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -86,8 +104,13 @@ type CardSectionMediaProps = HTMLAttributes<HTMLSpanElement> & {
   /**
    * The section's icon, sized to `size-5`. Put the media first in a `Card.Section` or
    * `Card.SectionButton`. The section becomes two columns, the icon centered on the section's
-   * height beside the content. In a `Card.Section`, put the content in a `Card.Content`. In a
-   * `Card.SectionButton`, put it in a plain `span`, because a button holds phrasing content only.
+   * height beside the content. The media takes at most 40% of the row, unless its content has a
+   * wider minimum width. An image or a video in it narrows to fit, and keeps its aspect ratio when
+   * it has a `width` attribute. A media with the `hidden` attribute takes no column. One that a
+   * class such as `hidden sm:flex` hides leaves the row to the content when the content is one
+   * element, the section's last child. One with `hidden="until-found"` keeps the gap after it.
+   * In a `Card.Section`, put the content in a `Card.Content`. In a `Card.SectionButton`, put it
+   * in a plain `span`, because a button holds phrasing content only.
    */
   children?: ReactNode;
 };
@@ -120,13 +143,13 @@ function CardRoot({
       data-slot="card"
       data-direction={direction}
       data-size={size}
-      className={cn(base(), className)}
+      className={cn(base(), cardRootClass, className)}
       {...props}
     />
   );
 }
 
-function CardHeader({ className, direction = "vertical", ...props }: CardDivProps): ReactElement {
+function CardHeader({ className, direction = "vertical", ...props }: CardHeaderProps): ReactElement {
   const { cardHeader } = cardVariants({ direction });
 
   return (
@@ -193,6 +216,10 @@ function CardDescription({
   );
 }
 
+/**
+ * The header's trailing control, beside the title and the description. Put it last in
+ * `Card.Header`, whose `children` say when it moves after the text.
+ */
 function CardAction({ className, direction = "vertical", ...props }: CardDivProps): ReactElement {
   const { cardAction } = cardVariants({ direction });
 
@@ -201,7 +228,9 @@ function CardAction({ className, direction = "vertical", ...props }: CardDivProp
 
 /**
  * A card's body. Inside a `Card.Section` it is the section's content column, beside a
- * `Card.SectionMedia`, and drops its own padding, because the section pads.
+ * `Card.SectionMedia`, and drops its own padding, because the section pads. In a vertical card,
+ * a long word in its bare text breaks anywhere, and an element child keeps its words whole
+ * unless one is wider than its line, so add `wrap-anywhere` to a child that should break anywhere.
  */
 function CardContent({ className, direction = "vertical", ...props }: CardDivProps): ReactElement {
   const { cardContent } = cardVariants({ direction });
@@ -216,6 +245,10 @@ function CardContent({ className, direction = "vertical", ...props }: CardDivPro
   );
 }
 
+/**
+ * The card's footer, a row of actions or notes. Its items wrap onto more rows when they do not fit
+ * on one. A note narrows to the footer's width, and a word in it wider than the footer breaks.
+ */
 function CardFooter({ className, direction = "vertical", ...props }: CardDivProps): ReactElement {
   const { cardFooter } = cardVariants({ direction });
 

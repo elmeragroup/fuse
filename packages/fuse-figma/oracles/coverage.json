@@ -1658,6 +1658,20 @@
       "className": "whitespace-button",
       "property": "text-wrap-mode",
       "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
+    },
+    {
+      "set": "card",
+      "part": "card-footer",
+      "className": "[:where(&>*)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word break inside a footer child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured footer needs a word break."
+    },
+    {
+      "set": "card",
+      "part": "card-footer",
+      "className": "flex-wrap",
+      "property": "flex-wrap",
+      "reason": "The footer row wraps where its children do not fit on one line (CSS Flexbox 1 §9.3 step 1), and a Figma row never wraps. Chromium sets the footer on one line in every captured cell, and the build draws that one line."
     }
   ],
   "unbound": [
@@ -2140,7 +2154,19 @@
       },
       {
         "part": "card-header",
-        "className": "has-data-[slot=card-action]:grid-cols-[1fr_auto]"
+        "className": "has-[>[data-slot=card-action]:not([hidden])]:@max-[16rem]/card-header:*:col-span-full"
+      },
+      {
+        "part": "card-header",
+        "className": "has-[>[data-slot=card-action]:not([hidden])]:@max-[16rem]/card-header:[&>[data-slot=card-action]]:justify-self-start"
+      },
+      {
+        "part": "card-header",
+        "className": "has-[>[data-slot=card-action]:not([hidden])]:@max-[16rem]/card-header:[&>[data-slot=card-action]]:row-auto"
+      },
+      {
+        "part": "card-header",
+        "className": "has-[>[data-slot=card-action]:not([hidden])]:grid-cols-[minmax(0,1fr)_auto]"
       }
     ],
     "action-bar": [
