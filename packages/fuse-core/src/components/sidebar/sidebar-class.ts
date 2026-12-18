@@ -121,11 +121,13 @@ export const sidebarMenuSkeletonIconClass = cn("size-4 rounded-md");
 export const sidebarMenuSkeletonTextClass = cn("h-4 max-w-(--skeleton-width) flex-1");
 
 /**
- * `Sidebar.MenuSub`: the nested list, indented under its parent row's icon behind a border line.
- * It hides in the collapsed icon rail.
+ * `Sidebar.MenuSub`: the nested list, indented under its parent row's icon behind a border line on
+ * its start side. Its inline margins move it 1px toward its end side, which centers the line under
+ * the icon, and its inline padding moves its rows 1px back, so they keep their place. Both follow its
+ * own direction, as the border does. It hides in the collapsed icon rail.
  */
 export const sidebarMenuSubClass = cn(
-  "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-sidebar-border px-2.5 py-0.5 group-data-[collapsible=icon]:hidden"
+  "ms-[calc(--spacing(3.5)+1px)] me-[calc(--spacing(3.5)-1px)] flex min-w-0 flex-col gap-1 border-s border-sidebar-border py-0.5 ps-[calc(--spacing(2.5)-1px)] pe-[calc(--spacing(2.5)+1px)] group-data-[collapsible=icon]:hidden"
 );
 
 /** `Sidebar.MenuSubItem`: the `group/menu-sub-item` holder of a sub row. */
