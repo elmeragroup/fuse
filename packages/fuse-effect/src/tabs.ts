@@ -38,11 +38,10 @@
  *   scrolls the tab it last scrolled into view back into view, until the user scrolls the list. It
  *   scrolls only the list, never the page or another ancestor, in right-to-left text too, as React
  *   Fuse's `Tabs.List` does. As in React Fuse, a root stretched across a block, a flex column or a
- *   `minmax(0, 1fr)` grid track is as wide as its container. As a flex row's item, or a grid item
- *   in a `1fr` track, it is at least as wide as the list's tabs and runs past a narrower container.
- *   Give it `min-w-0` there so the list scrolls, and give a flex row's item or grid item that wraps
- *   the root, such as a `Card`, `min-w-0` too. A root that does not stretch, under `items-start` or
- *   `justify-items-start`, is as wide as its tabs. Give it `w-full` there.
+ *   grid track, or a flex row's item, stays inside its container, so the list scrolls there. A flex
+ *   row's item or grid item that wraps the root, such as a `Card`, needs its own `min-w-0`. A
+ *   `min-w-*` class on the root wins over its zero least width. A root that does not stretch, under
+ *   `items-start` or `justify-items-start`, is as wide as its tabs. Give it `w-full` there.
  * - Forms: the tabs are `type="button"` and submit nothing.
  *
  * **Decided differences from React Fuse**
