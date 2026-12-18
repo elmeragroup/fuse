@@ -618,8 +618,9 @@ export function mapBox(
  * A border box that hugs one line between a block padding of half the gap between that line and its
  * `min-height`, less its border, draws at the minimum (CSS 2.1 §8.1 and §10.7). The check matches
  * one spelling of that padding, `calc((<min-height> - 1lh) / 2 - <border>)`, which is `h-button`'s
- * in `packages/fuse-core/src/styles/fuse.css` and pads a wrapping Button's label to `--button-h`. An
- * equal value spelled otherwise leaves the box hugging. One line, both paddings and both borders add
+ * and `h-toggle`'s in `packages/fuse-core/src/styles/fuse.css` and pads a wrapping Button's label to
+ * `--button-h` and a wrapping Toggle's to `--toggle-h`; change them together. An equal value spelled
+ * otherwise leaves the box hugging. One line, both paddings and both borders add
  * up to the minimum while the line with both borders is no taller than the minimum. The padding
  * reads `1lh`, which no Figma field holds, so the box draws fixed at the minimum instead. A root
  * that is not a horizontal row, a label that sets a second line after a kept break, as

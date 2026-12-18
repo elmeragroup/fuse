@@ -136,6 +136,15 @@
             "default",
             "outline"
           ]
+        },
+        {
+          "name": "wrap",
+          "origin": "declared",
+          "type": "boolean | undefined",
+          "shortType": null,
+          "defaultValue": "false",
+          "description": "Whether the label wraps onto more lines when it is wider than its container, as a translated or user-supplied label can be. The toggle grows taller, with its one-line height as the minimum. It writes `data-wrap`. Leave it off where the container takes its width from the toggle, such as a content-sized wrapper or an `auto` grid track, or with a negative margin on the Toggle. There a wrapping label shrinks to a letter per line. The Toggle stays no wider than its container. `whitespace-nowrap` keeps one line, and a label wider than the container runs past the Toggle's edges. Use `truncate` to keep one line and clip it. A `min-h-*` class sets the minimum height, and an unprefixed `h-*` or `size-*` class a fixed height with no minimum.",
+          "required": false
         }
       ]
     }

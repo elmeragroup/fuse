@@ -3297,6 +3297,22 @@
     "icon-toggle": [
       {
         "part": "toggle",
+        "className": "toggle-wrap:wrap-anywhere"
+      },
+      {
+        "part": "toggle",
+        "className": "toggle-wrap:text-center"
+      },
+      {
+        "part": "toggle",
+        "className": "toggle-wrap:max-w-full"
+      },
+      {
+        "part": "toggle",
+        "className": "toggle-wrap:[&>:where(svg)]:-my-[max(0px,calc((var(--toggle-h)-1lh)/2))]"
+      },
+      {
+        "part": "toggle",
         "className": "enabled-active:scale-[0.96]"
       },
       {
@@ -5823,6 +5839,22 @@
       }
     ],
     "toggle": [
+      {
+        "part": "toggle",
+        "className": "toggle-wrap:wrap-anywhere"
+      },
+      {
+        "part": "toggle",
+        "className": "toggle-wrap:text-center"
+      },
+      {
+        "part": "toggle",
+        "className": "toggle-wrap:max-w-full"
+      },
+      {
+        "part": "toggle",
+        "className": "toggle-wrap:[&>:where(svg)]:-my-[max(0px,calc((var(--toggle-h)-1lh)/2))]"
+      },
       {
         "part": "toggle",
         "className": "enabled-active:scale-[0.96]"

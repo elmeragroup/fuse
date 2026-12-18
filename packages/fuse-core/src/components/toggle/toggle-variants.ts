@@ -15,9 +15,33 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 // and would match the hover tint. `enabled-hover:` adds no specificity, so the pressed face
 // outranks the hover tint and a pressed toggle keeps its face under the pointer. Each size is
 // the control-size recipe's `min-square`, so a toggle is never narrower than it is tall.
+//
+// A toggle has Button's two line modes, keyed on `data-wrap` alone through fuse.css's
+// `toggle-wrap` and `toggle-one-line`. Each size swaps the fit's height for `h-toggle` and sets
+// `--toggle-h` to that height. One-line mode keeps the height and `nowrap`. Wrap mode grows from
+// that height as the label wraps, pads its block axis by `--_toggle-py`, centers its lines,
+// breaks inside a word wider than the toggle and is never wider than its container. An icon takes
+// a negative block margin of half the gap between `--toggle-h` and one line, so an icon no taller
+// than `--toggle-h` does not make a one-line toggle taller.
+const lineModeClass = cn(
+  "py-[var(--_toggle-py,0px)] whitespace-toggle",
+  "toggle-wrap:max-w-full toggle-wrap:text-center toggle-wrap:wrap-anywhere",
+  "toggle-wrap:[&>:where(svg)]:-my-[max(0px,calc((var(--toggle-h)-1lh)/2))]"
+);
+
+/**
+ * A toggle size: `controlSize`'s `min-square` fit with `h-toggle` and `--toggle-h`, the size's
+ * height, merged over it, as Button's `labelSize` does with `h-button`.
+ */
+function toggleSize(size: "xs" | "sm" | "md" | "lg", height: `[--toggle-h:${string}]`): string {
+  // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- `h-toggle` reads `--toggle-h`, which each size sets from `--control-h-*`
+  return controlSize({ size, fit: "min-square", class: cn("h-toggle", height) });
+}
+
 export const toggleVariants = tv({
   base: cn(
-    "group/toggle font-medium inline-flex items-center justify-center rounded-md whitespace-nowrap transition-[color,background-color,box-shadow,scale] aria-pressed:forced-highlight aria-pressed:bg-toggle-pressed aria-pressed:text-toggle-pressed-foreground data-pressed:forced-highlight data-pressed:bg-toggle-pressed data-pressed:text-toggle-pressed-foreground enabled-hover:bg-muted enabled-hover:text-foreground enabled-active:scale-[0.96] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "group/toggle font-medium inline-flex items-center justify-center rounded-md transition-[color,background-color,box-shadow,scale] aria-pressed:forced-highlight aria-pressed:bg-toggle-pressed aria-pressed:text-toggle-pressed-foreground data-pressed:forced-highlight data-pressed:bg-toggle-pressed data-pressed:text-toggle-pressed-foreground enabled-hover:bg-muted enabled-hover:text-foreground enabled-active:scale-[0.96] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    lineModeClass,
     selfFocusRingClass,
     nativeStateFaceClass,
     dataStateFaceClass
@@ -25,17 +49,18 @@ export const toggleVariants = tv({
   variants: {
     variant: {
       default: "bg-transparent",
-      outline: "shadow-xs border border-input bg-transparent enabled-hover:bg-muted",
+      // `--_toggle-border` repeats the border width, which `h-toggle`'s wrap padding subtracts.
+      outline: "shadow-xs border border-input bg-transparent [--_toggle-border:1px] enabled-hover:bg-muted",
     },
     size: {
       xs: cn(
-        controlSize({ size: "xs", fit: "min-square" }),
+        toggleSize("xs", "[--toggle-h:max(var(--control-h-xs),24px)]"),
         "[&_svg:not([class*='size-'])]:size-3",
         compactCornerClass
       ),
-      sm: controlSize({ size: "sm", fit: "min-square" }),
-      default: controlSize({ size: "md", fit: "min-square" }),
-      lg: controlSize({ size: "lg", fit: "min-square" }),
+      sm: toggleSize("sm", "[--toggle-h:var(--control-h-sm)]"),
+      default: toggleSize("md", "[--toggle-h:var(--control-h-md)]"),
+      lg: toggleSize("lg", "[--toggle-h:var(--control-h-lg)]"),
     },
   },
   defaultVariants: {

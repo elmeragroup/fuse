@@ -55,6 +55,30 @@ describe("Toggle", () => {
   });
 });
 
+// Oracle: the `wrap` JSDoc. With `wrap`, a long label wraps: the toggle grows taller than one line
+// and its right edge stays inside the 160px container. Without it the label keeps one line and runs
+// past the edge.
+describe("Toggle wrap", () => {
+  it.each([
+    ["with wrap", true],
+    ["without wrap", false],
+  ] as const)("lays out a long label in a 160px container %s", (_label, wrap) => {
+    renderThemed(
+      <>
+        <Toggle>Bold</Toggle>
+        <div style={{ width: 160 }}>
+          <Toggle wrap={wrap}>Show the annual consumption report</Toggle>
+        </div>
+      </>
+    );
+    const oneLine = toggleNamed("Bold").getBoundingClientRect().height;
+    const toggle = toggleNamed("Show the annual consumption report");
+    const box = toggle.getBoundingClientRect();
+    const container = toggle.parentElement?.getBoundingClientRect();
+    expect([box.height > oneLine, box.right <= (container?.right ?? 0) + 0.5]).toEqual([wrap, wrap]);
+  });
+});
+
 describe("Toggle focus ring", () => {
   it("paints the shared ring on keyboard focus-visible and not on mouse focus, at both densities", async () => {
     renderThemed(

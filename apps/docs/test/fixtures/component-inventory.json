@@ -1736,7 +1736,8 @@
       "toggle-large.tsx",
       "toggle-icon-only.tsx",
       "toggle-pressed.tsx",
-      "toggle-disabled.tsx"
+      "toggle-disabled.tsx",
+      "toggle-wrap.tsx"
     ]
   },
   "toggle-group": {
