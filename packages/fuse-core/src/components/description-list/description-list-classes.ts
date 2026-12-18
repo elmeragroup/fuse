@@ -78,6 +78,7 @@ export const descriptionListItemClass = cn(
 /** The term's class. */
 export const descriptionListTermClass = cn(
   "col-start-1 py-(--row-py) pr-(--row-px) text-[color:var(--description-list-term,var(--muted-foreground))]",
+  "[:where([data-layout=responsive]>*)>&]:min-w-0 [:where([data-layout=responsive]>*)>&]:wrap-break-word",
   "[:where([data-layout=inline]>*)>&]:max-w-max [:where([data-layout=inline]>*)>&]:shrink-0 [:where([data-layout=inline]>*)>&]:grow [:where([data-layout=inline]>*)>&]:basis-[min-content] [:where([data-layout=inline]>*)>&]:p-0 [:where([data-layout=inline]>*)>&]:wrap-break-word [:where([data-layout=inline]>*)>&]:not-last-of-type:max-w-full [:where([data-layout=inline]>*)>&]:not-last-of-type:basis-full"
 );
 

@@ -27,7 +27,10 @@
  * percentage cyclic. Its two cells are frames the Item draws, not instance parts, whose side padding
  * {@link drawSubgridCell} could not move inside them and whose root takes no cap. They sit in columns
  * 1 and 2 in source order, set no width, inline
- * margin, border or self-alignment of their own, and paint nothing. CSS stretches each cell to its
+ * margin, border or self-alignment of their own, and paint nothing. The first cell may set a minimum
+ * width of 0, as Description list's term does. Its column is a fixed length, so its automatic minimum
+ * is already 0 (CSS Grid 1 §6.6) and an explicit 0 changes nothing. A minimum on the second cell
+ * changes what the `auto` column takes, so it keeps the Item unmapped. CSS stretches each cell to its
  * row's height (CSS Box Alignment 3 §6.1), where the row draws each cell at its own height from the
  * top. A block cell that paints nothing and sets no `align-content` places its text from its top
  * either way, so the two draw alike. A `flex items-center` cell, or one with `align-content: center`,
@@ -114,13 +117,15 @@ const PLACEMENT = ["grid-area", "grid-row", "grid-row-start", "grid-row-end", "o
 /** The widths an Item leaves unset, which a subgrid ignores across its columns and the row would not. */
 const ITEM_WIDTHS = ["width", "min-width", "max-width"] as const;
 
-/** The properties a cell leaves unset, so it fills its column and places itself nowhere else. */
+/**
+ * The properties a cell leaves unset, so it fills its column and places itself nowhere else. The
+ * first cell's `min-width` may be 0, which {@link cellInColumn} reads apart.
+ */
 const CELL_UNSET = [
   ...PLACEMENT,
   "grid-column",
   "grid-column-end",
   "width",
-  "min-width",
   "max-width",
   "justify-self",
   "align-self",
@@ -262,8 +267,8 @@ function span(style: LayerStyle): string {
 
 /**
  * Whether a cell sits in the given column of its subgrid by source order, as a `grid-column-start`
- * of that column or none places it, fills it, lays its content out as a block from its top, and
- * paints nothing.
+ * of that column or none places it, fills it, sets no minimum width other than 0 in the first column,
+ * lays its content out as a block from its top, and paints nothing.
  */
 function cellInColumn(cell: LayerStyle, column: number): boolean {
   const start = normalizeCss(cell.resolved("grid-column-start") ?? "auto");
@@ -272,6 +277,7 @@ function cellInColumn(cell: LayerStyle, column: number): boolean {
     normalizeCss(cell.resolved("display") ?? "block") === "block" &&
     leaves(cell, CONTENT_ALIGN, new Set(["", "normal"])) &&
     CELL_UNSET.every((property) => !cell.has(property)) &&
+    (!cell.has("min-width") || (column === 1 && zero(cell, ["min-width"]))) &&
     zero(cell, ["margin-left", "margin-right"]) &&
     borderless(cell) &&
     horizontal(cell) &&
