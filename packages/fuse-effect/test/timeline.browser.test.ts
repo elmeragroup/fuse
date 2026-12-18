@@ -485,3 +485,52 @@ describe("Timeline geometry", () => {
     }
   });
 });
+
+/** A 320px flex row of a 120px aside and a plain vertical list whose one title is an unbroken word. */
+const AsideRow = Html.component({
+  name: "TimelineAsideRowTest",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.div
+      .attr("data-testid", "row")
+      .attr("style", "display: flex; width: 320px")
+      .children(
+        h.aside.attr("style", "flex: none; width: 120px").children("Filters"),
+        Timeline(h, {
+          locale: "en-US",
+          layout: "vertical",
+          view: (list) =>
+            list
+              .root(h.ol)
+              .children(
+                list
+                  .item(h.li)
+                  .children(
+                    list.indicator(h.div),
+                    list
+                      .content(h.div)
+                      .children(list.title(h.h3).children("meterreadingconfirmations@gridcompany.example"))
+                  )
+              ),
+        })
+      ),
+});
+
+describe("Timeline long titles", () => {
+  it("breaks an unbroken vertical title inside its row when the list is a flex item beside a fixed aside", async () => {
+    mountEffect((container, key) => BrowserHost.mount(AsideRow, {}, container, { key }));
+    await expect.element(page.getByRole("heading", { level: 3 })).toBeInTheDocument();
+    // Oracle: the row the consumer sized. The list, and the title's every line, end inside it.
+    const row = page.getByTestId("row").element();
+    expect(box(page.getByRole("list").element()).right).toBeLessThanOrEqual(box(row).right);
+    const lines = document.createRange();
+    lines.selectNodeContents(page.getByRole("heading", { level: 3 }).element());
+    const rects = [...lines.getClientRects()];
+    expect(new Set(rects.map((rect) => rect.top)).size).toBeGreaterThan(1);
+    expect(Math.max(...rects.map((rect) => rect.right))).toBeLessThanOrEqual(box(row).right);
+  });
+});

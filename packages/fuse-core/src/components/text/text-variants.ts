@@ -1,13 +1,17 @@
 /**
- * The public recipe. Span and other package modules borrow it from
- * `@elmeragroup/fuse/text`. `size` is a type-scale axis, not a control
- * size. It does not read `--control-*`.
+ * The public recipe, which consumers import from `@elmeragroup/fuse/text`. `size` is a
+ * type-scale axis, not a control size. It does not read `--control-*`.
  *
  * Color, `variant`, and alignment, `align`, come from the package-private
  * `typographyFragments` recipe through `extend`. This recipe adds `success` and
  * `justify`. `destructive` keeps its old value name for consumer compatibility, but the
  * class is `text-error`. `weight: "bold"` maps to `font-medium` on purpose, to cap the
  * weight of body text.
+ *
+ * `textAxes` holds the axes Text and Span share, and Span's recipe extends it. `textVariants` adds
+ * `breakWordClass`, in `typography-fragments.ts`, so a long word breaks inside the box, and its
+ * `truncate` arm. Span's recipe has a `truncate` arm of its own, so Text's `overflow: hidden` never
+ * reaches it. The arm's `nowrap` keeps a truncating line whole.
  *
  * Each `size` arm sizes the Text itself and sizes children and descendants with a
  * font-size-only `length:` class. A plain `text-<size>` also sets
@@ -26,9 +30,10 @@
  * `className` size, such as `text-lg`, replaces the arm's font size and line height.
  */
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
-import { typographyFragments } from "@elmeragroup/fuse-core/styles/typography-fragments";
+import { breakWordClass, typographyFragments } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
-export const textVariants = tv({
+/** The axes Text and Span share, without an overflow wrap or `truncate`. It is package-private. */
+export const textAxes = tv({
   extend: typographyFragments,
   base: "font-sans",
   variants: {
@@ -52,9 +57,6 @@ export const textVariants = tv({
       relaxed: "leading-relaxed",
       loose: "leading-loose",
     },
-    truncate: {
-      true: "truncate",
-    },
     align: {
       justify: "text-justify",
     },
@@ -68,5 +70,18 @@ export const textVariants = tv({
     variant: "default",
     size: "default",
     weight: "normal",
+  },
+});
+
+export const textVariants = tv({
+  extend: textAxes,
+  base: breakWordClass,
+  variants: {
+    truncate: {
+      true: "truncate",
+    },
+  },
+  defaultVariants: {
+    truncate: false,
   },
 });

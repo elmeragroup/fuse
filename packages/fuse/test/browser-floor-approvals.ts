@@ -580,6 +580,14 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   },
   {
     sheet: "styles.css",
+    where: "@supports (contain-intrinsic-size:1px)",
+    features: ["css.properties.contain-intrinsic-size"],
+    fallback: { kind: "none" },
+    reason:
+      "Span truncate's axis clip, overflow: clip visible, which WebKit paints an ellipsis for only from Safari 17. Below Safari 17 the test fails and the Span keeps the overflow: hidden before it: the ellipsis paints, and at line-height 1 a Link's underline and stacked accents are clipped.",
+  },
+  {
+    sheet: "styles.css",
     where: ":where([data-slot])::-webkit-inner-spin-button",
     features: ["css.selectors.-webkit-inner-spin-button"],
     fallback: { kind: "none" },

@@ -28,6 +28,10 @@ export const LEFT_OUT: ReadonlyMap<string, string> = new Map([
     "@supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px)",
     "contain-intrinsic-size ships in every engine at this floor, Safari 17 included.",
   ],
+  [
+    "@supports (contain-intrinsic-size:1px)",
+    "contain-intrinsic-size ships in every engine at this floor, Safari 17 included.",
+  ],
 ]);
 
 const BACKDROP_FILTER =

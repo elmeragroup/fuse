@@ -240,7 +240,10 @@ export const timelineVariants = tv({
       "pbs-[max(0px,calc((var(--timeline-badge-line)-var(--timeline-badge))/2))]",
       "[--timeline-badge:calc(var(--text-xs)*var(--text-xs--line-height)+--spacing(1)+2px)] data-[size=lg]:[--timeline-badge:var(--timeline-badge-lg)] data-[size=sm]:[--timeline-badge:calc(var(--text-xs)*var(--text-xs--line-height)+4px)]",
     ],
-    title: "",
+    // The Title breaks anywhere, as the Content around it does, so a list in a flex row or a grid
+    // track that sizes to its content shrinks below an unbroken word. Heading's own `break-word`
+    // has zero specificity and gives way.
+    title: "wrap-anywhere",
     time: "text-sm block text-foreground",
     description: "",
   },
