@@ -1,4 +1,6 @@
 {
-  "fuse types declaration core/components/chart/layout/scatter-model.d.ts": "dbf6ef0058bfe010fcb2a0b15cf60bf41031882b1d9cf2c7c89dad4e2ce82c8d -> 989b424066e1725611b9f2ff5882c14ac81b6cb529f55aef9c5bc612c30e43ca",
-  "fuse-effect types declaration core/components/chart/layout/scatter-model.d.ts": "dbf6ef0058bfe010fcb2a0b15cf60bf41031882b1d9cf2c7c89dad4e2ce82c8d -> 989b424066e1725611b9f2ff5882c14ac81b6cb529f55aef9c5bc612c30e43ca"
+  "fuse css Tailwind": "6563697ae82983d22b7d2c88a66dff770d69786190ab44634eeee062b698fa36 -> 7a4f55acd3c4d709de724bb9bb8427604244764ffe9d9f18612bcaa34d7210ef",
+  "fuse css chart.css": "e8f0872330412e0b05e37894cd611662ebf94d1c4dd7e90d4dac9f23ff3ea13b -> 674f9a09eb5b2e35fc5ca536e8b88fc92096688842b86af55312774f0375a447",
+  "fuse-effect css Tailwind": "329faaf276a62f81991e17a1d94d363e9939f118bbcf7a8b235bc70d997cab91 -> 5768ddfb78656a3f4998fabdbb2a0b5ecc9163ac82a5611fbe792f70c7439819",
+  "fuse-effect css chart.css": "e8f0872330412e0b05e37894cd611662ebf94d1c4dd7e90d4dac9f23ff3ea13b -> 674f9a09eb5b2e35fc5ca536e8b88fc92096688842b86af55312774f0375a447"
 }

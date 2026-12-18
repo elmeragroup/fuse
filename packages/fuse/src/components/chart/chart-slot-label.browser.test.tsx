@@ -22,6 +22,7 @@ import {
 import { holdRequest } from "../../../test/request-hold";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
+import { DirectionProvider } from "../../theme";
 import { Chart } from "./chart-namespace";
 import "./chart.css";
 
@@ -148,6 +149,123 @@ describe("Chart.SlotLabel", () => {
     }
     expect(seen).toEqual(names);
   });
+
+  const MONTHS = ["Jan 2026 (foreløpig)", "May 2026 (foreløpig)", "Jul 2026 (foreløpig)"];
+  it.each([
+    {
+      name: "a label wider than the plot",
+      width: 160,
+      names: MONTHS,
+      expected: { start: true, inFigure: true },
+    },
+    {
+      name: "a label that fits beside a wider one",
+      width: 320,
+      names: ["North West", "North East", "North", "East", "West", "South"],
+      expected: { inFigure: true, whole: true, inPlot: true },
+    },
+    {
+      name: "a label wider than the plot beside an end-side value axis",
+      width: 320,
+      names: MONTHS,
+      yAxis: "end",
+      expected: { start: true, inFigure: true, whole: true, pastPlot: true },
+    },
+    {
+      name: "a label wider than the plot beside a right-to-left value axis",
+      width: 320,
+      names: MONTHS,
+      yAxis: "start",
+      dir: "rtl",
+      expected: { start: true, inFigure: true, whole: true, pastPlot: true },
+    },
+    {
+      name: "a left-to-right chart inside a right-to-left page",
+      width: 320,
+      names: MONTHS,
+      yAxis: "start",
+      dir: "rtl",
+      chartDir: "ltr",
+      expected: { start: true, inFigure: true, pastPlot: false },
+    },
+  ] as const)(
+    "keeps the pill inside the chart on the last slot with $name",
+    async ({ width, names, expected, ...layout }) => {
+      // Unit under test: the pill on the last slot of a chart whose root font is 32px. Its box
+      // spans the widest label, which the paint clips to the active one, and each part's box spans
+      // its widest value. Oracle: the browser's boxes and scroll sizes.
+      // The chart sits in a scroller that stands for the page, and neither may scroll sideways. The
+      // pill as painted is its box less the clip, cut by every ancestor that clips. It stays inside
+      // the figure. A label that fits the plot shows whole inside it. A label wider than the plot
+      // starts at the plot's left edge. Beside a value axis right of the plot, whose millions make
+      // its column wide, that label shows whole past the plot's right edge. A left-to-right chart
+      // inside a right-to-left page has its axis on the left, so the label stops at the plot.
+      const dir = "dir" in layout ? layout.dir : "ltr";
+      const chartDir = "chartDir" in layout ? layout.chartDir : dir;
+      const yAxis = "yAxis" in layout ? layout.yAxis : null;
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      document.documentElement.style.fontSize = "32px";
+      const { host } = renderThemed(
+        <LocaleProvider locale="nb-NO">
+          <DirectionProvider direction={chartDir}>
+            <button type="button">før</button>
+            <div data-testid="page" dir={dir} style={{ width, overflowX: "auto" }}>
+              <div dir={chartDir}>
+                <Chart.Root
+                  data={names.map((name, index) => ({ name, v: (index + 1) * 1_000_000 }))}
+                  config={{ v: { label: "V", color: "chart-1" } }}
+                  xKey="name"
+                  data-intro="none"
+                  aria-label="Pill">
+                  {yAxis === null ? null : <Chart.YAxis side={yAxis} />}
+                  <Chart.XAxis />
+                  <Chart.Bar dataKey="v" />
+                  <Chart.Crosshair>
+                    <Chart.SlotLabel />
+                  </Chart.Crosshair>
+                </Chart.Root>
+              </div>
+            </div>
+          </DirectionProvider>
+        </LocaleProvider>
+      );
+      await stepTo(host, names.length - 1);
+      expect(shownText(host)).toBe(names.at(-1));
+      const scroller = host.querySelector<HTMLElement>('[data-testid="page"]');
+      const figure = host.querySelector("figure");
+      const plot = host.querySelector('[data-slot="chart-plot"]')?.getBoundingClientRect();
+      const pill = slotLabel(host).querySelector<HTMLElement>('[data-part="pill"]');
+      if (scroller === null || figure === null || plot === undefined || pill === null)
+        throw new Error("no chart");
+      expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+      expect(figure.scrollWidth).toBe(figure.clientWidth);
+      // The widest label's clip reads back as `inset(0px round 9999px)`, with no side inset.
+      const clip = /^inset\(0px(?: (?<x>[\d.]+)px)? round /u.exec(pill.style.clipPath);
+      if (clip === null) throw new Error(`no inset clip: ${pill.style.clipPath}`);
+      const inset = Number.parseFloat(clip.groups?.x ?? "0");
+      const box = pill.getBoundingClientRect();
+      const whole = { left: box.left + inset, right: box.right - inset };
+      const painted = { ...whole };
+      for (let node = pill.parentElement; node !== null && node !== figure; node = node.parentElement) {
+        if (getComputedStyle(node).overflowX === "visible") continue;
+        const edges = node.getBoundingClientRect();
+        painted.left = Math.max(painted.left, edges.left);
+        painted.right = Math.min(painted.right, edges.right);
+      }
+      const frame = figure.getBoundingClientRect();
+      // The inset reads back at four decimals, so edges a hundredth of a pixel apart meet.
+      const reaches = (edge: number, limit: number): boolean => edge <= limit + 0.01;
+      expect({
+        start: reaches(whole.left, plot.left) && reaches(plot.left, whole.left),
+        inFigure: reaches(frame.left, painted.left) && reaches(painted.right, frame.right),
+        whole: reaches(whole.right, painted.right),
+        inPlot: reaches(plot.left, whole.left) && reaches(whole.right, plot.right),
+        pastPlot: !reaches(painted.right, plot.right),
+      }).toMatchObject(expected);
+    }
+  );
 
   it("hides and shows the ticks a compact label's new width covers at once on a key step", async () => {
     // Above 60 days the pill prints one label. Long weekdays and months change its width on nearly

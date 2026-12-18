@@ -101,8 +101,8 @@ export function writeParts(
  */
 export function measureLabel(node: HTMLElement, rolling: Rolling | null): MeasuredLabel | null {
   const origin = node.getBoundingClientRect();
-  // The label's box spans the plot's width, so its scale along x is the plot's. The scale along y
-  // comes from the pill, which spans one line.
+  // The label's box starts at the plot's left edge and shares the plot's transform, so its scale
+  // along x is the plot's. The scale along y comes from the pill, which spans one line.
   const pill =
     node.querySelector<HTMLElement>('[data-part="pill"]') ??
     node.querySelector<HTMLElement>('[data-part="part"]');

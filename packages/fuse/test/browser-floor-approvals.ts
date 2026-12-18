@@ -69,6 +69,8 @@ const SPARKLINE_BAND_CLIPPED: FloorFallback = {
   property: "clip-path",
   value: "inset(50%)",
 };
+const SLOT_LABEL_COLUMN =
+  "Below Chrome 120 the slot label keeps the plot's column, so a label wider than the plot is cut at the plot's right edge even where a value axis lies right of it.";
 const SUBGRID_MISSING = "@supports not (grid-template-columns:subgrid)";
 const ROW_SUBGRID_MISSING = "@supports not (grid-template-rows:subgrid)";
 /** The guard around Timeline's rounded lane and lead. */
@@ -618,6 +620,20 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
     fallback: { kind: "none" },
     reason:
       "Below Chrome 120 the block never applies, so a polar chart shows in full without waiting for its entrance, as it does with JavaScript off.",
+  },
+  {
+    sheet: "chart.css",
+    where: '[data-slot="chart-slot-label"]:dir(ltr)',
+    features: ["css.selectors.dir"],
+    fallback: { kind: "none" },
+    reason: SLOT_LABEL_COLUMN,
+  },
+  {
+    sheet: "chart.css",
+    where: '[data-slot="chart-slot-label"]:dir(rtl)',
+    features: ["css.selectors.dir"],
+    fallback: { kind: "none" },
+    reason: SLOT_LABEL_COLUMN,
   },
   {
     sheet: "chart.css",
