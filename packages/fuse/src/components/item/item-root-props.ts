@@ -1,6 +1,6 @@
 import type { VariantProps } from "tailwind-variants";
 
-import { itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";
+import { itemRootClass, itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 type ItemRootVariants = VariantProps<typeof itemVariants>;
@@ -40,6 +40,6 @@ export function itemRootProps({ variant, size, className }: ItemRootStyle): Item
     "data-slot": "item",
     "data-variant": variant,
     "data-size": size,
-    className: cn(itemVariants({ variant, size }), className),
+    className: cn(itemVariants({ variant, size }), itemRootClass, className),
   };
 }

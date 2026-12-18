@@ -1679,6 +1679,13 @@
       "className": "wrap-anywhere",
       "property": "overflow-wrap",
       "reason": "CSS can break a word wider than the header's line at any character (CSS Text 3 §5.5). The kit has no overflow-wrap setting. Each captured title and description fits its line without breaking a word."
+    },
+    {
+      "set": "item",
+      "part": "item",
+      "className": "[:where(&)]:wrap-break-word",
+      "property": "overflow-wrap",
+      "reason": "CSS lets a word in the row break where it would otherwise overflow, without reducing the row's minimum content width (CSS Text 3 §5.5). Figma has no overflow-wrap setting. No captured row needs a word break."
     }
   ],
   "unbound": [
@@ -2006,6 +2013,10 @@
       {
         "part": "item-description",
         "className": "rich-text-gap:mt-2"
+      },
+      {
+        "part": "item-title",
+        "className": "[:where(&:has(>*))]:flex"
       }
     ],
     "badge": [
@@ -3480,6 +3491,10 @@
       {
         "part": "item-content",
         "className": "[&+[data-slot=item-content]]:flex-none"
+      },
+      {
+        "part": "item-title",
+        "className": "[:where(&:has(>*))]:flex"
       }
     ],
     "item": [
@@ -3578,6 +3593,10 @@
       {
         "part": "item-description",
         "className": "[&>a:hover]:text-primary"
+      },
+      {
+        "part": "item-title",
+        "className": "[:where(&:has(>*))]:flex"
       }
     ],
     "label": [
@@ -6577,6 +6596,14 @@
       {
         "part": "label/cluster",
         "className": "not-has-[*]:wrap-break-word"
+      },
+      {
+        "part": "checkbox-item",
+        "className": "[:where(&>[data-slot=item-content])]:max-w-full"
+      },
+      {
+        "part": "selection-item-title",
+        "className": "[:where(&:has(>*))]:flex"
       }
     ],
     "aspect-ratio": [
