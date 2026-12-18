@@ -5,7 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { nextFrames, useFakeFrames } from "../../fuse/test/animation-frames.ts";
+import { nextFrames, pollFrames, useFakeFrames, useFakeTimeouts } from "../../fuse/test/animation-frames.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -491,9 +491,14 @@ describe("DataTable pagination", () => {
     mount({ scenario: "serverLarge", locale: "en-US" });
     await expect.element(page.getByRole("combobox")).toBeVisible();
     const trigger = named("combobox", "Rows per page");
+    // The kit's typeahead forgets the typed digits after 750 ms without a key. A slow runner that
+    // spaced the keys out would select 100 and then type a lone "0", which matches no page size and
+    // leaves 100 selected. Fake timeouts keep the digits.
+    useFakeTimeouts();
     trigger.focus();
     await userEvent.keyboard("1000");
-    await expect.poll(() => trigger.textContent).toBe("1,000");
+    // `expect.poll` would move the fake clock; frames leave it alone.
+    await pollFrames(() => trigger.textContent, "1,000");
   });
 
   it("names its controls in the provider locale", async () => {
