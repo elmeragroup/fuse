@@ -6,13 +6,16 @@
 // 0.78 · 270 = 210.6° along, at 75.6°; the lit-notch rule, round(40 · share) and at least one above
 // min, 31 at 3.9; the ruler's 0.2 kWh ticks, 20 of them at or behind 3.9; the rim's room, 0.11 for
 // an outside ruler, 0.08 for a zone and 0.06 for a ring; the browser's own fill test for the gap
-// between two notches, which keeps its whole device pixels on a larger dial; and the motion rules:
+// between two notches, which keeps its whole device pixels on a larger dial; the motion rules:
 // one value per frame for every mark, a sweep that only grows, and a retarget that starts where
-// the dial shows.
+// the dial shows; and the inside ruler's rules: no shown label shares area with another or with the
+// center value, here "386.999" printed in Inter in a 120 px figure, where the fit shows "200", and a
+// label a new format draws takes `data-passed` once the reading passes its tick.
 import { Activity } from "react";
 import type { ReactNode } from "react";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import interUrl from "@fontsource/inter/files/inter-latin-400-normal.woff2?url";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page } from "vitest/browser";
 
 import { CHART_UPDATE_MS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
@@ -61,6 +64,7 @@ function Gauge({
   locale = "nb-NO",
   intro,
   width = 320,
+  startAngle,
   endAngle = 135,
   max = 5,
   format = energy,
@@ -82,6 +86,7 @@ function Gauge({
   readonly locale?: SupportedLocale;
   readonly intro?: "none";
   readonly width?: number;
+  readonly startAngle?: number;
   readonly endAngle?: number;
   readonly max?: number;
   readonly format?: ValueFormat;
@@ -99,6 +104,7 @@ function Gauge({
           max={max}
           valueFormat={format}
           data-intro={intro}
+          startAngle={startAngle}
           endAngle={endAngle}
           {...name}>
           {children}
@@ -538,6 +544,94 @@ describe("the center", () => {
     const value = host.querySelector('[data-slot="gauge-chart-center-value"]');
     expect(value?.querySelector('[data-part="unit"]')?.textContent).toBe("øre/kWh inkl.\u00a0mva");
     expect(centerText(host, "gauge-chart-center-value")).toBe("142,3\u00a0øre/kWh inkl.\u00a0mva");
+  });
+});
+
+describe("the inside ruler", () => {
+  /** The center value's box, and each shown ruler label's text and box, one entry per label. */
+  function shownBoxes(host: HTMLElement) {
+    const labels = [...host.querySelectorAll<HTMLElement>('[data-slot="gauge-chart-ruler-label"]')]
+      .filter((label) => getComputedStyle(label).display !== "none")
+      .map((label) => ({ text: label.textContent, box: label.getBoundingClientRect() }));
+    return {
+      value: host.querySelector('[data-slot="gauge-chart-center-value"]')?.getBoundingClientRect(),
+      labels,
+    };
+  }
+
+  /** The most area, in square CSS pixels, that any two of the boxes share. */
+  function sharedArea(boxes: readonly DOMRect[]): number {
+    return Math.max(
+      0,
+      ...boxes.flatMap((box, at) =>
+        boxes.slice(at + 1).map((other) => {
+          const across = Math.min(box.right, other.right) - Math.max(box.left, other.left);
+          const down = Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top);
+          return across > 0 && down > 0 ? across * down : 0;
+        })
+      )
+    );
+  }
+
+  it("keeps its labels off a reading with more fraction digits than either end, in a 120 px gauge", async () => {
+    // Inter, one of the faces the label bound covers, draws "386.999" wide enough to meet "400".
+    const inter = new FontFace("GaugeInter", `url(${interUrl})`);
+    document.fonts.add(inter);
+    onTestFinished(() => {
+      document.fonts.delete(inter);
+    });
+    await inter.load();
+    const { host } = renderThemed(
+      <Gauge value={386.999} locale="en-US" width={120} max={500} format={{}} intro="none">
+        <GaugeChart.Track />
+        <GaugeChart.Ruler />
+        <GaugeChart.Center>
+          <GaugeChart.CenterValue />
+        </GaugeChart.Center>
+      </Gauge>
+    );
+    host.style.fontFamily = '"GaugeInter"';
+    await nextFrames(2);
+    // The fit shows "200" here: at −27° it ends 13.5 px above the center on the 0.86 track, and
+    // farther up on the others.
+    const { value, labels } = shownBoxes(host);
+    expect(centerText(host, "gauge-chart-center-value")).toBe("386.999");
+    expect((value?.width ?? 0) * (value?.height ?? 0)).toBeGreaterThan(0);
+    expect(labels.map((label) => label.text)).toContain("200");
+    const boxes = labels.map((label) => label.box);
+    expect(sharedArea([...(value === undefined ? [] : [value]), ...boxes])).toBe(0);
+  });
+
+  it("brightens a label that a new format draws once the reading passes it", async () => {
+    await emulateReducedMotion("reduce");
+    const nok = { style: "currency", currency: "NOK", maximumFractionDigits: 2 } as const;
+    const semicircle = (value: number, format?: ValueFormat) => (
+      <Gauge
+        value={value}
+        locale="en-US"
+        width={240}
+        startAngle={-90}
+        endAngle={90}
+        max={200_000_000}
+        format={nok}
+        intro="none">
+        <GaugeChart.Track />
+        <GaugeChart.Ruler format={format} />
+      </Gauge>
+    );
+    const compact = { notation: "compact", maximumFractionDigits: 0 } as const;
+    const { host, rerender } = renderThemed(semicircle(0));
+    await nextFrames(1);
+    rerender(semicircle(0, compact));
+    await nextFrames(1);
+    rerender(semicircle(200_000_000, compact));
+    await nextFrames(2);
+    // Kroner show "100,000,000.00" alone, and the compact format adds "0", whose tick the reading
+    // passes.
+    const zero = [...host.querySelectorAll('[data-slot="gauge-chart-ruler-label"]')].find(
+      (label) => label.textContent === "0"
+    );
+    expect(zero?.hasAttribute("data-passed")).toBe(true);
   });
 });
 

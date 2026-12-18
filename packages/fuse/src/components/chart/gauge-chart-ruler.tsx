@@ -13,6 +13,8 @@ import { GAUGE_INSIDE_LABEL } from "@elmeragroup/fuse-core/components/chart/gaug
 import {
   GAUGE_RADII,
   gaugeAngle,
+  insideRulerLabelFit,
+  insideRulerReadings,
   reached,
   rulerLabelFit,
   rulerSpacing,
@@ -37,7 +39,8 @@ import { useGaugePainter } from "./gauge-chart-painter";
 export type GaugeChartRulerProps = ChartLayerProps & {
   /**
    * Where the ruler sits. `inside` draws it inside the track, and `outside` at the rim, where the
-   * dial makes room for it and its labels.
+   * dial makes room for it and its labels. An inside ruler hides labels that would overlap each other
+   * or the center value, and keeps every tick.
    */
   variant?: "inside" | "outside";
   /**
@@ -52,8 +55,11 @@ export type GaugeChartRulerProps = ChartLayerProps & {
   format?: ValueFormat;
 };
 
-/** What the ruler lays out from: the sweep and its ticks. */
-type RulerLayout = { readonly sweep: Sweep; readonly marks: readonly RulerTick[] };
+/**
+ * What the ruler lays out from: the sweep, its ticks, and the indexes of the labels it draws, one per
+ * major a figure shows.
+ */
+type RulerLayout = { readonly sweep: Sweep; readonly marks: readonly RulerTick[]; readonly labels: string };
 
 /** The ruler's drawing on the frame: every tick and label the offset has passed brightened. */
 const drawRuler = (layer: HTMLDivElement, { marks }: RulerLayout): GaugeDrawing => rulerDrawing(layer, marks);
@@ -82,14 +88,9 @@ export function GaugeChartRuler({
     const fallback = rulerSpacing(domain);
     return { ticks: ticks ?? fallback.ticks, majorEvery: majorEvery ?? fallback.majorEvery };
   }, [domain, ticks, majorEvery]);
-  const layout = useMemo(
-    (): RulerLayout => ({ sweep, marks: rulerTicks(domain, sweep, spacing) }),
-    [domain, sweep, spacing]
-  );
-  const { marks } = layout;
+  const marks = useMemo(() => rulerTicks(domain, sweep, spacing), [domain, sweep, spacing]);
   const labelFormat = format ?? model.format;
   const layer = useRef<HTMLDivElement>(null);
-  const firstRest = useGaugePainter(gauge, layer, layout, drawRuler);
   const outside = variant === "outside";
   // The outside ticks start at the rim and the inside ticks start inside the track, and both run inward.
   const top = outside ? 1 : GAUGE_RADII.rulerInside;
@@ -98,8 +99,23 @@ export function GaugeChartRuler({
   const text = (mark: RulerTick): string => formatUnitless(model.locale, mark.value, labelFormat).text;
   // An outside ruler's labels ask the frame for the gutter their numbers need. The frame keeps it
   // down to the narrowest figure that shows a number asking for it. Each label hides in a figure
-  // too narrow to hold it.
+  // too narrow to hold it. An inside ruler's labels thin where they would overlap each other or the
+  // center, and a label that no figure shows draws none.
   const fit = outside ? rulerLabelFit(sweep, marks, text) : undefined;
+  const shownFrom =
+    fit?.shownFrom ??
+    insideRulerLabelFit(
+      sweep,
+      marks,
+      text,
+      GAUGE_INSIDE_LABEL,
+      insideRulerReadings(model.locale, domain, model.format)
+    );
+  // Register the painter again when the rendered label indexes change. It collects the label nodes
+  // during registration.
+  const labels = marks.flatMap((_, index) => (shownFrom[index] === undefined ? [] : [index])).join(" ");
+  const layout = useMemo((): RulerLayout => ({ sweep, marks, labels }), [sweep, marks, labels]);
+  const firstRest = useGaugePainter(gauge, layer, layout, drawRuler);
   return (
     <div
       ref={layer}
@@ -141,7 +157,9 @@ export function GaugeChartRuler({
         </g>
       </svg>
       {marks.map((mark, index) => {
-        if (!mark.major) return null;
+        // A minor tick has no label, and neither has a label that no figure shows.
+        const min = shownFrom[index];
+        if (min === undefined) return null;
         const angle = gaugeAngle(sweep, mark.offset);
         const at = polarPoint(angle, outside ? 1 : GAUGE_INSIDE_LABEL);
         // The label extends from its anchor outward past the rim, or inward inside the track.
@@ -151,7 +169,7 @@ export function GaugeChartRuler({
             key={index}
             data-slot="gauge-chart-ruler-label"
             data-tick={index}
-            data-min={fit?.shownFrom[index]}
+            data-min={min}
             data-passed={reached(mark.offset, firstRest) ? "" : undefined}
             style={{
               "--_x": pathNumber(at.x),

@@ -1,9 +1,9 @@
 {
-  "fuse css Tailwind": "352778bff9b3ad4dc9c168397c2d62cbf2ac090be1e04acdb252dba5c1a31758 -> 1881875032606951ac285968db6e84de87327b86a3c5d21c09a378d7e1868081",
-  "fuse css chart.css": "3c1cc10465d1563a68f966b1ad1eececaf50cc92bb61b67eed101ea8ba914adb -> 3e5efa067a5ad8e4e944a0294959fb2dd3a7abdbe2f2c78b01c0686d5e0c9e35",
-  "fuse markup ./chart#PieChart.Labels in Root": "cd048bfa27214590f7e91780d2f25e7f0c724fbdc145d2292657f0de9cf94516 -> 0bad5b45cbd821489b3e97ff3e85605d8c719f8778448274f845273a46f8443c",
-  "fuse types declaration core/components/chart/chart-polar-model.d.ts": "f004a0b10e85b8aded02bdf9b9186c90a572a9537a3085af377a41f370faee25 -> 4b032eacc1f301f540de9df59d02bc420ee6a7f0f68415fda343abd161d8595b",
-  "fuse-effect css Tailwind": "3ff647dac0d65a6fc5286ce8938a31dabbcaad4a6cab03115f2b65e940828593 -> 2179b1e98a071bb8299f2176c35ebb31a9e667e9b10fc0288802092d42843ad3",
-  "fuse-effect css chart.css": "3c1cc10465d1563a68f966b1ad1eececaf50cc92bb61b67eed101ea8ba914adb -> 3e5efa067a5ad8e4e944a0294959fb2dd3a7abdbe2f2c78b01c0686d5e0c9e35",
-  "fuse-effect types declaration core/components/chart/chart-polar-model.d.ts": "f004a0b10e85b8aded02bdf9b9186c90a572a9537a3085af377a41f370faee25 -> 4b032eacc1f301f540de9df59d02bc420ee6a7f0f68415fda343abd161d8595b"
+  "fuse css Tailwind": "1881875032606951ac285968db6e84de87327b86a3c5d21c09a378d7e1868081 -> 6563697ae82983d22b7d2c88a66dff770d69786190ab44634eeee062b698fa36",
+  "fuse css chart.css": "3e5efa067a5ad8e4e944a0294959fb2dd3a7abdbe2f2c78b01c0686d5e0c9e35 -> e8f0872330412e0b05e37894cd611662ebf94d1c4dd7e90d4dac9f23ff3ea13b",
+  "fuse markup ./chart#GaugeChart.Ruler in Root": "0bd12435b5bb3b6692f22327087bfd47663d737dd32935277db9e2391b11d6a1 -> cabdc18b2bee817416763cbecb2cdc500cb34b421c4125dbb81d2ac31a87e8f5",
+  "fuse types declaration core/components/chart/format/value-format.d.ts": "a0b7a9db8d4f938e12c3b35473ce197c8a07ba3962e41e7da24bd55d99f72e7f -> e43da2fa1b493a8f338ade05e4678fefb94682cb04dfdd74f5f364eba79a9888",
+  "fuse-effect css Tailwind": "2179b1e98a071bb8299f2176c35ebb31a9e667e9b10fc0288802092d42843ad3 -> 329faaf276a62f81991e17a1d94d363e9939f118bbcf7a8b235bc70d997cab91",
+  "fuse-effect css chart.css": "3e5efa067a5ad8e4e944a0294959fb2dd3a7abdbe2f2c78b01c0686d5e0c9e35 -> e8f0872330412e0b05e37894cd611662ebf94d1c4dd7e90d4dac9f23ff3ea13b",
+  "fuse-effect types declaration core/components/chart/format/value-format.d.ts": "a0b7a9db8d4f938e12c3b35473ce197c8a07ba3962e41e7da24bd55d99f72e7f -> e43da2fa1b493a8f338ade05e4678fefb94682cb04dfdd74f5f364eba79a9888"
 }

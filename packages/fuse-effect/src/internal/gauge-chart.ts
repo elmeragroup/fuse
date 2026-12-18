@@ -78,6 +78,8 @@ import {
   GAUGE_SWEEP,
   gaugeAngle,
   gaugeShare,
+  insideRulerLabelFit,
+  insideRulerReadings,
   NOMINAL_PIXELS,
   notchLayout,
   rangeOffsets,
@@ -191,7 +193,8 @@ export type GaugeChartRulerOptions<Msg, R> = {
   readonly element?: TagBuilder<Msg, R, "div"> | undefined;
   /**
    * Where the ruler sits. `inside` draws it inside the track, and `outside` at the rim, where the
-   * dial makes room for it and its labels. Defaults to `inside`.
+   * dial makes room for it and its labels. An inside ruler hides labels that would overlap each other
+   * or the center value, and keeps every tick. Defaults to `inside`.
    */
   readonly variant?: "inside" | "outside" | undefined;
   /**
@@ -479,8 +482,18 @@ const rulerLayer = <Msg, R>(
   const text = (mark: RulerTick): string => formatUnitless(rest.locale, mark.value, labelFormat).text;
   // An outside ruler's labels ask the frame for the gutter their numbers need. The frame keeps it
   // down to the narrowest figure that shows a number asking for it. Each label hides in a figure
-  // too narrow to hold it.
+  // too narrow to hold it. An inside ruler's labels thin where they would overlap each other or the
+  // center, and a label that no figure shows draws none.
   const fit = outside ? rulerLabelFit(sweep, marks, text) : undefined;
+  const shownFrom =
+    fit?.shownFrom ??
+    insideRulerLabelFit(
+      sweep,
+      marks,
+      text,
+      GAUGE_INSIDE_LABEL,
+      insideRulerReadings(rest.locale, domain, rest.format)
+    );
   const room = fit?.room;
   const roomFrom = fit?.roomFrom;
   return withOwnStyle(
@@ -526,19 +539,20 @@ const rulerLayer = <Msg, R>(
           )
       ),
     ...marks.flatMap((mark, index) => {
-      if (!mark.major) return [];
+      // A minor tick has no label, and neither has a label that no figure shows.
+      const min = shownFrom[index];
+      if (min === undefined) return [];
       const angle = gaugeAngle(sweep, mark.offset);
       const at = polarPoint(angle, outside ? 1 : GAUGE_INSIDE_LABEL);
       // The label extends from its anchor outward past the rim, or inward inside the track.
       const away = polarPoint(angle, outside ? 1 : -1);
-      const min = fit?.shownFrom[index];
       return [
         h.span
           .key(`label-${String(index)}`)
           .attrs({
             "data-slot": "gauge-chart-ruler-label",
             "data-tick": String(index),
-            "data-min": min === undefined ? undefined : String(min),
+            "data-min": String(min),
             "data-passed": reached(mark.offset, rest.offset) ? "" : undefined,
             style: styleOf([
               ["--_x", pathNumber(at.x)],

@@ -372,7 +372,7 @@
           "type": "\"inside\" | \"outside\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"inside\"",
-          "description": "Where the ruler sits. `inside` draws it inside the track, and `outside` at the rim, where the dial makes room for it and its labels.",
+          "description": "Where the ruler sits. `inside` draws it inside the track, and `outside` at the rim, where the dial makes room for it and its labels. An inside ruler hides labels that would overlap each other or the center value, and keeps every tick.",
           "required": false,
           "values": [
             "inside",
