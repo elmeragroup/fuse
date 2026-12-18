@@ -1686,6 +1686,41 @@
       "className": "[:where(&)]:wrap-break-word",
       "property": "overflow-wrap",
       "reason": "CSS lets a word in the row break where it would otherwise overflow, without reducing the row's minimum content width (CSS Text 3 §5.5). Figma has no overflow-wrap setting. No captured row needs a word break."
+    },
+    {
+      "set": "avatar-group",
+      "part": "avatar",
+      "className": "",
+      "property": "fontSize",
+      "reason": "The group sets every Avatar fallback's initials at `0.857em`, about 12px on the 14px Avatar root, on one line. `text-sm`'s unitless line height scales with them to about 17px. Every fallback but the last pads its end by 6px, `pe-1.5`, so its initials center in the 26px the next avatar leaves visible. An Avatar instance keeps its fallback label's font size and line height and its nested fallback frame's padding. So the build draws the Avatar variant's 14px initials on their 20px line, centered in the 32px circle."
+    },
+    {
+      "set": "avatar-group",
+      "part": "avatar",
+      "className": "",
+      "property": "lineHeight",
+      "reason": "The group sets every Avatar fallback's initials at `0.857em`, about 12px on the 14px Avatar root, on one line. `text-sm`'s unitless line height scales with them to about 17px. Every fallback but the last pads its end by 6px, `pe-1.5`, so its initials center in the 26px the next avatar leaves visible. An Avatar instance keeps its fallback label's font size and line height and its nested fallback frame's padding. So the build draws the Avatar variant's 14px initials on their 20px line, centered in the 32px circle."
+    },
+    {
+      "set": "avatar-group",
+      "part": "avatar",
+      "className": "",
+      "property": "paddingRight",
+      "reason": "The group sets every Avatar fallback's initials at `0.857em`, about 12px on the 14px Avatar root, on one line. `text-sm`'s unitless line height scales with them to about 17px. Every fallback but the last pads its end by 6px, `pe-1.5`, so its initials center in the 26px the next avatar leaves visible. An Avatar instance keeps its fallback label's font size and line height and its nested fallback frame's padding. So the build draws the Avatar variant's 14px initials on their 20px line, centered in the 32px circle."
+    },
+    {
+      "set": "avatar-group",
+      "part": "avatar-group",
+      "className": "[:where(&>*:not(:last-child)_[data-slot=avatar-fallback])]:pe-1.5",
+      "property": "padding-right",
+      "reason": "The group sets every Avatar fallback's initials at `0.857em`, about 12px on the 14px Avatar root, on one line. `text-sm`'s unitless line height scales with them to about 17px. Every fallback but the last pads its end by 6px, `pe-1.5`, so its initials center in the 26px the next avatar leaves visible. An Avatar instance keeps its fallback label's font size and line height and its nested fallback frame's padding. So the build draws the Avatar variant's 14px initials on their 20px line, centered in the 32px circle."
+    },
+    {
+      "set": "avatar-group",
+      "part": "avatar-group",
+      "className": "[:where(&_[data-slot=avatar-fallback])]:text-[length:0.857em]",
+      "property": "font-size",
+      "reason": "The group sets every Avatar fallback's initials at `0.857em`, about 12px on the 14px Avatar root, on one line. `text-sm`'s unitless line height scales with them to about 17px. Every fallback but the last pads its end by 6px, `pe-1.5`, so its initials center in the 26px the next avatar leaves visible. An Avatar instance keeps its fallback label's font size and line height and its nested fallback frame's padding. So the build draws the Avatar variant's 14px initials on their 20px line, centered in the 32px circle."
     }
   ],
   "unbound": [

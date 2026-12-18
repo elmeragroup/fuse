@@ -15,7 +15,7 @@ import type { BuildContext, Cell } from "./component-spec";
 import type { CapturedAt, CoverageOutcome, CoverageRow, RecordedRow } from "./coverage";
 import { routed } from "./coverage-log";
 import type { Origin } from "./coverage-log";
-import { normalizeCss, splitTopLevel, substituteVars } from "./css-values";
+import { evaluateLength, normalizeCss, splitTopLevel, substituteVars } from "./css-values";
 import type { ComponentRootSpec, FrameLayerSpec, IconLayerSpec, TextLayerSpec } from "./kit-spec";
 /** What a read became, for the coverage table. */
 export type CoverageNote = Pick<CoverageRow, "outcome" | "detail">;
@@ -1216,26 +1216,41 @@ function substitutedParentFontSize(
   });
 }
 
+/** A CSS font-size factor in `em`. */
+const EM = /^([+-]?(?:\d+\.?\d*|\.\d+))em$/;
+
 /**
- * `font-size: 1em` and `font-size: 100%` compute to the parent's font size, since an `em` or a
- * percentage in `font-size` is the parent's (CSS Fonts 4 §2.5), as Tailwind's preflight sets `1em`
- * on a `<code>` inside Code's `<pre>`. The entry keeps the declaration as its source and reads the
- * parent's, as an `inherit` does.
+ * A `font-size` in `em` computes to that share of the parent's font size, since an `em` or a
+ * percentage in `font-size` is the parent's (CSS Fonts 4 §2.5; CSS Values 4 §6.1.1). `1em` and
+ * `100%` take the parent's value as it is, as Tailwind's preflight sets `1em` on a `<code>` inside
+ * Code's `<pre>`. Any other `em` takes pixels where the parent's value evaluates to a length, as
+ * Avatar.Group's `0.857em` sets 12px initials in a 14px `text-sm` avatar. The kit can reuse a parent's
+ * synced font-size binding only at a share of one, and needs the parent's size in pixels to scale it.
+ * The entry keeps the declaration as its source and reads the parent's, as an `inherit` does.
  *
- * @returns The parent's font size under the declaration, or undefined for any other declaration or
- *   where nothing outside the element sets a font size.
+ * @returns The computed font size under the declaration, or undefined for any other declaration,
+ *   where nothing outside the element sets a font size, or where the share has no value.
  */
 function parentFontSize(
   source: Provenance,
   parentOf: (property: string) => StyleEntry | undefined
 ): StyleEntry | undefined {
-  if (source.property !== "font-size" || !["1em", "100%"].includes(normalizeCss(source.value))) {
+  const value = normalizeCss(source.value);
+  const em = EM.exec(value);
+  if (source.property !== "font-size" || (em === null && value !== "100%")) {
     return undefined;
   }
+  const share = em === null ? 1 : Number(em[1]);
   const parent = parentOf("font-size");
-  return parent === undefined
-    ? undefined
-    : { value: parent.value, source, consumed: [parent.source, ...parent.consumed], computed: true };
+  if (parent === undefined) {
+    return undefined;
+  }
+  const consumed = [parent.source, ...parent.consumed];
+  if (share === 1) {
+    return { value: parent.value, source, consumed, computed: true };
+  }
+  const px = parent.value === undefined ? undefined : evaluateLength(parent.value);
+  return px === undefined ? undefined : { value: `${share * px}px`, source, consumed, computed: true };
 }
 
 /** A declaration's value marked `!important`, which Tailwind prints after the value. */
@@ -1289,7 +1304,8 @@ function takesParent(source: Pick<Provenance, "property" | "value">): boolean {
 
 /**
  * Whether a declaration computes to its parent's value of the property: a {@link takesParent}
- * keyword, or a `font-size` of `1em` or `100%`, as {@link parentFontSize} reads it.
+ * keyword, or a `font-size` of `1em` or `100%`, which {@link parentFontSize} gives the parent's
+ * value. An `em` other than `1em` computes a size of its own, so it overrides what the element inherits.
  *
  * @param property - A longhand the declaration sets.
  * @param value - The declaration's value as written.
