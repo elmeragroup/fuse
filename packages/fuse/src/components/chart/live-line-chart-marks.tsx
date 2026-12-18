@@ -3,14 +3,15 @@
 import { useRef } from "react";
 import type { ReactElement, RefObject } from "react";
 
+import { formatValueRun } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import type { LiveLineChartCurve } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
 import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
-import { liveValueText } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
 import { drawLiveBadge, drawLiveDot, drawLivePath } from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
 
 import { ChartDigitRoll } from "./chart-digit-roll";
 import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
+import { ChartValueRun } from "./chart-value-run";
 import { useLiveFrame, useLivePlot, useLiveRoot, useShownFeed } from "./live-line-chart-context";
 import { WidestSizer } from "./live-line-chart-sizer";
 
@@ -193,12 +194,14 @@ export function LiveLineChartLiveDot({
 }
 
 /**
- * A pill beside the plot's right edge that prints the latest value and follows the live dot's
- * height, its digits rolling to each new value on the ticker spring, in the line's paint. It sits
+ * A pill at the plot's right edge that prints the latest value and follows the live dot's height,
+ * its number's digits rolling to each new value on the ticker spring, in the line's paint. It sits
  * in the column a `YAxis` with `side="end"` would take, so pair it with a start-side axis. The
  * column keeps the width of the widest value it has printed under Root's format and locale, so a
- * value that prints narrower leaves the plot where it was. It is hidden from screen readers, which
- * read the latest value from the description.
+ * value that prints narrower leaves the plot where it was. When the frame leaves the column less
+ * room than the pill takes, the pill covers the plot from its right end, up to the plot's full
+ * width, and wraps at a space in the value but never inside its number. It is hidden from screen
+ * readers, which read the latest value from the description.
  *
  * @public
  */
@@ -211,17 +214,17 @@ export function LiveLineChartBadge({ className, style }: LiveLineChartBadgeProps
   });
   const { tip } = useShownFeed(context);
   const { locale, valueFormat } = context.text;
-  const text = tip === null ? null : liveValueText(context.text, tip, "tick").text;
+  const run = tip === null ? null : formatValueRun(locale, tip, valueFormat, "tick");
   return (
     <div data-slot="live-line-chart-badge" aria-hidden="true" className={className} style={style}>
       {/*
         The sizer gives the column the widest pill's width on the server and in every engine. It
         stays mounted while the feed is empty, so the widest value it held outlasts the gap.
       */}
-      <WidestSizer texts={text === null ? [] : [text]} locale={locale} format={valueFormat} part="pill" />
-      {text === null || plot === null ? null : (
+      <WidestSizer texts={run === null ? [] : [run.text]} locale={locale} format={valueFormat} part="pill" />
+      {run === null || plot === null ? null : (
         <span ref={pill} data-part="pill">
-          <ChartDigitRoll text={text} />
+          <ChartValueRun run={run} number={<ChartDigitRoll text={run.number} />} />
         </span>
       )}
     </div>
