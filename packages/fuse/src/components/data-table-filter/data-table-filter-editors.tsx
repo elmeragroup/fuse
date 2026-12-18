@@ -189,11 +189,11 @@ function OptionEditorBody({
                       data-zero={count === 0 || undefined}
                       className={slots.editorOption()}>
                       {option.icon === undefined ? null : (
-                        <span aria-hidden className="contents">
+                        <span aria-hidden className={slots.rowIcon()}>
                           {option.icon}
                         </span>
                       )}
-                      <span className="min-w-0 truncate">{option.label}</span>
+                      <span className={slots.rowLabel()}>{option.label}</span>
                       {count === undefined ? null : <OptionCount count={count} />}
                     </ComboboxItem>
                   );

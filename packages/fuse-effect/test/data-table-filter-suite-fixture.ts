@@ -15,6 +15,7 @@ import { roleNamed } from "../../fuse/test/role-named.ts";
 import { withTouchscreen } from "../../fuse/test/touch-input.ts";
 import type { Finger } from "../../fuse/test/touch-input.ts";
 import * as DataTableFilter from "../src/data-table-filter";
+import { Circle, User } from "../src/icons";
 import { mountEffect } from "./mount-core.ts";
 
 type OrderStatus = "draft" | "pending" | "paid" | "overdue" | "canceled";
@@ -137,6 +138,26 @@ export const SUITE_FIELDS = {
     ...SUITE_BASE,
     status: { ...SUITE_BASE.status, order: "count" },
   }),
+  /**
+   * Status renamed, with two values: org-unit names too long for one line of the menu's fixed
+   * width, which differ only at their end.
+   */
+  longLabels: DataTableFilter.fields<SuiteOrder>()({
+    ...SUITE_BASE,
+    status: {
+      ...SUITE_BASE.status,
+      label: "Customer segment (enterprise onboarding cohort) 5",
+      icon: User,
+      options: [
+        {
+          value: "paid",
+          label: "Vestland fylkeskommune – samferdselsavdelingen, kostnadssted 4010",
+          icon: Circle,
+        },
+        { value: "pending", label: "Vestland fylkeskommune – samferdselsavdelingen, kostnadssted 4020" },
+      ],
+    },
+  }),
   /** Field ids that hold a colon, beside one that is the first one's prefix. */
   colons: DataTableFilter.fields<SuiteOrder>()({
     order: {
@@ -165,7 +186,15 @@ const REVERSED_STATUS = DataTableFilter.fields<SuiteOrder>()({
 });
 
 /** A suite's field set. */
-export const SuiteFields = Schema.Literals(["base", "rush", "rushToggle", "single", "colons", "byCount"]);
+export const SuiteFields = Schema.Literals([
+  "base",
+  "rush",
+  "rushToggle",
+  "single",
+  "colons",
+  "byCount",
+  "longLabels",
+]);
 
 /** The fields the app passes: its field set, or the base set with Status reversed once code sends it. */
 const suiteFields = (fields: typeof SuiteFields.Type, reversed: boolean) =>

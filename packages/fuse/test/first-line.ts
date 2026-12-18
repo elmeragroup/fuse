@@ -1,8 +1,9 @@
 /**
  * Measures for first-line alignment: where a glyph sits against the first rendered line of a
- * title. The oracle is the text itself, read through a DOM `Range`, never the classes that place
- * the glyph.
+ * title or a row's label. The oracle is the text itself, read through a DOM `Range`, never the
+ * classes that place the glyph.
  */
+import { expect } from "vitest";
 
 /**
  * The host stylesheets a component ships into. `dist/styles.css` carries no preflight, so a
@@ -41,4 +42,37 @@ export function hostCss(host: Host): string {
 export function centerY(element: Element): number {
   const box = element.getBoundingClientRect();
   return box.top + box.height / 2;
+}
+
+/**
+ * Checks that a row's label shows whole and wraps, and that each of `parts` centers on the label's
+ * first line. The label is the row's one child not hidden from assistive technology. Its text fits
+ * its box, so nothing cuts it, and its last line ends below its first.
+ *
+ * @param row - The row to measure.
+ * @param parts - The row's other parts. A missing part fails the check.
+ */
+export function expectWholeOnFirstLine(row: Element, parts: ReadonlyArray<Element | null | undefined>): void {
+  const label = row.querySelector(":scope > :not([aria-hidden])");
+  if (label === null) {
+    throw new Error("expected a label");
+  }
+  const text = document.createRange();
+  text.selectNodeContents(label);
+  const lines = [...text.getClientRects()];
+  const first = lines[0];
+  const last = lines.at(-1);
+  if (first === undefined || last === undefined) {
+    throw new Error("expected label text");
+  }
+  expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+  expect(last.bottom).toBeGreaterThan(first.bottom);
+  // The middle of the first line box, which starts at the label's top.
+  const line = label.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(label).lineHeight) / 2;
+  for (const part of parts) {
+    if (part === null || part === undefined) {
+      throw new Error("expected each part");
+    }
+    expect(Math.abs(centerY(part) - line)).toBeLessThanOrEqual(0.5);
+  }
 }

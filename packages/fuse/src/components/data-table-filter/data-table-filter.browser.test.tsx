@@ -41,7 +41,7 @@ import {
   tapShownStart,
 } from "../../../test/data-table-filter-fixture";
 import { finishMotion } from "../../../test/document-motion";
-import { centerY } from "../../../test/first-line";
+import { centerY, expectWholeOnFirstLine } from "../../../test/first-line";
 import { expectFocusInsideFill, expectStateFill } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
@@ -58,6 +58,8 @@ import {
 } from "../../../test/themed-browser-render";
 import type { Finger, Touchscreen } from "../../../test/touch-input";
 import { withTouchscreen } from "../../../test/touch-input";
+import { Circle } from "../../icons/generated/circle";
+import { User } from "../../icons/generated/user";
 import "../../temporal-polyfill";
 import { DateField } from "../date-field/date-field";
 import { useDataTableFilterChip } from "./data-table-filter-context";
@@ -1307,6 +1309,55 @@ describe("menu", () => {
         throw new Error("expected a check icon");
       }
       expect(Math.abs(centerY(icon) - centerY(row))).toBeLessThanOrEqual(0.5);
+    });
+
+    it("shows a long field name and value label whole in the menu and the option editor, with the icon, dot, caret, check and count on its first line", async () => {
+      // Org-unit names, too long for one line of the menu's fixed width, which differ only at
+      // their end.
+      const prefix = "Vestland fylkeskommune – samferdselsavdelingen, kostnadssted";
+      const label = "Customer segment (enterprise onboarding cohort) 5";
+      renderOrders({
+        initial: [{ id: "status", value: { kind: "option", operator: "is", values: ["paid"] } }],
+        fields: {
+          ...FIELDS,
+          status: {
+            ...FIELDS.status,
+            label,
+            icon: <User />,
+            options: [
+              { value: "paid", label: `${prefix} 4010`, icon: <Circle /> },
+              { value: "pending", label: `${prefix} 4020` },
+            ],
+          },
+        },
+      });
+      await openMenu();
+      await finishMotion();
+      const field = roleNamed("menuitem", label);
+      // The parts hidden from assistive technology, in the row's order. A check or an icon is
+      // measured by the glyph it paints.
+      const [fieldIcon, dot, caret] = field.querySelectorAll(":scope > [aria-hidden]");
+      expectWholeOnFirstLine(field, [fieldIcon?.querySelector("svg"), dot, caret]);
+      await userEvent.click(field);
+      const value = `${prefix} 4010`;
+      await expect.poll(() => page.getByRole("menuitemcheckbox", { name: value }).query()).not.toBeNull();
+      await finishMotion();
+      const row = roleNamed("menuitemcheckbox", value);
+      const [check, valueIcon, count] = row.querySelectorAll(":scope > [aria-hidden]");
+      expectWholeOnFirstLine(row, [check?.querySelector("svg"), valueIcon?.querySelector("svg"), count]);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(menuOpen).toBe(false);
+      await userEvent.click(page.getByRole("button", { name: value }).element());
+      await expect.poll(() => page.getByRole("option", { name: value }).query()).not.toBeNull();
+      await finishMotion();
+      const option = roleNamed("option", value);
+      const [optionIcon, optionCount, selected] = option.querySelectorAll(":scope > [aria-hidden]");
+      expectWholeOnFirstLine(option, [
+        optionIcon?.querySelector("svg"),
+        optionCount,
+        selected?.querySelector("svg"),
+      ]);
     });
   });
 

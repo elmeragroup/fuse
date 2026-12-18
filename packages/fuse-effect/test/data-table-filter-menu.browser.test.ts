@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { nextFrames } from "../../fuse/test/animation-frames";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { finishMotion } from "../../fuse/test/document-motion.ts";
+import { expectWholeOnFirstLine } from "../../fuse/test/first-line.ts";
 import { roleNamed } from "../../fuse/test/role-named.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -346,6 +347,37 @@ describe("DataTableFilter add menu", () => {
     ).toEqual(["Paid2", "Draft1", "Pending2", "Overdue1", "Canceled0"]);
     expect(roleNamed("menuitemcheckbox", "Paid").getAttribute("aria-checked")).toBe("true");
     expect(page.getByRole("separator").elements()).toHaveLength(1);
+  });
+
+  it("shows a long field name and value label whole in the menu and the option editor, with the icon, dot, caret, check and count on its first line", async () => {
+    mountSuiteOrders({ fields: "longLabels", initial: STATUS_PAID });
+    await openMenu();
+    await finishMotion();
+    const field = roleNamed("menuitem", "Customer segment (enterprise onboarding cohort) 5");
+    // The parts hidden from assistive technology, in the row's order. A check or an icon is
+    // measured by the glyph it paints.
+    const [fieldIcon, dot, caret] = field.querySelectorAll(":scope > [aria-hidden]");
+    expectWholeOnFirstLine(field, [fieldIcon?.querySelector("svg"), dot, caret]);
+    await userEvent.click(field);
+    const value = "Vestland fylkeskommune – samferdselsavdelingen, kostnadssted 4010";
+    await expect.poll(() => page.getByRole("menuitemcheckbox", { name: value }).query()).not.toBeNull();
+    await finishMotion();
+    const row = roleNamed("menuitemcheckbox", value);
+    const [check, valueIcon, count] = row.querySelectorAll(":scope > [aria-hidden]");
+    expectWholeOnFirstLine(row, [check?.querySelector("svg"), valueIcon?.querySelector("svg"), count]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(menuOpen).toBe(false);
+    await userEvent.click(chipValue("Customer segment (enterprise onboarding cohort) 5"));
+    await expect.poll(() => page.getByRole("option", { name: value }).query()).not.toBeNull();
+    await finishMotion();
+    const option = roleNamed("option", value);
+    const [optionIcon, optionCount, selected] = option.querySelectorAll(":scope > [aria-hidden]");
+    expectWholeOnFirstLine(option, [
+      optionIcon?.querySelector("svg"),
+      optionCount,
+      selected?.querySelector("svg"),
+    ]);
   });
 
   it("keeps a value submenu open on an input method's Backspace in its empty search", async () => {
