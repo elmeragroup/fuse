@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -285,6 +285,61 @@ const LONG = {
 
 const LONG_ROWS = Object.keys(LONG).map((part, index) => ({ part, kr: 60 - index * 8 }));
 
+/**
+ * Twelve slices, one of nearly the whole bill and eleven small ones, whose labels bunch on one side
+ * of 12 o'clock.
+ */
+const CROWDED = {
+  k0: { label: "Nettleie, energiledd og fastledd inkludert forbruksavgift", color: "chart-1" },
+  k1: { label: "Sähköverkkopalvelumaksu (siirtomaksu)", color: "chart-2" },
+  k2: { label: "Elcertifikat", color: "chart-3" },
+  k3: { label: "Mva.", color: "chart-4" },
+  k4: { label: "Påslag", color: "chart-5" },
+  k5: { label: "Avgift til Enova", color: "chart-6" },
+  k6: { label: "Bartholomew Fitzgerald – Northwind Industries Holdings", color: "chart-7" },
+  k7: { label: "Kapasitetsledd", color: "chart-8" },
+  k8: { label: "Strømstøtte (kreditt)", color: "chart-1" },
+  k9: { label: "Fastbeløp", color: "chart-2" },
+  k10: { label: "Øvrige kostnader", color: "chart-3" },
+  k11: { label: "Jo", color: "chart-4" },
+} as const satisfies ChartConfig;
+
+const CROWDED_ROWS = Object.keys(CROWDED).map((part, index) => ({
+  part,
+  kr: index === 0 ? 1_284_567_890 : index === 11 ? 1 : 12 + index * 7,
+}));
+
+/** One slice of 1.28 billion and eleven of at most 82 beside it, under a degree of the sweep together. */
+const THIN = {
+  big: {
+    label: "Distribution Electricity Energy Consumption Transportation Household Charges Maintenance",
+    color: "chart-1",
+  },
+  ...Object.fromEntries(
+    Array.from({ length: 11 }, (_, index) => [
+      `a${String(index + 1)}`,
+      { label: `A${String(index + 1)}`, color: `chart-${String(((index + 1) % 8) + 1)}` as const },
+    ])
+  ),
+} as const satisfies ChartConfig;
+
+const THIN_ROWS = [
+  { part: "big", kr: 1_280_000_000 },
+  ...Array.from({ length: 10 }, (_, index) => ({ part: `a${String(index + 1)}`, kr: 19 + index * 7 })),
+  { part: "a11", kr: 1 },
+];
+
+/** The rects of every shown label's text, each line or part of one. */
+function shownText(host: HTMLElement): DOMRect[] {
+  return [...host.querySelectorAll<HTMLElement>('[data-slot="pie-chart-label"]')]
+    .filter((label) => label.checkVisibility({ visibilityProperty: true }))
+    .flatMap((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return [...range.getClientRects()].filter(({ width, height }) => width > 0 && height > 0);
+    });
+}
+
 describe("long outside labels through the entrance", () => {
   // At 340 px each label is too long for its gutter, so each wraps. A label follows the arc its
   // slice draws in each frame, so it hides exactly while that arc is empty.
@@ -324,6 +379,240 @@ describe("long outside labels through the entrance", () => {
     const waiting = (await entrance()).filter(({ arcs }) => !arcs.includes(true));
     expect(waiting.length).toBeGreaterThan(0);
     for (const { hidden } of waiting) expect(hidden).toEqual([true, true, true, true, true, true]);
+  });
+
+  /**
+   * Runs the page's fake frames 16 ms at a time until every sector draws and no sector's path has
+   * changed for two frames, and returns what each frame read.
+   */
+  const sweepToRest = async <T,>(host: HTMLElement, read: () => T): Promise<T[]> => {
+    const paths = () => sectors(host).map((sector) => sector.getAttribute("d") ?? "");
+    const held = { last: "", frames: 0, done: false };
+    const sweep = recordFrames(read, () => {
+      const now = paths();
+      held.frames = !now.includes("") && now.join(" ") === held.last ? held.frames + 1 : 0;
+      held.last = now.join(" ");
+      return held.frames >= 2;
+    }).finally(() => {
+      held.done = true;
+    });
+    // Ten seconds of frames bound the loop well past the entrance.
+    for (let frame = 0; frame < 625 && !held.done; frame += 1) await vi.advanceTimersByTimeAsync(16);
+    return sweep;
+  };
+
+  it("never shows a label its side has no room for at rest, nor its leader, in any frame", async () => {
+    // At 343 px the eleven small slices bunch their labels beside 12 o'clock, and their side holds
+    // only some of them.
+    useFakeFrames();
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 343 }}>
+          <PieChart.Root
+            data={CROWDED_ROWS}
+            config={CROWDED}
+            nameKey="part"
+            valueKey="kr"
+            maxSlices={12}
+            aria-label="Regning">
+            <PieChart.Pie />
+            <PieChart.Labels position="outside" />
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    const labels = () => [...host.querySelectorAll<HTMLElement>('[data-slot="pie-chart-label"]')];
+    const leaders = () => [...host.querySelectorAll<SVGElement>('[data-slot="pie-chart-leader"]')];
+    const shows = (node: Element) => node.checkVisibility({ visibilityProperty: true });
+    const frames = await sweepToRest(host, () => ({
+      labels: labels().map(shows),
+      leaders: leaders().map(shows),
+    }));
+    const crowded = labels().flatMap((label, index) => (label.hasAttribute("data-crowded") ? [index] : []));
+    expect(crowded.length).toBeGreaterThan(0);
+    expect(frames.length).toBeGreaterThan(1);
+    for (const frame of frames)
+      for (const index of crowded)
+        expect([frame.labels[index], frame.leaders[index]]).toEqual([false, false]);
+  });
+
+  it.each([11, 21])("keeps every label inside the figure once a sweep from %i° settles", async (start) => {
+    // One slice takes nearly the whole sweep and eleven thin ones share its last degree, which
+    // the frame widens to a device pixel of rim each, so their labels bunch on one side.
+    useFakeFrames();
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 343 }}>
+          <PieChart.Root
+            data={THIN_ROWS}
+            config={THIN}
+            nameKey="part"
+            valueKey="kr"
+            maxSlices={12}
+            startAngle={start}
+            endAngle={start + 360}
+            aria-label="Regning">
+            <PieChart.Pie />
+            <PieChart.Labels position="outside" />
+            <PieChart.Legend />
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    await sweepToRest(host, () => null);
+    const figure = polarFigure(host).getBoundingClientRect();
+    const text = shownText(host);
+    expect(text.length).toBeGreaterThan(0);
+    // Half a pixel lets rounding through.
+    for (const rect of text) {
+      expect(rect.left).toBeGreaterThanOrEqual(figure.left - 0.5);
+      expect(rect.right).toBeLessThanOrEqual(figure.right + 0.5);
+      expect(rect.top).toBeGreaterThanOrEqual(figure.top - 0.5);
+      expect(rect.bottom).toBeLessThanOrEqual(figure.bottom + 0.5);
+    }
+  });
+});
+
+describe("outside labels at the edges of a narrow sweep", () => {
+  /**
+   * The leaders that show and do not start on their own painted slice, each read a little inside the
+   * rim where it starts.
+   */
+  const offSlice = (host: HTMLElement): string[] => {
+    const painted = sectors(host);
+    return [...host.querySelectorAll<SVGPolylineElement>('[data-slot="pie-chart-leader"]')].flatMap(
+      (leader) => {
+        const points = (leader.getAttribute("points") ?? "").trim();
+        if (points === "" || !leader.checkVisibility({ visibilityProperty: true })) return [];
+        const [x = 0, y = 0] = (points.split(/\s+/u)[0] ?? "").split(",").map(Number);
+        const sector = painted[Number(leader.dataset.index)];
+        const toLeader = leader.getScreenCTM();
+        const toSector = sector?.getScreenCTM();
+        if (sector === undefined || toLeader === null || toSector === undefined || toSector === null)
+          return [String(leader.dataset.index)];
+        const at = new DOMPoint(x * 0.97, y * 0.97)
+          .matrixTransform(toLeader)
+          .matrixTransform(toSector.inverse());
+        return sector.isPointInFill(at) ? [] : [String(leader.dataset.index)];
+      }
+    );
+  };
+
+  it("starts every leader on its own slice when the Pie draws with no seam, after a label resizes", async () => {
+    // Eleven thin slices share the sweep's last degree, each widened to a device pixel of rim as the
+    // Pie draws it, with no seam over its edges.
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 343 }}>
+          <PieChart.Root
+            data={THIN_ROWS}
+            config={THIN}
+            nameKey="part"
+            valueKey="kr"
+            maxSlices={12}
+            startAngle={21}
+            endAngle={381}
+            data-intro="none"
+            aria-label="Regning">
+            <PieChart.Pie style={{ "--chart-slice-seam": "0px" }} />
+            <PieChart.Labels position="outside" />
+            <PieChart.Legend />
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    await nextFrames(3);
+    const shown = () =>
+      [...host.querySelectorAll<SVGElement>('[data-slot="pie-chart-leader"]')].filter((leader) =>
+        leader.checkVisibility({ visibilityProperty: true })
+      );
+    expect(shown().length).toBeGreaterThan(1);
+    expect(offSlice(host)).toEqual([]);
+    // A label's box grows and shrinks back, so the labels place again on an unchanged pie.
+    const label = host.querySelector<HTMLElement>('[data-slot="pie-chart-label"]:not([data-empty])');
+    label?.style.setProperty("padding-right", "1px");
+    await nextFrames(2);
+    label?.style.removeProperty("padding-right");
+    await nextFrames(3);
+    expect(offSlice(host)).toEqual([]);
+  });
+
+  it("keeps every label on its own slice when the cell shrinks and the Labels come before the Pie", async () => {
+    // One slice of a billion and eleven of 4 share the sweep's last degree, each widened to a device
+    // pixel of rim. From 343 px to 260 px the rim shrinks from about 92 px to 57 px, and the labels
+    // may place before the Pie measures the new rim.
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div data-cell style={{ width: 343 }}>
+          <PieChart.Root
+            data={THIN_ROWS.map(({ part }, index) => ({ part, kr: index === 0 ? 1_000_000_000 : 4 }))}
+            config={THIN}
+            nameKey="part"
+            valueKey="kr"
+            maxSlices={12}
+            startAngle={21}
+            endAngle={381}
+            data-intro="none"
+            aria-label="Regning">
+            <PieChart.Labels position="outside">
+              <PieChart.LegendShare />
+            </PieChart.Labels>
+            <PieChart.Pie />
+            <PieChart.Legend />
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    const shownLabels = () =>
+      [...host.querySelectorAll<HTMLElement>('[data-slot="pie-chart-label"]')].filter((label) =>
+        label.checkVisibility({ visibilityProperty: true })
+      ).length;
+    await nextFrames(3);
+    expect(shownLabels()).toBe(12);
+    host.querySelector<HTMLElement>("[data-cell]")?.style.setProperty("width", "260px");
+    await nextFrames(6);
+    expect(shownLabels()).toBe(12);
+    expect(offSlice(host)).toEqual([]);
+  });
+
+  it("keeps a label's share, which never wraps, inside the figure at a 32 px root", async () => {
+    // A 30° sweep at a 32 px root leaves the lighter label about 34 px beside its leader, less than
+    // its "0 %" takes on one line.
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 343 }}>
+          <PieChart.Root
+            data={[
+              { part: "a1", kr: 10_000 },
+              { part: "a2", kr: 1 },
+            ]}
+            config={{ a1: { label: "A1", color: "chart-1" }, a2: { label: "A2", color: "chart-2" } }}
+            nameKey="part"
+            valueKey="kr"
+            startAngle={-7}
+            endAngle={23}
+            data-intro="none"
+            aria-label="Regning">
+            <PieChart.Pie />
+            <PieChart.Labels position="outside" />
+            <PieChart.Legend />
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    await nextFrames(3);
+    const figure = polarFigure(host).getBoundingClientRect();
+    const text = shownText(host);
+    expect(text.length).toBeGreaterThan(0);
+    // Half a pixel lets rounding through.
+    for (const rect of text) {
+      expect(rect.left).toBeGreaterThanOrEqual(figure.left - 0.5);
+      expect(rect.right).toBeLessThanOrEqual(figure.right + 0.5);
+    }
   });
 });
 

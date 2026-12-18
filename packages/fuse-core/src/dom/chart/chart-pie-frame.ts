@@ -64,6 +64,21 @@ export type PieFrame = {
   ) => void;
   /** The angles a slice drew last, or null for one the frame does not hold. */
   readonly last: (key: string) => readonly [number, number] | null;
+  /**
+   * The angles the frame draws for slices at the given angles, such as the slices at rest: each
+   * thin slice floored to the rim and the seam the frame measured last, or each as given before the
+   * frame's first measure, as it draws them then. A caller that lays out before the frame measures
+   * again, such as the labels as the cell resizes, passes the rim it lays out for, so the floor
+   * takes that rim with the seam and the device pixel ratio the frame measured last.
+   *
+   * @param angles - Each slice's angles in sweep order, null for one that draws no arc.
+   * @param radius - The rim in CSS pixels, the frame's last measured rim by default.
+   * @returns Each slice's drawn angles.
+   */
+  readonly floor: (
+    angles: readonly (SliceAngles | null)[],
+    radius?: number
+  ) => readonly (SliceAngles | null)[];
   /** Takes the pie's look and its measurement, and paints every slice again. */
   readonly update: (look: PieLook, measure: PieMeasure | null) => void;
   /**
@@ -120,6 +135,14 @@ function createPieFrame(motion: ChartMotion, look: PieLook): PieFrame {
   let measure: PieMeasure | null = null;
   let batching = 0;
   let queued = false;
+  const floor = (raw: readonly (SliceAngles | null)[], radius?: number): readonly (SliceAngles | null)[] =>
+    measure === null
+      ? raw
+      : floorSlices(raw, current.sweep, {
+          radius: radius ?? measure.scale,
+          dpr: measure.dpr,
+          seam: measure.seam,
+        });
   const paint = (): void => {
     queued = false;
     for (const [key, entry] of entries) if (!entry.node.isConnected) entries.delete(key);
@@ -128,10 +151,7 @@ function createPieFrame(motion: ChartMotion, look: PieLook): PieFrame {
     const raw = slices.map((entry): SliceAngles | null =>
       entry.start === entry.end ? null : { start: entry.start, end: entry.end, pad: entry.pad }
     );
-    const floored =
-      measure === null
-        ? raw
-        : floorSlices(raw, current.sweep, { radius: measure.scale, dpr: measure.dpr, seam: measure.seam });
+    const floored = floor(raw);
     const angles = new Map<Entry, SliceAngles | null>(
       slices.map((entry, index) => [entry, floored[index] ?? null])
     );
@@ -204,6 +224,7 @@ function createPieFrame(motion: ChartMotion, look: PieLook): PieFrame {
       const entry = entries.get(key);
       return entry === undefined ? null : [entry.start, entry.end];
     },
+    floor,
     update: (look, measured) => {
       current = look;
       measure = measured;

@@ -5,25 +5,24 @@
  * sweep's box, so the server's markup holds at any width. An inside label sits at d3's centroid
  * when its slice's role has an on-color role and its box fits the slice, and every other label
  * sits outside with a leader from the rim, its elbow 8 % past it and a run sideways. Outside labels
- * on one side move apart by their own heights. The server sizes each box from the label width
- * table, and the client places the labels again from their measured boxes whenever the pie or the
- * cell changes, with no React commit. As the slices tween, each label follows the angles its slice
- * draws in that frame, which the pie's frame reports, from the boxes measured last. A label keeps the
- * side, inside or outside, its slice takes at rest, and hides while its slice draws no arc. Outside
- * labels ask the frame for a gutter beside the dial.
+ * on one side move apart by their own heights within the plot's height. When labels do not fit,
+ * those of the smallest slices hide first, and a label taller than the room beside the dial hides,
+ * as does one that cannot stay within the chart's width. The server sizes each box from the label
+ * width table, and the client places the labels again from their measured boxes whenever the pie or
+ * the cell changes, with no React commit. As the slices tween, each label follows the angles its
+ * slice draws in that frame, which the pie's frame reports, from the boxes measured last. A label
+ * keeps the side, inside or outside, its slice takes at rest, and hides while its slice draws no
+ * arc. Outside labels ask the frame for a gutter beside the dial.
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { pieDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
-import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
 import { boxPercent, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import {
-  nominalPieLabel,
-  PIE_LABEL_LINE,
-  PIE_NOMINAL_CELL,
-  placedPieLabelRoom,
-  placePieLabels,
+  nominalPieLabels,
+  pieLabelCrowded,
+  pieLeaderPoints,
 } from "@elmeragroup/fuse-core/components/chart/pie-chart-labels";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { pieFrameOf } from "@elmeragroup/fuse-core/dom/chart/chart-pie-frame";
@@ -45,7 +44,9 @@ export type PieChartLabelsProps = ChartLayerProps & {
   /**
    * Where each label sits. `"outside"` draws a leader from the rim and takes a gutter beside the dial.
    * An inside label draws outside its slice when the slice's role has no on-color role, such as a
-   * sequential step, or when its box does not fit the slice.
+   * sequential step, or when its box does not fit the slice. Outside labels that do not fit beside
+   * the dial hide, those of the smallest slices first, and each hidden value still shows in the
+   * tooltip, the legend and the data table.
    */
   position?: "inside" | "outside";
   /**
@@ -76,17 +77,9 @@ export function PieChartLabels({
   const pie = pieDrawingIn(model, "PieChart.Labels");
   const { locale } = useLocale();
   const layer = useRef<HTMLDivElement>(null);
-  const width = box.right - box.left;
-  // The server places every label from the width table at the cell's nominal size, and asks for
-  // the gutter those labels need.
-  const { placed, room } = useMemo(() => {
-    const sizes = pie.slices.map((_, index) => ({
-      width: labelWidth(nominalPieLabel(pie, index)),
-      height: PIE_LABEL_LINE,
-    }));
-    const at = placePieLabels(pie, sizes, PIE_NOMINAL_CELL / width, position);
-    return { placed: at, room: placedPieLabelRoom(pie, at, sizes) };
-  }, [pie, width, position]);
+  // The server places every label from the width table at the cell's nominal size, within the room
+  // above and below it, and asks for the gutter beside the dial that the labels it shows need.
+  const { placed, room } = useMemo(() => nominalPieLabels(pie, box, position), [pie, box, position]);
   // The pie's frame, which reports the angles each slice draws as it tweens.
   const [frame] = useState(() =>
     pieFrameOf(polar.motion, {
@@ -115,13 +108,14 @@ export function PieChartLabels({
       style={style}>
       <svg data-part="leaders" viewBox={viewBoxOf(box)} focusable="false">
         {pie.slices.map((slice, index) => {
-          const at = placed[index];
+          const points = pieLeaderPoints(placed[index]);
           return (
             <polyline
               key={slice.key}
               {...chartPart("pie-leader")}
               data-index={index}
-              points={at?.placement === "outside" ? at.leader : ""}
+              points={points}
+              visibility={points === "" ? "hidden" : undefined}
             />
           );
         })}
@@ -137,6 +131,7 @@ export function PieChartLabels({
               data-index={index}
               data-placement={at.placement}
               data-side={at.placement === "outside" ? at.side : undefined}
+              data-crowded={pieLabelCrowded(at) ? "" : undefined}
               style={{ "--_x": left, "--_y": top, "--_on": `var(--${slice.role}-foreground)` }}>
               {children ?? (
                 <>

@@ -391,6 +391,7 @@ export function pieModel<Icon>(input: PieInput<Icon>): ItemModel<Icon> {
                 : undefined,
             series: Object.keys(config).indexOf(item.key),
             angles: slices[index] ?? null,
+            value: drawn[index] ?? 0,
             quality: item.quality,
           };
         }),
