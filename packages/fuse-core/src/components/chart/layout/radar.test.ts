@@ -10,6 +10,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import type { ValueFormat } from "../chart-types";
+import { formatValue } from "../format/value-format";
 import { pointerAngle } from "./polar-angle";
 import {
   edgePoint,
@@ -31,7 +33,7 @@ const R = 100;
 
 describe("the spoke frame", () => {
   it("places values 1 to 4 on a [0, 4] domain clockwise from 12 o'clock", () => {
-    const { domain } = radarDomain([1, 2, 3, 4], undefined);
+    const { domain } = radarDomain([1, 2, 3, 4], undefined, 0);
     expect(domain).toEqual([0, 4]);
     const vertices = radarVertices([1, 2, 3, 4], radarRadius(domain, R));
     const expected = [
@@ -53,18 +55,23 @@ describe("the spoke frame", () => {
 
 describe("the radius domain and the negatives", () => {
   it("runs [−2, 1, 3] over [−2, 3] with the zero ring at two fifths of R", () => {
-    const { domain, ticks } = radarDomain([-2, 1, 3], undefined);
+    const { domain, ticks } = radarDomain([-2, 1, 3], undefined, 0);
     expect(domain).toEqual([-2, 3]);
     expect(ticks).toContain(0);
     expect(radarRadius(domain, R)(0)).toBe((2 / 5) * R);
   });
 
   it("ends the domain at an explicit max above the data", () => {
-    expect(radarDomain([1, 2, 3, 4], 10).domain).toEqual([0, 10]);
+    expect(radarDomain([1, 2, 3, 4], 10, 0).domain).toEqual([0, 10]);
   });
 
   it("keeps the niced data maximum when a value passes max, so no reading is clamped", () => {
-    expect(radarDomain([1, 2, 3, 4.5], 3).domain).toEqual([0, 5]);
+    expect(radarDomain([1, 2, 3, 4.5], 3, 0).domain).toEqual([0, 5]);
+  });
+
+  it("keeps the center at 0 on a whole-number radar with no value", () => {
+    expect(radarDomain([], undefined, 1)).toEqual({ domain: [0, 1], ticks: [0, 0.2, 0.4, 0.6, 0.8, 1] });
+    expect(radarDomain([], 10, 1).domain).toEqual([0, 10]);
   });
 
   it("holds the extent, 0 and every max at or above the data", () => {
@@ -73,7 +80,7 @@ describe("the radius domain and the negatives", () => {
         fc.array(fc.double({ min: -1e6, max: 1e6, noNaN: true }), { minLength: 1, maxLength: 12 }),
         fc.option(fc.double({ min: -1e6, max: 2e6, noNaN: true }), { nil: undefined }),
         (values, max) => {
-          const [lo, hi] = radarDomain(values, max).domain;
+          const [lo, hi] = radarDomain(values, max, 0).domain;
           // A magnitude under 1e-15 counts as 0, as every value domain reads it.
           for (const value of [...values, 0].map((raw) => (Math.abs(raw) < 1e-15 ? 0 : raw))) {
             expect(lo).toBeLessThanOrEqual(value);
@@ -83,6 +90,51 @@ describe("the radius domain and the negatives", () => {
         }
       )
     );
+  });
+});
+
+describe("the radius step at the format's last digit", () => {
+  // Unit under test: radarDomain's niced path and its `max` path under a finest step. Oracle: the
+  // labels each ring prints, worked by hand. Ticks closer than the format's last digit round onto
+  // one label, so the niced radius steps by no less than that digit.
+  const energy = { preset: "energy", unit: "kWh", maximumFractionDigits: 0 } as const;
+  const labels = (ticks: readonly number[], format: ValueFormat): string[] =>
+    ticks.map((tick) => formatValue("en-US", tick, format, "tick").text);
+
+  it("steps a whole-kWh radius over 0.2 to 0.8 kWh by 1", () => {
+    // 0.8 / 5 would step by 0.2, and 0.2 to 0.8 print as 0, 0, 1 and 1 kWh.
+    const { domain, ticks } = radarDomain([0.2, 0.5, 0.8], undefined, 1);
+    expect(labels(ticks, energy)).toEqual(["0\u00a0kWh", "1\u00a0kWh"]);
+    expect(domain).toEqual([0, 1]);
+  });
+
+  it("prints thousandths at Intl's default three fraction digits", () => {
+    // 0.0008 / 5 would step by 0.0002.
+    const { domain, ticks } = radarDomain([0.0002, 0.0005, 0.0008], undefined, 0.001);
+    expect(labels(ticks, {})).toEqual(["0", "0.001"]);
+    expect(domain).toEqual([0, 0.001]);
+  });
+
+  it("keeps the domain of a radius whose format prints every tick", () => {
+    // 4 / 5 steps by 1, which whole kWh print.
+    const { domain, ticks } = radarDomain([1, 2, 4], undefined, 1);
+    expect(labels(ticks, energy)).toEqual([
+      "0\u00a0kWh",
+      "1\u00a0kWh",
+      "2\u00a0kWh",
+      "3\u00a0kWh",
+      "4\u00a0kWh",
+    ]);
+    expect(domain).toEqual([0, 4]);
+  });
+
+  it.each([
+    [1.5, [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4]],
+    [0.5, [0, 0.1, 0.2, 0.3, 0.4, 0.5]],
+  ] as const)("rings an explicit max of %s with d3's ticks at any step", (max, ticks) => {
+    // The radius axis leaves off the ring values its format cannot print without rounding, so the
+    // rings stay.
+    expect(radarDomain([0.2, 0.3, 0.4], max, 1)).toEqual({ domain: [0, max], ticks });
   });
 });
 

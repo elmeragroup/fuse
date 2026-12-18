@@ -98,7 +98,7 @@
           "type": "ValueFormat | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "How y values print. A series' config `format` overrides it.",
+          "description": "How y values print. A series' config `format` overrides it. The y axis steps its ticks no finer than this format prints.",
           "required": false
         },
         {
@@ -107,7 +107,7 @@
           "type": "ValueFormat | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "How x values print on the axis, in the tooltip, the options and the table.",
+          "description": "How x values print on the axis, in the tooltip, the options and the table. The x axis steps its ticks no finer than this format prints.",
           "required": false
         },
         {
@@ -242,7 +242,7 @@
           "type": "ValueFormat | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The tick label format. Root's `xFormat` is the default.",
+          "description": "The tick label format. Root's `xFormat` is the default and sets the finest tick step. The axis shows only the ticks this format prints without rounding, so a format coarser than Root's can leave a narrow axis with one label or none.",
           "required": false
         },
         {
@@ -300,7 +300,7 @@
           "type": "ValueFormat | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The tick label format. Root's `valueFormat` is the default.",
+          "description": "The tick label format. Root's `valueFormat` is the default and sets the finest tick step. The axis shows only the ticks this format prints without rounding, so a format coarser than Root's can leave a narrow axis with one label or none.",
           "required": false
         },
         {

@@ -9,7 +9,7 @@ import { polarPoint, turnOf } from "./polar-angle";
 import type { PolarPoint } from "./polar-angle";
 import type { MarkCover } from "./ring-labels";
 import { pathNumber } from "./rounding";
-import { valueDomain } from "./value-domain";
+import { EMPTY_DOMAIN, valueDomain } from "./value-domain";
 import type { ValueDomain } from "./value-domain";
 
 /** Every value axis aims for 5 ticks, the radius axis too. */
@@ -17,17 +17,25 @@ const TICK_COUNT = 5;
 
 /**
  * The radius domain. It runs from 0, or from the niced minimum when a value lies below 0, to the
- * niced data maximum, with 5 ticks. An explicit `max` at or above the data's maximum ends the
- * domain at `max`, and when a value passes `max` the niced data maximum wins, so no reading is
- * clamped.
+ * niced data maximum, with 5 ticks that step no finer than `finestStep`. An explicit `max` at or
+ * above the data's maximum ends the domain at `max`, with d3's ticks over it, and when a value
+ * passes `max` the niced data maximum wins, so no reading is clamped. A radar with no value runs
+ * from 0 to `max`, or to 1.
  *
  * @param values - Every drawn value of every series. The domain skips non-finite values.
  * @param max - Root's `max`, or `undefined`.
+ * @param finestStep - The smallest step the radius format prints, from `valueTickStep`.
  * @returns The domain and its ticks.
  */
-export function radarDomain(values: Iterable<number>, max: number | undefined): ValueDomain {
+export function radarDomain(
+  values: Iterable<number>,
+  max: number | undefined,
+  finestStep: number
+): ValueDomain {
   const finite = [...values].filter((value) => Number.isFinite(value));
-  const niced = valueDomain({ values: finite, baseline: "zero" });
+  // With no value, a whole-number step would widen the domain to −1, below the center.
+  const niced =
+    finite.length === 0 ? EMPTY_DOMAIN : valueDomain({ values: finite, baseline: "zero", finestStep });
   const top = Math.max(0, ...finite);
   if (max === undefined || !Number.isFinite(max) || max < top || max <= niced.domain[0]) return niced;
   const domain: readonly [number, number] = [niced.domain[0], max];

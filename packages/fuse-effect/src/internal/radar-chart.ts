@@ -56,7 +56,10 @@ import type {
   ValueFormat,
 } from "@elmeragroup/fuse-core/components/chart/chart-types";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
-import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import {
+  buildCartesianModel,
+  layoutTicks,
+} from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import {
   ChartDataError,
   DATA_MESSAGES,
@@ -199,7 +202,13 @@ export type RadarChartAxisOptions<Msg, R> = {
 
 /** The RadiusAxis' options. */
 export type RadarChartRadiusAxisOptions<Msg, R> = RadarChartAxisOptions<Msg, R> & {
-  /** The tick label format. The first series' `format` is the default. */
+  /**
+   * The tick label format. The first series' `format` is the default. Without Root's `max`, the
+   * series' format also sets the finest ring step. Under `max`, the rings take the steps that fit
+   * the radius, whatever the format. The axis shows only the ring values this format prints without
+   * rounding. A format coarser than the series' can leave the axis with one label or none, and so
+   * can a `max` whose rings fall between the values this format prints.
+   */
   readonly format?: ValueFormat | undefined;
 };
 
@@ -532,10 +541,13 @@ export const RadarChart = <Msg, Row extends ChartRowOf<Row>, const C extends Cha
               const radar = radarDrawingIn(polar, "RadarChart.RadiusAxis");
               const radius = radarRadius(radar.domain, 1);
               const format = options.format ?? radar.format;
+              // The rings keep every tick, and the axis drops the ones its own format cannot print without
+              // rounding.
+              const ticks = layoutTicks(radar, format);
               const tickText = (tick: number) => formatValue(locale, tick, format, "tick").text;
               const spokes = spokeLabelFit(radar);
               const { anchor, shown } = ringAnchor(
-                radar.ticks.map((tick) => ({ radius: radius(tick), width: labelBound(tickText(tick)) })),
+                ticks.map((tick) => ({ radius: radius(tick), width: labelBound(tickText(tick)) })),
                 {
                   inner: 0,
                   angles: radar.labels.map((text, index) => ({
@@ -553,7 +565,7 @@ export const RadarChart = <Msg, Row extends ChartRowOf<Row>, const C extends Cha
                   "aria-hidden": "true",
                 })
                 .children(
-                  ...radar.ticks.map((tick, index) => {
+                  ...ticks.map((tick, index) => {
                     const [left, top] = boxPercent(box, 0, anchor === 180 ? radius(tick) : -radius(tick));
                     const min = shown[index] ?? "none";
                     return h.span

@@ -12,6 +12,7 @@ import type { SlotReading, TextContext } from "./chart-text";
 import type { ChartConfig, ChartRow } from "./chart-types";
 import { CHART_STRINGS } from "./format/chart-strings";
 import { POLAR_STRINGS } from "./format/polar-strings";
+import { valueTickStep } from "./format/value-format";
 import type { CartesianModel } from "./layout/cartesian-model";
 import { isRoleList, seriesPaint, singleRole } from "./layout/color-key";
 import type { IssueRecord } from "./layout/errors";
@@ -74,7 +75,9 @@ export function radarModel<Icon>(input: RadarInput<Icon>): SeriesModel<Icon> {
   const values = model.series.flatMap(({ readings }) =>
     readings.flatMap((reading) => (reading.kind === "reading" ? [reading.value] : []))
   );
-  const { domain, ticks } = radarDomain(values, input.max);
+  // The radius axis prints with the first series' format, so the domain steps by its last digit.
+  const format = config[model.series[0]?.key ?? ""]?.format ?? {};
+  const { domain, ticks } = radarDomain(values, input.max, valueTickStep(format));
   const radius = radarRadius(domain, 1);
   const vertices = model.series.map(({ readings }) =>
     radarVertices(
@@ -153,7 +156,7 @@ export function radarModel<Icon>(input: RadarInput<Icon>): SeriesModel<Icon> {
             ),
           };
         }),
-        format: config[model.series[0]?.key ?? ""]?.format ?? {},
+        format,
       },
     },
   };

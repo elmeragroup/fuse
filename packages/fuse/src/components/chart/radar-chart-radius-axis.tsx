@@ -10,6 +10,7 @@ import type { ReactElement } from "react";
 
 import { radarDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { layoutTicks } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
 import { boxPercent } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { radarCover, radarRadius, spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
@@ -27,7 +28,13 @@ import type { ChartLayerProps, ValueFormat } from "./chart-types";
  * @public
  */
 export type RadarChartRadiusAxisProps = ChartLayerProps & {
-  /** The tick label format. The first series' `format` is the default. */
+  /**
+   * The tick label format. The first series' `format` is the default. Without Root's `max`, the
+   * series' format also sets the finest ring step. Under `max`, the rings take the steps that fit
+   * the radius, whatever the format. The axis shows only the ring values this format prints without
+   * rounding. A format coarser than the series' can leave the axis with one label or none, and so
+   * can a `max` whose rings fall between the values this format prints.
+   */
   format?: ValueFormat;
 };
 
@@ -44,13 +51,17 @@ export function RadarChartRadiusAxis({ format, className, style }: RadarChartRad
   const radar = radarDrawingIn(model, "RadarChart.RadiusAxis");
   const { locale } = useLocale();
   const radius = radarRadius(radar.domain, 1);
+  const effective = format ?? radar.format;
+  // The rings keep every tick, and the axis drops the ones its own format cannot print without
+  // rounding.
+  const ticks = layoutTicks(radar, effective);
   // Values stay clear of the spoke labels the axis shows past the rim, of the series' edges and
   // dots, and off the center, along whichever of 12 and 6 o'clock leaves them more room. Each width
   // is the label's bound, the widest any common sans draws it, since the page picks the font.
   const spokes = spokeLabelFit(radar);
-  const values = radar.ticks.map((tick) => ({
+  const values = ticks.map((tick) => ({
     radius: radius(tick),
-    width: labelBound(formatValue(locale, tick, format ?? radar.format, "tick").text),
+    width: labelBound(formatValue(locale, tick, effective, "tick").text),
   }));
   const clearance = {
     inner: 0,
@@ -69,7 +80,7 @@ export function RadarChartRadiusAxis({ format, className, style }: RadarChartRad
       aria-hidden="true"
       className={className}
       style={style}>
-      {radar.ticks.map((tick, index) => {
+      {ticks.map((tick, index) => {
         const [left, top] = boxPercent(box, 0, anchor === 180 ? radius(tick) : -radius(tick));
         const min = shown[index] ?? "none";
         return (
@@ -79,7 +90,7 @@ export function RadarChartRadiusAxis({ format, className, style }: RadarChartRad
             data-min={min === "none" ? undefined : min}
             data-hidden={min === "none" ? "" : undefined}
             style={{ "--_x": left, "--_y": top, "--chart-slot": index }}>
-            {formatValue(locale, tick, format ?? radar.format, "tick").text}
+            {formatValue(locale, tick, effective, "tick").text}
           </span>
         );
       })}

@@ -6,6 +6,7 @@ import type { ReactElement } from "react";
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { layoutTicks } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import { hairline, ruleAcross } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import { valueTop } from "@elmeragroup/fuse-core/components/chart/layout/plot-geometry";
 import {
@@ -41,7 +42,11 @@ export type ScatterChartGridProps = ChartLayerProps & {
  * @public
  */
 export type ScatterChartXAxisProps = ChartLayerProps & {
-  /** The tick label format. Root's `xFormat` is the default. */
+  /**
+   * The tick label format. Root's `xFormat` is the default and sets the finest tick step. The
+   * axis shows only the ticks this format prints without rounding, so a format coarser than Root's
+   * can leave a narrow axis with one label or none.
+   */
   format?: ValueFormat;
   /** The axis title, such as "Ukemiddeltemperatur (°C)". */
   label?: string;
@@ -55,7 +60,11 @@ export type ScatterChartXAxisProps = ChartLayerProps & {
  * @public
  */
 export type ScatterChartYAxisProps = ChartLayerProps & {
-  /** The tick label format. Root's `valueFormat` is the default. */
+  /**
+   * The tick label format. Root's `valueFormat` is the default and sets the finest tick step. The
+   * axis shows only the ticks this format prints without rounding, so a format coarser than Root's
+   * can leave a narrow axis with one label or none.
+   */
   format?: ValueFormat;
   /** The axis title, such as "kWh per uke". */
   label?: string;
@@ -189,13 +198,15 @@ export function ScatterChartXAxis({
 }: ScatterChartXAxisProps): ReactElement {
   const context = useScatterRoot("ScatterChart.XAxis");
   const { locale, xFormat } = context;
-  const { domain, ticks } = context.model.x;
+  const { x } = context.model;
   // The labels sit at their shares of the drawn domain, which glides on a data update.
   const drawn = useScatterDomains(context).x;
   const labels = useMemo(() => {
-    const texts = ticks.map((value) => formatValue(locale, value, format ?? xFormat, "tick").text);
-    return thinValueTicks(ticks, domain, texts);
-  }, [ticks, domain, locale, xFormat, format]);
+    const effective = format ?? xFormat;
+    const ticks = layoutTicks(x, effective);
+    const texts = ticks.map((value) => formatValue(locale, value, effective, "tick").text);
+    return thinValueTicks(ticks, x.domain, texts);
+  }, [x, locale, xFormat, format]);
   return (
     <div data-slot="chart-x-axis" data-tick={tick} aria-hidden="true" className={className} style={style}>
       {labels.flatMap(({ value, text, visibility }) => {
@@ -232,11 +243,11 @@ export function ScatterChartYAxis({
   style,
 }: ScatterChartYAxisProps): ReactElement {
   const context = useScatterRoot("ScatterChart.YAxis");
-  const { ticks } = context.model.y;
+  const effective = format ?? yFormatOf(context, undefined);
   const drawn = useScatterDomains(context).y;
-  const labels = ticks.map((value) => ({
+  const labels = layoutTicks(context.model.y, effective).map((value) => ({
     value,
-    text: formatValue(context.locale, value, format ?? yFormatOf(context, undefined), "tick").text,
+    text: formatValue(context.locale, value, effective, "tick").text,
   }));
   return (
     <div data-slot="chart-y-axis" data-side={side} aria-hidden="true" className={className} style={style}>

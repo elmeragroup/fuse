@@ -268,6 +268,44 @@ describe("a default active spoke that the first data lacks", () => {
   );
 });
 
+describe("the radius axis", () => {
+  it("keeps the ring values its own whole-number format prints", async () => {
+    // The series' tenths ring every 0.5 from 0 to 2, which whole numbers print as 0, 1, 1, 2 and 2.
+    const { host } = renderThemed(
+      <Radar
+        data={rows([0.5, 1, 2])}
+        config={{ a: { label: "A", color: "chart-1", format: { maximumFractionDigits: 1 } } }}>
+        <RadarChart.Line dataKey="a" />
+        <RadarChart.RadiusAxis format={{ maximumFractionDigits: 0 }} />
+      </Radar>
+    );
+    await nextFrames(1);
+    // The ring values are aria-hidden plot output, so their slot is the only locator.
+    const labels = [...host.querySelectorAll('[data-slot="radar-chart-radius-label"]')];
+    expect(labels.map((label) => label.textContent)).toEqual(["0", "1", "2"]);
+  });
+
+  it("keeps every ring up to max and labels only the whole ring values", async () => {
+    // 0.2 to 0.4 steps to [0, 1] at whole numbers, and a `max` of 0.5 ends the radius there.
+    const { host } = renderThemed(
+      <Radar
+        data={rows([0.2, 0.3, 0.4])}
+        config={{ a: { label: "A", color: "chart-1", format: { maximumFractionDigits: 0 } } }}
+        max={0.5}>
+        <RadarChart.Grid />
+        <RadarChart.Line dataKey="a" />
+        <RadarChart.RadiusAxis />
+      </Radar>
+    );
+    await nextFrames(1);
+    // [0, 0.5] rings every 0.1, and only 0 among those values is whole. The rings and ring values
+    // are aria-hidden plot output, so their slots are the only locators.
+    expect(host.querySelectorAll('[data-slot="radar-chart-grid-ring"]')).toHaveLength(5);
+    const labels = [...host.querySelectorAll('[data-slot="radar-chart-radius-label"]')];
+    expect(labels.map((label) => label.textContent)).toEqual(["0"]);
+  });
+});
+
 describe("the description", () => {
   it("states a series' unit once after its label, as every series family's description does", () => {
     // The description's form, `Forbruk i kilowattimer: lavest 0,33`: the unit follows the
