@@ -1,8 +1,8 @@
 // The cartesian chart's tooltip in Chromium: where the popup rests, how it glides between slots,
-// where it lands on its first open, when it places again, where it flips and how it shifts in a
-// right-to-left figure. Every expected place comes from React Fuse's tooltip contract: the popup
-// rests 8 px above the highest bar under it, centered on its slot, and keeps the height it rested
-// at for a step that would lower it by 16 px or less.
+// where it lands on its first open, when it places again, where it flips, how it shifts in a
+// right-to-left figure and the room that caps its width. Every expected place comes from React
+// Fuse's tooltip contract: the popup rests 8 px above the highest bar under it, centered on its
+// slot, and keeps the height it rested at for a step that would lower it by 16 px or less.
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
@@ -635,6 +635,93 @@ describe("a default point's popup", () => {
     await settled();
     expect(label()).toBe("c");
     expect(placed().bottom).toBeCloseTo(barTop(2) - 8, 0);
+  });
+});
+
+/**
+ * A category name wider than the room beside the Popover's trigger, so the popup's label sets its
+ * width.
+ */
+const LONG = "Northwind Industries Holdings AS, Hovedkontor Lysaker, bygg B";
+
+/**
+ * A 240 px chart with the tooltip over one long category, drawn inside an open Popover whose trigger
+ * sits 340 px from the viewport's left edge with its popup on the left, or on the page.
+ */
+const CappedFixture = Html.component({
+  name: "ChartTooltipCapScene",
+  props: Schema.Struct({ inPopover: Schema.Boolean }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: {},
+  view: (h) => {
+    const chart = h.div.children(
+      h.button.attrs({ type: "button", id: "before-chart" }).children("before chart"),
+      BarChart(h, {
+        label: "Capped",
+        props: {
+          data: [{ name: LONG, v: 5 }],
+          config: CONFIG,
+          xKey: "name",
+          selectedKey: null,
+          locale: "en-US",
+          intro: "none",
+        },
+        view: (parts) =>
+          parts.root(h.figure.style({ width: "240px" }), parts.bar({ dataKey: "v" }), parts.tooltip()),
+      })
+    );
+    return h.props.inPopover
+      ? Popover(h, {
+          props: { open: true, side: "left", initialFocus: false },
+          onEmit: {
+            RequestedOpen: () => undefined,
+            RequestedClose: () => undefined,
+            Settled: () => undefined,
+          },
+          view: (parts) =>
+            h.div
+              .style({ position: "fixed", top: "300px", left: "340px" })
+              .children(
+                parts.trigger({ element: h.button }).children("Details"),
+                parts.content({}, parts.title(h.h2).children("Details panel"), chart)
+              ),
+        })
+      : h.div.style({ padding: "300px 0 0 40px" }).children(chart);
+  },
+});
+
+describe("the popup's width cap", () => {
+  it("is as wide inside an open left-side Popover as on the page", async () => {
+    // Oracle: Base UI, whose positioner writes its own --available-width, so React Fuse's popup is
+    // capped by its own room and never by an ancestor popover's. The category name is wider than
+    // the room beside the trigger and narrower than the viewport less the popup's 8 px insets.
+    const open = async (inPopover: boolean) => {
+      const { stop } = mountEffect((container, key) =>
+        BrowserHost.mount(CappedFixture, { inPopover }, container, { key })
+      );
+      await nextFrames(2);
+      document.querySelector<HTMLButtonElement>("#before-chart")?.focus();
+      await tabIntoPlot();
+      await pollFrames(() => popup()?.parentElement?.matches(":popover-open"), true);
+      await settled();
+      return stop;
+    };
+    const popupWidth = () => popup()?.getBoundingClientRect().width ?? Number.NaN;
+    const stopPage = await open(false);
+    const onPage = popupWidth();
+    await stopPage();
+    const stopPopover = await open(true);
+    // The fixture's precondition: the popup on the page is wider than the room the kit's Popover
+    // positioner measures beside its trigger.
+    const popoverContent = document.querySelector('[data-slot="popover-content"]');
+    const popoverRoom =
+      popoverContent === null ? "" : getComputedStyle(popoverContent).getPropertyValue("--available-width");
+    expect(onPage).toBeGreaterThan(Number.parseFloat(popoverRoom));
+    expect(popupWidth()).toBeCloseTo(onPage, 0);
+    await stopPopover();
   });
 });
 

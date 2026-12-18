@@ -1412,7 +1412,7 @@
           "type": "string",
           "shortType": null,
           "defaultValue": null,
-          "description": "The column header.",
+          "description": "The column header. It wraps at spaces, as every chart table header does. A header that must stay on one line takes `white-space: nowrap !important` in `className`, such as Tailwind's `whitespace-nowrap!`.",
           "required": true
         },
         {

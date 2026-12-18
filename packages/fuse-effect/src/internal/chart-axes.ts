@@ -99,8 +99,9 @@ export const yTicksOf = (derived: Derived, owner: string, format: ValueFormat | 
 const xNodes = new WeakMap<XAxisTicks, readonly View.Content<never>[]>();
 
 /**
- * An x axis's tick labels: under `orientation="horizontal"` a hidden sizer that gives the axis
- * column the widest label, then each tick at its place, with the narrowest width it shows at.
+ * An x axis's tick labels: under `orientation="horizontal"` a hidden sizer that widens the axis
+ * column to the widest label, up to 40% of the frame, then each tick at its place, with the
+ * narrowest width it shows at.
  *
  * @param axis - The ticks.
  * @returns The axis's children, the same list for one tick list.

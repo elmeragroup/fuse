@@ -31,7 +31,11 @@ import type { ChartLayerProps, ChartScalar, ValueFormat, XFormat } from "./chart
 export type ChartTableColumnProps = ChartLayerProps & {
   /** The row column to list. It names a row column, not a config key. */
   dataKey: string;
-  /** The column header. */
+  /**
+   * The column header. It wraps at spaces, as every chart table header does. A header that must
+   * stay on one line takes `white-space: nowrap !important` in `className`, such as Tailwind's
+   * `whitespace-nowrap!`.
+   */
   header: string;
   /** How number and `Date` cells print. */
   format?: ValueFormat | XFormat;

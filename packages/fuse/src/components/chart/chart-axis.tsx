@@ -59,9 +59,12 @@ export type ChartYAxisProps = ChartLayerProps & {
 /**
  * The `xKey` axis in both orientations. It draws at the bottom, or at the left edge under
  * `orientation="horizontal"`. A time or category axis labels its slots, and a linear axis labels
- * d3 nice numbers over its x domain, where no slot need lie. Labels never rotate. When long labels do not fit, the axis shows
- * fewer: each width bucket shows the smallest stride whose labels fit, and a wider axis never shows
- * fewer labels than a narrower one. The axis is plot output, so it is hidden from screen readers.
+ * d3 nice numbers over its x domain, where no slot need lie. Labels never rotate. When long labels
+ * do not fit, the axis shows fewer: each width bucket shows the smallest stride whose labels fit,
+ * and a wider axis never shows fewer labels than a narrower one. A label wider than the axis ends
+ * in an ellipsis. Under `orientation="horizontal"` the category column takes at most 40% of the
+ * chart's width, and a longer label ends in an ellipsis inside it. The tooltip and the table print
+ * every label whole. The axis is plot output, so it is hidden from screen readers.
  *
  * @public
  */
@@ -134,7 +137,10 @@ export function ChartXAxis({
       aria-hidden="true"
       className={className}
       style={placed}>
-      {/* Every horizontal label shows, so a hidden sizer gives the axis column the widest one. */}
+      {/*
+        Every horizontal label shows, so a hidden sizer widens the column to the widest one, up to
+        40% of the frame.
+      */}
       {context.orientation === "horizontal" ? (
         <span data-slot="chart-axis-sizer">
           {ticks.map((entry, index) => (
