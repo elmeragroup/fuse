@@ -17,7 +17,7 @@ type AccordionVariantProps = {
   /**
    * The item style. `default` fills each item with the brand's soft tint, `card` draws each item
    * as a bordered card, and `infodropdown` draws plain rows over one bottom border, with the caret
-   * at the right edge. A `card` item's edge takes the theme's `--card-border`, which branded themes
+   * at the end edge. A `card` item's edge takes the theme's `--card-border`, which branded themes
    * make transparent; add `border-border` to an item's `className` to keep a visible edge.
    */
   variant?: AccordionRecipeProps["variant"];
@@ -103,7 +103,9 @@ export function AccordionTrigger({
    * `null` for none, and the children move to the start. The variant places a custom indicator
    * where the caret sits but does not turn it. Style its open state from the trigger's
    * `data-panel-open`, such as `in-data-[panel-open]:rotate-90`, the same way as a leading icon
-   * in the children.
+   * in the children. A custom indicator takes at most half the trigger's width and wraps inside
+   * it, between words where it can. One that cannot wrap, such as a fixed-width image, keeps its
+   * width, and the label wraps in the room left beside it.
    */
   indicator?: ReactNode;
 }): ReactElement {

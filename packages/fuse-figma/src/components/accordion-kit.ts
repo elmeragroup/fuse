@@ -8,17 +8,18 @@
  *   `Shipping`, which the `Label` property sets, and the CaretDown at its end.
  * - The label fills the room before the caret and the trigger's gap, by `spacedFirst` in
  *   `label-sizing.ts`. A label of several words wraps there and aligns each line to its start, as
- *   the trigger's `text-start` does in CSS. Figma breaks one word wider than the label. CSS keeps the
- *   word whole and widens the trigger, which pushes the caret into the item's end padding or past it.
+ *   the trigger's `text-start` does in CSS. One word wider than the label breaks inside it in Figma,
+ *   as the trigger's `wrap-anywhere` breaks it in CSS.
  * - `open=true` shows the panel, which Base UI mounts only while the item is open. The panel's text is
  *   the demo's `Delivered within 3–5 business days.`, which the `Content` property sets.
  * - The trigger takes the states.
- * - `infodropdown` places the caret, `absolute right-0`, where this module declares it
+ * - `infodropdown` places the caret, `absolute end-0`, where this module declares it
  *   (`infodropdownCaret`): on the trigger's right edge, centred down, 16px square, and a half turn
  *   in an open item. The build reads no general rule for an absolute icon (#846), and
  *   `accordion-caret.chromium.test.ts` holds the declared place to Chromium's layout of the real
- *   item. The caret takes no room in the trigger's flow, so the label fills the whole trigger. Its
- *   bottom border is `Accordion.Root`'s, an element around the item that the set draws no layer for.
+ *   item. The caret takes no room in the trigger's flow and sits in the trigger's `pe-6` end padding,
+ *   so the label fills the trigger up to that padding. Its bottom border is `Accordion.Root`'s, an
+ *   element around the item that the set draws no layer for.
  * - `hasIndicator` stays at its default, the trailing caret. The docs Leading indicator demo drops
  *   the caret for a leading icon of its own, and crossing it would double the set to 144 cells.
  */
@@ -93,9 +94,9 @@ const CARET: IconManifest = {
 };
 
 /**
- * The caret of an `infodropdown` item, where this module declares it sits: `absolute right-0` in the
- * `relative flex items-center` trigger, which has no padding or border, puts its right edge on the
- * trigger's right edge and its centre on the trigger's centre. `size-4` makes it 16px square, and
+ * The caret of an `infodropdown` item, where this module declares it sits: `absolute end-0` in the
+ * `relative flex items-center` trigger, which has no border, puts its right edge on the trigger's
+ * right edge and its centre on the trigger's centre. `size-4` makes it 16px square, and
  * `group-data-[panel-open]/accordion-trigger:rotate-180` turns it a half turn in an open item.
  */
 function infodropdownCaret(open: boolean): IconManifest {

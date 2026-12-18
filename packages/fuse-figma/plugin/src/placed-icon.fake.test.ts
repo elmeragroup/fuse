@@ -8,11 +8,12 @@
  * in a 200 × 24 row has its box at 183, 10, and at 223, 13 once the row is 240 × 30: MAX keeps the
  * end distance and CENTER the centre's offset (fake rules 9, 24, 47, 59). The resize grows each axis
  * by an even length, since the fake refuses a CENTER shift of half a pixel (rule 59). On the file the
- * plugin applied the whole kit to, Accordion item's `infodropdown` caret, `absolute right-0` in a
- * trigger with no padding or border, sits once in each `infodropdown` variant and preview instance the
- * kit lists, at the trigger's right edge with its centre on the trigger's centre, turned a half turn
- * where the item is open and unturned where it is closed, and as the trigger's last child, which
- * Figma paints over the label as CSS paints the positioned caret over the trigger's flow.
+ * plugin applied the whole kit to, Accordion item's `infodropdown` caret, `absolute end-0` in a
+ * trigger with no border, inside its `pe-6` end padding, sits once in each `infodropdown` variant and
+ * preview instance the kit lists, at the trigger's right edge with its centre on the trigger's
+ * centre, turned a half turn where the item is open and unturned where it is closed, and as the
+ * trigger's last child, which Figma paints over the label as CSS paints the positioned caret over the
+ * trigger's flow.
  */
 import { describe, expect, it } from "vitest";
 

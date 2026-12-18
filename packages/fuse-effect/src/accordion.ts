@@ -52,7 +52,9 @@ export type AccordionTriggerOptions = {
   /**
    * The indicator after the label, drawn in a `<span>` that places it where the caret sits. The
    * caret when left out. `null` draws none and moves the label to the start. It is decorative, so
-   * it sends no message.
+   * it sends no message. It takes at most half the trigger's width and wraps inside it, between
+   * words where it can. One that cannot wrap, such as a fixed-width image, keeps its width, and the
+   * label wraps in the room left beside it.
    */
   readonly indicator?: View.Input<never, never> | null | undefined;
 };
