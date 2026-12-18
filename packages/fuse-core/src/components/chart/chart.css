@@ -1411,6 +1411,14 @@
   }
 
   /*
+    A label hides at once while its side has no room for it, so a column that runs past the plot
+    never shows mid-fade. Its slice's value stays in the tooltip, legend and table.
+  */
+  [data-slot="pie-chart-label"][data-crowded] {
+    visibility: hidden;
+  }
+
+  /*
     A center's parts stack in a box, sized to it: a pie's and a clock's the square inscribed in the
     hole, a gauge's its own.
   */

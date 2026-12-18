@@ -1,7 +1,9 @@
 {
-  "fuse css Tailwind": "585c6084bf8306449eed157dca15b44ac3dea48969877e790bfa0b82bcf445a3 -> 352778bff9b3ad4dc9c168397c2d62cbf2ac090be1e04acdb252dba5c1a31758",
-  "fuse css chart.css": "fbdc71cb70967c334bf3356b917c92fd950922c544dfbaaa200a4d40310668cd -> 3c1cc10465d1563a68f966b1ad1eececaf50cc92bb61b67eed101ea8ba914adb",
-  "fuse markup ./chart#RadarChart.AngleAxis in Root": "9c58cf88fe674f36f355ecdaffc5cc463c6896953724db1e49989736389176d0 -> ab3489252f08f0f0e0ff10e55a5b1033c26c1ec2f78acef55786ac78ecf0e893",
-  "fuse-effect css Tailwind": "ee3dab2af6f1304b3a4dd1d939521367313d3ccc880c09b7e392585fb4e79c30 -> 3ff647dac0d65a6fc5286ce8938a31dabbcaad4a6cab03115f2b65e940828593",
-  "fuse-effect css chart.css": "fbdc71cb70967c334bf3356b917c92fd950922c544dfbaaa200a4d40310668cd -> 3c1cc10465d1563a68f966b1ad1eececaf50cc92bb61b67eed101ea8ba914adb"
+  "fuse css Tailwind": "352778bff9b3ad4dc9c168397c2d62cbf2ac090be1e04acdb252dba5c1a31758 -> 1881875032606951ac285968db6e84de87327b86a3c5d21c09a378d7e1868081",
+  "fuse css chart.css": "3c1cc10465d1563a68f966b1ad1eececaf50cc92bb61b67eed101ea8ba914adb -> 3e5efa067a5ad8e4e944a0294959fb2dd3a7abdbe2f2c78b01c0686d5e0c9e35",
+  "fuse markup ./chart#PieChart.Labels in Root": "cd048bfa27214590f7e91780d2f25e7f0c724fbdc145d2292657f0de9cf94516 -> 0bad5b45cbd821489b3e97ff3e85605d8c719f8778448274f845273a46f8443c",
+  "fuse types declaration core/components/chart/chart-polar-model.d.ts": "f004a0b10e85b8aded02bdf9b9186c90a572a9537a3085af377a41f370faee25 -> 4b032eacc1f301f540de9df59d02bc420ee6a7f0f68415fda343abd161d8595b",
+  "fuse-effect css Tailwind": "3ff647dac0d65a6fc5286ce8938a31dabbcaad4a6cab03115f2b65e940828593 -> 2179b1e98a071bb8299f2176c35ebb31a9e667e9b10fc0288802092d42843ad3",
+  "fuse-effect css chart.css": "3c1cc10465d1563a68f966b1ad1eececaf50cc92bb61b67eed101ea8ba914adb -> 3e5efa067a5ad8e4e944a0294959fb2dd3a7abdbe2f2c78b01c0686d5e0c9e35",
+  "fuse-effect types declaration core/components/chart/chart-polar-model.d.ts": "f004a0b10e85b8aded02bdf9b9186c90a572a9537a3085af377a41f370faee25 -> 4b032eacc1f301f540de9df59d02bc420ee6a7f0f68415fda343abd161d8595b"
 }

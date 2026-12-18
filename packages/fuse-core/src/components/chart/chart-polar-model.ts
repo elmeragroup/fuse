@@ -330,6 +330,8 @@ export type PieSlice = {
   readonly series: number;
   /** The slice's angles at rest, before the rim floor, or null where it draws no arc. */
   readonly angles: SliceAngles | null;
+  /** The value the slice draws: the sum of its readings above 0, so 0 where it draws no arc. */
+  readonly value: number;
   /** The reading's quality: an estimated slice draws hatched, and a missing one draws no arc. */
   readonly quality: "estimated" | "corrected" | "missing" | undefined;
 };

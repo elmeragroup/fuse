@@ -75,7 +75,6 @@ import type {
   ValueFormat,
 } from "@elmeragroup/fuse-core/components/chart/chart-types";
 import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
-import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
 import {
   boxPercent,
   parseSweep,
@@ -83,11 +82,9 @@ import {
 } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { TRACK_GROW, TRACK_GROW_DURATION } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
 import {
-  nominalPieLabel,
-  PIE_LABEL_LINE,
-  PIE_NOMINAL_CELL,
-  placedPieLabelRoom,
-  placePieLabels,
+  nominalPieLabels,
+  pieLabelCrowded,
+  pieLeaderPoints,
 } from "@elmeragroup/fuse-core/components/chart/pie-chart-labels";
 import { lookOf, restPath, targetsOf } from "@elmeragroup/fuse-core/components/chart/pie-chart-marks";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
@@ -233,7 +230,9 @@ export type PieChartLabelsOptions<Msg, R, RC> = {
   /**
    * Where each label sits. `"outside"` draws a leader from the rim and takes a gutter beside the dial.
    * An inside label draws outside its slice when the slice's role has no on-color role, such as a
-   * sequential step, or when its box does not fit the slice.
+   * sequential step, or when its box does not fit the slice. Outside labels that do not fit beside
+   * the dial hide, those of the smallest slices first, and each hidden value still shows in the
+   * tooltip, the legend and the data table.
    */
   readonly position?: "inside" | "outside" | undefined;
   /**
@@ -393,17 +392,11 @@ export const PieChart = <Msg, Row extends ChartRowOf<Row>, const C extends Chart
             ...itemParts(h, core, polar, props.config, pie.innerRadius, labelledBy),
             labels: (options = {}) => {
               const { position = "inside", content } = options;
-              const width = box.right - box.left;
               const { entryOf } = legendEntries(h, itemReadout(core, polar.reader.source), props.config);
-              // The server places every label from the width table at the cell's nominal size and
-              // asks for the gutter those labels need, and the runtime places them again from their
-              // measured boxes.
-              const sizes = pie.slices.map((_, index) => ({
-                width: labelWidth(nominalPieLabel(pie, index)),
-                height: PIE_LABEL_LINE,
-              }));
-              const placed = placePieLabels(pie, sizes, PIE_NOMINAL_CELL / width, position);
-              const room = placedPieLabelRoom(pie, placed, sizes);
+              // The server places every label from the width table at the cell's nominal size,
+              // within the room above and below it, and asks for the gutter beside the dial that
+              // the labels it shows need. The runtime places them again from their measured boxes.
+              const { placed, room } = nominalPieLabels(pie, box, position);
               const draw = content ?? ((entry: ChartLegendEntry<Msg>) => [entry.label(), " ", entry.share()]);
               return attributed(options.element ?? h.div, {
                 "data-slot": "pie-chart-labels",
@@ -418,13 +411,14 @@ export const PieChart = <Msg, Row extends ChartRowOf<Row>, const C extends Chart
                   .attrs({ "data-part": "leaders", viewBox: viewBoxOf(box), focusable: "false" })
                   .children(
                     ...pie.slices.map((slice, index) => {
-                      const at = placed[index];
+                      const points = pieLeaderPoints(placed[index]);
                       return svg("polyline")
                         .key(slice.key)
                         .attrs({
                           ...chartPart("pie-leader"),
                           "data-index": String(index),
-                          points: at?.placement === "outside" ? at.leader : "",
+                          points,
+                          visibility: points === "" ? "hidden" : undefined,
                         });
                     })
                   ),
@@ -439,6 +433,7 @@ export const PieChart = <Msg, Row extends ChartRowOf<Row>, const C extends Chart
                       "data-index": String(index),
                       "data-placement": at.placement,
                       "data-side": at.placement === "outside" ? at.side : undefined,
+                      "data-crowded": pieLabelCrowded(at) ? "" : undefined,
                       style: styleOf([
                         ["--_x", left],
                         ["--_y", top],
