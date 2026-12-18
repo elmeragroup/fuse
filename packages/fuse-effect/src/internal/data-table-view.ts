@@ -528,6 +528,7 @@ export const drawParts = <Row, Msg, Id extends string, RH, RC>(
           },
           pageSize: state.pagination.pageSize,
           pageSizeOpen: state.pageSizeOpen,
+          locale,
           strings,
           moved: (to) => toMsg(Intent.PageMoved({ to })),
           pageSizeChanged: (size) => toMsg(Intent.PageSizeChanged({ size })),

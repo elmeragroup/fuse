@@ -157,6 +157,23 @@ function ClientPagedTable({ data }: { readonly data: Order[] }): ReactElement {
   );
 }
 
+function ServerPager(): ReactElement {
+  const table = useTable({
+    features,
+    columns: plainColumns,
+    data: ORDERS,
+    manualPagination: true,
+    initialState: { pagination: { pageIndex: 1283, pageSize: 10 } },
+  });
+  return (
+    <DataTable.Pagination
+      table={table}
+      total={{ kind: "known", pageCount: 12840 }}
+      pageSizes={[10, 100, 1000]}
+    />
+  );
+}
+
 function button(name: string): HTMLButtonElement {
   const element = roleNamed("button", name);
   if (!(element instanceof HTMLButtonElement)) {
@@ -249,6 +266,30 @@ describe("DataTable pagination", () => {
     await userEvent.click(page.getByRole("option", { name: "25", exact: true }));
     await expect.element(page.getByText("Page 1 of 1", { exact: true })).toBeVisible();
     expect(roleNamed("cell", "Customer 25")).toBeInstanceOf(HTMLTableCellElement);
+  });
+
+  it.each([
+    ["en-US", "Page 1,284 of 12,840", "Rows per page", "1,000"],
+    ["nb-NO", "Side 1\u00a0284 av 12\u00a0840", "Rader per side", "1\u00a0000"],
+  ] as const)("groups page numbers and page sizes in %s", async (locale, status, label, size) => {
+    renderThemed(withLocale(locale, <ServerPager />));
+    expect.soft(pageStatusRegion().textContent).toBe(status);
+
+    const trigger = roleNamed("combobox", label);
+    await userEvent.click(trigger);
+    const option = page.getByRole("option").last();
+    await expect.element(option).toBeVisible();
+    expect(option.element().textContent).toBe(size);
+    await userEvent.click(option);
+    await expect.poll(() => trigger.textContent).toContain(size);
+  });
+
+  it("selects a grouped page size by typing digits on the closed trigger", async () => {
+    renderThemed(withLocale("en-US", <ServerPager />));
+    const trigger = roleNamed("combobox", "Rows per page");
+    trigger.focus();
+    await userEvent.keyboard("1000");
+    await expect.poll(() => trigger.textContent).toContain("1,000");
   });
 
   it("names its controls in the provider locale", () => {

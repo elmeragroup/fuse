@@ -4,6 +4,7 @@ import type { ComponentProps, ReactElement } from "react";
 
 import type { SelectRoot as SelectRootType } from "@base-ui/react/select";
 
+import { formatNumberCell } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
 import { pageStatus } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
 import type {
   PageStatus,
@@ -19,12 +20,13 @@ import { CaretDoubleRight } from "../../icons/generated/caret-double-right";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { definedProps } from "../../internal/defined-props";
+import { useLocale } from "../../intl/locale-context";
 import { Button } from "../button/button";
 import { FieldLabel, FieldRoot } from "../field/field";
 import { SelectContent, SelectItem, SelectRoot, SelectTrigger, SelectValue } from "../select/select";
 import type { PaginationSource } from "./data-table-source";
 
-const { pagination, pageSize, pageStatus: pageStatusClass, pageControls } = dataTableVariants();
+const { pagination, pageSize, pageStatus: pageStatusClass, pageControls, cellNumber } = dataTableVariants();
 
 const DEFAULT_PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
 
@@ -105,15 +107,23 @@ export function DataTablePagination({
   className,
   ...props
 }: DataTablePaginationProps): ReactElement {
+  const { locale } = useLocale();
   const strings = useLocalizedStrings(dataTableStrings);
   const state = table.atoms.pagination.get();
   const status = pageStatus(state.pageIndex, total ?? { kind: "known", pageCount: table.getPageCount() });
+  const formatNumber = (value: number) => formatNumberCell(locale, value, {});
   const statusText =
     formatStatus?.(status) ??
     (status.kind === "known"
-      ? strings.format("pageOf", { page: status.page, pageCount: status.pageCount })
-      : strings.format("page", { page: status.page }));
-  const sizes = pageSizeChoices(pageSizes, state.pageSize);
+      ? strings.format("pageOf", {
+          page: formatNumber(status.page),
+          pageCount: formatNumber(status.pageCount),
+        })
+      : strings.format("page", { page: formatNumber(status.page) }));
+  const items = pageSizeChoices(pageSizes, state.pageSize).map((size) => ({
+    value: size,
+    label: formatNumber(size),
+  }));
   // Each move's target page index, or `undefined` when the move is unavailable.
   const moves = [
     {
@@ -147,10 +157,7 @@ export function DataTablePagination({
       <FieldRoot orientation="horizontal" className={pageSize()}>
         <FieldLabel>{rowsPerPageLabel ?? strings.format("rowsPerPage")}</FieldLabel>
         <SelectRoot<number>
-          items={sizes.map((size) => ({
-            value: size,
-            label: String(size),
-          }))}
+          items={items}
           value={state.pageSize}
           onValueChange={(size) => {
             if (size !== null) {
@@ -163,12 +170,12 @@ export function DataTablePagination({
             onOpenChange: onPageSizeOpenChange,
           })}>
           <SelectTrigger size="sm">
-            <SelectValue />
+            <SelectValue className={cellNumber()} />
           </SelectTrigger>
           <SelectContent>
-            {sizes.map((size) => (
-              <SelectItem key={size} value={size}>
-                {size}
+            {items.map(({ value, label }) => (
+              <SelectItem key={value} value={value} label={String(value)} className={cellNumber()}>
+                {label}
               </SelectItem>
             ))}
           </SelectContent>
