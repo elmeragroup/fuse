@@ -345,9 +345,19 @@ export function DataTableFilterChip({
 }
 
 /** Props for `DataTableFilter.Subject`. */
-export type DataTableFilterSubjectProps = ComponentProps<"span">;
+export type DataTableFilterSubjectProps = ComponentProps<"span"> & {
+  /**
+   * The subject's content. Defaults to the field's icon and name. The subject caps its width and
+   * clips past the cap, so put long text in an element that truncates, such as a `span` with
+   * `min-w-0 truncate`.
+   */
+  children?: ComponentProps<"span">["children"];
+};
 
-/** The field's icon and name. It is static text, never a Tab or arrow-key stop. */
+/**
+ * The field's icon and name. It is static text, never a Tab or arrow-key stop. Its box caps its
+ * width and clips what passes the cap.
+ */
 export function DataTableFilterSubject({
   className,
   children,
@@ -363,7 +373,7 @@ export function DataTableFilterSubject({
               {chip.field.icon}
             </span>
           )}
-          {chip.field.label}
+          <span className={slots.subjectText()}>{chip.field.label}</span>
         </>
       )}
     </span>
@@ -442,6 +452,12 @@ export type DataTableFilterValueProps = Omit<
   ComponentProps<typeof ToolbarPrimitive.Button>,
   "render" | "id"
 > & {
+  /**
+   * Extra classes for the value segment, or a function of its state that returns them. A number or
+   * date value lifts its width cap through a chip variant, which outweighs a plain `max-w-*` class,
+   * so a width for one takes `!`, such as `max-w-40!`.
+   */
+  className?: ComponentProps<typeof ToolbarPrimitive.Button>["className"];
   /** The presentation, which replaces the ghost Fuse Button. */
   render?: ReactElement;
 };
@@ -516,6 +532,12 @@ export function DataTableFilterValue({
             </span>
           ) : null}
           <span className={slots.valueText()}>{summary.text}</span>
+          {summary.more === undefined ? null : (
+            <>
+              {" "}
+              <span className={slots.valueMore()}>{summary.more}</span>
+            </>
+          )}
         </>
       )}
     </ToolbarPrimitive.Button>

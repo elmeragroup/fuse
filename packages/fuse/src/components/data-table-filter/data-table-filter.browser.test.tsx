@@ -75,6 +75,9 @@ describe("DataTableFilter bar", () => {
     await userEvent.keyboard("{Tab}");
     expect(active()).toBe(roleNamed("button", "Filter"));
     expect(roleNamed("group", "Status filter").contains(roleNamed("button", "Paid, Pending +1"))).toBe(true);
+    // The count is a span of its own, so the space before it is a text node. The role query spaces
+    // flex items itself and cannot catch a missing space, so this checks the text.
+    expect(roleNamed("button", "Paid, Pending +1").textContent).toBe("Paid, Pending +1");
     const order = [
       roleNamed("combobox", "Status operator"),
       roleNamed("button", "Paid, Pending +1"),

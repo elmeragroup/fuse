@@ -39,7 +39,7 @@ const plain = {
 };
 
 describe("summarize", () => {
-  it("lists up to two option labels, then a bare count of the rest", () => {
+  it("lists up to two option labels, and the bare count of the rest apart from them", () => {
     expect(summarize({ kind: "option", operator: "is", values: ["paid"] }, STATUS, "en-US", plain)).toEqual({
       text: "Paid",
       full: "Paid",
@@ -51,7 +51,7 @@ describe("summarize", () => {
         "en-US",
         plain
       )
-    ).toEqual({ text: "Paid, Pending +1", full: "Paid, Pending, Overdue" });
+    ).toEqual({ text: "Paid, Pending", more: "+1", full: "Paid, Pending, Overdue" });
   });
 
   it("names a repeated option value by its first label", () => {
@@ -121,8 +121,8 @@ describe("summarize", () => {
         norwegian,
         "nb-NO",
         quoted
-      ).text
-    ).toBe("Betalt, Venter +1");
+      )
+    ).toEqual({ text: "Betalt, Venter", more: "+1", full: "Betalt, Venter, Forfalt" });
   });
 });
 
