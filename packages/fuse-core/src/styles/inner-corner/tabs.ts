@@ -19,15 +19,18 @@ import { publishShellBoundary } from "@elmeragroup/fuse-core/styles/corner-radiu
  * takes the line list's, so the nearest list sets the value its triggers read.
  *
  * Each arm that depends on the orientation reads the list's own `data-orientation`, so a list
- * nested in another orientation's panel keeps its own. The least heights weigh nothing, so a
- * consumer's `min-h-*` class wins. The paddings and the margin keep a class's weight, so a host's
- * `*` reset does not remove them.
+ * nested in another orientation's panel keeps its own. A list with no `data-orientation` is
+ * horizontal unless it sits in a vertical Tabs root, as the `tabs-list-horizontal` variant in
+ * `fuse.css` reads it, so outside a root or in a horizontal one it takes the horizontal list's least
+ * height. The least
+ * heights weigh nothing, so a consumer's `min-h-*` class wins. The paddings and the margin keep a
+ * class's weight, so a host's `*` reset does not remove them.
  */
 export const tabsListShellClass = cn(
   "scroll-px-[max(var(--spacing),4px)] rounded-lg p-[max(var(--spacing),4px)] [--shell-inner:max(0px,--theme(--radius-lg)-max(var(--spacing),4px))]",
-  "[--tabs-trigger-min-h:calc(max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))-2*max(var(--spacing),4px)-1px)] data-horizontal:[:where(&:not([data-variant=line]))]:min-h-[max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))]",
+  "[--tabs-trigger-min-h:calc(max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))-2*max(var(--spacing),4px)-1px)] tabs-list-horizontal:[:where(&:not([data-variant=line]))]:min-h-[max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))]",
   "data-[variant=line]:scroll-px-[3px] data-[variant=line]:rounded-none data-[variant=line]:p-[3px] data-[variant=line]:[--shell-inner:initial]",
-  "data-[variant=line]:[--tabs-trigger-min-h:calc(max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))-6px-1px)] data-[variant=line]:data-horizontal:-mb-[2px] data-[variant=line]:data-horizontal:pb-[5px] data-[variant=line]:data-horizontal:[:where(&)]:min-h-[calc(max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))+2px)]",
+  "data-[variant=line]:[--tabs-trigger-min-h:calc(max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))-6px-1px)] data-[variant=line]:tabs-list-horizontal:-mb-[2px] data-[variant=line]:tabs-list-horizontal:pb-[5px] data-[variant=line]:tabs-list-horizontal:[:where(&)]:min-h-[calc(max(var(--control-h-md),calc(max(1.5rem,24px)+1px+2*max(var(--spacing),4px)))+2px)]",
   publishShellBoundary
 );
 
