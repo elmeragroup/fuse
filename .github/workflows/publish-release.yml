@@ -74,7 +74,8 @@ jobs:
         run: pnpm install --frozen-lockfile --no-runtime
 
       # The engine runs the first `npm` on PATH, and both paths promote with `npm dist-tag add`,
-      # which authenticates over OIDC from npm 11.21.0. The npm bundled with the pinned Node is older.
+      # which authenticates over OIDC from npm 11.21.0. This step installs one exact npm with that
+      # support, which the job uses in place of the npm the pinned Node bundles.
       # The OIDC exchange stores its token in npm's `cli` config layer, which outranks the placeholder
       # `_authToken` that setup-node writes to `.npmrc`.
       - name: Install npm with OIDC dist-tag support

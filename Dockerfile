@@ -10,7 +10,7 @@
 # the generated catalog and the skills onto a bare Node image.
 
 # Keep in step with `devEngines.runtime.version` in package.json (test/node-runtime.test.mjs).
-ARG NODE_VERSION=26.13.0
+ARG NODE_VERSION=26.15.1
 
 FROM node:${NODE_VERSION}-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm \
