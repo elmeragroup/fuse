@@ -49,7 +49,7 @@ export type ActionsColumnOptions<TData> = {
  * per-row accessible name. The header names the column "Actions" for assistive technology without
  * visible text, the column shrinks to the trigger, and the column turns off sorting and hiding. Clicks in
  * the open menu do not press a pressable row. In a table with `columnSizingFeature` the column is
- * 76px wide and cannot be resized.
+ * 4.75rem wide, 76px at a 16px root font size, and cannot be resized.
  *
  * @template TData - The row data type, inferred from the column helper.
  * @template TColumn - The column definition type the helper returns.

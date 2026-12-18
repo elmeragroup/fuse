@@ -18,6 +18,7 @@ import {
 import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 import { measureTableViewport } from "@elmeragroup/fuse-core/dom/table/viewport-inline-size";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import type { RemLength } from "@elmeragroup/fuse-core/theme/css-values";
 
 import { listenerMount } from "./element-mount";
 import { styled } from "./styled";
@@ -168,7 +169,7 @@ const WatchScrollStop = listenerMount("Fuse.Table.WatchScrollStop", watchStop);
  * @template R - The element's requirements.
  * @param h - The consumer's view helper.
  * @param element - The consumer's `h.table`.
- * @param options - `weightedMinWidth`, a weighted DataTable's minimum width in px, and
+ * @param options - `weightedMinWidth`, a weighted DataTable's minimum width in rem, and
  * `tableClass`, a sized DataTable's layout class, which the table's own class wins over. Both are
  * `undefined` for any other table. `tableTabIndex` is the tab index of a table that handles its
  * own focus on every render, such as the chart's table. `drawTableRoot` writes it on the table and
@@ -184,7 +185,7 @@ export const drawTableRoot = <Msg, R>(
     tableClass,
     tableTabIndex,
   }: {
-    readonly weightedMinWidth: number | undefined;
+    readonly weightedMinWidth: RemLength | undefined;
     readonly tableClass: string | undefined;
     readonly tableTabIndex?: "0" | "-1" | undefined;
   }
@@ -201,10 +202,7 @@ export const drawTableRoot = <Msg, R>(
     .attr("data-slot", "table-container")
     .class(cn(tableContainerClass, weighted && weightedContainerClass));
   return styled(table, cn(tableRootClass, tableClass), { "data-slot": "table" }).forward((node) =>
-    (weighted
-      ? container.attr("style", `--_table-min-width:${String(weightedMinWidth)}px`)
-      : container
-    ).children(
+    (weighted ? container.attr("style", `--_table-min-width:${weightedMinWidth}`) : container).children(
       scroller.onMount(WatchScrollStop()).children(node),
       // While the viewport has focus it isolates, so a framed body, a sticky cell or a table's own
       // z-index stacks inside it, and this later sibling paints the outline above them.

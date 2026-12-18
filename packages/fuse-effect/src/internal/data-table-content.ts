@@ -14,6 +14,8 @@ import { trackWidth } from "@elmeragroup/fuse-core/components/data-table/data-ta
 import type { TableLayout } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { skeletonRowCount } from "@elmeragroup/fuse-core/components/data-table/skeleton-row-count";
+import { pxToRem } from "@elmeragroup/fuse-core/theme/css-values";
+import type { RemLength } from "@elmeragroup/fuse-core/theme/css-values";
 
 import { Button } from "../button";
 import type { ColumnView, RowView } from "../data-table";
@@ -222,15 +224,17 @@ const drawColgroup = <Msg>(h: Html.H<Msg>, layout: TableLayout) =>
   );
 
 /**
- * The bounds a weighted table reads, both always set so a nested table inherits neither, or nothing
- * for another table.
+ * A weighted table's minimum width, which its container takes, and the bounds the table reads, both
+ * always set so a nested table inherits neither. Any other table has none.
  */
-const layoutStyle = (layout: TableLayout): string | undefined =>
-  layout._tag === "weighted"
-    ? `--_data-table-min-width:${String(layout.minWidth)}px;--_data-table-max-width:${
-        layout.maxWidth === undefined ? "none" : `${String(layout.maxWidth)}px`
-      }`
-    : undefined;
+const weightedBounds = (
+  layout: TableLayout
+): { readonly minWidth: RemLength; readonly style: string } | undefined => {
+  if (layout._tag !== "weighted") return undefined;
+  const minWidth = pxToRem(layout.minWidth);
+  const maxWidth = layout.maxWidth === undefined ? "none" : pxToRem(layout.maxWidth);
+  return { minWidth, style: `--_data-table-min-width:${minWidth};--_data-table-max-width:${maxWidth}` };
+};
 
 /**
  * The `root` part: Fuse's `TableRoot`, named and marked busy while loading. A sized table is
@@ -260,7 +264,8 @@ export const drawRoot = <Row, Msg, R, RH, RC>(
   const { layout } = input;
   if (layout === undefined)
     return drawTableRoot(h, busy, { weightedMinWidth: undefined, tableClass: undefined });
-  const style = layoutStyle(layout);
+  const bounds = weightedBounds(layout);
+  const style = bounds?.style;
   // Set after the consumer's hooks, so it runs before them, and finds the table in what they build:
   // the `<colgroup>` goes in it before its first section, and the layout style under its final `style`. Set
   // before `drawTableRoot`'s own hooks, so their container goes around what the consumer's hooks
@@ -288,7 +293,7 @@ export const drawRoot = <Row, Msg, R, RH, RC>(
     return placed !== built && placed?._tag === "Element" ? placed : View.build(node, []);
   });
   return drawTableRoot(h, sized, {
-    weightedMinWidth: layout._tag === "weighted" ? layout.minWidth : undefined,
+    weightedMinWidth: bounds?.minWidth,
     tableClass: slots.sizedTable({ layout: layout._tag }),
   });
 };

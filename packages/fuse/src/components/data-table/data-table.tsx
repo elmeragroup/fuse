@@ -13,6 +13,8 @@ import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/i
 import { skeletonRowCount } from "@elmeragroup/fuse-core/components/data-table/skeleton-row-count";
 import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { pxToRem } from "@elmeragroup/fuse-core/theme/css-values";
+import type { RemLength } from "@elmeragroup/fuse-core/theme/css-values";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
@@ -269,14 +271,23 @@ function layoutClass(layout: TableLayout | undefined): string | undefined {
   return layout === undefined ? undefined : sizedTable({ layout: layout._tag });
 }
 
-/** The bounds a weighted table reads, both always set so a nested table inherits neither. */
-function layoutStyle(layout: TableLayout | undefined): CSSProperties | undefined {
+/**
+ * A weighted table's minimum width, which its container takes, and the bounds the table reads, both
+ * always set so a nested table inherits neither. Any other table has none.
+ */
+function weightedBounds(
+  layout: TableLayout | undefined
+): { readonly minWidth: RemLength; readonly style: CSSProperties } | undefined {
   if (layout?._tag !== "weighted") {
     return undefined;
   }
+  const minWidth = pxToRem(layout.minWidth);
   return {
-    "--_data-table-min-width": `${String(layout.minWidth)}px`,
-    "--_data-table-max-width": layout.maxWidth === undefined ? "none" : `${String(layout.maxWidth)}px`,
+    minWidth,
+    style: {
+      "--_data-table-min-width": minWidth,
+      "--_data-table-max-width": layout.maxWidth === undefined ? "none" : pxToRem(layout.maxWidth),
+    },
   };
 }
 
@@ -287,7 +298,9 @@ export type DataTableRootProps<TGroup extends HeaderGroupSource> = TableRootProp
    * `columnSizingFeature` the root lays the table out from its column widths for the
    * `DataTable.Header` and `DataTable.ResizeHandle` inside it. Without a weighted column the table
    * is exactly as wide as its columns, so a resize drag changes only the dragged column. A table
-   * wider than its container scrolls sideways.
+   * wider than its container scrolls sideways. A column's `size`, `minSize`, `maxSize` and
+   * `columnSizing` entry are px at a 16px root font size, and the table renders them in rem, so the
+   * columns grow with the root font size: at a 32px root a `size` of 96 renders 192px wide.
    */
   table: HeaderGroupsSource<TGroup> & SizingStateSource;
   /**
@@ -306,10 +319,11 @@ export type DataTableRootProps<TGroup extends HeaderGroupSource> = TableRootProp
    * table's scrolling box, so a `border`, a `border-spacing` or a `width` on the table may make it
    * overflow that box. Put borders and spacing on the parent or a wrapper, and size the parent
    * instead. The table ignores a weight that is not a positive finite number. A `columnSizing`
-   * entry is in px and wins over a weight. The first resize that changes a width saves px widths for
-   * all visible columns, each within its bounds. A double-click or Enter on the column's
-   * `DataTable.ResizeHandle` drops its entry and gives it back its weight. To restore saved widths
-   * that mix px and `fr`, pass the `fr` columns here and leave them out of `columnSizing`.
+   * entry is in px at a 16px root font size and wins over a weight. The first resize that changes a
+   * width saves the widths of all visible columns in px at that root, each within its bounds. A
+   * double-click or Enter on the column's `DataTable.ResizeHandle` drops its entry and gives it back
+   * its weight. To restore saved widths that mix px and `fr`, pass the `fr` columns here and leave
+   * them out of `columnSizing`.
    */
   columnWeights?: ColumnWeights;
 };
@@ -349,15 +363,15 @@ export function DataTableRoot<TGroup extends HeaderGroupSource>({
   const value = useMemo(() => rootLayout(identity, layout), [identity, layout]);
   const columnOrder =
     layout === undefined ? undefined : JSON.stringify(layout.tracks.map((track) => track.id));
+  const bounds = weightedBounds(layout);
   return (
     <TableLayoutContext.Provider value={value}>
       <ColumnOrderContext.Provider value={columnOrder}>
-        <WeightedTableMinWidthContext.Provider
-          value={layout?._tag === "weighted" ? layout.minWidth : undefined}>
+        <WeightedTableMinWidthContext.Provider value={bounds?.minWidth}>
           <Table.Root
             className={cn(layoutClass(layout), className)}
             {...definedProps({
-              style: style === undefined ? layoutStyle(layout) : { ...layoutStyle(layout), ...style },
+              style: style === undefined ? bounds?.style : { ...bounds?.style, ...style },
             })}
             {...props}
           />
@@ -437,8 +451,9 @@ export type DataTableContentProps<
   BodyState & {
     /**
      * The table to render, typically from `useTable`. With `columnSizingFeature` each column is
-     * as wide as its `size` in px unless `columnWeights` weights it, and a cell clips content wider
-     * than its column. A table wider than its container scrolls sideways.
+     * as wide as its `size` in px at a 16px root font size unless `columnWeights` weights it, and a
+     * cell clips content wider than its column. The widths grow with the root font size. A table
+     * wider than its container scrolls sideways.
      */
     table: HeaderGroupsSource<TGroup> &
       SizingStateSource &

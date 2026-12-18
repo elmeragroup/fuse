@@ -86,7 +86,9 @@ People hide columns from the Columns menu, and drag a column's edge to make it w
 </Demo>
 
 - The selection and actions columns have a fixed width. They cannot be hidden or resized.
-- A column never gets narrower than its own minimum, and never narrower than 32 pixels.
+- A column never gets narrower than its own minimum, and never narrower than 2rem, which is 32
+  pixels at the default text size. That fits the resize handle's 24 pixel target while the text size
+  is 12 pixels or more.
 - Double-click a handle to put the column back to its default width.
 - Text wider than its column is cut short with an ellipsis. A table wider than its space scrolls
   sideways.
@@ -179,7 +181,7 @@ People hide columns from the Columns menu, and drag a column's edge to make it w
 - Sorting is announced from the header: ascending, descending or none.
 - Every page change is announced.
 - Each resize handle is named after its column, such as “Resize Status column”, and says
-  its width in pixels.
+  its width in pixels at the default text size of 16 pixels.
 - Every checkbox, actions button and resize handle has a name of its own.
 - Its buttons and checkboxes keep the 24 by 24 pixel target at both densities.
 - Each row checkbox names its row, such as “Select order 4711”. TypeScript requires `options.getRowLabel`

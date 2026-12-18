@@ -44,7 +44,8 @@ export type SelectColumnOptions<TData> = {
 /**
  * Builds the selection column, with `DataTable.SelectAll` in the header and `DataTable.SelectRow` in
  * each cell, and sorting and hiding turned off. "Select all" covers only the current page. In a
- * table with `columnSizingFeature` the column is 48px wide and cannot be resized.
+ * table with `columnSizingFeature` the column is 3rem wide, 48px at a 16px root font size, and
+ * cannot be resized.
  *
  * @template TData - The row data type, inferred from the column helper.
  * @template TColumn - The column definition type the helper returns.

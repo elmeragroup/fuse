@@ -4,6 +4,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import { trackWidth } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import type { ShareTrack, TableLayout } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 
 import { createLayoutCache, tableLayoutOf } from "./data-table-layout";
@@ -305,5 +306,33 @@ describe("createLayoutCache", () => {
     const adapter = { getHeaderGroups: () => groups };
     const cache = createLayoutCache();
     expect(cache(adapter, undefined)).toBe(cache(adapter, undefined));
+  });
+});
+
+// Unit under test: `trackWidth`, the CSS width each `<col>` renders.
+// Oracle: each px width at a 16px root divided by 16 by hand, so a column grows with the root font.
+describe("trackWidth", () => {
+  it("writes a px column's width in rem at a 16px root", () => {
+    expect(trackWidth({ _tag: "pixels", id: "a", px: 96 })).toBe("6rem");
+    expect(trackWidth({ _tag: "pixels", id: "b", px: 125 })).toBe("7.8125rem");
+  });
+
+  // Every length from the column's px bounds is rem, and only the growth floors stay `0px`.
+  it("writes a weighted column's lengths in rem around its 100cqi growth", () => {
+    const track: ShareTrack = {
+      _tag: "share",
+      id: "subject",
+      base: 120,
+      weight: 1,
+      stretches: [
+        { from: 232, weight: 1.25, length: 8 },
+        { from: 240, weight: 1.25, length: Number.POSITIVE_INFINITY },
+      ],
+      maxSize: Number.MAX_SAFE_INTEGER,
+    };
+    expect(trackWidth(track)).toBe(
+      "calc(7.5rem + 1 * (clamp(0px, (100cqi - 14.5rem) / 1.25, 0.5rem) + max(0px, (100cqi - 15rem) / 1.25)))"
+    );
+    expect(trackWidth({ ...track, stretches: [] })).toBe("7.5rem");
   });
 });

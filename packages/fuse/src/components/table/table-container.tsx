@@ -13,15 +13,16 @@ import {
 import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { measureTableViewport } from "@elmeragroup/fuse-core/dom/table/viewport-inline-size";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import type { RemLength } from "@elmeragroup/fuse-core/theme/css-values";
 
 import { definedProps } from "../../internal/defined-props";
 
 /**
- * The minimum width in px of the weighted `DataTable` whose `Table.Root` renders inside, or
+ * The minimum width in rem of the weighted `DataTable` whose `Table.Root` renders inside, or
  * `undefined` for any other table. Package-private: `DataTable.Root` provides it, and each
  * `TableContainer` reads it for its own table and hides it from the tables inside its cells.
  */
-export const WeightedTableMinWidthContext = createContext<number | undefined>(undefined);
+export const WeightedTableMinWidthContext = createContext<RemLength | undefined>(undefined);
 
 /** Props for `TableContainer`: its table, and the table's props that decide the viewport's stop. */
 type TableContainerProps = {
@@ -146,7 +147,7 @@ export function TableContainer({
   return (
     <div
       data-slot="table-container"
-      {...(weighted && { style: { "--_table-min-width": `${String(weightedMinWidth)}px` } })}
+      {...(weighted && { style: { "--_table-min-width": weightedMinWidth } })}
       className={cn(tableContainerClass, weighted && weightedContainerClass)}>
       <div
         ref={viewportRef}

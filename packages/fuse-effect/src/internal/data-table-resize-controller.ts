@@ -12,8 +12,15 @@ import {
   resizeKeyOf,
   sameEntries,
 } from "@elmeragroup/fuse-core/components/data-table/column-resize";
-import type { ResizeKey } from "@elmeragroup/fuse-core/components/data-table/column-resize";
-import { colsOf, directionOf, freezeTable } from "@elmeragroup/fuse-core/dom/data-table/column-resize";
+import type { DragAxis, ResizeKey } from "@elmeragroup/fuse-core/components/data-table/column-resize";
+import {
+  colsOf,
+  directionOf,
+  dragAxisOf,
+  freezeTable,
+  observedColumnWidth,
+  writePreviewWidth,
+} from "@elmeragroup/fuse-core/dom/data-table/column-resize";
 import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { isComposingKey } from "./composing-key";
@@ -45,7 +52,7 @@ export type ResizeReports = {
   readonly keyed: (sizing: Sizing) => void;
   /** Enter or a double-click asked for a reset. */
   readonly reset: () => void;
-  /** A weighted column's header cell measured this wide. */
+  /** A weighted column's header cell measured this wide, in px at a 16px root. */
   readonly measured: (width: number) => void;
 };
 
@@ -62,7 +69,7 @@ type Drag = {
   readonly pointerId: number;
   readonly startX: number;
   readonly start: InputStart;
-  readonly direction: 1 | -1;
+  readonly axis: DragAxis;
   readonly table: HTMLTableElement | null;
   readonly cols: ReadonlyMap<string, HTMLElement>;
   readonly owner: ResizeOwner<TableReading>;
@@ -129,7 +136,8 @@ const savedRecord = (saved: ReadonlyMap<string, number | undefined>): typeof Sav
 
 /**
  * Watches a weighted column's header cell, whose width follows the container, and reports each
- * width it measures. `follow` starts or stops the watch as the column takes a share or stops.
+ * width it measures in px at a 16px root. `follow` starts or stops the watch as the column takes a
+ * share or stops.
  */
 const watchHeaderWidth = (node: HTMLElement, report: (width: number) => void) => {
   let observer: ResizeObserver | undefined;
@@ -143,8 +151,7 @@ const watchHeaderWidth = (node: HTMLElement, report: (width: number) => void) =>
       const Observer = view.ResizeObserver;
       if (!weighted || cell === null || Observer === undefined) return;
       observer = new Observer(([entry]) => {
-        // The border box ignores a transform on an ancestor, as the input's measurement does.
-        const width = entry?.borderBoxSize[0]?.inlineSize;
+        const width = observedColumnWidth(entry);
         if (width !== undefined) report(width);
       });
       observer.observe(cell, { box: "border-box" });
@@ -240,7 +247,7 @@ export const createResizeController = (
       pointerId,
       startX,
       start,
-      direction: directionOf(node),
+      axis: dragAxisOf(node),
       table,
       cols: colsOf(table),
       owner,
@@ -306,8 +313,9 @@ export const createResizeController = (
         bounds: current.start.bounds,
         weighted: current.start.snapshot !== undefined,
         moved: current.moved,
+        axis: current.axis,
       },
-      (clientX - current.startX) * current.direction
+      clientX - current.startX
     );
     if (!current.moved) {
       if (size === current.start.size) return;
@@ -317,13 +325,13 @@ export const createResizeController = (
       if (current.start.snapshot !== undefined) {
         if (current.table !== null) current.thaw = freezeTable(current.table);
         for (const [id, width] of current.start.snapshot) {
-          current.cols.get(id)?.style.setProperty(PREVIEW_WIDTH, `${String(width)}px`);
+          writePreviewWidth(current.cols.get(id), width);
         }
       }
     }
     if (size === current.size) return;
     current.size = size;
-    current.cols.get(args.columnId)?.style.setProperty(PREVIEW_WIDTH, `${String(size)}px`);
+    writePreviewWidth(current.cols.get(args.columnId), size);
     report.moved(size);
   };
 

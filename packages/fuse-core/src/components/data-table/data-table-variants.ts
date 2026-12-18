@@ -37,19 +37,21 @@
  * its 2px focus ring inside the clip.
  *
  * In the sized `<thead>`, the handle's hit area, its `::before`, ends at the column's end. It asks
- * for at least 24px, as `control-size.ts` floors the xs control, so a host root under 16px keeps
- * the target size. The outer block caps it at the column's width, so in a 20px column it is 20px
- * wide and stays off the previous column's handle. Chromium hit-tests a point a fraction of a pixel
- * before a box's start against that box, too, so a later box would take presses inside the hit
- * area's end. The hit area's `clip-path` stops its own hit-testing at its exact edges, so the next
- * column's handle takes none of them. The handle's own box draws the focus ring. It ends 2px before
- * each side of the hit area and 2px inside the cell's top and bottom, so the 2px ring ends at the
- * column boundary and the cell's edges, and a viewport that ends there leaves it whole.
- * Forced-colors mode draws the ring as a 2px outline instead, which the shared recipe offsets by
- * 2px, so the handle sets the offset to 0 there and the outline ends at the same edges. The 1px
- * line at rest sits on the boundary. The next header cell comes later in the document too, so the
- * handle needs a `z-index` to stay above it. The sized `<thead>` sets that `z-index` and isolates
- * it, so the handle stays beneath a host's sticky bar.
+ * for at least 24px, as `control-size.ts` floors the xs control. A drag or a key stops a resizable
+ * column at 2rem at the least, which holds that 24px at a host root of 12px or more. The outer
+ * block caps the hit area at the column's width, so it stays off the previous column's handle: in a
+ * 20px column it is 20px wide, and in a 2rem column at a 9px root it is 18px wide. Chromium
+ * hit-tests a point a fraction of a pixel before a box's start against that box, too, so a later
+ * box would take presses inside the hit area's end. The hit area's `clip-path` stops its own
+ * hit-testing at its exact edges, so the next column's handle takes none of them. The handle's own
+ * box draws the focus ring.
+ * It ends 2px before each side of the hit area and 2px inside the cell's top and bottom, so the 2px
+ * ring ends at the column boundary and the cell's edges, and a viewport that ends there leaves it
+ * whole. Forced-colors mode draws the ring as a 2px outline instead, which the shared recipe
+ * offsets by 2px, so the handle sets the offset to 0 there and the outline ends at the same edges.
+ * The 1px line at rest sits on the boundary. The next header cell comes later in the document too,
+ * so the handle needs a `z-index` to stay above it. The sized `<thead>` sets that `z-index` and
+ * isolates it, so the handle stays beneath a host's sticky bar.
  *
  * In a header that a consumer renders, the handle has no `z-index`, so the next header cell would
  * take presses a fraction of a pixel inside a hit area that ended on the boundary. There the hit
