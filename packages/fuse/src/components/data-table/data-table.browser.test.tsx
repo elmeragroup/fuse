@@ -17,14 +17,15 @@ import {
 } from "@tanstack/react-table";
 import type { ColumnDef, ColumnSizingState, Row, SortingState } from "@tanstack/react-table";
 import { createPortal } from "react-dom";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import "../../../dist/styles.css";
-import { nextFrames, useFakeFrames } from "../../../test/animation-frames";
+import { nextFrames, pollFrames, useFakeFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { axNodes, axProperty } from "../../../test/ax-tree";
+import { settleScheduledWork } from "../../../test/browser-render";
 import {
   AppHeaderTicketTable,
   appColumns,
@@ -289,9 +290,18 @@ describe("DataTable pagination", () => {
   it("selects a grouped page size by typing digits on the closed trigger", async () => {
     renderThemed(withLocale("en-US", <ServerPager />));
     const trigger = roleNamed("combobox", "Rows per page");
+    // Base UI's typeahead forgets the typed digits after 750 ms without a key. A slow runner that
+    // spaced the keys out would select 100 and then type a lone "0", which matches no page size and
+    // leaves 100 selected. Fake timeouts keep the digits.
+    useFakeTimeouts();
     trigger.focus();
+    // Focus mounts the hidden items that typeahead matches on a zero-delay timeout, so the clock
+    // runs it before the keys.
+    await vi.advanceTimersByTimeAsync(0);
+    await settleScheduledWork();
     await userEvent.keyboard("1000");
-    await expect.poll(() => trigger.textContent).toContain("1,000");
+    // `expect.poll` would move the fake clock; frames leave it alone.
+    await pollFrames(() => trigger.textContent, expect.stringContaining("1,000"));
   });
 
   it("names its controls in the provider locale", () => {
