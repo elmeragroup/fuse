@@ -41,6 +41,7 @@ import {
   openMenu,
   popoverOpen,
   restoreFromCode,
+  settleOpen,
   STATUS_PAID,
   STATUS_THREE,
   SUITE_FIELDS,
@@ -176,14 +177,16 @@ describe("DataTableFilter bar segments", () => {
       roleNamed("button", "Remove Customer filter"),
       roleNamed("button", "Clear filters"),
     ];
+    // The toolbar moves focus when it renders the key's step, so each check waits for it, and the
+    // next key goes from where focus landed.
     for (const next of order) {
       await userEvent.keyboard("{ArrowRight}");
-      expect(active()).toBe(next);
+      await expect.poll(active).toBe(next);
     }
     await userEvent.keyboard("{ArrowRight}");
-    expect(active()).toBe(roleNamed("button", "Filter"));
+    await expect.poll(active).toBe(roleNamed("button", "Filter"));
     await userEvent.keyboard("{ArrowLeft}");
-    expect(active()).toBe(roleNamed("button", "Clear filters"));
+    await expect.poll(active).toBe(roleNamed("button", "Clear filters"));
     await userEvent.keyboard("{Tab}");
     expect(roleNamed("toolbar", "Filters").contains(active())).toBe(false);
   });
@@ -196,7 +199,7 @@ describe("DataTableFilter bar segments", () => {
     expect(toolbar.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
     for (const next of ["Paid", "Remove Status filter", "Clear filters", "Filter"]) {
       await userEvent.keyboard("{ArrowRight}");
-      expect(active()).toBe(roleNamed("button", next));
+      await expect.poll(active).toBe(roleNamed("button", next));
     }
   });
 
@@ -210,11 +213,13 @@ describe("DataTableFilter bar segments", () => {
     expect(active()).toBe(roleNamed("button", "Filter"));
     for (const next of ["Status operator", "Paid", "Remove Status filter", "Clear filters"]) {
       await userEvent.keyboard("{ArrowRight}");
-      expect(active()).toBe(
-        page
-          .getByRole(next === "Status operator" ? "combobox" : "button", { name: next, exact: true })
-          .element()
-      );
+      await expect
+        .poll(active)
+        .toBe(
+          page
+            .getByRole(next === "Status operator" ? "combobox" : "button", { name: next, exact: true })
+            .element()
+        );
     }
   });
 
@@ -240,7 +245,7 @@ describe("DataTableFilter editors", () => {
     await expect.poll(active).toBe(input);
     await userEvent.fill(input, "fjell");
     await userEvent.keyboard("{Enter}");
-    await expect.poll(() => page.getByRole("dialog").query()).toBeNull();
+    await pollFrames(() => page.getByRole("dialog").query(), null);
     expect(visibleOrders()).toBe("2");
     await expect.poll(active).toBe(roleNamed("button", "“fjell”"));
   });
@@ -266,7 +271,7 @@ describe("DataTableFilter editors", () => {
 
     await userEvent.fill(roleNamed("textbox", "Minimum"), "300");
     await userEvent.keyboard("{Enter}");
-    await expect.poll(() => page.getByRole("dialog").query()).toBeNull();
+    await pollFrames(() => page.getByRole("dialog").query(), null);
     expect(columnFilters()).toEqual([
       { id: "amount", value: { kind: "number", operator: "isBetween", values: [300, 500] } },
     ]);
@@ -319,7 +324,7 @@ describe("DataTableFilter editors", () => {
     await expect.poll(visibleOrders).toBe("1 2 3");
 
     await userEvent.click(roleNamed("button", "Today"));
-    await expect.poll(() => page.getByRole("dialog").query()).toBeNull();
+    await pollFrames(() => page.getByRole("dialog").query(), null);
     // Today is 2026-10-12, the day order 3 was created.
     expect(visibleOrders()).toBe("3");
   });
@@ -345,7 +350,7 @@ describe("DataTableFilter editors", () => {
     restoreFromCode();
     await expect.poll(() => roleNamed("textbox", "Customer")).toHaveProperty("value", "bolt");
     await userEvent.keyboard("{Escape}");
-    await expect.poll(() => popoverOpen("Customer")).toBe(false);
+    await pollFrames(() => popoverOpen("Customer"), false);
     expect(columnFilters()).toEqual(CUSTOMER_BOLT);
   });
 
@@ -374,7 +379,7 @@ describe("DataTableFilter editors", () => {
     await expect.poll(() => focusIs("textbox", "Customer")).toBe(true);
     await userEvent.fill(roleNamed("textbox", "Customer"), "aurora");
     await userEvent.click(roleNamed("button", "Remove Customer filter"));
-    await expect.poll(() => popoverOpen("Customer")).toBe(false);
+    await pollFrames(() => popoverOpen("Customer"), false);
     expect(columnFilters()).toEqual(STATUS_PAID);
   });
 });
@@ -414,7 +419,7 @@ describe("DataTableFilter removal and focus", () => {
     await userEvent.click(chipValue("Status"));
     await expect.poll(() => popoverOpen("Status")).toBe(true);
     restoreFromCode("bolt");
-    await expect.poll(() => popoverOpen("Status")).toBe(false);
+    await pollFrames(() => popoverOpen("Status"), false);
     await finishMotion();
     restoreFromCode("status");
     await expect.element(page.getByRole("group", { name: "Status filter" })).toBeInTheDocument();
@@ -460,7 +465,7 @@ describe("DataTableFilter removal and focus", () => {
     await userEvent.keyboard("{Delete}");
     await expect.poll(active).toBe(roleNamed("combobox", "Customer operator"));
     await userEvent.keyboard("{End}");
-    expect(active()).toBe(roleNamed("button", "Clear filters"));
+    await expect.poll(active).toBe(roleNamed("button", "Clear filters"));
   });
 
   it("moves focus to the next chip when a removal takes the focused Remove of a bar in an open popover", async () => {
@@ -480,7 +485,7 @@ describe("DataTableFilter removal and focus", () => {
 
   it("draws the plain outline Clear outside the bar while a filter is applied", async () => {
     mountFilterDemo("default");
-    await userEvent.click(roleNamed("button", "Filter"));
+    await openMenu();
     await userEvent.click(roleNamed("menuitem", "Customer"));
     await userEvent.fill(roleNamed("textbox", "Customer"), "nobody");
     await userEvent.keyboard("{Enter}");
@@ -507,6 +512,8 @@ describe("DataTableFilter value popover", () => {
   it("keeps an emptied chip as a ghost, then moves focus to the next chip when a press on its Value closes the editor", async () => {
     mountSuiteOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
     await userEvent.click(roleNamed("button", "Paid, Pending +1"));
+    await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
+    await settleOpen();
     for (const option of ["Paid", "Pending", "Overdue"]) {
       await userEvent.click(roleNamed("option", option));
     }
@@ -522,6 +529,8 @@ describe("DataTableFilter value popover", () => {
   it("puts a refilled ghost back in its place", async () => {
     mountSuiteOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
     await userEvent.click(roleNamed("button", "Paid, Pending +1"));
+    await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
+    await settleOpen();
     for (const option of ["Paid", "Pending", "Overdue", "Draft"]) {
       await userEvent.click(roleNamed("option", option));
     }
@@ -569,7 +578,7 @@ describe("DataTableFilter date editor slot", () => {
     );
     await userEvent.click(roleNamed("option", "is"));
     await userEvent.click(page.getByRole("button", { name: /October 5, 2026/ }));
-    await expect.poll(menuOpen).toBe(false);
+    await pollFrames(menuOpen, false);
     await expect
       .element(page.getByRole("status", { name: "Orders shown" }))
       .toHaveTextContent("1 of 12 orders");

@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { nextFrames } from "../../fuse/test/animation-frames";
+import { nextFrames, pollFrames } from "../../fuse/test/animation-frames";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { finishMotion } from "../../fuse/test/document-motion.ts";
 import { expectWholeOnFirstLine } from "../../fuse/test/first-line.ts";
@@ -36,6 +36,7 @@ import {
   openMenu,
   popoverOpen,
   reverseStatusFromCode,
+  settleOpen,
   STATUS_DRAFT,
   STATUS_PAID,
   STATUS_THREE,
@@ -104,6 +105,8 @@ describe("DataTableFilter add menu", () => {
     expect(roleNamed("menuitem", "Status").getAttribute("aria-haspopup")).toBe("dialog");
 
     await userEvent.click(roleNamed("menuitem", "Status"));
+    await expect.poll(() => popoverOpen("Status")).toBe(true);
+    await settleOpen();
     await userEvent.click(page.getByRole("menuitemcheckbox", { name: "Paid" }));
     await expect.poll(visibleOrders).toBe("1 3");
     expect(roleNamed("menuitemcheckbox", "Paid").getAttribute("aria-checked")).toBe("true");
@@ -119,7 +122,9 @@ describe("DataTableFilter add menu", () => {
     await openMenu();
     await userEvent.click(roleNamed("menuitem", "Created"));
     await userEvent.click(page.getByRole("button", { name: "Last 30 days" }));
-    await expect.poll(menuOpen).toBe(false);
+    // The menu's dialog stays until its exit ends, some frames after the press or key, so each
+    // close waits on frames.
+    await pollFrames(menuOpen, false);
     await expect.poll(() => focusIs("button", "Filter")).toBe(true);
     // The 30 days through 2026-10-12, written out.
     expect(columnFilters()).toEqual([
@@ -160,11 +165,11 @@ describe("DataTableFilter add menu", () => {
     mountSuiteOrders();
     await openMenu();
     await userEvent.keyboard("{Tab}");
-    await expect.poll(menuOpen).toBe(false);
+    await pollFrames(menuOpen, false);
     await expect.poll(() => focusIs("button", "After the bar")).toBe(true);
     await openMenu();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    await expect.poll(menuOpen).toBe(false);
+    await pollFrames(menuOpen, false);
     await expect.poll(() => focusIs("button", "Filter")).toBe(true);
   });
 
@@ -186,7 +191,7 @@ describe("DataTableFilter add menu", () => {
     await userEvent.click(roleNamed("menuitem", "Customer"));
     await expect.poll(() => focusIs("textbox", "Customer")).toBe(true);
     await userEvent.keyboard("{Tab}");
-    await expect.poll(menuOpen).toBe(false);
+    await pollFrames(menuOpen, false);
   });
 
   it("walks Tab through each segment of a drilled date editor's inputs, and closes the menu past the last", async () => {
@@ -201,7 +206,7 @@ describe("DataTableFilter add menu", () => {
       await expect.poll(active).toBe(input);
       expect(await tabsWithin(input)).toBeGreaterThan(1);
     }
-    await expect.poll(menuOpen).toBe(false);
+    await pollFrames(menuOpen, false);
     await expect.poll(() => focusIs("button", "After the bar")).toBe(true);
   });
 
@@ -220,7 +225,7 @@ describe("DataTableFilter add menu", () => {
         await expect.poll(() => focusIs("textbox", field)).toBe(true);
         await userEvent.keyboard("{Tab}");
       }
-      await expect.poll(menuOpen).toBe(false);
+      await pollFrames(menuOpen, false);
     }
   );
 
@@ -276,12 +281,12 @@ describe("DataTableFilter add menu", () => {
     mountSuiteOrders();
     await tapCenter(roleNamed("button", "Filter"));
     await expect.poll(menuOpen).toBe(true);
-    await finishMotion();
+    await settleOpen();
     // React Fuse's tapped menu leaves focus on the Trigger, so the on-screen keyboard stays down.
     expect(focusIs("button", "Filter")).toBe(true);
     await tapCenter(roleNamed("menuitem", "Status"));
     await expect.poll(() => popoverOpen("Status")).toBe(true);
-    await finishMotion();
+    await settleOpen();
     expect(focusIs("searchbox", "Search Status")).toBe(false);
     expect(focusIs("searchbox", "Search fields")).toBe(false);
     // A tapped tick keeps the keyboard down too.
@@ -352,7 +357,6 @@ describe("DataTableFilter add menu", () => {
   it("shows a long field name and value label whole in the menu and the option editor, with the icon, dot, caret, check and count on its first line", async () => {
     mountSuiteOrders({ fields: "longLabels", initial: STATUS_PAID });
     await openMenu();
-    await finishMotion();
     const field = roleNamed("menuitem", "Customer segment (enterprise onboarding cohort) 5");
     // The parts hidden from assistive technology, in the row's order. A check or an icon is
     // measured by the glyph it paints.
@@ -361,16 +365,19 @@ describe("DataTableFilter add menu", () => {
     await userEvent.click(field);
     const value = "Vestland fylkeskommune – samferdselsavdelingen, kostnadssted 4010";
     await expect.poll(() => page.getByRole("menuitemcheckbox", { name: value }).query()).not.toBeNull();
-    await finishMotion();
+    await settleOpen();
     const row = roleNamed("menuitemcheckbox", value);
     const [check, valueIcon, count] = row.querySelectorAll(":scope > [aria-hidden]");
     expectWholeOnFirstLine(row, [check?.querySelector("svg"), valueIcon?.querySelector("svg"), count]);
     await userEvent.keyboard("{Escape}");
+    // An Escape that comes before the first one's render goes back a step again, so the second
+    // waits for focus to reach the field search.
+    await expect.poll(() => focusIs("searchbox", "Search fields")).toBe(true);
     await userEvent.keyboard("{Escape}");
-    await expect.poll(menuOpen).toBe(false);
+    await pollFrames(menuOpen, false);
     await userEvent.click(chipValue("Customer segment (enterprise onboarding cohort) 5"));
     await expect.poll(() => page.getByRole("option", { name: value }).query()).not.toBeNull();
-    await finishMotion();
+    await settleOpen();
     const option = roleNamed("option", value);
     const [optionIcon, optionCount, selected] = option.querySelectorAll(":scope > [aria-hidden]");
     expectWholeOnFirstLine(option, [
@@ -490,7 +497,6 @@ describe("DataTableFilter add menu step morph", () => {
     });
     mountFilterDemo("calendar");
     await openMenu();
-    await finishMotion();
     const popup = htmlElement(
       document.querySelector('[data-slot="data-table-filter-content"]'),
       "the add menu's popup"
@@ -617,7 +623,7 @@ describe("DataTableFilter facets", () => {
 
   it("shows the server's counts on the server demo's toggle and list", async () => {
     mountFilterDemo("server");
-    await userEvent.click(roleNamed("button", "Filter"));
+    await openMenu();
     // The server sends the toggle's count, so its row shows one.
     const row = roleNamed("menuitemcheckbox", "Large orders only");
     expect(row.querySelector('[data-slot="data-table-filter-count"]')).not.toBeNull();
@@ -685,7 +691,7 @@ describe("DataTableFilter long lists", () => {
 });
 
 describe.each(["menu", "popover"] as const)("DataTableFilter values footer in the %s", (surface) => {
-  /** Opens Status's list on this surface, with focus in its search. */
+  /** Opens Status's list on this surface, with focus in its search, and waits for it to rest. */
   const openStatus = async () => {
     if (surface === "menu") {
       await openMenu();
@@ -695,6 +701,7 @@ describe.each(["menu", "popover"] as const)("DataTableFilter values footer in th
       await userEvent.click(chipValue("Status"));
       await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
     }
+    await settleOpen();
   };
 
   const focusablyDisabled = (name: string): boolean => {
@@ -754,10 +761,10 @@ describe.each(["menu", "popover"] as const)("DataTableFilter values footer in th
     await openStatus();
     await userEvent.click(roleNamed("button", "Done"));
     if (surface === "menu") {
-      await expect.poll(menuOpen).toBe(false);
+      await pollFrames(menuOpen, false);
       await expect.poll(() => focusIs("button", "Filter")).toBe(true);
     } else {
-      await expect.poll(() => popoverOpen("Status")).toBe(false);
+      await pollFrames(() => popoverOpen("Status"), false);
       await expect.poll(active).toBe(chipValue("Status"));
     }
     expect(columnFilters()).toEqual(STATUS_DRAFT);
@@ -786,7 +793,7 @@ describe.each(["menu", "popover"] as const)("DataTableFilter values footer in th
     await userEvent.keyboard("{Tab}");
     await expect.poll(() => focusIs("button", "Done")).toBe(true);
     await userEvent.keyboard(" ");
-    await expect.poll(() => popoverOpen("Status")).toBe(false);
+    await pollFrames(() => popoverOpen("Status"), false);
   });
 
   it("goes back from a footer button on Escape: to the field list in the menu, and out of the popover", async () => {
@@ -795,7 +802,7 @@ describe.each(["menu", "popover"] as const)("DataTableFilter values footer in th
     await userEvent.keyboard("{Tab}");
     await expect.poll(() => focusIs("button", "Select all")).toBe(true);
     await userEvent.keyboard("{Escape}");
-    await expect.poll(() => popoverOpen("Status")).toBe(false);
+    await pollFrames(() => popoverOpen("Status"), false);
     // The kit's menu would close once the submenu's exit ends, so the check waits for it.
     await finishMotion();
     expect(menuOpen()).toBe(surface === "menu");
@@ -848,6 +855,7 @@ describe("DataTableFilter code, disabled bar and menu focus", () => {
     await openMenu();
     await userEvent.click(roleNamed("menuitem", "Status"));
     await expect.poll(() => focusIs("searchbox", "Search Status")).toBe(true);
+    await settleOpen();
     await userEvent.click(roleNamed("menuitemcheckbox", "Paid"));
     await expect.poll(visibleOrders).toBe("1 3");
     expect(focusIs("searchbox", "Search Status")).toBe(true);
@@ -881,7 +889,9 @@ describe("DataTableFilter overlays and axe", () => {
     expect(roleNamed("menuitem", "Status").getAttribute("aria-controls")?.split(" ")[0]).toBe(dialogId);
     await assertNoAxeViolations(host);
     // Quick search's group joins the menu's rows.
+    await expect.poll(() => focusIs("searchbox", "Search Status")).toBe(true);
     await userEvent.keyboard("{Escape}");
+    await expect.poll(() => focusIs("searchbox", "Search fields")).toBe(true);
     await userEvent.keyboard("Pai");
     await expect.poll(() => page.getByRole("group", { name: "Values" }).query()).not.toBeNull();
     await assertNoAxeViolations(host);
@@ -890,8 +900,9 @@ describe("DataTableFilter overlays and axe", () => {
     await expect.poll(() => focusIs("textbox", "Minimum")).toBe(true);
     await assertNoAxeViolations(host);
     await userEvent.keyboard("{Escape}");
+    await expect.poll(() => focusIs("searchbox", "Search fields")).toBe(true);
     await userEvent.keyboard("{Escape}");
-    await expect.poll(menuOpen).toBe(false);
+    await pollFrames(menuOpen, false);
     await userEvent.click(roleNamed("button", "Paid"));
     await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
     await assertNoAxeViolations(host);
