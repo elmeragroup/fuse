@@ -16,7 +16,9 @@ export const emptyVariants = tv({
       emptyShellClass,
       "flex min-w-0 flex-1 flex-col items-center justify-center gap-6 text-center text-balance",
     ],
-    header: "max-w-sm flex flex-col items-center gap-2 text-center",
+    // Capped at the root's width as `content` is, with `wrap-anywhere`, so a word wider than the
+    // Empty, such as a URL or a search term, breaks inside it and stays centered.
+    header: "max-w-sm flex w-full flex-col items-center gap-2 text-center wrap-anywhere",
     title: "text-lg font-medium tracking-tight",
     description:
       "text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",

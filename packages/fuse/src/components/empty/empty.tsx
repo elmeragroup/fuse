@@ -31,7 +31,10 @@ function EmptyRoot({ className, variant = "default", ...props }: EmptyRootProps)
   return <div data-slot="empty" className={cn(emptyVariants({ variant }).root(), className)} {...props} />;
 }
 
-/** The media, title and description, centered above the content. */
+/**
+ * The media, title and description, centered above the content. A word wider than the Empty, such
+ * as a URL, breaks inside it.
+ */
 function EmptyHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div data-slot="empty-header" className={cn(styles.header(), className)} {...props} />;
 }

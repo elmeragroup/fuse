@@ -1672,6 +1672,13 @@
       "className": "flex-wrap",
       "property": "flex-wrap",
       "reason": "The footer row wraps where its children do not fit on one line (CSS Flexbox 1 §9.3 step 1), and a Figma row never wraps. Chromium sets the footer on one line in every captured cell, and the build draws that one line."
+    },
+    {
+      "set": "empty",
+      "part": "empty-header",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "CSS can break a word wider than the header's line at any character (CSS Text 3 §5.5). The kit has no overflow-wrap setting. Each captured title and description fits its line without breaking a word."
     }
   ],
   "unbound": [

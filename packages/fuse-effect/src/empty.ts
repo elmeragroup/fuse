@@ -55,7 +55,8 @@ const part =
  *
  * - `Root`: the centered frame. `variant` `outline` draws a border around it, and `outline-dashed`
  *   a dashed one.
- * - `Header`: the media, title and description, centered above the content.
+ * - `Header`: the media, title and description, centered above the content. A word wider than the
+ *   Empty, such as a URL, breaks inside it.
  * - `Media`: the illustration or icon above the title. `variant` `icon` is a muted square that
  *   sizes a bare glyph to 24px.
  * - `Title`: the empty state's title.
