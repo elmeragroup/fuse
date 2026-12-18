@@ -365,6 +365,13 @@
       "reason": "A focused item of a segmented Toggle group stacks above its neighbors, so Chromium paints its focus ring over the pressed neighbor's fill where the two meet. The neighbors are instances in the Segmented toggle group's row, and Figma paints a row's layers in their order, with no field that lifts one layer of an auto layout above the next, so the kit paints the later item over the ring there."
     },
     {
+      "set": "segmented-toggle-group",
+      "part": "toggle-group",
+      "className": "data-[spacing=0]:flex-nowrap",
+      "property": "flex-wrap",
+      "reason": "At spacing 0 the group sets `flex-nowrap` over the `flex-wrap` of a spaced group, so its items stay on one row and keep their one shared outline. A Figma row never wraps, so the kit draws the same row, and no Figma field reads the declaration."
+    },
+    {
       "set": "alert",
       "part": "item",
       "className": "flex-wrap",
@@ -5644,7 +5651,15 @@
       },
       {
         "part": "toggle-group",
+        "className": "data-[spacing=0]:flex-nowrap"
+      },
+      {
+        "part": "toggle-group",
         "className": "data-vertical:flex-col"
+      },
+      {
+        "part": "toggle-group",
+        "className": "data-vertical:flex-nowrap"
       },
       {
         "part": "toggle-group",
@@ -5707,6 +5722,10 @@
       {
         "part": "toggle-group",
         "className": "data-vertical:flex-col"
+      },
+      {
+        "part": "toggle-group",
+        "className": "data-vertical:flex-nowrap"
       },
       {
         "part": "toggle-group",

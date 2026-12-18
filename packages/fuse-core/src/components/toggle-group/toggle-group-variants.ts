@@ -27,8 +27,14 @@ export const segmentedItemInset = tv({
  * {@link segmentedItemInset} after that in a segmented group.
  *
  * - `root` lays the items out in a row, or a stretched column when vertical, `--gap` spacing units
- *   apart. The root writes `--gap` from `spacing` in its inline style. At spacing 0 the outline
- *   variant's shadow moves from the items to the root.
+ *   apart. The root writes `--gap` from `spacing` in its inline style. A row with `spacing` above
+ *   `0` wraps its items onto more rows when they do not fit. The root's `flex-wrap` has no variant
+ *   prefix, so `cn` lets a consumer's plain `flex-nowrap` replace it. A segmented row stays one
+ *   row, because its items share one outline that a second row would break. Its
+ *   `data-[spacing=0]:flex-nowrap` outweighs a consumer's plain `flex-wrap`. A vertical group's
+ *   `data-vertical:flex-nowrap`, which keeps one column, weighs the same as that `flex-wrap` and
+ *   wins by coming later in the sheet. At spacing 0 the outline variant's shadow moves from the
+ *   items to the root.
  * - `item` keeps its size in the row and raises a focused item over its neighbors. At spacing 0
  *   it joins the segmented control. The items square off their inner corners, round the outer
  *   ones, drop their own shadow and press scale, and outline items share one border between
@@ -36,7 +42,7 @@ export const segmentedItemInset = tv({
  */
 export const toggleGroupVariants = tv({
   slots: {
-    root: "group/toggle-group data-[spacing=0]:data-[variant=outline]:shadow-xs flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-md data-vertical:flex-col data-vertical:items-stretch",
+    root: "group/toggle-group data-[spacing=0]:data-[variant=outline]:shadow-xs flex w-fit flex-row flex-wrap items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=0]:flex-nowrap data-vertical:flex-col data-vertical:flex-nowrap data-vertical:items-stretch",
     item: "shrink-0 focus:z-10 focus-visible:z-10 data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-md group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-md group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-md group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-md group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t data-[spacing=0]:enabled-active:scale-100",
   },
 });

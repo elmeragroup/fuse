@@ -1,6 +1,6 @@
 /**
- * Fuse's ToggleGroup for Effect UI: the kit's `ToggleGroup`, a row of toggles that share one value,
- * its root and items drawn from Fuse's toggle group and toggle recipes.
+ * Fuse's ToggleGroup for Effect UI: the kit's `ToggleGroup`, a group of toggles that share one
+ * value, its root and items drawn from Fuse's toggle group and toggle recipes.
  *
  * **Compatibility with React Fuse**
  *
@@ -128,7 +128,10 @@ export type ToggleGroupOptions<V extends string, Msg, RV, RF> = View.Child.Optio
     /**
      * The space between items, in Tailwind spacing units. `0` joins the items into one segmented
      * control: they share their inner edges, and outline items share one border between neighbors.
-     * `2` when left out.
+     * Above `0`, a horizontal group wraps its items onto more rows when one row is wider than its
+     * container. Put `flex-nowrap` in the root builder's `class` to keep one row, such as in a strip
+     * that scrolls sideways, and `shrink-0` to keep the group's width beside a shrinking sibling in
+     * a flex row. `2` when left out.
      */
     readonly spacing?: number | undefined;
     /** Shown if the group fails, until its key changes, as the kit's. It does not depend on the values. */
