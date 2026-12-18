@@ -395,18 +395,7 @@ export function ChartRoot<
       buildCartesianModel(
         {
           rows: data,
-          series: Object.entries(modelConfig).map(
-            ([key, entry]) =>
-              [
-                key,
-                {
-                  stack: entry.stack,
-                  qualityKey: entry.qualityKey,
-                  projectedFrom: entry.projectedFrom,
-                  interval: entry.interval,
-                },
-              ] as const
-          ),
+          series: Object.entries(modelConfig),
           xKey,
           ...(linear
             ? { linear: { include: includeX ?? [] } }

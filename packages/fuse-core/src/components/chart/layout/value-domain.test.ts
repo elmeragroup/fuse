@@ -91,6 +91,13 @@ describe("degenerate input, written by hand", () => {
     });
   });
 
+  it("reaches an include that floating point puts just past the middle's printable margin", () => {
+    // 40.04 * 0.1 is 4.0040000000000004, while the margin around the middle, 4.003, ends at 4.004.
+    expect(
+      valueDomain({ values: [40.02 * 0.1], baseline: "none", include: [40.04 * 0.1], finestStep: 0.001 })
+    ).toEqual({ domain: [4.002, 4.005], ticks: [4.002, 4.003, 4.004, 4.005] });
+  });
+
   it("skips non-finite values", () => {
     expect(
       valueDomain({ values: [Number.NaN, 3, Number.POSITIVE_INFINITY], baseline: "zero" }).domain

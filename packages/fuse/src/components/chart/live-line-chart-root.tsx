@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import type { ReactElement, ReactNode } from "react";
 
 import { LIVE_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/live-strings";
+import { valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import { ChartCompositionError, issueRecords } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import { createLiveClock } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import type {
@@ -215,7 +216,12 @@ export function LiveLineChartRoot({
   );
   useIssueWarnings(issues);
 
-  const feed = useMemo((): LiveFeed => ({ points, tip, duration: windowMs }), [points, tip, windowMs]);
+  const steadyValueFormat = useSteady(valueFormat ?? {}, sameShallow);
+  const finestStep = useMemo(() => valueTickStep(steadyValueFormat), [steadyValueFormat]);
+  const feed = useMemo(
+    (): LiveFeed => ({ points, tip, duration: windowMs, finestStep }),
+    [points, tip, windowMs, finestStep]
+  );
   const [clock] = useState(() => createLiveClock(LIVE_FRAMES, feed));
   const [store] = useState(createLiveStore);
   const [drawing] = useState(createDrawGate);
@@ -256,7 +262,6 @@ export function LiveLineChartRoot({
   const name = "aria-label" in figureProps ? figureProps["aria-label"] : undefined;
   const labelledBy = "aria-labelledby" in figureProps ? figureProps["aria-labelledby"] : undefined;
   // Inline format objects that name the same options are no change.
-  const steadyValueFormat = useSteady(valueFormat ?? {}, sameShallow);
   const steadyTimeFormat = useSteady(timeFormat, sameShallow);
   const text = useMemo(
     (): LiveText => ({

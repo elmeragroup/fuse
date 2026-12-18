@@ -221,18 +221,7 @@ export function ClockChartRoot<
     const issues: IssueRecord[] = [];
     const series = buildCartesianModel({
       rows: data,
-      series: Object.entries(steadyConfig).map(
-        ([key, entry]) =>
-          [
-            key,
-            {
-              stack: entry.stack,
-              qualityKey: entry.qualityKey,
-              projectedFrom: entry.projectedFrom,
-              interval: entry.interval,
-            },
-          ] as const
-      ),
+      series: Object.entries(steadyConfig),
       xKey,
       time: {
         interval,

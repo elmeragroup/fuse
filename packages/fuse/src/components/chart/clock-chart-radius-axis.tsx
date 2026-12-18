@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { clockCover } from "@elmeragroup/fuse-core/components/chart/clock-chart-part";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { layoutTicks } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
 import { boxPercent } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { ringAnchor } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
@@ -46,9 +47,10 @@ export function ClockChartRadiusAxis({ format, className, style }: ClockChartRad
   const { model, box } = usePolarContext("ClockChart.RadiusAxis", ["clock"]);
   const clock = clockDrawingIn(model, "ClockChart.RadiusAxis");
   const { locale } = useLocale();
+  const valueFormat = format ?? clock.format;
   // The fit probes the marks many times per value, so it runs once per drawing, format and locale.
   const { rings, anchor, shown } = useMemo(() => {
-    const kept = clock.ticks.flatMap((tick) => {
+    const kept = layoutTicks(clock, valueFormat).flatMap((tick) => {
       const radius = clock.radius(tick);
       return radius < clock.inner - 1e-9 || radius > 1 + 1e-9 ? [] : [{ tick, radius }];
     });
@@ -58,7 +60,7 @@ export function ClockChartRadiusAxis({ format, className, style }: ClockChartRad
     // the font.
     const values = kept.map(({ tick, radius }) => ({
       radius,
-      width: labelBound(formatValue(locale, tick, format ?? clock.format, "tick").text),
+      width: labelBound(formatValue(locale, tick, valueFormat, "tick").text),
     }));
     const fit = ringAnchor(values, {
       inner: (clock.inner * Math.SQRT2) / 2,
@@ -70,7 +72,7 @@ export function ClockChartRadiusAxis({ format, className, style }: ClockChartRad
       marks: clockCover(clock),
     });
     return { rings: kept, ...fit };
-  }, [clock, format, locale]);
+  }, [clock, valueFormat, locale]);
   return (
     <div
       data-slot="clock-chart-radius-axis"
@@ -88,7 +90,7 @@ export function ClockChartRadiusAxis({ format, className, style }: ClockChartRad
             data-min={min === "none" ? undefined : min}
             data-hidden={min === "none" ? "" : undefined}
             style={{ "--_x": left, "--_y": top }}>
-            {formatValue(locale, tick, format ?? clock.format, "tick").text}
+            {formatValue(locale, tick, valueFormat, "tick").text}
           </span>
         );
       })}

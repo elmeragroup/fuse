@@ -3,6 +3,8 @@
  * every `yInclude` value, niced with d3-array's rule for 5 ticks. Flat and near-flat extents widen
  * first, because d3 cannot nice a range of zero width. No bound or tick is ever −0.
  */
+import { tickStep } from "d3-array";
+
 import { linearScale, niceScale, scaleTicks } from "./linear-scale";
 import { sameItems } from "./same-items";
 
@@ -22,6 +24,8 @@ export type ValueDomainInput = {
    * axis aims for 10, d3's own default, since it runs along the plot's long side.
    */
   readonly count?: number;
+  /** The smallest power of ten the value format prints, or 0 for no limit. */
+  readonly finestStep?: number;
 };
 
 /** A niced value domain and its ticks. */
@@ -45,7 +49,7 @@ export const X_TICK_COUNT = 10;
  * A range narrower than this fraction of its magnitude follows the flat rule. A double carries
  * about 16 significant digits, so closer ticks format as duplicates.
  */
-const NARROW = 1e-12;
+export const NARROW = 1e-12;
 
 /**
  * The largest magnitude a value may have. 1e15 Wh is 1 PWh, and the d3 tick port stays exact up to
@@ -91,8 +95,36 @@ function withoutNegativeZero(value: number): number {
   return value === 0 ? 0 : value;
 }
 
+/**
+ * The printable steps that hold `lo` to `hi` and `margin` whole steps on each side of their middle.
+ * The margin counts whole steps so 0.2 plus one tenth lands on 0.3.
+ */
+function printableDomain(lo: number, hi: number, step: number, margin: number): ValueDomain {
+  const per = Math.round(1 / step);
+  // Compare in series units because 0.29 * 100 falls just short of 29.
+  const below = (value: number): number => {
+    const index = Math.round(value * per);
+    return index / per > value ? index - 1 : index;
+  };
+  const above = (value: number): number => {
+    const index = Math.round(value * per);
+    return index / per < value ? index + 1 : index;
+  };
+  // A step's quotient can round to just inside an end the middle's margin should pass, so the ends count too.
+  const middle = (lo + hi) / 2;
+  const first = Math.min(below(lo), below(middle) - margin);
+  const last = Math.max(above(hi), above(middle) + margin);
+  return {
+    domain: [withoutNegativeZero(first / per), withoutNegativeZero(last / per)],
+    ticks: Array.from({ length: last - first + 1 }, (_, index) => (first + index) / per),
+  };
+}
+
 /** The nice domain and ticks of an extent, through the scale functions the d3 oracle checks. */
-function niced(lo: number, hi: number, count: number): ValueDomain {
+function niced(lo: number, hi: number, count: number, finestStep: number): ValueDomain {
+  if (finestStep > 0 && tickStep(lo, hi, count) < finestStep) {
+    return printableDomain(lo, hi, finestStep, 0);
+  }
   const scale = niceScale(linearScale([lo, hi], [0, 1]), count);
   const [start, stop] = scale.domain;
   return {
@@ -101,20 +133,14 @@ function niced(lo: number, hi: number, count: number): ValueDomain {
   };
 }
 
-/** The flat rule: a tenth of the value's magnitude on each side, or ±1 around 0. */
-function flat(value: number, count: number): ValueDomain {
-  if (value === 0) return niced(-1, 1, count);
-  const spread = Math.abs(value) / 10;
-  return niced(value - spread, value + spread, count);
-}
-
 /**
  * Computes a layout's value domain.
  *
- * - With no value and no include, the domain is `[0, 1]`.
+ * - With no value and no include, the domain is `[0, 1]` unless whole numbers need room on both sides of 0.
  * - Under `"zero"` an all-zero series gives `[0, 1]` with the single tick 0, because zero is a
  *   reading and the baseline sits at the plot bottom.
  * - A flat or near-flat extent under `"none"` widens by a tenth of its magnitude, or to ±1 at 0.
+ *   It leaves at least one printable step on each side.
  *
  * @param input - The drawn values, the baseline and the include list.
  * @returns The niced domain and its ticks.
@@ -130,13 +156,21 @@ export function valueDomain(input: ValueDomainInput): ValueDomain {
   };
   for (const value of input.values) take(value);
   for (const value of input.include ?? []) take(value);
-  if (lo > hi) return EMPTY_DOMAIN;
+  const finestStep = input.finestStep ?? 0;
+  const count = input.count ?? TICK_COUNT;
+  if (lo > hi) return finestStep >= 1 ? niced(-finestStep, finestStep, count, finestStep) : EMPTY_DOMAIN;
   if (input.baseline === "zero") take(0);
   lo = withoutNegativeZero(lo);
   hi = withoutNegativeZero(hi);
   if (lo === 0 && hi === 0 && input.baseline === "zero") return { domain: [0, 1], ticks: [0] };
-  // Under "zero" the extent holds 0, so only a "none" extent can be flat or near-flat.
-  const count = input.count ?? TICK_COUNT;
-  if (hi - lo <= Math.max(Math.abs(lo), Math.abs(hi)) * NARROW) return flat((lo + hi) / 2, count);
-  return niced(lo, hi, count);
+  if (hi - lo <= Math.max(Math.abs(lo), Math.abs(hi)) * NARROW) {
+    const middle = (lo + hi) / 2;
+    const spread = middle === 0 ? 1 : Math.abs(middle) / 10;
+    if (spread <= finestStep) return printableDomain(lo, hi, finestStep, 1);
+    return niced(middle - spread, middle + spread, count, finestStep);
+  }
+  if (input.baseline === "none" && hi - lo < 2 * finestStep) {
+    return printableDomain(lo, hi, finestStep, 1);
+  }
+  return niced(lo, hi, count, finestStep);
 }

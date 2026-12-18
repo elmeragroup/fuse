@@ -135,9 +135,21 @@ export const LiveOption = Schema.Struct({ n: Schema.Finite, entry: Schema.Boolea
 /** One option of the surface's listbox. */
 export type LiveOption = typeof LiveOption.Type;
 
+const SizerFit = Schema.NullOr(
+  Schema.Struct({
+    kind: Schema.Literals(["readings", "gap"]),
+    range: Schema.Tuple([Schema.Finite, Schema.Finite]),
+    drawing: Schema.optionalKey(
+      Schema.Struct({ shown: Schema.Tuple([Schema.Finite, Schema.Finite]), gliding: Schema.Boolean })
+    ),
+  })
+);
+
 export const LiveCoreModel = Schema.Struct({
   /** The feed the plot shows, which the clock took last and a paused clock holds. */
   shown: LiveFeedSchema,
+  /** The fit that last changed a value axis's sizing labels. */
+  sizerFit: SizerFit,
   /** The active reading, or null. */
   active: Schema.NullOr(LiveActiveSchema),
   /** The surface's options, the last one current, and the count their numbers run on. */
@@ -162,6 +174,7 @@ export type LiveCoreModel = typeof LiveCoreModel.Type;
 export const LiveCoreMessage = UiSchema.TaggedEnum({
   /** The clock composed a frame from another feed. */
   ShowedFeed: { feed: LiveFeedSchema },
+  SizedAxes: { fit: SizerFit },
   /** Another reading became active, or none. */
   Activated: { active: Schema.NullOr(LiveActiveSchema) },
   /** A key stepped to another reading, which mounts a new option. */

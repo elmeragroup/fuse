@@ -11,6 +11,7 @@ import type { ChartConfig, ValueFormat, XFormat } from "./chart-types";
 import type { Interval, TimePreset } from "./format/time-format";
 import { formatSlot, isClockPreset } from "./format/time-format";
 import { formatValue } from "./format/value-format";
+import { layoutTicks } from "./layout/cartesian-model";
 import { labelWidth } from "./layout/label-width";
 import { slotCenter, valueTop } from "./layout/plot-geometry";
 import type { SlotScale } from "./layout/slot-scale";
@@ -250,9 +251,10 @@ export function yTicks(
     input.stackOffset === "expand"
       ? { style: "percent" }
       : ((first === undefined ? undefined : input.config[first]?.format) ?? {});
-  const labels = y.ticks.map((value) => ({
+  const effective = format ?? fallback;
+  const labels = layoutTicks(y, effective).map((value) => ({
     value,
-    text: formatValue(input.locale, value, format ?? fallback, "tick").text,
+    text: formatValue(input.locale, value, effective, "tick").text,
   }));
   const inline = input.orientation === "horizontal" ? inlineValueTicks(labels, y.domain) : undefined;
   const ticks = labels.flatMap(({ value, text }, index): YTick[] => {

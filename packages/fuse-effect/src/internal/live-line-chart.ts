@@ -8,9 +8,8 @@
  *   `props` holds Root's data props. A live chart has no selection, so it sends no event.
  * - Runtime: one mount on the frame owns React Fuse's clock and its pointer and keyboard store. It
  *   measures the plot, runs the clock while the plot is in view, and draws every frame into the
- *   parts through core's frame writers, which React Fuse's parts call too, so a frame renders
- *   nothing. It reports to the core when the clock shows another feed or another reading becomes
- *   active, so a clock frame that changes neither renders nothing. Its MutationObserver redraws
+ *   parts through core's frame writers, which React Fuse's parts call too. It reports changes to
+ *   the shown feed, the active reading and the sizer labels to the core. Its MutationObserver redraws
  *   when the view adds, drops or reconfigures a part, and skips the tick lists the frame writers
  *   keep: over 180 frames of a running 6 s window it saw 2 to 4 tick-list changes and nothing else.
  * - Parts and their `data-slot`: `root` (`chart`), `grid`, `xAxis`, `yAxis`, `area`, `line`,
@@ -52,6 +51,7 @@ import type {
   ChartInstant,
   ValueFormat,
 } from "@elmeragroup/fuse-core/components/chart/chart-types";
+import { valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import { ChartCompositionError, issueRecords } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import type { LiveFeed } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import {
@@ -74,7 +74,7 @@ import type {
   LiveText,
 } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
 import {
-  liveSizerLabels,
+  createLiveSizer,
   liveSizerScope,
   liveSizerTexts,
 } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
@@ -391,20 +391,28 @@ const unheld = new FinalizationRegistry<string>((key) => {
 const tables = new WeakMap<LiveFeed, Map<string, ChartTableModel | null>>();
 
 /**
- * The chart's feed, the same object for the same readings, value and window, so a render that
- * changes only the active reading hands the clock no new feed.
+ * The chart's feed. The clock keeps the same feed while the readings, value, window and tick
+ * precision stay the same, even when the active reading changes.
  *
  * @throws {ChartDataError} In development, for the first reading or value that breaks a data rule.
  */
-const feedOf = (data: readonly LiveLineChartPoint[], value: number | undefined, duration: number): Parsed => {
-  const key = JSON.stringify([value ?? null, duration]);
+const feedOf = (
+  data: readonly LiveLineChartPoint[],
+  value: number | undefined,
+  duration: number,
+  finestStep: number
+): Parsed => {
+  const key = JSON.stringify([value ?? null, duration, finestStep]);
   return feeds(data, key, [], () => {
     const parsed = parsedSeries.get(data) ?? parseLiveSeries(data);
     parsedSeries.set(data, parsed);
     const { latest, issues: valueIssues } = parseLiveLatest(parsed.points, value);
     const issues = issueRecords("LiveLineChart.Root", [...parsed.issues, ...valueIssues], liveMessage);
     // Marked by reference, so the core's props comparison never walks the readings.
-    return { feed: Equal.byReferenceUnsafe({ points: parsed.points, tip: latest, duration }), issues };
+    return {
+      feed: Equal.byReferenceUnsafe({ points: parsed.points, tip: latest, duration, finestStep }),
+      issues,
+    };
   });
 };
 
@@ -478,14 +486,9 @@ export const LiveLineChart = <Msg, RV = never>(h: Html.H<Msg>, options: LiveLine
           `received windowMs ${String(windowMs)}. Pass the window's length in milliseconds, such as 30_000.`
         );
       }
-      const { feed, issues } = feedOf(props.data, props.value, windowMs);
-      const text = textOf(
-        locale,
-        timeZone,
-        props.timeFormat ?? "time-seconds",
-        props.valueFormat ?? {},
-        props.label
-      );
+      const valueFormat = props.valueFormat ?? {};
+      const { feed, issues } = feedOf(props.data, props.value, windowMs, valueTickStep(valueFormat));
+      const text = textOf(locale, timeZone, props.timeFormat ?? "time-seconds", valueFormat, props.label);
       const color = props.color ?? "chart-1";
       return LiveCore<Msg, RV, never>(h, {
         props: {
@@ -599,7 +602,11 @@ export const LiveLineChart = <Msg, RV = never>(h: Html.H<Msg>, options: LiveLine
                   [LIVE_FORMAT]: format === undefined ? undefined : keepValueFormat(text, format),
                 })
                 .children(
-                  sizer(`y-axis-${side}`, liveSizerLabels(shown, locale, valueFormat), valueFormat),
+                  sizer(
+                    `y-axis-${side}`,
+                    createLiveSizer(locale, valueFormat, text.valueFormat)(core.model.sizerFit),
+                    valueFormat
+                  ),
                   h.div.attr("data-part", "ticks")
                 );
             },

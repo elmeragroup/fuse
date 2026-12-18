@@ -3,6 +3,7 @@ import { minOf, rayPlace, spokePath } from "@elmeragroup/fuse-core/components/ch
 import { clockCover } from "@elmeragroup/fuse-core/components/chart/clock-chart-part";
 import { formatSlot } from "@elmeragroup/fuse-core/components/chart/format/time-format";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { layoutTicks } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import { ringPath, sectorPath } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
 import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
 import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
@@ -107,7 +108,7 @@ export const clockAxisParts = <Msg>(
     radiusAxis: (options = {}) => {
       const clock = drawing("ClockChart.RadiusAxis");
       const format = options.format ?? clock.format;
-      const rings = clock.ticks.flatMap((tick) => {
+      const rings = layoutTicks(clock, format).flatMap((tick) => {
         const radius = clock.radius(tick);
         return radius < clock.inner - 1e-9 || radius > 1 + 1e-9 ? [] : [{ tick, radius }];
       });

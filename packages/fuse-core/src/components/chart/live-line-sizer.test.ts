@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ValueFormat } from "./chart-types";
 import { sameFormat } from "./format/value-format";
-import { liveSizerScope } from "./live-line-sizer";
+import { createLiveSizer, initialLiveFit, liveSizerScope } from "./live-line-sizer";
 
 describe("liveSizerScope", () => {
   it("gives two formats the same scope when sameFormat calls them one", () => {
@@ -46,5 +46,32 @@ describe("liveSizerScope", () => {
   it("gives one format different scopes in two locales", () => {
     const format: ValueFormat = { maximumFractionDigits: 1 };
     expect(liveSizerScope("nb-NO", format)).not.toBe(liveSizerScope("en-US", format));
+  });
+});
+
+describe("createLiveSizer", () => {
+  it("treats readings closer than a safe tick index allows as flat", () => {
+    const feed = {
+      points: [
+        { time: 0, value: 1.9 },
+        { time: 1_000, value: 1.900000000000001 },
+      ],
+      tip: 1.900000000000001,
+      duration: 30_000,
+      finestStep: 0,
+    };
+    const format = { maximumSignificantDigits: 3 };
+    expect(createLiveSizer("en-US", format, format)(initialLiveFit(feed))).toEqual(["1.8", "1.9", "2"]);
+  });
+
+  it("sizes a whole-number axis inside Root's decimal domain around 7", () => {
+    const feed = { points: [{ time: 0, value: 7 }], tip: 7, duration: 30_000, finestStep: 0.1 };
+    expect(
+      createLiveSizer(
+        "en-US",
+        { maximumFractionDigits: 0 },
+        { maximumFractionDigits: 1 }
+      )(initialLiveFit(feed))
+    ).toEqual(["7"]);
   });
 });

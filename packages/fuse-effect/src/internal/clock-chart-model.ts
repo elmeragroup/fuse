@@ -76,18 +76,7 @@ export const clockModelOf = <Row extends ChartRowOf<Row>, C extends ChartConfig,
     const issues: IssueRecord[] = [];
     const series = buildCartesianModel({
       rows: data,
-      series: Object.entries(config).map(
-        ([name, entry]) =>
-          [
-            name,
-            {
-              stack: entry.stack,
-              qualityKey: entry.qualityKey,
-              projectedFrom: entry.projectedFrom,
-              interval: entry.interval,
-            },
-          ] as const
-      ),
+      series: Object.entries(config),
       xKey,
       time: { interval, timeZone, period: window, now: nowInstant },
       stackOffset,

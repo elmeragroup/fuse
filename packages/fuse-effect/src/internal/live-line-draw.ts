@@ -1,7 +1,7 @@
 // The live line Root's runtime, one mount on its frame: it owns the clock and the pointer and
 // keyboard store, measures the plot, and draws every frame of the clock into the parts through core's
 // frame writers, so a frame renders nothing. It reports to the core when the shown feed, the active
-// reading or a sizer's widest label changes, and turns the surface's pointer, keys and focus into
+// reading or a sizer's labels change, and turns the surface's pointer, keys and focus into
 // store changes.
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -22,8 +22,12 @@ import type {
   LiveLineChartTimeFormat,
   LiveText,
 } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
-import { liveWidest } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
-import type { LiveWidest } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
+import {
+  createLiveSizer,
+  liveSizerFit,
+  liveWidest,
+} from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
+import type { LiveSizerFit, LiveWidest } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
 import {
   createLiveStore,
   followLiveFrame,
@@ -119,8 +123,13 @@ type Scanned = {
     readonly axis: Element;
     readonly format: LiveLineChartTimeFormat | undefined;
   }[];
-  /** Each value axis's tick list and its own format, or undefined for Root's. */
-  readonly valueAxes: readonly { readonly ticks: Element; readonly format: ValueFormat | undefined }[];
+  /** Each value axis's tick list, effective format and sizer. */
+  readonly valueAxes: readonly {
+    readonly ticks: Element;
+    readonly format: ValueFormat;
+    readonly size: ReturnType<typeof createLiveSizer>;
+    readonly resized: (fit: LiveSizerFit) => boolean;
+  }[];
   readonly areas: readonly PathLayer[];
   readonly lines: readonly PathLayer[];
   readonly dots: readonly { readonly layer: Element; readonly group: Element }[];
@@ -150,7 +159,7 @@ const TICK_LISTS = [
 /**
  * Runs the live line Root's runtime on its frame. The view draws the parts' elements, and the
  * clock's frames draw into them, as React Fuse's parts draw through their frame subscriptions. It
- * sends `ShowedFeed` when the clock composes a frame from another feed, `Activated` when another
+ * sends `ShowedFeed` for a new feed, `SizedAxes` for new sizing labels, `Activated` when another
  * reading becomes active, `Measured` once the plot is measured and `HeldWidest` when a sizer's
  * widest label changes or the view stops drawing the sizer.
  */
@@ -179,8 +188,9 @@ export const DrawLive = Mount.makeStream(
         let current: DrawLiveArgs = args;
         let plot: ChartPlot | null = null;
         let observed: LayoutSize | null = null;
-        // What the core last heard: the shown feed and the active reading.
+        // What the core last heard about the feed, the sizers and the active reading.
         let sentFeed: LiveFeed = args.feed;
+        let sentFit = liveSizerFit(clock.get(), current.mode);
         let sentActive: LiveActive | null = null;
         // Each part's frame writer, which keeps its ticks between frames, by its element.
         const grids = new WeakMap<Element, LiveFrameWriter<LiveMode>>();
@@ -222,20 +232,20 @@ export const DrawLive = Mount.makeStream(
             axis,
             format: keptFormat(timeFormats, axis.getAttribute(LIVE_FORMAT), timeFormatOf),
           })),
-          valueAxes: own('[data-slot="chart-y-axis"][data-live] > [data-part="ticks"]').flatMap((ticks) =>
-            ticks.parentElement === null
-              ? []
-              : [
-                  {
-                    ticks,
-                    format: keptFormat(
-                      valueFormats,
-                      ticks.parentElement.getAttribute(LIVE_FORMAT),
-                      valueFormatOf
-                    ),
-                  },
-                ]
-          ),
+          valueAxes: own('[data-slot="chart-y-axis"][data-live] > [data-part="ticks"]').map((ticks) => {
+            const { text } = current;
+            const id = ticks.parentElement?.getAttribute(LIVE_FORMAT) ?? null;
+            const format = keptFormat(valueFormats, id, valueFormatOf) ?? text.valueFormat;
+            const size = createLiveSizer(text.locale, format, text.valueFormat);
+            let labels = size(sentFit);
+            const resized = (fit: LiveSizerFit) => {
+              const next = size(fit);
+              const changed = next !== labels;
+              labels = next;
+              return changed;
+            };
+            return { ticks, format, size, resized };
+          }),
           areas: pathLayers("live-line-chart-area"),
           lines: pathLayers("live-line-chart-line"),
           dots: own('[data-slot="live-line-chart-live-dot"]').flatMap((layer) => {
@@ -318,15 +328,22 @@ export const DrawLive = Mount.makeStream(
               scale: scales.get(axis) ?? 1,
             });
           }
-          for (const { ticks, format } of scanned.valueAxes) {
+          const fit = scanned.valueAxes.length === 0 ? null : liveSizerFit(shown, mode);
+          let resize = false;
+          for (const { ticks, format, resized } of scanned.valueAxes) {
+            if (resized(fit)) resize = true;
             const write = valueAxes.get(ticks) ?? createLiveValueAxis(ticks);
             valueAxes.set(ticks, write);
             write(shown, geometry, {
               mode,
               locale: text.locale,
               timeZone: text.timeZone,
-              format: format ?? text.valueFormat,
+              format,
             });
+          }
+          if (resize) {
+            sentFit = fit;
+            send(LiveCoreMessage.SizedAxes({ fit: sentFit }));
           }
           for (const { layer, path } of scanned.areas)
             drawLivePath(layer, path, shown, geometry, curveOf(layer), "area");
@@ -363,14 +380,18 @@ export const DrawLive = Mount.makeStream(
          */
         const scanSizers = () => {
           const drawn = new Set<string>();
+          const fit = liveSizerFit(clock.get(), current.mode);
           for (const sizer of own(`[${LIVE_SIZER}]`)) {
             const name = sizer.getAttribute(LIVE_SIZER) ?? "";
             // Two axes on one side in one format share a name and print the same labels.
             if (drawn.has(name)) continue;
             drawn.add(name);
-            const now = [...sizer.querySelectorAll(`:scope > [${LIVE_NOW}]`)].map(
-              (label) => label.textContent
-            );
+            // A newly mounted axis can still have the labels from before the feed changed.
+            // Record its widest label from the clock before the next render updates the sizer.
+            const axis = scanned.valueAxes.find(({ ticks }) => ticks.parentElement === sizer.parentElement);
+            const now =
+              axis?.size(fit) ??
+              [...sizer.querySelectorAll(`:scope > [${LIVE_NOW}]`)].map((label) => label.textContent);
             const held = liveWidest(widest.get(name) ?? null, now, sizer.getAttribute(LIVE_SCOPE) ?? "");
             widest.set(name, held);
             // The core holds the widest label while the view still prints it, so the render that

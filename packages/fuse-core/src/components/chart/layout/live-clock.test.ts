@@ -97,6 +97,80 @@ const RISEN: LiveFeed = {
 };
 
 describe("createLiveClock", () => {
+  it("keeps distinct tenths around a single price after the edge fades on a 100 px plot", () => {
+    const { host } = fakeHost();
+    const clock = createLiveClock(host, {
+      points: [{ time: NOON, value: -0.5 }],
+      tip: -0.5,
+      duration: 30 * SECOND,
+      finestStep: 0.1,
+    });
+    const { scale, domain } = clock.get();
+    const ticks = scale.ticks(undefined, { shown: domain, gliding: false, fade: 0.16, previous: [] });
+    expect(ticks).toEqual([-0.6, -0.5, -0.4]);
+  });
+
+  it("shows whole ticks before the first reading and holds the last domain during a gap", () => {
+    const { host } = fakeHost();
+    const empty = { points: [], tip: null, duration: 30 * SECOND, finestStep: 1 };
+    const clock = createLiveClock(host, empty);
+    const { scale, domain } = clock.get();
+    expect(scale.ticks(undefined, { shown: domain, gliding: false, fade: 0.16, previous: [] })).toEqual([
+      -1, 0, 1,
+    ]);
+    clock.setMode("still");
+    clock.feed({ ...FEED, finestStep: 1 });
+    clock.feed(empty);
+    expect(clock.get().domain).toEqual([-12, 112]);
+  });
+
+  it("refits the frozen reading when precision changes before the next live frame", () => {
+    const { clock } = runningClock({
+      points: [{ time: NOON, value: -0.5 }],
+      tip: -0.5,
+      duration: 30 * SECOND,
+      finestStep: 0.1,
+    });
+    clock.setVisible(false);
+    clock.feed({ ...RISEN, finestStep: 1 });
+    clock.setMode("paused");
+    expect(clock.get().domain).toEqual([-2.5, 1.5]);
+    expect(clock.get().tip).toBe(-0.5);
+  });
+
+  it("publishes no frame while paused when a feed leaves the frozen domain as it is", () => {
+    const { clock } = runningClock({
+      points: [{ time: NOON, value: -0.5 }],
+      tip: -0.5,
+      duration: 30 * SECOND,
+      finestStep: 0.1,
+    });
+    clock.setMode("paused");
+    let published = 0;
+    clock.subscribe(() => {
+      published += 1;
+    });
+    for (let index = 0; index < 100; index += 1) clock.feed({ ...RISEN, finestStep: 0.1 });
+    expect(published).toBe(0);
+  });
+
+  it("widens a retained domain just enough for whole ticks during a gap", () => {
+    const { host } = fakeHost();
+    const clock = createLiveClock(host, {
+      points: [{ time: NOON, value: -0.5 }],
+      tip: -0.5,
+      duration: 30 * SECOND,
+      finestStep: 0.1,
+    });
+    clock.setMode("still");
+    const gap = { points: [], tip: null, duration: 30 * SECOND };
+    clock.feed({ ...gap, finestStep: 0.1 });
+    clock.feed({ ...gap, finestStep: 1 });
+    expect(clock.get().domain).toEqual([-2.5, 1.5]);
+    clock.feed({ ...gap, finestStep: 0.1 });
+    expect(clock.get().domain).toEqual([-2.5, 1.5]);
+  });
+
   it("rests at the latest reading until it runs, so the server and every browser draw alike", () => {
     const { host } = fakeHost();
     const clock = createLiveClock(host, FEED);
