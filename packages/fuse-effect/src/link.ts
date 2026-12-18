@@ -24,6 +24,10 @@
  *   shared ring, as in React Fuse.
  * - Classes: a class on the element merges after the recipe's and wins a conflict, as a `render`
  *   element's `className` does in React Fuse.
+ * - Icons: a direct `svg` child marked `data-icon="inline-end"` or `data-icon="inline-start"` draws a
+ *   square `--link-icon-size` wide, `0.25em` from the text, as in React Fuse. `--link-icon-size`
+ *   defaults to `1em`. The text wraps, and the icon stays on the line of the word beside it. `Link`
+ *   gives the rules for placing it, which match React Fuse's.
  *
  * **Decided differences from React Fuse**
  *
@@ -70,8 +74,13 @@ type LinkAxes = TextColorProps<LinkRecipe["variant"]> & {
   /** The link's own weight. Unset, the link takes the weight of its sentence. */
   readonly weight?: LinkRecipe["weight"];
   /**
-   * Cuts a long link to its container's width with an ellipsis. Give the link a box to fit, such
-   * as a flex row with a set width, and keep the full text in reach.
+   * Whether the link truncates its text with an ellipsis. Give the link a box to fit, such as a
+   * flex row with a set width, and keep the full text in reach. The ellipsis cuts only the text, so
+   * an icon marked `data-icon="inline-end"` or `"inline-start"` stays whole at the link's end or
+   * start when the link's line is at least as tall as the icon. The padding on the icon's side
+   * belongs to the icon, so a Tailwind padding utility on that side applies only as an important
+   * class. Such an override, or a host's unlayered padding rule, must leave room for the icon and
+   * its `0.25em` gap.
    */
   readonly truncate?: LinkRecipe["truncate"];
 };
@@ -121,6 +130,37 @@ const drawLink = <B extends View.PartTarget<LinkTag>>(
  * Fuse's Link. It returns the element's builder, with `data-slot="link"` and the recipe's classes.
  * Name the destination in the link text. For an action, use a Button, or inside a sentence pass a
  * `<button>` builder as `element`.
+ *
+ * A direct `svg` child marked `data-icon="inline-end"` after the text, or `data-icon="inline-start"`
+ * before it, draws a square `--link-icon-size` wide in the link's color and stays on the line of the
+ * word beside it. Size the icon with `--link-icon-size` on the link, such as
+ * `[--link-icon-size:1.25em]`. A `size-*` class on the icon larger than `--link-icon-size` takes
+ * the `0.25em` gap, then overflows the room the link keeps for it, and draws the icon low, because
+ * the icon's margin reads `--link-icon-size`. A smaller one draws the icon high. Put the icon
+ * against its word with no space, because a space there can leave the icon alone on a line. Keep
+ * it the link's last visible child, or its first, because visible text after an end icon runs under
+ * it. An `inline-flex`, `flex` or `grid` link draws its icon over its text, because the icon is out
+ * of the flow. The icon centers in a line of the link's own line height, so a taller line, such as
+ * one with a tall inline box or a link set smaller than its paragraph, lifts it above its word.
+ *
+ * With an icon the link is positioned and keeps the icon's room in `::after`, or `::before` for a
+ * start icon. A stretched link that covers its card sets `static` and stretches the other
+ * pseudo-element, such as `static before:absolute before:inset-0` beside an end icon. That holds
+ * for a link with one icon that does not truncate. A truncated link's icon moves to the card's
+ * edge. On a link with icons on both sides, the icon whose pseudo-element stretches loses its room
+ * and draws outside the link. Give a sticky header that comes before icon links a `z-index`,
+ * because a positioned link later in the document can paint over a header without one. Right to
+ * left, in a scroll container that is not positioned, the icon does not scroll or clip with its
+ * text, so give the container `relative`.
+ *
+ * A property that breaks inside words on the link or an ancestor, `overflow-wrap: anywhere`,
+ * `overflow-wrap: break-word` or `word-break: break-all`, can move the icon off its word's line or
+ * past the container. To break a long URL or word, set `overflow-wrap: normal` and
+ * `word-break: normal` on the link and put a `<wbr>` element between its pieces, such as after each
+ * `/` inside it. Keep no `<wbr>` between the icon and the piece beside it, after the last piece for
+ * an end icon or before the first for a start icon, because a break there moves the icon off its
+ * word. When that piece and the icon's room are wider than the line, they overflow it together, as
+ * a long word does.
  *
  * @template Msg - The message the element's handlers send.
  * @template B - The consumer's builder, an `<a>` or a `<button>`.

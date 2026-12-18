@@ -42,11 +42,15 @@ const {
  *
  * The keyboard ring paints the shared self focus ring. `box-decoration-clone` gives each line
  * of a wrapped link its own whole ring, where the default slicing leaves the line ends open.
- * An inline SVG child, such as an external-link icon, is drawn `1em` square on the text's
- * baseline in the link's color. Mark it `data-icon="inline-end"` or `data-icon="inline-start"`,
- * as on Button, and it keeps `0.25em` from the text, and the link keeps to one line. Chromium
- * breaks a line between a word and an inline SVG even with no space between them, which would
- * leave the icon alone at the start of the next line.
+ * An inline SVG child, such as an external-link icon, draws a square `--link-icon-size` wide in
+ * the link's color, and `--link-icon-size` defaults to `1em`. An unmarked one sits on the text's
+ * baseline.
+ *
+ * A direct SVG child marked `data-icon="inline-end"` or `data-icon="inline-start"`, as on Button,
+ * sits `0.25em` from the text and stays on the line of the word beside it, while the text wraps
+ * like any link's. A property that breaks inside words, `overflow-wrap: anywhere`,
+ * `overflow-wrap: break-word` or `word-break: break-all`, can still move the icon off its word's
+ * line.
  *
  * Link renders a `<button>` for an action in a sentence, and a button can be disabled. The
  * `enabled-hover:` classes already skip a disabled link, so the base takes the state face's
@@ -56,7 +60,19 @@ const {
  */
 export const linkVariants = tv({
   base: cn(
-    "cursor-pointer box-decoration-clone decoration-[max(1px,0.0625em)] underline-offset-[0.2em] transition-[text-decoration-thickness] has-[>[data-icon]]:whitespace-nowrap [&_svg]:inline [&_svg]:align-[-0.125em] [&_svg:not([class*='size-'])]:size-[1em] [&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:me-[0.25em]",
+    "cursor-pointer box-decoration-clone decoration-[max(1px,0.0625em)] underline-offset-[0.2em] transition-[text-decoration-thickness] [&_svg]:inline [&_svg]:align-[-0.125em] [&_svg:not([class*='size-'])]:size-[var(--link-icon-size,1em)]",
+    // Browsers break a line on either side of an inline SVG, even with no space there, so an icon
+    // in the flow can land alone at the start or end of a line. The edge of an out-of-flow box is
+    // no break opportunity, so a marked icon leaves the flow. It keeps its static position, which
+    // is the place it would take in the flow. Chromium and WebKit put the top of that position at
+    // the top of the line box, and the margin moves the icon down to the middle of the line. That
+    // centers it on its word when the line box is the link's own line height. A taller line, such
+    // as one with a tall inline box, or a link set smaller than its paragraph, lifts the icon above
+    // its word. In proportional text fonts the icon lands within `0.1em` of the in-flow icon's
+    // `-0.125em` baseline offset. An inset cannot replace the margin, because a link split over
+    // two lines or set `static` resolves it far from the last word. Only the two marked values
+    // leave the flow, so a child with any other `data-icon` stays in it.
+    "[&>:is([data-icon=inline-end],[data-icon=inline-start])]:absolute [&>:is([data-icon=inline-end],[data-icon=inline-start])]:mt-[calc((1lh-var(--link-icon-size,1em))/2)]",
     selfFocusRingClass,
     nativeDisabledStateFaceClass
   ),
@@ -75,7 +91,47 @@ export const linkVariants = tv({
       bold: "font-medium",
     },
     truncate: {
-      true: "inline-block max-w-full truncate align-bottom",
+      false: cn(
+        // An `::after` for an end icon, or a `::before` for a start icon, keeps room as wide as the
+        // icon and its gap. It is an inline box, and its edges are no break opportunity, so the room
+        // stays on the word's line. A property that breaks inside words, `overflow-wrap: anywhere`,
+        // `overflow-wrap: break-word` or `word-break: break-all`, lets the line break at that edge
+        // too, even when the pseudo-element sets both properties back to `normal`, so the icon can
+        // leave its word. The link's own padding cannot keep the room, because `box-decoration-clone`
+        // repeats it on every line. The arms weigh two classes, so a host's `*::after` reset loaded
+        // after Fuse's sheet cannot clear the room.
+        "has-[>[data-icon=inline-end]]:after:ps-[calc(var(--link-icon-size,1em)+0.25em)] has-[>[data-icon=inline-start]]:before:pe-[calc(var(--link-icon-size,1em)+0.25em)]",
+        // When the link ends its block, Chromium lets an empty `::after` and its icon run past the
+        // line instead of wrapping the last word. A word joiner in the end room keeps it on the
+        // word's line. The empty alternative text keeps the joiner out of the accessible name. A
+        // browser without alternative text drops the declaration and keeps the empty room. Tailwind
+        // emits this rule after the room's at the same weight, so its `content` wins. Tailwind's
+        // scanner reads the source text, so the class keeps one backslash through `String.raw`. A
+        // plain string with two backslashes builds a rule that matches no link.
+        String.raw`has-[>[data-icon=inline-end]]:after:[content:'\2060'_/_'']`,
+        // An end icon's static position follows the last word, and the margin keeps the gap. A
+        // start icon's follows the `::before`, and the negative margin pulls it back over the room.
+        "[&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:-ms-[calc(var(--link-icon-size,1em)+0.25em)]",
+        // An out-of-flow icon scrolls and clips with its containing block, so the link turns
+        // `relative` to keep the icon with its text in a scroll container that is not positioned.
+        // Right to left the link stays `static`, because WebKit misplaces the static position of
+        // an icon inside a positioned inline box there, by up to the width of the line. So right
+        // to left, in a scroll container that is not positioned, the icon does not scroll or clip
+        // with its text. Both arms weigh nothing, so a consumer's own position class wins.
+        "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:relative rtl:[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:static"
+      ),
+      true: cn(
+        "inline-block max-w-full truncate align-bottom",
+        // A truncated link is one line in an `inline-block`, so it pads its own end or start by
+        // the icon and its gap, and `end-0` or `start-0` puts the icon in that padding. The
+        // ellipsis cuts only the text, and the icon sits in the padding beside it. The padding
+        // weighs two classes, so neither a host's reset loaded after Fuse's sheet nor a consumer's
+        // padding on that side clears it.
+        "has-[>[data-icon=inline-end]]:pe-[calc(var(--link-icon-size,1em)+0.25em)] has-[>[data-icon=inline-start]]:ps-[calc(var(--link-icon-size,1em)+0.25em)] [&>[data-icon=inline-end]]:end-0 [&>[data-icon=inline-start]]:start-0",
+        // The link is the icon's containing block. The class weighs nothing, so a consumer's own
+        // position class wins.
+        "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:relative"
+      ),
     },
   },
   defaultVariants: {
