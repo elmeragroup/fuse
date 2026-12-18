@@ -44,3 +44,37 @@ describe("AspectRatio", () => {
     expect(box.height).toBeCloseTo(box.width * factor, 1);
   });
 });
+
+// Oracle: React Fuse's tall-content case. A 200px wide 16:9 frame is 112.5px tall whatever its
+// child holds, and the child's text never paints over the element after the frame.
+const TallFrame = Html.component({
+  name: "AspectRatioTallFrame",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.div
+      .attr("style", "width:200px")
+      .children(
+        AspectRatio(h.div.attrs({ role: "group", "aria-label": "Frame" }), { ratio: "16:9" }).children(
+          h.p.children(
+            "We could not read your meter this month, so this invoice uses an estimate of your use from the same month last year, adjusted for the weather in your area. Read the meter and send us the reading, and the next invoice settles the difference."
+          )
+        ),
+        h.div.attrs({ role: "group", "aria-label": "Next", style: "height:50px" })
+      ),
+});
+
+describe("AspectRatio content", () => {
+  it("keeps 16:9 and its own box when its child is taller than the frame", async () => {
+    mountEffect((container, key) => BrowserHost.mount(TallFrame, {}, container, { key }));
+    const next = page.getByRole("group", { name: "Next" });
+    await expect.element(next).toBeInTheDocument();
+    const frame = page.getByRole("group", { name: "Frame" }).element().getBoundingClientRect();
+    const nextBox = next.element().getBoundingClientRect();
+    const hit = document.elementFromPoint(nextBox.left + 5, nextBox.top + 5);
+    expect([frame.height, hit?.getAttribute("aria-label")]).toEqual([112.5, "Next"]);
+  });
+});

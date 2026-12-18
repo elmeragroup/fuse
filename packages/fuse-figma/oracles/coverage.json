@@ -7009,6 +7009,10 @@
       {
         "part": "aspect-ratio",
         "className": "[&>video]:block"
+      },
+      {
+        "part": "aspect-ratio",
+        "className": "[:where(&>video)]:object-cover"
       }
     ],
     "table-head": [
