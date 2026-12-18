@@ -145,7 +145,7 @@
     {"property":"align-items","value":"center","important":false,"longhands":["align-items"],"source":"fuse","layer":"","selector":".items-center","className":"items-center","owner":0},
     {"property":"font-size","value":"var(--text-sm)","important":false,"longhands":["font-size"],"source":"fuse","layer":"","selector":".text-sm","className":"text-sm","owner":0},
     {"property":"line-height","value":"var(--tw-leading, var(--text-sm--line-height))","important":false,"longhands":["line-height"],"source":"fuse","layer":"","selector":".text-sm","className":"text-sm","owner":0},
-    {"property":"overflow-wrap","value":"anywhere","important":false,"longhands":["overflow-wrap"],"source":"fuse","layer":"","selector":".wrap-anywhere","className":"wrap-anywhere","owner":0},
+    {"property":"overflow-wrap","value":"break-word","important":false,"longhands":["overflow-wrap"],"source":"fuse","layer":"","selector":".wrap-break-word","className":"wrap-break-word","owner":0},
     {"property":"color","value":"var(--muted-foreground)","important":false,"longhands":["color"],"source":"fuse","layer":"","selector":".text-muted-foreground","className":"text-muted-foreground","owner":0},
     {"property":"gap","value":".625rem","important":false,"longhands":["row-gap","column-gap"],"source":"fuse","layer":"","selector":".sm\\:gap-2\\.5","className":"sm:gap-2.5","owner":0},
     {"property":"overflow-x","value":"hidden","important":false,"longhands":["overflow-x"],"source":"user-agent","layer":"","selector":"svg:not(:root)","className":"user agent","owner":0},
@@ -180,7 +180,7 @@
           {
             "tag": "ol",
             "attributes": {"data-slot":"breadcrumb-list"},
-            "classes": ["text-sm","sm:gap-2.5","flex","flex-wrap","items-center","gap-1.5","wrap-anywhere","text-muted-foreground"],
+            "classes": ["text-sm","sm:gap-2.5","flex","flex-wrap","items-center","gap-1.5","wrap-break-word","text-muted-foreground"],
             "text": "",
             "declarations": [96,90,6,91,92,93,94,95,97,98,99,100,101,102,103,104,105],
             "initial": [90,93,94,95],

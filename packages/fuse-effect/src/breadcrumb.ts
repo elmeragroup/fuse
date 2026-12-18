@@ -51,7 +51,13 @@ const styles = breadcrumbVariants();
  * @template Msg - The message the view sends.
  */
 export type BreadcrumbParts<Msg> = {
-  /** The consumer's `h.nav`, drawn as the navigation landmark, named unless it has an `aria-label`. */
+  /**
+   * The consumer's `h.nav`, drawn as the navigation landmark, named unless it has an `aria-label`.
+   * In a flex row or a `1fr` or `auto` grid track, the trail is at least as wide as its longest
+   * word, so a sibling that can shrink gives up its room before that word splits. Where the row or
+   * track is narrower than the word, the trail runs past it. Pass `h.nav.class("min-w-0")` there to
+   * let the trail shrink below that word, and the word then breaks across lines.
+   */
   readonly root: <R = never>(element: TagBuilder<Msg, R, "nav">) => TagBuilder<Msg, R, "nav">;
   /** The consumer's `h.ol`, drawn as the ordered list of items and separators. */
   readonly list: <R = never>(element: TagBuilder<Msg, R, "ol">) => TagBuilder<Msg, R, "ol">;

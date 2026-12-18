@@ -2124,6 +2124,16 @@
         "className": "[&>span]:text-sm"
       }
     ],
+    "breadcrumb-trail": [
+      {
+        "part": "breadcrumb-item",
+        "className": "[:where(&:not(:has(>*)))]:block"
+      },
+      {
+        "part": "breadcrumb-item",
+        "className": "[:where(&>svg)]:shrink-0"
+      }
+    ],
     "button": [
       {
         "part": "button",

@@ -9,8 +9,17 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 280,
+      "forwardedCount": 279,
       "props": [
+        {
+          "name": "className",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Classes merged onto the trail's `<nav>`. In a flex row or a `1fr` or `auto` grid track, the trail is at least as wide as its longest word, so a sibling that can shrink gives up its room before that word splits. Where the row or track is narrower than the word, the trail runs past it. Add `min-w-0` there to let the trail shrink below that word, and the word then breaks across lines.",
+          "required": false
+        },
         {
           "name": "label",
           "origin": "declared",
