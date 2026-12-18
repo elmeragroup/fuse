@@ -115,8 +115,9 @@ function isInside(container: HTMLElement | null, node: EventTarget | null): bool
 
 /**
  * A toolbar of actions on a selection, such as the checked rows of a `DataTable`, that floats at
- * the bottom of its nearest positioned ancestor while `count` is above zero. The leaving bar is
- * `inert` until it unmounts.
+ * the bottom of its nearest positioned ancestor while `count` is above zero. The bar is no wider
+ * than that ancestor less 16px at each side. When its items do not fit on one row, it wraps them
+ * onto more rows and grows upward. The leaving bar is `inert` until it unmounts.
  */
 export function ActionBarRoot({
   count,

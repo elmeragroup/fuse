@@ -1124,7 +1124,7 @@ describe("a row's unset align-items", () => {
   it.each([
     ["in a row that hugs its height", "flex", "w-[16px]", HUG],
     ["in a row that aligns its items", "flex h-[80px] items-start", "w-[16px]", HUG],
-    ["in a row that wraps", "flex h-[80px] flex-wrap", "w-[16px]", HUG],
+    ["in a row that wraps under a maximum width", "flex h-[80px] max-w-[100px] flex-wrap", "w-[16px]", HUG],
     ["that aligns itself", "flex h-[80px]", "w-[16px] self-start", HUG],
     ["that sets its height", "flex h-[80px]", "w-[16px] h-[10px]", fixed(literal(10))],
     ["with auto margins down", "flex h-[80px]", "w-[16px] my-auto", HUG],
@@ -1143,7 +1143,7 @@ describe("a row's unset align-items", () => {
 // center` the 20px line sits in the middle of the 36px row, where the stretched item would be 20px
 // tall, so the wrap and the stretch stay unmapped. A row that hugs its height is as tall as its one
 // line, 20px, the square's height, to which the item stretches, as a fill beside the square draws.
-describe("a wrapping row the capture measured on one line", () => {
+describe("a wrapping row on one line, measured or hugging its width", () => {
   const build = (row: string, measured: MeasuredFacts) =>
     buildCaptured(
       chip({ parts: [part({ key: "a", slot: "a" }), part({ key: "b", slot: "b" })] }),
@@ -1197,6 +1197,36 @@ describe("a wrapping row the capture measured on one line", () => {
     expect(notesOf(coverage, "self-stretch").map(([property, outcome]) => [property, outcome])).toEqual([
       ["align-self", "literal"],
     ]);
+  });
+
+  // Oracle: CSS Sizing 3 §5.1 and CSS Flexbox 1 §9.3 step 1. A row that hugs its width with nothing
+  // bounding it is as wide as its items' max-content widths, so CSS collects them all into one line
+  // with no measurement, as Toolbar's `w-fit` bar does. A `w-fit` row leaves no room past its last
+  // item, short of the clearance `oneFlexLine` needs, so the capture never records that fact on it. A
+  // 100px maximum can bound the row, so it may break its items into lines.
+  it.each([
+    ["of a fixed height", "flex flex-wrap h-[36px]"],
+    ["that hugs its height", "flex flex-wrap"],
+  ])("stretches an item of a row %s that hugs its width with nothing bounding it", async (_case, row) => {
+    const { variant, coverage } = await build(row, {});
+    expect(
+      variant?.root.children.map((child) => [
+        child.key,
+        child.kind === "frame" ? child.sizing.vertical : child.kind,
+      ])
+    ).toEqual([
+      ["a", FILL],
+      ["b", fixed(literal(20))],
+    ]);
+    expect(notesOf(coverage, "flex-wrap").map(([, outcome]) => outcome)).toEqual(["dropped"]);
+    expect(coverage.filter((note) => note.outcome === "unmapped")).toEqual([]);
+  });
+
+  it("leaves the wrap and the stretch unmapped in a row a maximum width bounds", async () => {
+    const { coverage } = await build("flex flex-wrap max-w-[100px] h-[36px]", {});
+    expect(coverage.filter((note) => note.outcome === "unmapped").map(({ property }) => property)).toEqual(
+      expect.arrayContaining(["flex-wrap", "align-self"])
+    );
   });
 });
 

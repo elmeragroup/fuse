@@ -85,8 +85,15 @@ export type ToolbarLinkProps = Omit<LinkPrimitiveProps, "className"> & {
 export type ToolbarInputProps = Omit<InputPrimitiveProps, "render"> & {
   /**
    * The control that shows the input, such as `<Input aria-label="Search" />`. Unset, it is a
-   * native `<input>` with no styles. The arrow keys move its caret as well as the toolbar's focus,
-   * so put at most one input in a horizontal toolbar, as its last item.
+   * native `<input>` with no look of its own. The arrow keys move its caret as well as the
+   * toolbar's focus, so put at most one input in a horizontal toolbar, as its last item. In a
+   * horizontal toolbar the input grows into the row's free space from a floor of 11 digits of its
+   * text, and it moves to the next row before it narrows below the floor. An `InputGroup.Root`
+   * gives part of the floor to its addons. The floor sets the input's size along the row, so a
+   * `w-*` class on the control does not size it there. `--toolbar-input-floor` on the control sets
+   * the floor and `max-w-*` caps it, such as `max-w-16 [--toolbar-input-floor:4rem]` for a zoom
+   * field. An input inside a `Toolbar.Group` moves to the next row with its whole group, at the
+   * group's natural width, so put the input straight in the bar.
    */
   render?: InputPrimitiveProps["render"];
   /** The input's initial value when `value` is unset. */
@@ -113,7 +120,15 @@ export type ToolbarSeparatorProps = ComponentProps<typeof ToolbarPrimitive.Separ
 /**
  * A bar of controls that is one Tab stop. It draws the bar, a bordered popover fill with `p-1`
  * and a small gap, and a column when `orientation="vertical"`. It rounds with `rounded-lg` and
- * publishes `--inner-corner`, that corner less its border and padding.
+ * publishes `--inner-corner`, that corner less its border and padding. A horizontal bar is as wide
+ * as its items and no wider than its container, and it wraps its items onto more rows when they do
+ * not fit on one. In a flex row it shrinks beside its siblings and wraps its items, such as beside
+ * a truncated title. Give it `shrink-0` to keep it on one row. A bar placed with
+ * `absolute left-1/2 -translate-x-1/2` has only half its container to fit into, so give it `w-max`
+ * to keep one row while it fits, or center it with `inset-x-0 mx-auto` instead. A labeled field in
+ * the bar, such as a `SelectField`, starts from its content's width and grows into the row's free
+ * space, so a `w-*` class on it does not size it there and `max-w-*` caps it. A vertical bar keeps
+ * its items in one column.
  */
 export function ToolbarRoot({
   orientation = "horizontal",
@@ -151,7 +166,10 @@ export function ToolbarLink(props: ToolbarLinkProps): ReactElement {
   return <ToolbarPrimitive.Link data-slot="toolbar-link" {...props} />;
 }
 
-/** A text input in the toolbar's focus order. It has no styles of its own. */
+/**
+ * A text input in the toolbar's focus order. It takes the look of the control in `render` and has
+ * the floor that `render` describes.
+ */
 export function ToolbarInput(props: ToolbarInputProps): ReactElement {
   return <ToolbarPrimitive.Input data-slot="toolbar-input" {...props} />;
 }

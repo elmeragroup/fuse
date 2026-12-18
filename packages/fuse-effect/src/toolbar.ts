@@ -12,11 +12,24 @@
  * - Parts and their `data-slot`: `toolbar`, `toolbar-group`, `toolbar-button`, `toolbar-link`,
  *   `toolbar-input` and `toolbar-separator`, as React Fuse writes them, with the `toolbar-button`
  *   skeleton part on each button. The root is the bar: a bordered popover fill that rounds with
- *   `rounded-lg` and publishes `--inner-corner`. Buttons, links and inputs have no styles of their
- *   own, so the consumer stacks a Fuse `Button`, `Toggle` or `Input` on the part, as React Fuse's
- *   `render` does. The kit writes `role="toolbar"`, `aria-orientation` and `data-orientation`, the
+ *   `rounded-lg` and publishes `--inner-corner`. Buttons, links and inputs take the look of the
+ *   Fuse `Button`, `Toggle` or `Input` the consumer stacks on the part, as React Fuse's `render`
+ *   does. The kit writes `role="toolbar"`, `aria-orientation` and `data-orientation`, the
  *   attribute the recipe's vertical column selects, and the separator's orientation across the
  *   bar's, as Base UI does.
+ * - Layout: as in React Fuse, a horizontal bar is as wide as its items and no wider than its
+ *   container, and it wraps its items onto more rows when they do not fit on one. In a flex row it
+ *   shrinks beside its siblings and wraps its items, and `shrink-0` keeps it on one row. A bar
+ *   placed with `absolute left-1/2 -translate-x-1/2` has only half its container to fit into, so
+ *   give it `w-max` to keep one row while it fits, or center it with `inset-x-0 mx-auto` instead.
+ *   An `Input` on the input part grows into the row's free space from a floor of 11 digits of its
+ *   text, and it moves to the next row before it narrows below the floor. The floor sets its size
+ *   along the row, so a `w-*` class does not size it there. `--toolbar-input-floor` on the `Input`
+ *   sets the floor and `max-w-*` caps it. An input inside a group moves to the next row with its
+ *   whole group, so put it straight in the bar. A labeled field in the bar, such as a
+ *   `SelectField`, starts from its content's width and grows into the row's free space, so a
+ *   `w-*` class on it does not size it there and `max-w-*` caps it. A vertical bar keeps its items
+ *   in one column.
  * - Keyboard and focus: one item holds the tab stop, the one focused last or else the first that
  *   can take focus. The arrow keys of the bar's orientation move focus, wrapping unless
  *   `loopFocus` is false, as Base UI's do. Home and End go to the ends, as the kit documents.

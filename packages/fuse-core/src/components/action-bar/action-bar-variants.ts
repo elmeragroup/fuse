@@ -17,7 +17,8 @@ const toolbar = toolbarVariants();
  * - `root` is Toolbar's bar, raised with `shadow-lg`. It rises 6px and fades in on
  *   `data-starting-style` and falls back on `data-ending-style`, in one 150ms ease-out
  *   transition of opacity and translate. Under reduced motion it only fades, because the
- *   translate and its transition sit under `motion-safe:`.
+ *   translate and its transition sit under `motion-safe:`. Like Toolbar's bar, it wraps its items
+ *   onto more rows when they do not fit on one, and it grows upward from the offset.
  * - `count` is the selection count, kept on one line in tabular figures so the bar does not
  *   reflow as the count changes.
  * - `buttonLabel` is a button's words, visually hidden while the positioner is narrower than
@@ -32,7 +33,7 @@ export const actionBarVariants = tv({
     ),
     root: cn(
       toolbar.root(),
-      "shadow-lg ease-out pointer-events-auto max-w-full opacity-100 transition-opacity duration-150",
+      "shadow-lg ease-out pointer-events-auto opacity-100 transition-opacity duration-150",
       "data-ending-style:opacity-0 data-starting-style:opacity-0",
       // The movement runs only under `motion-safe`, as the central reduced-motion rule asks. That
       // rule drops only `translate` from the transition, so a translated end state would still jump.

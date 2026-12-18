@@ -1660,6 +1660,34 @@
       "reason": "Sheet's footer is a column, so its Button fills the footer's width. In wrap mode the Button's height is a `min-height` of `--button-h`, so its lines can make it taller, and its `white-space: normal` lets its label fill the Button and wrap at its width. The Button variant's label hugs one line instead. An instance carries no text sizing of its own, so the kit draws the variant's hugging label. The capture measured the label on one line, centered in the Button, which is the line the hugging label draws. A label that wraps onto more lines would differ, and no captured cell has one."
     },
     {
+      "set": "toolbar",
+      "part": "toolbar",
+      "className": "max-w-full",
+      "property": "max-width",
+      "reason": "The horizontal bar is no wider than its container, where it wraps its items onto more rows. The capture cell is an absolute box that shrinks to the bar, so the maximum resolves against the bar's own width and never narrows it, and the kit draws the bar as wide as its items on one row. The capture's 24px check lowers the maximum against that same cell and narrows the bar, so it records no `underMaxWidth`, and no Figma field reads a percentage."
+    },
+    {
+      "set": "toolbar",
+      "part": "toolbar",
+      "className": "data-vertical:min-w-min",
+      "property": "min-width",
+      "reason": "The vertical bar is never narrower than its widest item, so a label wider than its container widens the bar instead of overflowing its border. The bar hugs its items in every captured cell, so it is at least that wide, and the kit draws the same bar, and no Figma field reads `min-content`."
+    },
+    {
+      "set": "toolbar",
+      "part": "toolbar",
+      "className": "data-vertical:flex-nowrap",
+      "property": "flex-wrap",
+      "reason": "The vertical bar sets `flex-nowrap` over the `flex-wrap` it shares with the horizontal bar, so it keeps its items in one column. A Figma column never wraps, so the kit draws the same column, and no Figma field reads the declaration."
+    },
+    {
+      "set": "toolbar",
+      "part": "toolbar-group",
+      "className": "data-vertical:flex-nowrap",
+      "property": "flex-wrap",
+      "reason": "The vertical bar sets `flex-nowrap` over the `flex-wrap` it shares with the horizontal bar, so it keeps its items in one column. A Figma column never wraps, so the kit draws the same column, and no Figma field reads the declaration."
+    },
+    {
       "set": "card",
       "part": "card-footer",
       "className": "[:where(&>*)]:wrap-break-word",
@@ -2238,6 +2266,26 @@
       {
         "part": "separator",
         "className": "data-horizontal:w-auto"
+      },
+      {
+        "part": "action-bar",
+        "className": "data-vertical:flex-nowrap"
+      },
+      {
+        "part": "action-bar",
+        "className": "data-vertical:min-w-min"
+      },
+      {
+        "part": "action-bar",
+        "className": "data-horizontal:[&>:where([data-slot=toolbar-input],input[data-slot=input],[data-slot=input-group])]:flex-[1_1_var(--toolbar-input-floor,calc(11ch+2*var(--field-px,var(--control-px-md))+2px))]"
+      },
+      {
+        "part": "action-bar",
+        "className": "data-horizontal:[&>:where([data-slot=toolbar-input],input[data-slot=input],[data-slot=input-group])]:min-w-[min(100%,var(--toolbar-input-floor,calc(11ch+2*var(--field-px,var(--control-px-md))+2px)))]"
+      },
+      {
+        "part": "action-bar",
+        "className": "data-horizontal:[&>:where([data-slot=field])]:flex-[1_1_content]"
       }
     ],
     "sheet-content": [
@@ -8185,6 +8233,32 @@
       {
         "part": "command-item",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      }
+    ],
+    "toolbar": [
+      {
+        "part": "toolbar",
+        "className": "data-horizontal:[&>:where([data-slot=toolbar-input],input[data-slot=input],[data-slot=input-group])]:flex-[1_1_var(--toolbar-input-floor,calc(11ch+2*var(--field-px,var(--control-px-md))+2px))]"
+      },
+      {
+        "part": "toolbar",
+        "className": "data-horizontal:[&>:where([data-slot=toolbar-input],input[data-slot=input],[data-slot=input-group])]:min-w-[min(100%,var(--toolbar-input-floor,calc(11ch+2*var(--field-px,var(--control-px-md))+2px)))]"
+      },
+      {
+        "part": "toolbar",
+        "className": "data-horizontal:[&>:where([data-slot=field])]:flex-[1_1_content]"
+      },
+      {
+        "part": "toolbar-group",
+        "className": "data-horizontal:[&>:where([data-slot=toolbar-input],input[data-slot=input],[data-slot=input-group])]:flex-[1_1_var(--toolbar-input-floor,calc(11ch+2*var(--field-px,var(--control-px-md))+2px))]"
+      },
+      {
+        "part": "toolbar-group",
+        "className": "data-horizontal:[&>:where([data-slot=toolbar-input],input[data-slot=input],[data-slot=input-group])]:min-w-[min(100%,var(--toolbar-input-floor,calc(11ch+2*var(--field-px,var(--control-px-md))+2px)))]"
+      },
+      {
+        "part": "toolbar-group",
+        "className": "data-horizontal:[&>:where([data-slot=field])]:flex-[1_1_content]"
       }
     ]
   },
