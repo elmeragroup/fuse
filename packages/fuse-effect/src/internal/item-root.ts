@@ -1,6 +1,6 @@
 import type * as View from "effect/ui/View";
 
-import { itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";
+import { itemRootClass, itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { styled } from "./styled";
@@ -27,8 +27,12 @@ export const itemRoot = <B extends View.PartTarget<string>>(
   element: B,
   style: { readonly variant: ItemVariant; readonly size: ItemSize; readonly extra?: string | undefined }
 ): ReturnType<B["attr"]> =>
-  styled(element, cn(itemVariants({ variant: style.variant, size: style.size }), style.extra), {
-    "data-slot": "item",
-    "data-variant": style.variant,
-    "data-size": style.size,
-  });
+  styled(
+    element,
+    cn(itemVariants({ variant: style.variant, size: style.size }), itemRootClass, style.extra),
+    {
+      "data-slot": "item",
+      "data-variant": style.variant,
+      "data-size": style.size,
+    }
+  );

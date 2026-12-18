@@ -216,6 +216,56 @@ describe("Item", () => {
     expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight * 2);
   });
 
+  it("puts a `basis-full` Item.Content on its own line below the media", () => {
+    renderThemed(
+      <div style={{ width: "320px" }}>
+        <Item.Root variant="outline">
+          <Item.Media variant="image">
+            <img
+              alt=""
+              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E"
+            />
+          </Item.Media>
+          <Item.Content className="basis-full">
+            <Item.Title>Invoice</Item.Title>
+          </Item.Content>
+        </Item.Root>
+      </div>
+    );
+    const content = textNamed("Invoice").closest("[data-slot=item-content]");
+    const media = content?.parentElement?.querySelector("[data-slot=item-media]");
+    if (!(content instanceof HTMLElement) || !(media instanceof HTMLElement)) {
+      throw new Error("expected the row's content and media");
+    }
+
+    // A full flex basis takes the whole row, so the wrapping row moves the column below the media.
+    expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(media.getBoundingClientRect().bottom);
+  });
+
+  it("passes a `wrap-anywhere` class on Item.Root down to a title beside an icon", () => {
+    renderThemed(
+      <div style={{ width: "320px" }}>
+        <Item.Root variant="outline" className="wrap-anywhere">
+          <Item.Content>
+            <Item.Title>
+              <svg aria-hidden="true" width="16" height="16" />
+              bartholomew.fitzgerald@northwindindustriesholdings.example.com
+            </Item.Title>
+          </Item.Content>
+        </Item.Root>
+      </div>
+    );
+    const row = textNamed("bartholomew.fitzgerald@northwindindustriesholdings.example.com").closest(
+      "[data-slot=item]"
+    );
+    if (!(row instanceof HTMLElement)) {
+      throw new Error("expected the item row");
+    }
+
+    // The title's text inherits `overflow-wrap: anywhere`, so the address breaks inside the row.
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  });
+
   it("makes a link-rendered item a keyboard-activatable link", async () => {
     renderThemed(
       <Item.Root render={<a href="#order" />}>

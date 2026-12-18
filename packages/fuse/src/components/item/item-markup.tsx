@@ -61,12 +61,22 @@ export function ItemMedia({ className, variant = "default", ...props }: ItemMedi
   );
 }
 
-/** The column of the title and the description. It takes the row's spare width. */
+/**
+ * The column of the title and the description. It takes the row's spare width. When its longest
+ * word does not fit beside the media, the column moves below the media. A word wider than the row
+ * breaks inside the column. Render it as a direct child of `Item.Root`, because the row caps only a
+ * direct child at its width, and a long word behind a `display: contents` wrapper runs past the row.
+ */
 export function ItemContent({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div data-slot="item-content" className={cn(itemContentClass, className)} {...props} />;
 }
 
-/** The row's title, in the label type. */
+/**
+ * The row's title, in the label type. A title of text alone lays out as a block and breaks a word
+ * wider than its column, so draw a decoration that must sit beside its text, such as a status dot,
+ * as an element child rather than a `::before`. In a title with an element child, such as a Badge
+ * or a link, a word wider than the column runs past a narrow row.
+ */
 export function ItemTitle({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div data-slot="item-title" className={cn(ITEM_TITLE_CLASSES, className)} {...props} />;
 }
@@ -81,7 +91,11 @@ export function ItemActions({ className, ...props }: ComponentProps<"div">): Rea
   return <div data-slot="item-actions" className={cn(itemActionsClass, className)} {...props} />;
 }
 
-/** A full-width line above the row's media and content. */
+/**
+ * A full-width line above the row's media and content. A header of text alone breaks a word that
+ * does not fit on a line, such as an email address. In a header with an element child, such a word
+ * runs past a narrow row.
+ */
 export function ItemHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div data-slot="item-header" className={cn(itemHeaderClass, className)} {...props} />;
 }

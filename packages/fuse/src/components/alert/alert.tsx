@@ -59,6 +59,14 @@ export type AlertRootProps = ComponentProps<"div"> &
      */
     role?: AriaRole;
     /**
+     * Classes merged after the alert's own. In a `1fr` grid track or a flex row, the alert is at
+     * least as wide as its longest word, so a long email address or URL can widen the track past
+     * its grid or make the row overflow. Add `min-w-0` there to let the alert shrink below that
+     * word, and a title of text alone then breaks the word inside the alert. Alerts with `min-w-0`
+     * that share a flex row shrink together.
+     */
+    className?: ComponentProps<"div">["className"];
+    /**
      * The alert's text, an `Alert.Title` and an optional `Alert.Description`. Render both as
      * direct children of `Alert.Root`, where the density catalog finds them. State the problem in
      * the title, since screen readers skip the icon. Use the description for the consequences.

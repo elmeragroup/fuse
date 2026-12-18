@@ -94,7 +94,12 @@ export type AlertRootOptions<Msg, RV> = {
   /** The action button, drawn after the text. None when left out. */
   readonly action?: AlertAction<NoInfer<Msg>> | undefined;
   /**
-   * The alert's element, `h.div` when left out. A class chained on it wins over the recipe's.
+   * The alert's element, `h.div` when left out. A class chained on it wins over the recipe's. In a
+   * `1fr` grid track or a flex row, the alert is at least as wide as its longest word, so a long
+   * email address or URL can widen the track past its grid or make the row overflow. Pass
+   * `h.div.class("min-w-0")` there to let the alert shrink below that word, and a title of text
+   * alone then breaks the word inside the alert. Alerts with `min-w-0` that share a flex row shrink
+   * together.
    */
   readonly element?: TagBuilder<Msg, RV, "div"> | undefined;
   /** The alert's text, an `Alert.Title` and an optional `Alert.Description`. */
