@@ -4,7 +4,10 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 import { paginationStrings } from "@elmeragroup/fuse-core/components/pagination/intl/index";
-import { paginationVariants } from "@elmeragroup/fuse-core/components/pagination/pagination-variants";
+import {
+  paginationNumberClass,
+  paginationVariants,
+} from "@elmeragroup/fuse-core/components/pagination/pagination-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import type { SkeletonPart } from "@elmeragroup/fuse-core/theme/tokens/skeleton-roles";
 
@@ -135,12 +138,17 @@ export function PaginationItem({ className, ...props }: PaginationItemProps): Re
 }
 
 /** A link to one page. */
-export function PaginationLink({
-  className,
-  isActive,
-  size = "icon",
-  ...props
-}: PaginationLinkProps): ReactElement {
+export function PaginationLink({ className, size = "icon", ...props }: PaginationLinkProps): ReactElement {
+  return (
+    <PaginationAnchor
+      size={size}
+      className={cn(size === "icon" && paginationNumberClass, className)}
+      {...props}
+    />
+  );
+}
+
+function PaginationAnchor({ className, isActive, size, ...props }: PaginationLinkProps): ReactElement {
   return (
     // oxlint-disable-next-line jsx-a11y/anchor-has-content -- the anchor's content is the `children` this wrapper forwards in `props`
     <a
@@ -175,7 +183,7 @@ function PaginationEdge({
   const copy = <span>{text ?? strings.format(edge.textKey)}</span>;
 
   return (
-    <PaginationLink
+    <PaginationAnchor
       data-slot={edge.slot}
       size={size}
       aria-label={ariaLabel ?? label ?? strings.format(edge.labelKey)}
@@ -183,7 +191,7 @@ function PaginationEdge({
       {...props}>
       {direction === "previous" ? caret : copy}
       {direction === "previous" ? copy : caret}
-    </PaginationLink>
+    </PaginationAnchor>
   );
 }
 

@@ -50,7 +50,10 @@ import type * as View from "effect/ui/View";
 
 import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 import { paginationStrings } from "@elmeragroup/fuse-core/components/pagination/intl/index";
-import { paginationVariants } from "@elmeragroup/fuse-core/components/pagination/pagination-variants";
+import {
+  paginationNumberClass,
+  paginationVariants,
+} from "@elmeragroup/fuse-core/components/pagination/pagination-variants";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import type { SkeletonPart } from "@elmeragroup/fuse-core/theme/tokens/skeleton-roles";
@@ -252,7 +255,10 @@ export const Pagination = <Msg, RV = never>(h: Html.H<Msg>, options: PaginationO
               content: (element) =>
                 styled(kit.list(element), content(), { "data-slot": "pagination-content" }),
               item: (element) => attributed(kit.item(element), { "data-slot": "pagination-item" }),
-              pageLink: ({ element, page, size = "icon" }) => pageLink(element, page, size),
+              pageLink: ({ element, page, size = "icon" }) => {
+                const anchor = pageLink(element, page, size);
+                return size === "icon" ? styled(anchor, paginationNumberClass) : anchor;
+              },
               previous: edge("previous"),
               next: edge("next"),
               ellipsis: (element, ellipsisOptions = {}) =>

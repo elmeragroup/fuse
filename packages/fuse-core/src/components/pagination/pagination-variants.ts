@@ -6,7 +6,7 @@
  * it themselves, as ConfirmButton and Timeline pass theirs.
  *
  * `pl-2.5` and `pr-2.5` are reviewed chevron-side layout literals, not a control-box size axis.
- * The ellipsis is the md control square, so it matches its sibling links at either density.
+ * The ellipsis stays square when a long page number widens its link.
  */
 import { cn } from "../../styles/cn";
 import { controlMd } from "../../styles/control-size-md";
@@ -35,3 +35,13 @@ export const paginationVariants = tv({
   // `defaultVariants`. There is no default direction, because Previous and Next pass the axis.
   defaultVariants: {},
 });
+
+/**
+ * Keep Button's icon height and let a page number grow beyond the square. The inset is in rem, so
+ * the outer digits clear the active link's rounded outline at 200% text. Tight tracking keeps three
+ * tabular digits and the inset inside the square in Inter.
+ */
+export const paginationNumberClass = cn(
+  controlMd.minWidth(),
+  "tracking-tight w-auto px-[0.0625rem] tabular-nums"
+);
