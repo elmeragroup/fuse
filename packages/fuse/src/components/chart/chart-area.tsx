@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { PATH_GLOW, plotGlowRegion } from "@elmeragroup/fuse-core/components/chart/chart-glow";
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import { hasPathPaint } from "@elmeragroup/fuse-core/components/chart/chart-path-paint";
+import { areaRamp } from "@elmeragroup/fuse-core/components/chart/layout/area-ramp";
 import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import {
   AREA_STRIDE,
@@ -63,8 +64,8 @@ function drawArea(group: SVGGElement, look: PathLook | null, values: MarkValues)
 
 /**
  * The paint servers of an area's looks. Each look is a mask over the series paint: a ramp along the
- * value axis for the gradients, and a texture for the patterned fills and for the hatched twin that
- * marks estimated, bridged and projected spans.
+ * value axis for the gradients, split at the zero line, and a texture for the patterned fills and
+ * for the hatched twin that marks estimated, bridged and projected spans.
  */
 function AreaMasks({
   prefix,
@@ -76,8 +77,8 @@ function AreaMasks({
   readonly variant: NonNullable<ChartAreaProps["variant"]>;
 }): ReactElement {
   const { width, height } = frame.box;
-  const vertical = frame.orientation === "vertical";
   const look = variant === "gradient" || variant === "gradient-reverse" ? "ramp" : variant;
+  const ramp = look === "ramp" ? areaRamp(frame) : null;
   const mask = (id: string, fill: string): ReactElement => (
     <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
       <rect width={width} height={height} fill={fill} />
@@ -85,18 +86,20 @@ function AreaMasks({
   );
   return (
     <>
-      {look === "ramp" ? (
+      {ramp === null ? null : (
         <linearGradient
           id={`${prefix}-ramp`}
           gradientUnits="userSpaceOnUse"
-          x1={vertical ? 0 : width}
-          y1="0"
-          x2="0"
-          y2={vertical ? height : 0}>
-          <stop offset="0" data-part="near" />
-          <stop offset="1" data-part="far" />
+          x1={ramp.x1}
+          y1={ramp.y1}
+          x2={ramp.x2}
+          y2={ramp.y2}>
+          {ramp.stops.map(({ offset, part }, index) => (
+            // Each render writes every stop's offset and part, so its position keys it.
+            <stop key={index} offset={offset} data-part={part} />
+          ))}
         </linearGradient>
-      ) : null}
+      )}
       {look === "dotted" ? (
         <pattern id={`${prefix}-texture`} width="6" height="6" patternUnits="userSpaceOnUse">
           <circle cx="3" cy="3" r="1" />
