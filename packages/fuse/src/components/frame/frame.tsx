@@ -39,6 +39,14 @@ export type FrameRootProps = ComponentProps<"div"> & {
    * and a `Collapsible.Content` holding the panel in a `Collapsible.Root`.
    */
   children?: ComponentProps<"div">["children"];
+  /**
+   * Extra classes, merged after the Frame's own. The Frame takes `min-w-0`, so as a grid or flex
+   * item it can shrink below its content's width. Content of a fixed width, such as a canvas or a
+   * chart, then overflows the Frame, so add `min-w-min` to a Frame that holds it. A long word
+   * breaks inside `Frame.Panel`, `Frame.Title`, `Frame.Description` and `Frame.Footer`, and not in
+   * text set straight in `Frame.Header`.
+   */
+  className?: ComponentProps<"div">["className"];
 };
 
 /** A Frame's `layout`, the way it lays out its panels. */
@@ -56,7 +64,10 @@ export type FramePanelProps = ComponentProps<"div"> & {
   /**
    * Extra classes, merged after the panel's own. A `bg-*` class that changes the fill should set
    * `--surface` and `--surface-muted-foreground` to match, so a chart inside cuts its seams out
-   * of the new fill.
+   * of the new fill. The panel takes `min-w-0`, so outside a Frame, as a grid or flex item, it can
+   * shrink below its content's width. Add `min-w-min` to a panel outside a Frame that holds
+   * content of a fixed width, such as a canvas or a chart, and to the Frame around a panel inside
+   * one.
    */
   className?: ComponentProps<"div">["className"];
 };
@@ -122,6 +133,11 @@ function holdsOnlyTable(children: ReactNode): boolean {
  *
  * A panel whose only child is a `Table.Root` or `VerticalTable.Body` element writes
  * `data-sole-table="true"` and drops its padding.
+ *
+ * A word in the panel's text wider than the panel, such as an ID or a URL, breaks inside it, as one
+ * in `Frame.Title`, `Frame.Description` or `Frame.Footer` does. Bare text breaks anywhere, and an
+ * element child keeps its words whole unless one is wider than its line, so add `wrap-anywhere`
+ * to a child that should break anywhere.
  */
 function FramePanel({ className, ...props }: FramePanelProps): ReactElement {
   return (

@@ -7355,6 +7355,18 @@
       {
         "part": "panel-3",
         "className": "data-[sole-table=true]:p-0"
+      },
+      {
+        "part": "panel-1",
+        "className": "[:where(&>*)]:wrap-break-word"
+      },
+      {
+        "part": "panel-2",
+        "className": "[:where(&>*)]:wrap-break-word"
+      },
+      {
+        "part": "panel-3",
+        "className": "[:where(&>*)]:wrap-break-word"
       }
     ],
     "date-range-picker": [
