@@ -40,6 +40,7 @@ import type * as View from "effect/ui/View";
 
 import {
   cardDescriptionVariants,
+  cardRootClass,
   cardSectionVariants,
   cardTitleVariants,
   cardVariants,
@@ -138,7 +139,7 @@ const drawRoot = <B extends View.PartTarget<string>>(
 ): ReturnType<B["attr"]> => {
   const direction = options?.direction ?? "vertical";
   const size = options?.size ?? "default";
-  return styled(element, cardVariants({ direction, size }).base(), {
+  return styled(element, cn(cardVariants({ direction, size }).base(), cardRootClass), {
     "data-slot": "card",
     "data-direction": direction,
     "data-size": size,
@@ -149,6 +150,9 @@ const drawRoot = <B extends View.PartTarget<string>>(
  * The Card surface. Its 1px edge is the theme's `--card-border`, and it casts Tailwind's
  * `shadow-xs` in the theme's `--card-shadow`. It states its `card` fill as `--surface`. A class
  * chained on it wins: set `--card-border` or `--card-shadow` around many cards to recolor them.
+ * The card takes `min-w-0`, so as a grid or flex item it can shrink below its content's width, and
+ * a long word in its parts breaks to fit. Content of a fixed width, such as a canvas in
+ * `Card.Content`, then overflows the card, so chain `min-w-min` on a card that holds it.
  *
  * @template Msg - The message the card's children send.
  * @template B - The consumer's builder.
@@ -168,7 +172,14 @@ const drawHeader = <B extends View.PartTarget<string>>(
   });
 
 /**
- * The card's header, around its title, description and action.
+ * The card's header, around its title, description and action. Put a `Card.Action` last, as a
+ * child of the header itself. The action sits in a column after the text, and moves to its own
+ * row after the text when the header's content width, its width less its padding, is under
+ * `16rem`. Keep the action to a short label, a `Badge` or an icon button, because the title's
+ * column narrows by the action's width. An action with the `hidden` attribute takes no column.
+ * One that a class hides, such as `hidden sm:block`, still makes the header two columns, so the
+ * part after the title moves into the action's column. Below `16rem` each part then takes its own
+ * row.
  *
  * @template Msg - The message the header's children send.
  * @template B - The consumer's builder.
@@ -271,7 +282,8 @@ const drawAction = <B extends View.PartTarget<string>>(
 ): ReturnType<B["attr"]> => styled(element, cardSlots(options).cardAction(), { "data-slot": "card-action" });
 
 /**
- * The header's trailing control, beside the title and the description.
+ * The header's trailing control, beside the title and the description. Put it last in
+ * `Card.Header`, whose description says when it moves after the text.
  *
  * @template Msg - The message the action's children send.
  * @template B - The consumer's builder.
@@ -292,7 +304,9 @@ const drawContent = <B extends View.PartTarget<string>>(
 
 /**
  * A card's body. Inside a `Card.Section` it is the section's content column, beside a
- * `Card.SectionMedia`, and drops its own padding, because the section pads.
+ * `Card.SectionMedia`, and drops its own padding, because the section pads. In a vertical card, a
+ * long word in its bare text breaks anywhere, and an element child keeps its words whole unless
+ * one is wider than its line, so chain `wrap-anywhere` on a child that should break anywhere.
  *
  * @template Msg - The message the content's children send.
  * @template B - The consumer's builder.
@@ -312,7 +326,8 @@ const drawFooter = <B extends View.PartTarget<string>>(
   });
 
 /**
- * The card's footer, a row of actions or notes.
+ * The card's footer, a row of actions or notes. Its items wrap onto more rows when they do not fit
+ * on one. A note narrows to the footer's width, and a word in it wider than the footer breaks.
  *
  * @template Msg - The message the footer's children send.
  * @template B - The consumer's builder.
@@ -367,7 +382,12 @@ const drawSectionMedia = <B extends View.PartTarget<string>>(element: B): Return
 /**
  * The icon column of a `Card.Section` or `Card.SectionButton`, on a `<span>` by default, so a
  * section button can hold it. Put it first. The section becomes two columns, the icon centered on
- * the section's height beside the content.
+ * the section's height beside the content. The media takes at most 40% of the row, unless its
+ * content has a wider minimum width. An image or a video in it narrows to fit, and keeps its
+ * aspect ratio when it has a `width` attribute. A media with the `hidden` attribute takes no
+ * column. One that a class such as `hidden sm:flex` hides leaves the row to the content when the
+ * content is one element, the section's last child. One with `hidden="until-found"` keeps the gap
+ * after it. Put the text of a `Card.SectionButton` in a `span`.
  *
  * @template Msg - The message the media's children send.
  * @template B - The consumer's builder.

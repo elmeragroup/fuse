@@ -26,7 +26,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes, merged after the card's own. A border color class replaces the card's edge color, a shadow size class such as `shadow-md` replaces its shadow, and a shadow color class tints the shadow. To recolor the edge or shadow of many cards, set `--card-border` or `--card-shadow` on the `ThemeScope` or another element around them. A `bg-*` class that changes the fill should set `--surface` and `--surface-muted-foreground` to match, as in `className=\"bg-muted [--surface:var(--muted)] [--surface-muted-foreground:var(--muted-foreground)]\"`, so a chart inside cuts its seams out of the new fill.",
+          "description": "Extra classes, merged after the card's own. A border color class replaces the card's edge color, a shadow size class such as `shadow-md` replaces its shadow, and a shadow color class tints the shadow. To recolor the edge or shadow of many cards, set `--card-border` or `--card-shadow` on the `ThemeScope` or another element around them. A `bg-*` class that changes the fill should set `--surface` and `--surface-muted-foreground` to match, as in `className=\"bg-muted [--surface:var(--muted)] [--surface-muted-foreground:var(--muted-foreground)]\"`, so a chart inside cuts its seams out of the new fill. The card takes `min-w-0`, so as a grid or flex item it can shrink below its content's width, and a long word in its parts breaks to fit. Content of a fixed width, such as a canvas in `Card.Content`, then overflows the card, so add `min-w-min` to a card that holds it.",
           "required": false
         },
         {
@@ -64,8 +64,17 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 280,
+      "forwardedCount": 279,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The header's parts, such as a `Card.Title` and a `Card.Description`. Put a `Card.Action` last, as a child of the header itself. The action sits in a column after the text, and moves to its own row after the text when the header's content width, its width less its padding, is under `16rem`. Keep the action to a short label, a `Badge` or an icon button, because the title's column narrows by the action's width. An action with the `hidden` attribute takes no column. One that a class hides, such as `hidden sm:block`, still makes the header two columns, so the part after the title moves into the action's column. Below `16rem` each part then takes its own row.",
+          "required": false
+        },
         {
           "name": "direction",
           "origin": "declared",
@@ -343,7 +352,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The section's icon, sized to `size-5`. Put the media first in a `Card.Section` or `Card.SectionButton`. The section becomes two columns, the icon centered on the section's height beside the content. In a `Card.Section`, put the content in a `Card.Content`. In a `Card.SectionButton`, put it in a plain `span`, because a button holds phrasing content only.",
+          "description": "The section's icon, sized to `size-5`. Put the media first in a `Card.Section` or `Card.SectionButton`. The section becomes two columns, the icon centered on the section's height beside the content. The media takes at most 40% of the row, unless its content has a wider minimum width. An image or a video in it narrows to fit, and keeps its aspect ratio when it has a `width` attribute. A media with the `hidden` attribute takes no column. One that a class such as `hidden sm:flex` hides leaves the row to the content when the content is one element, the section's last child. One with `hidden=\"until-found\"` keeps the gap after it. In a `Card.Section`, put the content in a `Card.Content`. In a `Card.SectionButton`, put it in a plain `span`, because a button holds phrasing content only.",
           "required": false
         }
       ]

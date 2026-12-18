@@ -14,6 +14,7 @@ import {
   px,
   roleNamed,
 } from "../../../test/themed-browser-render";
+import { wordLineCount } from "../../../test/word-lines";
 import { Card } from "./card";
 
 describe("Card", () => {
@@ -227,5 +228,55 @@ describe("Card.Section", () => {
       expect(location.hash).toBe("#terms");
       expect(clicks).toEqual(["terms"]);
     });
+  });
+});
+
+describe("Card layout", () => {
+  /**
+   * Where the action sits against the title: on a row below it, or beside it, overlapping its
+   * lines and starting past its end edge. Anything else, such as above or over the title, is "other".
+   */
+  function placement(title: DOMRect, action: DOMRect): "below" | "beside" | "other" {
+    if (action.top >= title.bottom) {
+      return "below";
+    }
+    const overlapsLines = action.top < title.bottom && action.bottom > title.top;
+    return overlapsLines && action.left >= title.right ? "beside" : "other";
+  }
+
+  it.each([
+    { width: "15.5rem", place: "below" },
+    { width: "16.5rem", place: "beside" },
+  ])("puts Card.Action $place the title when the header's content is $width wide", ({ width, place }) => {
+    renderThemed(
+      <Card.Root>
+        <Card.Header style={{ boxSizing: "content-box", paddingInline: 0, width }}>
+          <Card.Title>Usage</Card.Title>
+          <Card.Action>
+            <span>Edit</span>
+          </Card.Action>
+        </Card.Header>
+      </Card.Root>
+    );
+    const title = headingNamed("Usage", 3).getBoundingClientRect();
+    const action = textNamed("Edit").getBoundingClientRect();
+    expect(placement(title, action)).toBe(place);
+  });
+
+  it("keeps a word whole in a consumer's flex row in Card.Content", () => {
+    // The row has room for the button or the word, not both, so the button wraps below the word.
+    renderThemed(
+      <Card.Root style={{ width: 280 }}>
+        <Card.Content>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <span style={{ flex: "1 1 0%" }}>Laskutusosoitetiedot</span>
+            <button type="button" style={{ width: "8.75rem", flexShrink: 0 }}>
+              Muokkaa
+            </button>
+          </div>
+        </Card.Content>
+      </Card.Root>
+    );
+    expect(wordLineCount(textNamed("Laskutusosoitetiedot"), "Laskutusosoitetiedot")).toBe(1);
   });
 });
