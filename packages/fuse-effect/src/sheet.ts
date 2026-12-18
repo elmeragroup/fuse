@@ -36,6 +36,11 @@
  *   follows the keyboard, as React Fuse's `VirtualKeyboardProvider` does.
  * - Partial snap points: the body scrolls within the visible part of a top or bottom panel.
  *   At a small snap point, the whole column can scroll to reveal focused controls, as in React Fuse.
+ * - Body and column stops: while its content overflows, the body takes `tabindex="0"`, so Tab
+ *   reaches it and the browser's scrolling keys scroll it, as in React Fuse. The `content` column
+ *   does the same while it scrolls at a small snap point. One that fits has no `tabindex`. The kit
+ *   hands its opening focus to the first stop in the panel, so each takes its stop only once focus
+ *   has reached the panel, and the opening focus goes to the first control as before.
  * - Strings: the close button's name is `closeLabel` when given, else the `close` string in the
  *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  * - Moved content: inside a ListDetail's detail, a sheet the consumer's model holds open when the
@@ -73,8 +78,9 @@
  * - `SheetProvider` is the kit's `DrawerProvider` under Fuse's name, and each Sheet below it
  *   reports to it. React Fuse has no provider.
  */
+import * as Schema from "effect/Schema";
 import type * as Component from "effect/ui/Component";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 import { DrawerEvents, Drawer as KitDrawer, DrawerProvider as KitDrawerProvider } from "effect/ui/kit";
 import type { DrawerProviderProps } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
@@ -102,6 +108,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { elementMount } from "./internal/element-mount";
 import { failureBoundary } from "./internal/failure-boundary";
 import { OpeningFocus } from "./internal/opening-focus";
 import { cornerCloseButton, cornerCloseClass } from "./internal/overlay-close";
@@ -111,10 +118,37 @@ import {
   makeOverlayExclusionReader,
   OverlayDismissal,
 } from "./internal/overlay-exclusion";
+import { scrollStop } from "./internal/scroll-stop";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Sheet");
+
+/** The watch behind each keyboard stop the Sheet draws. */
+const ScrollStopMount = elementMount(
+  "Fuse.Sheet.ScrollStop",
+  scrollStop(null, (region) => region.closest<HTMLElement>("[role=dialog]"))
+);
+
+/**
+ * The sheet's keyboard stops, as React Fuse's are: `body`, on the body, and `column`, on the inner
+ * column, each write `tabindex="0"` while their content overflows and remove it while it fits. The
+ * column overflows at a small snap point. Each stop waits until focus has reached the panel, so the
+ * kit's opening focus still goes to the panel's first control. A part adds the watch in a layer of
+ * its own, so a consumer's `onMount` on the body or column keeps its slot.
+ */
+const ScrollStops = Html.component({
+  name: "FuseSheetScrollStops",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  parts: (p) => ({
+    body: p.part((b) => b.onMount(ScrollStopMount())),
+    column: p.part((b) => b.onMount(ScrollStopMount())),
+  }),
+});
 
 export type { SheetSide };
 
@@ -185,7 +219,10 @@ export type SheetParts<Msg> = KitDrawerParts & {
   readonly close: KitDrawerParts["close"];
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
   readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
-  /** The consumer's `h.div`, drawn as the body that scrolls between the header and footer. */
+  /**
+   * The consumer's `h.div`, drawn as the body that scrolls between the header and footer. While its
+   * content overflows, it is a Tab stop the browser's scrolling keys scroll.
+   */
   readonly body: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /** The consumer's `h.div`, drawn as the footer that stacks the actions at the panel's bottom. */
   readonly footer: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
@@ -249,103 +286,115 @@ export const Sheet = <Msg, RV = never, RF = never>(
             view: (drawer) =>
               OpeningFocus(h, {
                 ...failureBoundary(kit),
-                view: (focus) => {
-                  const excluded = scope.excluded;
-                  const portal: KitDrawerParts["portal"] = excluded
-                    ? excludedPortal
-                    : (element) => drawer.portal(attributed(element, { "data-slot": "sheet-portal" }));
-                  const backdrop: KitDrawerParts["backdrop"] = (element) =>
-                    drawer.backdrop(
-                      styled(element, cn(overlayScrimVariants(), sheetOverlayMotionClass, overlayLayer), {
-                        "data-slot": "sheet-overlay",
-                      })
-                    );
-                  const viewport: KitDrawerParts["viewport"] = (element) =>
-                    drawer.viewport(
-                      styled(element, cn(sheetViewportClass, overlayLayer), { "data-slot": "sheet-viewport" })
-                    );
-                  // The panel's width is the recipe's default, `md`; `panel` sets another through its class.
-                  // The kit moves focus into an open panel unless `initialFocus` is `false`, when it
-                  // leaves focus where it is or, on a modal sheet, puts it on the panel.
-                  const popup: KitDrawerParts["popup"] = (element) => {
-                    const drawn = drawer.popup(
-                      styled(element, cn(sheetContentVariants(), kitTopSnapClass), {
-                        "data-slot": "sheet-content",
-                        "data-side": side,
-                      })
-                    );
-                    return drawer.open && props.initialFocus !== false ? focus.root(drawn) : drawn;
-                  };
-                  // The kit's content, where a mouse drag selects text instead of swiping, is the inner column.
-                  const content: KitDrawerParts["content"] = (element) =>
-                    drawer.content(
-                      styled(element, sheetContentInnerClass, { "data-slot": "sheet-content-inner" })
-                    );
-                  return view({
-                    ...drawer,
-                    portal,
-                    backdrop,
-                    viewport,
-                    popup,
-                    content,
-                    side,
-                    trigger: (element) =>
-                      drawer.trigger(styled(element, selfFocusRingClass, { "data-slot": "sheet-trigger" })),
-                    title: (element) =>
-                      drawer.title(styled(element, overlayTitleClass, { "data-slot": "sheet-title" })),
-                    description: (element) =>
-                      drawer.description(
-                        styled(element, sheetDescriptionClass, { "data-slot": "sheet-description" })
-                      ),
-                    close: (element) =>
-                      drawer.close(styled(element, selfFocusRingClass, { "data-slot": "sheet-close" })),
-                    header: (element) =>
-                      styled(element.attrs({ "data-slot": "sheet-header" }), sheetHeaderClass),
-                    body: (element) => styled(element.attrs({ "data-slot": "sheet-body" }), sheetBodyClass),
-                    footer: (element) =>
-                      styled(element.attrs({ "data-slot": "sheet-footer" }), sheetFooterClass),
-                    panel: (panelOptions, ...body) => {
-                      const closeButton =
-                        panelOptions.showCloseButton === false
-                          ? undefined
-                          : cornerCloseButton(h, drawer.close, {
-                              slot: "sheet-close",
-                              key: "sheet-close-label",
-                              closeLabel: panelOptions.closeLabel,
-                              locale,
-                              // A top panel at a partial snap point hides its top above the viewport, so the
-                              // button moves down by the hidden height, as React Fuse's does.
-                              class: side === "top" ? cn(cornerCloseClass, sheetTopCloseClass) : undefined,
-                            });
-                      return portal(h.div)?.children(
-                        // The scrim follows Fuse's Dialog: only a modal sheet makes the page inert, so only a
-                        // modal one draws it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
-                        props.topLayer === false || (props.modal ?? true) !== true
-                          ? undefined
-                          : backdrop(
-                              // The scrim blurs unless told not to; the class replaces the recipe's blur.
-                              h.div.class(
-                                panelOptions.backdropBlur === false
-                                  ? "supports-backdrop-filter:backdrop-blur-none"
-                                  : undefined
-                              )
-                            ),
-                        viewport(h.div).children(
-                          popup(
-                            h.div.class(
-                              cn(
-                                panelOptions.size === undefined
-                                  ? undefined
-                                  : overlaySizeVariants({ size: panelOptions.size }),
-                                panelOptions.class
-                              )
+                view: (focus) =>
+                  ScrollStops(h, {
+                    ...failureBoundary(kit),
+                    view: (stops) => {
+                      const excluded = scope.excluded;
+                      const portal: KitDrawerParts["portal"] = excluded
+                        ? excludedPortal
+                        : (element) => drawer.portal(attributed(element, { "data-slot": "sheet-portal" }));
+                      const backdrop: KitDrawerParts["backdrop"] = (element) =>
+                        drawer.backdrop(
+                          styled(element, cn(overlayScrimVariants(), sheetOverlayMotionClass, overlayLayer), {
+                            "data-slot": "sheet-overlay",
+                          })
+                        );
+                      const viewport: KitDrawerParts["viewport"] = (element) =>
+                        drawer.viewport(
+                          styled(element, cn(sheetViewportClass, overlayLayer), {
+                            "data-slot": "sheet-viewport",
+                          })
+                        );
+                      // The panel's width is the recipe's default, `md`; `panel` sets another through its class.
+                      // The kit moves focus into an open panel unless `initialFocus` is `false`, when it
+                      // leaves focus where it is or, on a modal sheet, puts it on the panel.
+                      const popup: KitDrawerParts["popup"] = (element) => {
+                        const drawn = drawer.popup(
+                          styled(element, cn(sheetContentVariants(), kitTopSnapClass), {
+                            "data-slot": "sheet-content",
+                            "data-side": side,
+                          })
+                        );
+                        return drawer.open && props.initialFocus !== false ? focus.root(drawn) : drawn;
+                      };
+                      // The kit's content, where a mouse drag selects text instead of swiping, is the inner column.
+                      const content: KitDrawerParts["content"] = (element) =>
+                        drawer.content(
+                          styled(stops.column(element), sheetContentInnerClass, {
+                            "data-slot": "sheet-content-inner",
+                          })
+                        );
+                      return view({
+                        ...drawer,
+                        portal,
+                        backdrop,
+                        viewport,
+                        popup,
+                        content,
+                        side,
+                        trigger: (element) =>
+                          drawer.trigger(
+                            styled(element, selfFocusRingClass, { "data-slot": "sheet-trigger" })
+                          ),
+                        title: (element) =>
+                          drawer.title(styled(element, overlayTitleClass, { "data-slot": "sheet-title" })),
+                        description: (element) =>
+                          drawer.description(
+                            styled(element, sheetDescriptionClass, { "data-slot": "sheet-description" })
+                          ),
+                        close: (element) =>
+                          drawer.close(styled(element, selfFocusRingClass, { "data-slot": "sheet-close" })),
+                        header: (element) =>
+                          styled(element.attrs({ "data-slot": "sheet-header" }), sheetHeaderClass),
+                        body: (element) =>
+                          styled(stops.body(element.attrs({ "data-slot": "sheet-body" })), sheetBodyClass),
+                        footer: (element) =>
+                          styled(element.attrs({ "data-slot": "sheet-footer" }), sheetFooterClass),
+                        panel: (panelOptions, ...body) => {
+                          const closeButton =
+                            panelOptions.showCloseButton === false
+                              ? undefined
+                              : cornerCloseButton(h, drawer.close, {
+                                  slot: "sheet-close",
+                                  key: "sheet-close-label",
+                                  closeLabel: panelOptions.closeLabel,
+                                  locale,
+                                  // A top panel at a partial snap point hides its top above the viewport, so the
+                                  // button moves down by the hidden height, as React Fuse's does.
+                                  class:
+                                    side === "top" ? cn(cornerCloseClass, sheetTopCloseClass) : undefined,
+                                });
+                          return portal(h.div)?.children(
+                            // The scrim follows Fuse's Dialog: only a modal sheet makes the page inert, so only a
+                            // modal one draws it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
+                            props.topLayer === false || (props.modal ?? true) !== true
+                              ? undefined
+                              : backdrop(
+                                  // The scrim blurs unless told not to; the class replaces the recipe's blur.
+                                  h.div.class(
+                                    panelOptions.backdropBlur === false
+                                      ? "supports-backdrop-filter:backdrop-blur-none"
+                                      : undefined
+                                  )
+                                ),
+                            viewport(h.div).children(
+                              popup(
+                                h.div.class(
+                                  cn(
+                                    panelOptions.size === undefined
+                                      ? undefined
+                                      : overlaySizeVariants({ size: panelOptions.size }),
+                                    panelOptions.class
+                                  )
+                                )
+                              ).children(content(h.div).children(...body, closeButton))
                             )
-                          ).children(content(h.div).children(...body, closeButton))
-                        )
-                      );
+                          );
+                        },
+                      });
                     },
-                  });
-                },
+                  }),
               }),
           }),
       }),

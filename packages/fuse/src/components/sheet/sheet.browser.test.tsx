@@ -185,8 +185,17 @@ describe("Sheet", () => {
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       expect(hit?.closest("button")).toBe(close);
       dialog.focus();
-      for (const name of ["Edit", "History", "Done", "Close"]) {
+      // The body overflows its share of the panel, so it is a stop of its own after the header. At
+      // 0.25 the header, the body's least height and the footer overflow the visible panel too, so
+      // the column scrolling them is the first stop (#1567).
+      const regions = snap === 0.25 ? ["column", "Edit", "body"] : ["Edit", "body"];
+      for (const name of [...regions, "History", "Done", "Close"]) {
         await userEvent.keyboard("{Tab}");
+        if (name === "column" || name === "body") {
+          const slot = name === "column" ? "sheet-content-inner" : "sheet-body";
+          expect(document.activeElement, name).toBe(dialog.querySelector(`[data-slot="${slot}"]`));
+          continue;
+        }
         const action = page.getByRole("button", { name, exact: true }).element();
         expect(document.activeElement).toBe(action);
         const bounds = action.getBoundingClientRect();

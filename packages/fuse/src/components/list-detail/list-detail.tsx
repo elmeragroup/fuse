@@ -14,6 +14,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useScrollStop } from "../../hooks/use-scroll-stop";
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { definedProps } from "../../internal/defined-props";
 import { finalFocusUnlessMoved } from "../../internal/final-focus";
@@ -354,6 +355,10 @@ export type ListDetailDetailProps = Omit<useRender.ComponentProps<"aside">, "chi
 /**
  * The open item's detail: a complementary `<aside>` beside the list in the split layout, and the
  * Sheet's dialog below the breakpoint.
+ *
+ * The pane takes focus when the detail opens. While its content overflows, it also takes `tabIndex`
+ * 0, so a keyboard user can Tab to it and scroll it with the browser's scrolling keys, as
+ * `Table.Root`'s viewport does. Otherwise its `tabIndex` is -1.
  */
 export function ListDetailDetail({
   className,
@@ -369,17 +374,20 @@ export function ListDetailDetail({
   const { layout, open, onOpenChange, detail, pane, focusTracking, returnToList } = useRootContext("Detail");
   const [titleId, setTitleId] = useState<string | undefined>(undefined);
   const attach = useMergedRefs<HTMLElement>(ref, detail);
+  const [region, scrolls] = useScrollStop<HTMLElement>();
+  const attachPane = useMergedRefs<HTMLElement>(attach, region);
   const elementProps = mergeProps<"aside">(focusTracking, definedProps(props));
   const content = <DetailContext value={{ layout, nameBy: setTitleId }}>{children}</DetailContext>;
 
   const aside = useRender({
     defaultTagName: "aside",
     enabled: layout === "split",
-    ref: attach,
+    ref: attachPane,
     props: {
       "data-slot": "list-detail-detail",
       "data-layout": layout,
-      tabIndex: -1,
+      // The pane takes focus when it opens, and is a keyboard stop only while it overflows.
+      tabIndex: scrolls ? 0 : -1,
       ...definedProps({ "aria-labelledby": titleId }),
       className: cn(pane, className),
       ...elementProps,

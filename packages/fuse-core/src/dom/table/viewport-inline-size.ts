@@ -1,6 +1,7 @@
+import { scrollsOnAxis } from "../scroll-stop";
+
 const FROM_LEFT = "--table-visible-from-left";
 const FROM_RIGHT = "--table-visible-from-right";
-const SCROLLING_OVERFLOW: ReadonlySet<string> = new Set(["auto", "scroll"]);
 
 /**
  * Publishes the width the viewport shows of its table at scroll origin, only while the viewport
@@ -22,7 +23,7 @@ export function measureTableViewport(
 ): boolean {
   const width = viewport.clientWidth;
   const style = view.getComputedStyle(viewport);
-  const scrolls = width > 0 && viewport.scrollWidth > width && SCROLLING_OVERFLOW.has(style.overflowX);
+  const scrolls = scrollsOnAxis(viewport, style, "x");
   const container = viewport.parentElement;
   if (container === null) return scrolls;
   const rtl = style.direction === "rtl";

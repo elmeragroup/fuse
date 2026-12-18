@@ -19,6 +19,14 @@ export const SIDE_TO_SWIPE_DIRECTION = {
 export type SheetSide = keyof typeof SIDE_TO_SWIPE_DIRECTION;
 
 /**
+ * The shared self ring, drawn inset: the panel meets the screen's edge, and the panel clips anything
+ * a region inside it draws outside that region, such as the scrolling column and body, which are
+ * keyboard stops while they overflow (#1567).
+ */
+// oxlint-disable-next-line elmera/no-local-focus-ring -- the shared self ring, drawn inset
+const insetSelfRingClass = cn(selfFocusRingClass, "focus-visible:-outline-offset-2 focus-visible:ring-inset");
+
+/**
  * The recipe for the sheet panel, with its width axis. Each `data-side` pins the panel to its edge,
  * slides it in from there, and follows the drawer's swipe variables while a swipe runs. A top or
  * bottom panel also rests at the drawer's `--drawer-snap-point-offset`, as Base UI's Drawer docs
@@ -32,8 +40,7 @@ export type SheetSide = keyof typeof SIDE_TO_SWIPE_DIRECTION;
 export const sheetContentVariants = tv({
   base: cn(
     overlayModalFillClass,
-    // oxlint-disable-next-line elmera/no-local-focus-ring -- the shared self ring, drawn inset
-    cn(selfFocusRingClass, "focus-visible:-outline-offset-2 focus-visible:ring-inset"),
+    insetSelfRingClass,
     // The `size` axis below sets `--overlay-width`. These two selectors apply the cap to the
     // left and right sides from `sm` up, so the axis needs no per-side copy of each size.
     "data-[side=left]:sm:max-w-(--overlay-width) data-[side=right]:sm:max-w-(--overlay-width)",
@@ -77,22 +84,31 @@ export const sheetOverlayMotionClass = cn(
 /** The viewport the panel sits in: a fixed layer over the page that lets presses through. */
 export const sheetViewportClass = cn("pointer-events-none fixed inset-0");
 
-/** The panel's inner column, which stacks the header, body and footer. */
+/**
+ * The panel's inner column, which stacks the header, body and footer. At a small snap point the
+ * column scrolls, and while it overflows it is a keyboard stop with an inset focus ring, as the body is.
+ */
 export const sheetContentInnerClass = cn(
   "flex h-full w-full flex-col gap-(--surface-gap-lg) overflow-y-auto",
-  "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))] [[data-side=top]>&]:self-end"
+  "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))] [[data-side=top]>&]:self-end",
+  insetSelfRingClass
 );
 
 /** The header that stacks the title and description at the top of the panel. */
 // oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- keep the title and description 0.375rem apart at both densities
 export const sheetHeaderClass = cn("flex flex-col gap-1.5 px-(--surface-pad-lg) pt-(--surface-pad-lg)");
 
-/** The scrolling body, which takes the height the header and footer leave. */
+/**
+ * The scrolling body, which takes the height the header and footer leave. While it overflows it is
+ * a keyboard stop (#1567), and its focus ring is drawn inset, since the panel's column clips
+ * anything drawn outside the body.
+ */
 export const sheetBodyClass = cn(
   // Large text or a small snap point can leave the header and footer no room for the body. It
   // keeps room for a focused large control, and the column scrolls instead. An empty body can
   // shrink to nothing.
-  "min-h-(--control-h-lg) flex-1 space-y-(--surface-gap-xl) overflow-y-auto px-(--surface-pad-lg) empty:min-h-0"
+  "min-h-(--control-h-lg) flex-1 space-y-(--surface-gap-xl) overflow-y-auto px-(--surface-pad-lg) empty:min-h-0",
+  insetSelfRingClass
 );
 
 /** The footer that stacks the actions at the bottom of the panel. */
