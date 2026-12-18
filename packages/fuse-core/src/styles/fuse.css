@@ -1021,6 +1021,30 @@
     white-space: normal;
   }
 }
+/* An Alert row's alignment, which `alertVariants` in components/alert/alert-variants.ts puts on
+   the root. A row whose content holds a title and no description aligns its parts on their first
+   baselines, so its icon and action sit on the first line of a title that wraps. The media's and
+   actions' `::before` is a zero-width line at the alert title's size and line height, so the icon
+   and the action, centered on it, center on the title's first line whatever the label holds. Any
+   other row centers, as Item's does.
+   tailwind-merge files the class with `items-*`, so it replaces Item's `items-center`, and a
+   consumer's `items-*` replaces it, the strut with it. */
+@utility items-alert {
+  align-items: center;
+  &:where(
+    :has(> [data-slot="item-content"] > [data-slot="item-title"]):not(
+      :has(> [data-slot="item-content"] > [data-slot="item-description"])
+    )
+  ) {
+    align-items: baseline;
+    & > :where([data-slot="item-media"], [data-slot="item-actions"])::before {
+      content: "\200b";
+      inline-size: 0;
+      font-size: var(--label-text);
+      line-height: var(--leading-snug);
+    }
+  }
+}
 
 @utility hit-area-* {
   position: relative;

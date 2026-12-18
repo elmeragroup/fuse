@@ -479,7 +479,7 @@ export const PART_DENSITY = {
   "item-group[data-direction=vertical]": "layout",
   "item-separator": "fixed",
   "item-listitem": "layout",
-  "item-media:where([data-alert]:has(> [data-slot=item-content] > [data-slot=item-description]) > *)":
+  "item-media:where([data-alert]:has(> [data-slot=item-content] > :is([data-slot=item-title], [data-slot=item-description])) > *)":
     "label",
   "item-media": "fixed",
   "item-content": "layout",

@@ -6,6 +6,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { centerY, firstLineCenterY, titleLines } from "../../fuse/test/first-line.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -80,6 +81,59 @@ function element(locator: { element: () => Element }): HTMLElement {
 
 const alertRoot = () => element(page.getByRole("alert"));
 
+/** A title long enough to wrap in a 320px row, and in a 640px row at a 32px root. */
+const WRAPPING_TITLE = "Your session expires in five minutes unless you save the open draft now";
+
+const TitleOnlyProps = Schema.Struct({
+  /** The row's width, a CSS length. */
+  width: Schema.String,
+  /** A consumer's `items-center` class on the root's element, or none. */
+  consumerClass: Schema.Literals(["none", "items-center"]),
+  /** The wrapping title, or an 80px block with no title and no text baseline. */
+  content: Schema.Literals(["title", "block"]),
+});
+
+/** A title-only Alert whose title wraps. */
+const TitleOnlyAlert = Html.component({
+  name: "TitleOnlyAlert",
+  props: TitleOnlyProps,
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    h.div.attr("style", `width: ${h.props.width}`).children(
+      Alert.Root(h, {
+        element: h.props.consumerClass === "none" ? h.div : h.div.class(h.props.consumerClass),
+        children:
+          h.props.content === "title"
+            ? Alert.Title(h).children(WRAPPING_TITLE)
+            : h.div.attrs({ role: "group", "aria-label": "Block", style: "height: 80px" }),
+      })
+    ),
+});
+
+/** Mounts the title-only Alert in a scope themed fkas/private. */
+function mountTitleOnly(options: typeof TitleOnlyProps.Type) {
+  const scope = document.createElement("div");
+  stampTheme(scope, fkasPrivate);
+  document.body.append(scope);
+  onTestFinished(() => scope.remove());
+  return mountEffect(
+    (container, key) => BrowserHost.mount(TitleOnlyAlert, options, container, { key }),
+    scope
+  );
+}
+
+/** The alert's own decorative icon. */
+function alertIcon(): Element {
+  // DOM audit: the icon is aria-hidden, so its slot is the only locator.
+  const icon = alertRoot().querySelector('[data-slot="alert-icon"]');
+  if (icon === null) throw new Error("Expected the alert icon");
+  return icon;
+}
+
 describe("Alert", () => {
   it("is an alert holding its heading and body, with a decorative icon, and passes axe", async () => {
     const { host } = mountAlerts({ role: "alert", action: "none" });
@@ -126,5 +180,87 @@ describe("Alert", () => {
     await expect.element(page.getByRole("alert")).toBeInTheDocument();
     expect(alertRoot().querySelector('[data-slot="item-actions"]')).toBeNull();
     expect(page.getByRole("button").query()).toBeNull();
+  });
+});
+
+const ActionLabel = Schema.Literals(["text", "icon-led", "icon-only"]);
+
+/** A one-line title-only Alert whose action label is text, an icon before text, or an icon alone. */
+const ActionRowAlert = Html.component({
+  name: "ActionRowAlert",
+  props: Schema.Struct({ label: ActionLabel }),
+  model: Schema.Null,
+  message: AlertMessage,
+}).make({
+  init: () => null,
+  update: { Retried: ($) => $.model },
+  view: (h) =>
+    h.div.attr("style", "width: 320px").children(
+      Alert.Root(h, {
+        action: {
+          label:
+            h.props.label === "text"
+              ? "Retry"
+              : h.props.label === "icon-led"
+                ? [h.svg.attrs({ "aria-hidden": "true", width: "16", height: "16" }), "Retry"]
+                : h.svg.attrs({ "aria-label": "Dismiss", role: "img", width: "16", height: "16" }),
+          onAction: AlertMessage.Retried(),
+        },
+        children: Alert.Title(h).children("Saved"),
+      })
+    ),
+});
+
+describe("Alert title-only row", () => {
+  // Oracle: React Fuse's action-row case. A title-only Alert's icon and action center on the
+  // title's one line whatever the action's label holds.
+  it.each([
+    ["text", "Retry"],
+    ["icon-led", "Retry"],
+    ["icon-only", "Dismiss"],
+  ] as const)("centers a one-line title and its icon on a %s action", async (label, name) => {
+    const scope = document.createElement("div");
+    stampTheme(scope, fkasPrivate);
+    document.body.append(scope);
+    onTestFinished(() => scope.remove());
+    mountEffect((container, key) => BrowserHost.mount(ActionRowAlert, { label }, container, { key }), scope);
+    const button = page.getByRole("button", { name });
+    await expect.element(button).toBeInTheDocument();
+    const [line] = titleLines(element(page.getByRole("heading", { name: "Saved", level: 3 })));
+    const action = centerY(button.element());
+    const lineCenter = (line?.top ?? Number.NaN) + (line?.height ?? Number.NaN) / 2;
+    expect(Math.abs(lineCenter - action)).toBeLessThanOrEqual(1);
+    expect(Math.abs(centerY(alertIcon()) - action)).toBeLessThanOrEqual(1);
+  });
+
+  it("centers its icon on the wrapping title's first line at 200% text", async () => {
+    // 200% text: a 32px root on a row twice a 320px phone's width.
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    mountTitleOnly({ width: "640px", consumerClass: "none", content: "title" });
+    const title = page.getByRole("heading", { name: WRAPPING_TITLE, level: 3 });
+    await expect.element(title).toBeInTheDocument();
+    expect(titleLines(title.element()).length).toBeGreaterThan(1);
+    // Oracle: the middle of the title's first line box, which holds on any font. The middle of its
+    // first text rect moved 0.75px with Linux Chromium's serif font.
+    expect(Math.abs(centerY(alertIcon()) - firstLineCenterY(title.element()))).toBeLessThanOrEqual(0.5);
+  });
+
+  it("lets a consumer's items-center class center its icon across the wrapping title", async () => {
+    mountTitleOnly({ width: "320px", consumerClass: "items-center", content: "title" });
+    const title = page.getByRole("heading", { name: WRAPPING_TITLE, level: 3 });
+    await expect.element(title).toBeInTheDocument();
+    expect(titleLines(title.element()).length).toBeGreaterThan(1);
+    expect(Math.abs(centerY(alertIcon()) - centerY(title.element()))).toBeLessThanOrEqual(0.5);
+  });
+
+  // Oracle: React Fuse's centered row for content with no title, as base draws it.
+  it("centers the icon beside content that holds no title", async () => {
+    mountTitleOnly({ width: "320px", consumerClass: "none", content: "block" });
+    const block = page.getByRole("group", { name: "Block" });
+    await expect.element(block).toBeInTheDocument();
+    expect(Math.abs(centerY(alertIcon()) - centerY(block.element()))).toBeLessThanOrEqual(0.5);
   });
 });

@@ -63,7 +63,8 @@ export type AlertRootProps = ComponentProps<"div"> &
      * least as wide as its longest word, so a long email address or URL can widen the track past
      * its grid or make the row overflow. Add `min-w-0` there to let the alert shrink below that
      * word, and a title of text alone then breaks the word inside the alert. Alerts with `min-w-0`
-     * that share a flex row shrink together.
+     * that share a flex row shrink together. Without a description, the icon and the action sit on
+     * the title's first line, and an `items-*` class replaces that alignment.
      */
     className?: ComponentProps<"div">["className"];
     /**
@@ -110,7 +111,7 @@ function AlertRoot({
   role = "alert",
   ...props
 }: AlertRootProps): ReactElement {
-  const { base, media, button } = alertVariants({ variant });
+  const { base, media, actions, button } = alertVariants({ variant });
 
   return (
     <ItemRootElement
@@ -126,7 +127,7 @@ function AlertRoot({
       </ItemMedia>
       <ItemContent>{children}</ItemContent>
       {hasAction(onAction, actionLabel) ? (
-        <ItemActions>
+        <ItemActions className={actions()}>
           <Button className={button()} size="sm" type="button" onClick={onAction}>
             {actionLabel}
           </Button>

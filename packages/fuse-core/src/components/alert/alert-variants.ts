@@ -11,11 +11,18 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 export const alertVariants = tv({
   slots: {
-    base: "relative",
+    // `items-alert`, a fuse.css utility, aligns a title-only Alert's icon and action on the
+    // title's first line and centers the row beside a description. A consumer's `items-*`
+    // replaces it.
+    base: "relative items-alert",
     // Beside a description Item.Media is one title line tall and centers the glyph on it. Item sizes
     // that line for Item.Title's fixed `text-sm`; the alert title reads `--label-text`, so the media
     // line does too. It replaces Item.Media's own `item-described:` value of the same property.
-    media: "item-described:[--item-media-line:calc(var(--label-text)*var(--leading-snug))]",
+    // `gap-0` keeps the zero-width line `items-alert` draws before the icon from adding a gap.
+    media: "gap-0 item-described:[--item-media-line:calc(var(--label-text)*var(--leading-snug))]",
+    // `gap-0` keeps the zero-width line `items-alert` draws before a title-only row's action from
+    // adding a gap. The row draws one action, so no gap between actions is lost.
+    actions: "gap-0",
     icon: "block size-5 shrink-0 text-foreground",
     // An alert's title takes the label text, `--label-text`, so it follows document density as
     // SelectionItem's rows do: 14px dense and 16px comfortable. It keeps Item.Title's `font-medium`
