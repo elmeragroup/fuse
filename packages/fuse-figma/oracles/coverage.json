@@ -5042,7 +5042,7 @@
       },
       {
         "part": "timeline-item",
-        "className": "timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)]"
+        "className": "timeline-opposite:grid-cols-[minmax(1rem,7rem)_var(--timeline-mark)_minmax(min(5rem,calc(min(75%,100%-1rem)-var(--timeline-mark)-2*--spacing(3))),1fr)]"
       },
       {
         "part": "timeline-item",
@@ -5288,7 +5288,7 @@
       },
       {
         "part": "timeline-item",
-        "className": "timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)]"
+        "className": "timeline-opposite:grid-cols-[minmax(1rem,7rem)_var(--timeline-mark)_minmax(min(5rem,calc(min(75%,100%-1rem)-var(--timeline-mark)-2*--spacing(3))),1fr)]"
       },
       {
         "part": "timeline-item",

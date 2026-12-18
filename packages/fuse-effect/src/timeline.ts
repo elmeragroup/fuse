@@ -165,7 +165,14 @@ export type TimelineParts<Msg> = {
     element: TagBuilder<Msg, R, "li">,
     options?: TimelineItemOptions
   ) => TagBuilder<Msg, R, "li">;
-  /** The consumer's `h.div`, drawn as the cell across the rail from the content. */
+  /**
+   * The consumer's `h.div`, drawn as the cell across the rail from the content. A vertical list
+   * then gives every item a column before the rail, from 1rem to 7rem wide. In a narrow list or at
+   * large text the column narrows so the content keeps 5rem, or three quarters of the item less
+   * the rail and the gaps beside it where that is less, and long text wraps inside the column. At a
+   * 32px root the content keeps at least 40% of each item in a 320px list. A parent that holds the
+   * list below its content width, such as one sized to `min-content`, narrows the column first.
+   */
   readonly opposite: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /**
    * The consumer's `h.div`, drawn as the rail: a connector, the lane and a connector. The lane shows
