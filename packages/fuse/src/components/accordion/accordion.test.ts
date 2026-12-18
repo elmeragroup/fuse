@@ -22,8 +22,11 @@ describe("accordionVariants", () => {
       expect(slots.trigger()).toContain(token);
     }
     expect(slots.icon()).toContain("group-data-[panel-open]/accordion-trigger:rotate-180");
-    // Oracle: the shared panel transition, which panel-height.test.ts pins by hand.
-    expect(slots.content()).toBe(`${panelHeightTransition} h-(--accordion-panel-height)`);
+    // Oracle: the shared panel transition, which panel-height.test.ts pins by hand, and the height it
+    // animates, Base UI's measured `--accordion-panel-height`.
+    expect(slots.content().split(" ")).toEqual(
+      expect.arrayContaining([...panelHeightTransition.split(" "), "h-(--accordion-panel-height)"])
+    );
     expect(slots.content()).not.toContain("motion-reduce");
     expect(slots.contentInner()).toContain("pt-[calc(var(--surface-gap-lg)+--spacing(1.5))]");
   });

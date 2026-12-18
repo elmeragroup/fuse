@@ -28,7 +28,8 @@ import type { LayerStyle } from "./layer-style";
 
 /**
  * Where `accordion-kit.ts` declares the `infodropdown` caret sits in its trigger,
- * `absolute right-0 size-4` in a `relative flex items-center` trigger with no padding or border:
+ * `absolute end-0 size-4` in a `relative flex items-center` trigger with no border, inside its `pe-6`
+ * end padding:
  * its right edge on the trigger's right edge, its centre on the trigger's centre, 16px square, and a
  * half turn in an open item. Figma keeps that place by MAX × CENTER as the trigger resizes (N11).
  */

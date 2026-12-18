@@ -1797,6 +1797,10 @@
       {
         "part": "accordion-trigger",
         "className": "data-invalid:focus-visible:ring-offset-error"
+      },
+      {
+        "part": "accordion-trigger",
+        "className": "has-[>[data-slot=accordion-indicator]]:pe-0"
       }
     ],
     "alert-dialog-content": [
