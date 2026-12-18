@@ -21,13 +21,12 @@ export type StripActive = {
    * guard or a nested element scrolls its whole item into view.
    */
   readonly item?: ((strip: HTMLElement, node: Node) => Element | undefined) | undefined;
-  /**
-   * Called with whether the strip has a sideways scroll range, at the start of the watch and each
-   * time that changes. The watch calls it before it scrolls the strip, so a strip whose style
-   * scrolls only while it overflows can turn into a scrolling box first.
-   */
-  readonly overflows?: ((overflowing: boolean) => void) | undefined;
 };
+
+/** The mark on a watched strip while it has a sideways scroll range. */
+const OVERFLOW_MARK = "data-has-overflow-x";
+/** The mark on a watched strip while it has none. */
+const FITS_MARK = "data-fits";
 
 /** A computed length in pixels, zero when it is not one, such as `auto`. */
 function pixels(length: string): number {
@@ -120,6 +119,15 @@ function itemHolding(strip: HTMLElement, target: Node): Element | undefined {
  *   the user left it until the next item turns active or takes focus. The browser's clamp of the
  *   scroll position when the strip widens or its items shrink or leave is not a scroll of the
  *   user's. WebKit fires the clamp's `scroll` before the resize callback, and Chromium can too.
+ * - It marks the strip `data-has-overflow-x` while the strip has a sideways scroll range, and
+ *   `data-fits` while it has none, and removes both when it stops. It marks the strip before it
+ *   reads the strip's geometry or scrolls it. The tab list's recipe gives an overflowing list
+ *   `overflow-x: scroll`, which keeps a classic scrollbar's height out of its tabs' room in WebKit,
+ *   and keeps overscroll in a list not marked `data-fits`, so a sideways swipe past an overflowing
+ *   or unwatched list's end stays in it. The bar's recipe scrolls only a bar not marked `data-fits`,
+ *   so a bar that fits clips nothing it draws past its items' boxes. A list or bar that fits
+ *   passes a sideways wheel or swipe to the box that scrolls around it. Chromium holds every scroll
+ *   in a box that contains its overscroll, even one with nothing to scroll.
  *
  * Each renderer calls the watch when the strip attaches and calls the result when it detaches.
  *
@@ -136,34 +144,30 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
   let shown: Element | undefined;
   let rested = 0;
   let range = 0;
-  // Whether the strip had a scroll range when the watch last told `active.overflows`.
-  let overflowing: boolean | undefined;
   // Whether the user has not scrolled the strip since the watch last scrolled it.
   let following = true;
 
-  // Tells `active.overflows` when the strip gains or loses its scroll range. A callback that turns
-  // the strip into a scrolling box or back changes its range, so the watch reads the strip's
-  // geometry only after this.
-  const syncOverflow = (): void => {
-    const next = scrollRange(strip) > 0;
-    if (overflowing !== next) {
-      overflowing = next;
-      active.overflows?.(overflowing);
-    }
+  // Marks whether the strip has a sideways scroll range. A mark can turn the strip into a
+  // scrolling box or back, as the bar's recipe does, which changes its range, so the watch reads the
+  // strip's geometry only after this.
+  const mark = (): void => {
+    const overflowing = scrollRange(strip) > 0;
+    strip.toggleAttribute(OVERFLOW_MARK, overflowing);
+    strip.toggleAttribute(FITS_MARK, !overflowing);
   };
 
   // Records where the strip rests. Reading the layout first applies any clamp a layout change left
   // pending, so the clamp's later `scroll` finds the strip where the watch saw it rest.
   const rest = (): void => {
-    syncOverflow();
+    mark();
     rested = strip.scrollLeft;
     range = scrollRange(strip);
   };
 
   // A strip that scrolls only while it overflows, such as a navigation bar, cannot scroll until the
-  // watch reports the overflow, so the watch syncs it before the scroll.
+  // watch marks the overflow, so the watch marks it before the scroll.
   const reveal = (item: Element): void => {
-    syncOverflow();
+    mark();
     revealInStrip(strip, item);
     shown = item;
     rest();
@@ -256,5 +260,7 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
     mutations.disconnect();
     strip.removeEventListener("focusin", revealFocused);
     strip.removeEventListener("scroll", scrolled);
+    strip.removeAttribute(OVERFLOW_MARK);
+    strip.removeAttribute(FITS_MARK);
   };
 }

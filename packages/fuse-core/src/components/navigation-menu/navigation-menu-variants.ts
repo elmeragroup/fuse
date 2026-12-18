@@ -116,7 +116,9 @@ export const navigationMenuVariants = tv({
     // range. The watch marks a list whose items fit `data-fits`, and the list does not clip there, so
     // an adornment above or below a trigger or link, within the bar's width, shows whole. A list with
     // no watch, as in the server's HTML, clips. Both overflow rules have zero specificity, so a
-    // consumer's `overflow-*` class on the list wins whether the bar fits or not.
+    // consumer's `overflow-*` class on the list wins whether the bar fits or not. A sideways swipe
+    // past the end of a bar that scrolls stays in it. A bar marked `data-fits` is no scrolling box,
+    // so it passes a sideways wheel or swipe to the box that scrolls around it.
     //
     // The box pads 2px, in px as the ring is, for the 2px focus ring, and in forced colors for the
     // outline the bar items draw at no offset in its place. Its bottom pads the height of the
