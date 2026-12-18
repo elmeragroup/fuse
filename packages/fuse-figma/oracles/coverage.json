@@ -3865,6 +3865,22 @@
     "link": [
       {
         "part": "link",
+        "className": "[:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-start]]:right-0"
+      },
+      {
+        "part": "link",
+        "className": "[:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-start]]:ms-0"
+      },
+      {
+        "part": "link",
+        "className": "[:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-end]]:ms-0"
+      },
+      {
+        "part": "link",
+        "className": "[:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-end]]:left-0"
+      },
+      {
+        "part": "link",
         "className": "[&_svg]:inline"
       },
       {
@@ -3877,11 +3893,7 @@
       },
       {
         "part": "link",
-        "className": "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:relative"
-      },
-      {
-        "part": "link",
-        "className": "rtl:[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:static"
+        "className": "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])):not(:is(:dir(rtl)>:dir(ltr))))]:relative"
       },
       {
         "part": "link",

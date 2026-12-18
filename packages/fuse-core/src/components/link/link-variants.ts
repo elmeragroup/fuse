@@ -50,9 +50,10 @@ const {
  * sits `0.25em` from the text and stays on the line of the word beside it, while the text wraps
  * like any link's. A property that breaks inside words, `overflow-wrap: anywhere`,
  * `overflow-wrap: break-word` or `word-break: break-all`, can still move the icon off its word's
- * line. The recipe sets `inline-block` on a link with such an icon and its own `dir` attribute,
- * because an inline one draws its icon over the text beside it when its direction differs from the
- * text around it.
+ * line. The icon scrolls with its text in a scroll container in either direction, except on a
+ * left-to-right link whose parent is right to left, which stays static. The recipe sets
+ * `inline-block` on a link with such an icon and its own `dir` attribute, because an inline one
+ * draws its icon over the text beside it when its direction differs from the text around it.
  *
  * Link renders a `<button>` for an action in a sentence, and a button can be disabled. The
  * `enabled-hover:` classes already skip a disabled link, so the base takes the state face's
@@ -116,11 +117,23 @@ export const linkVariants = tv({
         "[&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:-ms-[calc(var(--link-icon-size,1em)+0.25em)]",
         // An out-of-flow icon scrolls and clips with its containing block, so the link turns
         // `relative` to keep the icon with its text in a scroll container that is not positioned.
-        // Right to left the link stays `static`, because WebKit misplaces the static position of
-        // an icon inside a positioned inline box there, by up to the width of the line. So right
-        // to left, in a scroll container that is not positioned, the icon does not scroll or clip
-        // with its text. Both arms weigh nothing, so a consumer's own position class wins.
-        "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:relative rtl:[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:static",
+        // The class weighs nothing, so a consumer's own position class wins. A left-to-right link
+        // whose parent is right to left stays static, as it was before the link turned relative:
+        // WebKit places a relative one's icon up to a line's width off its word, and a static one
+        // less far. The `:is()` forgives `:dir()`, so below Chrome 120 every icon link is relative.
+        "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])):not(:is(:dir(rtl)>:dir(ltr))))]:relative",
+        // Right to left, WebKit misplaces the static inline position of an icon inside a positioned
+        // inline box, by up to the width of the line. There the icon takes its inline position from
+        // the link instead and keeps its static block position. The link's last line box ends on
+        // its left edge, after the `::after` room, so `left: 0` puts an end icon in that room. The
+        // first line box starts on its right edge, before the `::before` room, so `right: 0` puts a
+        // start icon in that one. The arms key on `:dir()`, the link's own direction and its
+        // parent's, because Tailwind's `rtl:` also matches a left-to-right block inside a
+        // right-to-left page. A link with its own `dir` attribute is an `inline-block`, a block box
+        // in which WebKit places the icon right, so the arms skip it. There `left: 0` would put an
+        // end icon at the box's left edge, past the end of a shorter last line. Below Chrome 120
+        // the arms drop, and Chromium's static position is right.
+        "[:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-end]]:left-0 [:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-end]]:ms-0 [:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-start]]:right-0 [:dir(rtl)>&:dir(rtl):not([dir])>[data-icon=inline-start]]:ms-0",
         // An inline link whose direction differs from the text around it draws its out-of-flow icon
         // over that text, so a link with its own `dir` and an icon turns `inline-block` and lays out
         // in a line box of its own direction. The rule keys on the `dir` attribute because `:dir()`

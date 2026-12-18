@@ -71,6 +71,9 @@ const SPARKLINE_BAND_CLIPPED: FloorFallback = {
   property: "clip-path",
   value: "inset(50%)",
 };
+/** The Link icon's right-to-left placement, which keys on the link's and its parent's `:dir()`. */
+const LINK_ICON_RTL =
+  "Below Chrome 120 a right-to-left Link's marked icon keeps its static position, which Chromium places after the word.";
 const SLOT_LABEL_COLUMN =
   "Below Chrome 120 the slot label keeps the plot's column, so a label wider than the plot is cut at the plot's right edge even where a value axis lies right of it.";
 const SUBGRID_MISSING = "@supports not (grid-template-columns:subgrid)";
@@ -159,6 +162,47 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
       value: "calc(.25rem*2)",
     },
     reason: "Chrome before 120 keeps the LTR entry slide in both directions (#1407).",
+  },
+  {
+    sheet: "styles.css",
+    where:
+      ':dir(rtl)>.\\[\\:dir\\(rtl\\)\\>\\&\\:dir\\(rtl\\)\\:not\\(\\[dir\\]\\)\\>\\[data-icon\\=inline-end\\]\\]\\:left-0:dir(rtl):not([dir])>[data-icon="inline-end"]',
+    features: ["css.selectors.dir"],
+    fallback: { kind: "none" },
+    reason: LINK_ICON_RTL,
+  },
+  {
+    sheet: "styles.css",
+    where:
+      ':dir(rtl)>.\\[\\:dir\\(rtl\\)\\>\\&\\:dir\\(rtl\\)\\:not\\(\\[dir\\]\\)\\>\\[data-icon\\=inline-end\\]\\]\\:ms-0:dir(rtl):not([dir])>[data-icon="inline-end"]',
+    features: ["css.selectors.dir"],
+    fallback: { kind: "none" },
+    reason: LINK_ICON_RTL,
+  },
+  {
+    sheet: "styles.css",
+    where:
+      ':dir(rtl)>.\\[\\:dir\\(rtl\\)\\>\\&\\:dir\\(rtl\\)\\:not\\(\\[dir\\]\\)\\>\\[data-icon\\=inline-start\\]\\]\\:right-0:dir(rtl):not([dir])>[data-icon="inline-start"]',
+    features: ["css.selectors.dir"],
+    fallback: { kind: "none" },
+    reason: LINK_ICON_RTL,
+  },
+  {
+    sheet: "styles.css",
+    where:
+      ':dir(rtl)>.\\[\\:dir\\(rtl\\)\\>\\&\\:dir\\(rtl\\)\\:not\\(\\[dir\\]\\)\\>\\[data-icon\\=inline-start\\]\\]\\:ms-0:dir(rtl):not([dir])>[data-icon="inline-start"]',
+    features: ["css.selectors.dir"],
+    fallback: { kind: "none" },
+    reason: LINK_ICON_RTL,
+  },
+  {
+    sheet: "styles.css",
+    where:
+      ':where(.\\[\\:where\\(\\&\\:has\\(\\>\\:is\\(\\[data-icon\\=inline-end\\]\\,\\[data-icon\\=inline-start\\]\\)\\)\\)\\]\\:relative:has(>:is([data-icon="inline-end"],[data-icon="inline-start"]))),:where(.\\[\\:where\\(\\&\\:has\\(\\>\\:is\\(\\[data-icon\\=inline-end\\]\\,\\[data-icon\\=inline-start\\]\\)\\)\\:not\\(\\:is\\(\\:dir\\(rtl\\)\\>\\:dir\\(ltr\\)\\)\\)\\)\\]\\:relative:has(>:is([data-icon="inline-end"],[data-icon="inline-start"])):not(:is(:dir(rtl)>:dir(ltr))))',
+    features: ["css.selectors.dir"],
+    fallback: { kind: "none" },
+    reason:
+      "The forgiving :is() matches nothing below Chrome 120, so :not() keeps every icon Link relative there, as above the floor except a left-to-right Link whose parent is right to left.",
   },
   {
     sheet: "styles.css",
