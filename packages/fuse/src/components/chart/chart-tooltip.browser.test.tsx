@@ -187,6 +187,53 @@ describe("the tooltip after Escape and a blur", () => {
   });
 });
 
+describe("the tooltip over a plot a transform collapses", () => {
+  it("rests above the plot while the plot has no width, and where it rested once it shows again", async () => {
+    // The test scales the plot surface alone, so Root keeps its client box, and the roof's stretch
+    // over Root's box would go infinite, as when the drawn frame lags a layout collapse. The anchor
+    // then threw. The keyboard opens the popup, so no pointer leaves the collapsed plot and closes
+    // it. The oracles are the plot's top, which the popup's bottom meets while it keeps the top
+    // lane, Base UI's `data-anchor-hidden`, which it must not gain, and the popup's place before
+    // the collapse, which nothing else moves.
+    await page.viewport(1024, 768);
+    const { host } = chart();
+    page.getByRole("button", { name: "før" }).element().focus();
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+    await expect.poll(label).toBe("05–06");
+    await settle();
+    const positioner = openPopup().parentElement;
+    if (positioner === null) throw new Error("no popup positioner");
+    const before = openPopup().getBoundingClientRect();
+    const thrown: unknown[] = [];
+    const caught = (event: ErrorEvent) => thrown.push(event.error);
+    const rejected = (event: PromiseRejectionEvent) => thrown.push(event.reason);
+    window.addEventListener("error", caught);
+    window.addEventListener("unhandledrejection", rejected);
+    onTestFinished(() => {
+      window.removeEventListener("error", caught);
+      window.removeEventListener("unhandledrejection", rejected);
+    });
+    const plot = surface(host);
+    if (!(plot instanceof HTMLElement)) throw new Error("no plot surface element");
+    // A transform leaves the layout box, so the drawn frame keeps its width, and a resize of the
+    // viewport's height alone has Base UI measure the anchor again.
+    plot.style.transform = "scaleX(0)";
+    await page.viewport(1024, 700);
+    expect(plot.getBoundingClientRect().width).toBe(0);
+    const plotTop = plot.getBoundingClientRect().top;
+    const meetsPlot = () => Math.abs(openPopup().getBoundingClientRect().bottom - plotTop) < 0.5;
+    await expect.poll(() => ({ thrown, meetsPlot: meetsPlot() })).toEqual({ thrown: [], meetsPlot: true });
+    expect(positioner.hasAttribute("data-anchor-hidden")).toBe(false);
+    plot.style.transform = "";
+    await page.viewport(1024, 768);
+    expect(label()).toBe("05–06");
+    await expect.poll(() => openPopup().getBoundingClientRect().left).toBeCloseTo(before.left, 0);
+    await expect.poll(() => openPopup().getBoundingClientRect().bottom).toBeCloseTo(before.bottom, 0);
+    expect(thrown).toEqual([]);
+  });
+});
+
 describe("the tooltip under touch after a mouse", () => {
   it("lets taps through to the plot from a touch on the slot the mouse showed", async () => {
     // CONTRACT section 9.5: under touch the popup passes taps through to the plot. A touch on the
