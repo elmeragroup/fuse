@@ -32,7 +32,14 @@ export const carouselVariants = tv({
     edge: "bg-card",
     // Mirrored in a right-to-left carousel, where Previous points right.
     edgeIcon: "",
-    indicators: "flex flex-wrap items-center justify-center gap-1",
+    // In the controls row, the indicators' flex basis is 0 and their width at most one row of marks,
+    // so the row never moves them to a line of their own: they share it with Previous and Next, take
+    // the room the buttons leave and wrap their marks onto more rows there. Their automatic minimum
+    // is the widest mark, so a row with less room than that moves them below, as before. Both rules
+    // apply only to a child of the controls row, so indicators outside it keep their full width and
+    // centered marks, and weigh nothing, so a consumer's `flex-*` or `max-w-*` class wins.
+    indicators:
+      "flex flex-wrap items-center justify-center gap-1 [:where([data-slot=carousel-controls]>&)]:max-w-max [:where([data-slot=carousel-controls]>&)]:flex-1",
     // The button is the 24px target and draws the shared ring around the mark, which its
     // `::after` paints: an 8px dot, and a 28px pill for the current page. With the 4px gap the
     // dots' centers sit 28px apart, and the targets never overlap. The box follows the root font

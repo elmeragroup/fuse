@@ -235,7 +235,11 @@ export type CarouselParts<Msg> = {
   readonly previous: <R = never>(options: CarouselEdgeOptions<Msg, R>) => TagBuilder<Msg, R, "button">;
   /** The button that scrolls to the next page, disabled and still focusable on the last. */
   readonly next: <R = never>(options: CarouselEdgeOptions<Msg, R>) => TagBuilder<Msg, R, "button">;
-  /** The consumer's `h.div`, drawn as the slide picker: one dot per page, unless given children. */
+  /**
+   * The consumer's `h.div`, drawn as the slide picker: one dot per page, unless given children. In
+   * the controls row it sits between `previous` and `next` and wraps its dots onto more rows when
+   * the row is too narrow for them all.
+   */
   readonly indicators: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /** One page's button in the slide picker, a dot that becomes a pill on the current page. */
   readonly indicator: <R = never>(options: CarouselIndicatorOptions<Msg, R>) => TagBuilder<Msg, R, "button">;

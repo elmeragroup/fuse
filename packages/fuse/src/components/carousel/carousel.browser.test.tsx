@@ -984,3 +984,58 @@ describe("Carousel in a frame that navigates", () => {
     expect(await ran, "the next document's frame with the engine's id ran").toBe(true);
   });
 });
+
+// Oracle: one row. Previous and Next share a row with the indicators when each button's box
+// overlaps the indicators' box vertically, as they do in a wide pane. Ten dots and a pill do not
+// fit beside the two buttons in 320px, so the dots wrap inside the indicators instead.
+describe("Carousel controls row", () => {
+  it("keeps Previous, the indicators and Next on one row with ten slides in a 320px pane", async () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Carousel.Root aria-label="Offers" style={{ width: 320 }}>
+          <Carousel.Viewport>{carouselSlides(10, 1)}</Carousel.Viewport>
+          <Carousel.Controls>
+            <Carousel.Previous />
+            <Carousel.Indicators />
+            <Carousel.Next />
+          </Carousel.Controls>
+        </Carousel.Root>
+      )
+    );
+    const group = page.getByRole("group", { name: "Choose slide to display" });
+    await expect.element(group.getByRole("button").nth(9)).toBeInTheDocument();
+    const indicators = roleNamed("group", "Choose slide to display").getBoundingClientRect();
+    const sharesRow = ["Previous slide", "Next slide"].map((name) => {
+      const button = roleNamed("button", name).getBoundingClientRect();
+      return button.top < indicators.bottom && indicators.top < button.bottom;
+    });
+    expect(sharesRow).toEqual([true, true]);
+  });
+
+  // Oracle: `justify-center`. Indicators outside the controls row span the root, so their first
+  // dot sits as far from the root's start as their last sits from its end.
+  it("keeps indicators outside the controls row centered under the viewport", async () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Carousel.Root aria-label="Rooms" style={{ width: 400 }}>
+          <Carousel.Viewport>{carouselSlides(4, 1)}</Carousel.Viewport>
+          <Carousel.Indicators />
+        </Carousel.Root>
+      )
+    );
+    const group = page.getByRole("group", { name: "Choose slide to display" });
+    await expect.element(group.getByRole("button").nth(3)).toBeInTheDocument();
+    const root = roleNamed("region", "Rooms").getBoundingClientRect();
+    const dots = [...roleNamed("group", "Choose slide to display").querySelectorAll("button")].map((dot) =>
+      dot.getBoundingClientRect()
+    );
+    const first = dots[0];
+    const last = dots.at(-1);
+    if (first === undefined || last === undefined) throw new Error("expected the indicator dots");
+    const start = first.left - root.left;
+    const end = root.right - last.right;
+    expect(Math.abs(start - end)).toBeLessThan(1);
+  });
+});
