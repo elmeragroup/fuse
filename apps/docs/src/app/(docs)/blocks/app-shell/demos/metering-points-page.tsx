@@ -172,17 +172,14 @@ const COLUMNS = columns.columns([
     cell: ({ row }) => CONTRACT_LABELS[row.original.contract],
   }),
   columns.accessor("annualKwh", {
-    // Amounts line up on their last digit, so the header and the figures sit at the end.
+    // As the table cell's direct child, the amount ends on the column's end edge, so the digits
+    // line up. Only the header needs aligning.
     header: ({ header }) => (
       <span className="flex justify-end">
         <header.SortButton>Annual use (kWh)</header.SortButton>
       </span>
     ),
-    cell: ({ cell }) => (
-      <span className="block text-right">
-        <cell.NumberCell maximumFractionDigits={0} />
-      </span>
-    ),
+    cell: ({ cell }) => <cell.NumberCell maximumFractionDigits={0} />,
   }),
   columns.display({
     id: "last30Days",

@@ -93,7 +93,8 @@ export const text =
 
 /**
  * A number cell: the value formatted for the view's locale, with tabular figures. A value that is
- * not a number shows its raw text.
+ * not a number shows its raw text. When it is the table cell's direct child in a `DataTable` row,
+ * the cell's content ends on its column's end edge.
  *
  * @param options - Digits, grouping and notation, as React Fuse's `DataTable.Number` takes them.
  * @returns The cell renderer.
@@ -112,7 +113,8 @@ export const number =
 
 /**
  * An amount in a currency, formatted for the view's locale, with tabular figures. A value that is
- * not a number shows its raw text.
+ * not a number shows its raw text. When it is the table cell's direct child in a `DataTable` row,
+ * the cell's content ends on its column's end edge.
  *
  * @param currency - The ISO 4217 code, such as `"NOK"`.
  * @param options - Digits, grouping and currency display.

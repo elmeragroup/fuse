@@ -49,8 +49,9 @@ the empty state. The parts:
 2. **Sort button.** `header.SortButton` in a column header. The header cell carries `aria-sort`.
 3. **Status.** A [Badge](/components/badge) whose word says the status, so color is never the only
    signal.
-4. **Amounts.** `cell.CurrencyCell` formats for the locale with tabular figures. Right-align the cell
-   and its header, so the digits line up.
+4. **Amounts.** `cell.CurrencyCell` formats for the locale with tabular figures. As the table
+   cell's direct child, it ends on the column's end edge, so the digits line up. Your app aligns the
+   column's header to the end.
 5. **Row actions.** `actionsColumn()` puts a menu in each row, named after the row through
    `options.getRowName`.
 6. **Pagination.** `table.Pagination` reads "Page N of M" and offers the page sizes you pass.
