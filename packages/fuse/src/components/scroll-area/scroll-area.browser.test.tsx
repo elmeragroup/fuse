@@ -129,7 +129,14 @@ async function expectFocusPaint(forcedColors: "none" | "active"): Promise<void> 
  * A two-axis area composed from Base UI's root, content and corner around `ScrollArea.Viewport`,
  * with an always-visible bar per axis after the viewport, as the docs' two-axis demo builds it.
  */
-function ComposedArea({ children }: { children: ReactNode }) {
+function ComposedArea({
+  children,
+  horizontal = "fuse",
+}: {
+  children: ReactNode;
+  /** The horizontal bar: Fuse's, Fuse's with a renamed `data-slot`, or the kit's own. */
+  horizontal?: "fuse" | "renamed" | "kit";
+}) {
   return (
     // The data-slot is only this suite's locator for the overflow host, and the marker keeps the
     // injected viewport sizing off this area.
@@ -142,7 +149,15 @@ function ComposedArea({ children }: { children: ReactNode }) {
         <ScrollAreaPrimitive.Content>{children}</ScrollAreaPrimitive.Content>
       </ScrollArea.Viewport>
       <ScrollArea.Bar orientation="vertical" type="always" />
-      <ScrollArea.Bar orientation="horizontal" type="always" />
+      {horizontal === "kit" ? (
+        <ScrollAreaPrimitive.Scrollbar orientation="horizontal" keepMounted>
+          <ScrollAreaPrimitive.Thumb />
+        </ScrollAreaPrimitive.Scrollbar>
+      ) : horizontal === "renamed" ? (
+        <ScrollArea.Bar orientation="horizontal" type="always" data-slot="billing-scrollbar" />
+      ) : (
+        <ScrollArea.Bar orientation="horizontal" type="always" />
+      )}
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   );
@@ -322,6 +337,57 @@ describe("ScrollArea", () => {
         await expectFocusPaint(forcedColors);
       });
     });
+  });
+
+  // Oracle: the scrollbars drawn. A trusted wheel down and sideways scrolls an area down, so the
+  // wheel landed, and sideways only when the area draws a horizontal scrollbar.
+  it.each([
+    { area: "a vertical ScrollArea.Root", bar: false, horizontal: "fuse" },
+    { area: "a composed area with a horizontal bar", bar: true, horizontal: "fuse" },
+    { area: "a composed area whose horizontal bar is renamed", bar: true, horizontal: "renamed" },
+    { area: "a composed area with the kit's horizontal scrollbar", bar: true, horizontal: "kit" },
+  ] as const)(
+    "scrolls $area sideways on a trusted wheel only with a horizontal bar",
+    async ({ bar, horizontal }) => {
+      const content = (
+        <>
+          <div style={{ width: 640, height: 8 }} />
+          <TallList label="Wide list" items={30} />
+        </>
+      );
+      render(
+        bar ? (
+          <ComposedArea horizontal={horizontal}>{content}</ComposedArea>
+        ) : (
+          <ScrollArea.Root style={{ width: 320, height: 128 }}>{content}</ScrollArea.Root>
+        )
+      );
+      await waitForOverflow("Wide list", "data-has-overflow-y");
+      const viewport = viewportFromText("Wide list");
+      await userEvent.wheel(viewport, { delta: { x: 160, y: 160 } });
+      // userEvent.wheel can resolve before Chromium updates scrollTop.
+      await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
+      expect(viewport.scrollLeft > 0).toBe(bar);
+    }
+  );
+
+  // Oracle: the scroll range. Focus scrolls its target's scroll container to reveal it, so a
+  // vertical area whose content clips its sideways overflow stays at its start, and the control
+  // still takes focus.
+  it("keeps a vertical area at its start when focus lands on a control past its edge", async () => {
+    render(
+      <ScrollArea.Root style={{ width: 200, height: 100 }}>
+        <div style={{ width: 600, height: 300, display: "flex", justifyContent: "flex-end" }}>
+          <button type="button">Far</button>
+        </div>
+      </ScrollArea.Root>
+    );
+    const far = roleNamed("button", "Far");
+    const viewport = far.closest("[data-slot=scroll-area-viewport]");
+    if (!(viewport instanceof HTMLElement)) throw new Error("Expected the area's viewport");
+    await expect.poll(() => viewport.scrollHeight > viewport.clientHeight).toBe(true);
+    far.focus();
+    expect([document.activeElement === far, viewport.scrollLeft]).toEqual([true, 0]);
   });
 
   it("paints the focus outline over the visible thumb of ScrollArea.Root", async () => {

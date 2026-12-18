@@ -22,10 +22,12 @@ type ScrollAreaType = NonNullable<VariantProps<typeof scrollbarTypeVariants>["ty
 type ScrollAreaRootProps = ComponentProps<typeof ScrollAreaPrimitive.Root> & {
   /**
    * Which single scrollbar `Root` renders, and so which axis the content scrolls on. A vertical
-   * area holds its content to the viewport's width, so `truncate` text ellipsizes at the edge. A
-   * horizontal area lets its content grow to its widest line and scroll. For two-axis scrolling,
-   * compose Base UI's `ScrollArea` root, content and corner with a `ScrollArea.Viewport` and two
-   * `ScrollArea.Bar`s, one per orientation.
+   * area holds its content to the viewport's width, so `truncate` text ellipsizes at the edge. It
+   * clips a child wider than the viewport and does not scroll sideways. A horizontal area lets its
+   * content grow to its widest line and scroll. For two-axis scrolling, compose Base UI's
+   * `ScrollArea` root, content and corner with a `ScrollArea.Viewport` and two `ScrollArea.Bar`s,
+   * one per orientation. A `ScrollArea.Viewport` scrolls sideways only beside a horizontal
+   * scrollbar, such as a `ScrollArea.Bar`.
    */
   orientation?: "vertical" | "horizontal";
   /**
@@ -96,8 +98,10 @@ export function ScrollAreaRoot({
           // Base UI's inline `min-width: fit-content` grows the content to its widest line so it can
           // scroll sideways, which also keeps a `truncate` child from narrowing. Only a horizontal
           // area scrolls sideways, so a vertical one drops that floor and its content fills the
-          // viewport. The important modifier outranks the inline style.
-          className={cn(orientation === "vertical" && "min-w-0!")}>
+          // viewport. The important modifier outranks the inline style. `overflow-x-clip` clips a
+          // child wider than the content, so the viewport has no sideways range for a focused child
+          // to scroll it into, and, unlike a scroll container, keeps a sticky child sticking.
+          className={cn(orientation === "vertical" && "min-w-0! overflow-x-clip")}>
           {children}
         </ScrollAreaPrimitive.Content>
       </ViewportElement>

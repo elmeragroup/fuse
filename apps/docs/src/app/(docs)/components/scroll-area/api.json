@@ -27,7 +27,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"vertical\"",
-          "description": "Which single scrollbar `Root` renders, and so which axis the content scrolls on. A vertical area holds its content to the viewport's width, so `truncate` text ellipsizes at the edge. A horizontal area lets its content grow to its widest line and scroll. For two-axis scrolling, compose Base UI's `ScrollArea` root, content and corner with a `ScrollArea.Viewport` and two `ScrollArea.Bar`s, one per orientation.",
+          "description": "Which single scrollbar `Root` renders, and so which axis the content scrolls on. A vertical area holds its content to the viewport's width, so `truncate` text ellipsizes at the edge. It clips a child wider than the viewport and does not scroll sideways. A horizontal area lets its content grow to its widest line and scroll. For two-axis scrolling, compose Base UI's `ScrollArea` root, content and corner with a `ScrollArea.Viewport` and two `ScrollArea.Bar`s, one per orientation. A `ScrollArea.Viewport` scrolls sideways only beside a horizontal scrollbar, such as a `ScrollArea.Bar`.",
           "required": false,
           "values": [
             "horizontal",

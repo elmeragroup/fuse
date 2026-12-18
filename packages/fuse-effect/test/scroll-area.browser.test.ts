@@ -37,6 +37,7 @@ const AreaProps = Schema.Struct({
   type: Schema.Literals(["hover", "always", "auto"]),
   orientation: Schema.Literals(["vertical", "horizontal"]),
   line: Schema.Boolean,
+  wide: Schema.Boolean,
 });
 type AreaOptions = typeof AreaProps.Type;
 
@@ -47,6 +48,7 @@ const DEFAULTS: AreaOptions = {
   type: "hover",
   orientation: "vertical",
   line: false,
+  wide: false,
 };
 
 const Areas = Html.component({
@@ -72,10 +74,13 @@ const Areas = Html.component({
                 ? h.p
                     .attr("style", "overflow:hidden;white-space:nowrap;text-overflow:ellipsis")
                     .children(LONG_LINE)
-                : h.ul.children(
-                    h.li.children(area.label),
-                    ...Array.from({ length: area.items }, (_, index) =>
-                      h.li.children(`${area.label} row ${String(index + 1)}`)
+                : h.div.children(
+                    ...(area.wide ? [h.div.attr("style", "width:640px;height:8px")] : []),
+                    h.ul.children(
+                      h.li.children(area.label),
+                      ...Array.from({ length: area.items }, (_, index) =>
+                        h.li.children(`${area.label} row ${String(index + 1)}`)
+                      )
                     )
                   )
             ),
@@ -184,6 +189,17 @@ describe("ScrollArea", () => {
     ]);
   });
 
+  // Oracle: React Fuse's sideways wheel test. A vertical area draws no horizontal bar, so a trusted
+  // wheel down and sideways scrolls it down, which shows the wheel landed, and not sideways.
+  it("keeps a vertical area from scrolling sideways on a trusted wheel", async () => {
+    mount({ label: "Wide list", wide: true });
+    await waitForOverflow("Wide list", "data-has-overflow-y");
+    const viewport = around("Wide list", "scroll-area-viewport");
+    await userEvent.wheel(viewport, { delta: { x: 160, y: 160 } });
+    await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
+    expect(viewport.scrollLeft).toBe(0);
+  });
+
   it("outlines the focused viewport on the indicator that covers the root, above the thumb", async () => {
     mount({ label: "Focus list", type: "always" });
     await waitForOverflow("Focus list", "data-has-overflow-y");
@@ -243,5 +259,43 @@ describe("ScrollArea", () => {
     await waitForOverflow("Native", "data-has-overflow-y");
     const viewport = around("Native", "scroll-area-viewport");
     expect(getComputedStyle(viewport, "::-webkit-scrollbar").display).toBe("none");
+  });
+});
+
+/** A 200px vertical area holding a 600px row whose button sits at the row's end. */
+const FarButtonArea = Html.component({
+  name: "ScrollAreaFarButton",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    ScrollArea(h, {
+      view: (scrollArea) =>
+        scrollArea.area(
+          h.div.attr("style", "width:200px;height:100px"),
+          h.div
+            .attr("style", "width:600px;height:300px;display:flex;justify-content:flex-end")
+            .children(h.button.attr("type", "button").children("Far"))
+        ),
+    }),
+});
+
+describe("ScrollArea sideways focus", () => {
+  // Oracle: React Fuse's case. Focus scrolls its target's scroll container to reveal it, so a
+  // vertical area whose content clips its sideways overflow stays at its start, and the control
+  // still takes focus.
+  it("keeps a vertical area at its start when focus lands on a control past its edge", async () => {
+    mountEffect((container, key) => BrowserHost.mount(FarButtonArea, {}, container, { key }));
+    const button = page.getByRole("button", { name: "Far" });
+    await expect.element(button).toBeInTheDocument();
+    const far = button.element();
+    if (!(far instanceof HTMLElement)) throw new Error("Expected the button");
+    const viewport = far.closest("[data-slot=scroll-area-viewport]");
+    if (!(viewport instanceof HTMLElement)) throw new Error("Expected the area's viewport");
+    await expect.poll(() => viewport.scrollHeight > viewport.clientHeight).toBe(true);
+    far.focus();
+    expect([document.activeElement === far, viewport.scrollLeft]).toEqual([true, 0]);
   });
 });
