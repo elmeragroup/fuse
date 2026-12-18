@@ -64,6 +64,7 @@ import {
   SIDEBAR_WIDTH_ICON,
   SIDEBAR_WIDTH_MOBILE,
 } from "@elmeragroup/fuse-core/components/sidebar/sidebar-width";
+import { watchMenuBadgeRoom } from "@elmeragroup/fuse-core/dom/sidebar-badge-room";
 import {
   SIDEBAR_COOKIE_MAX_AGE,
   SIDEBAR_COOKIE_NAME,
@@ -75,6 +76,7 @@ import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { useIsMobile } from "../../hooks/use-is-mobile";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
+import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { SidebarSimple } from "../../icons/generated/sidebar-simple";
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
@@ -663,7 +665,15 @@ export function SidebarGroup({ className, ...props }: SidebarGroupProps): ReactE
   return <div data-slot="sidebar-group" className={cn(sidebarGroupClass, className)} {...props} />;
 }
 
-export type SidebarGroupLabelProps = useRender.ComponentProps<"div">;
+export type SidebarGroupLabelProps = Omit<useRender.ComponentProps<"div">, "children"> & {
+  /**
+   * The heading. A long heading of text alone truncates to one line. Bare text beside an element,
+   * such as a chevron, wraps inside the label instead and can pass the label's height, so put the
+   * text in a `span` to truncate it. Give a short `span` beside that text, such as a count or an icon in a
+   * `span`, `shrink-0`.
+   */
+  children?: useRender.ComponentProps<"div">["children"];
+};
 
 /** A group's heading. It hides in the collapsed icon rail. */
 export function SidebarGroupLabel({ className, render, ...props }: SidebarGroupLabelProps): ReactElement {
@@ -715,7 +725,12 @@ export function SidebarMenu({ className, ...props }: SidebarMenuProps): ReactEle
 
 export type SidebarMenuItemProps = ComponentProps<"li">;
 
-/** One entry of a menu, holding a menu button and its action, badge or submenu. */
+/**
+ * One entry of a menu, holding a menu button and its action, badge or submenu. The menu button
+ * reserves the width of a `Sidebar.MenuBadge` that is the item's direct child, and the badge's 3rem
+ * cap until the page measures it. To give the badge a fixed room instead, such as one wider than
+ * its cap, set `--menu-badge-room` on the item.
+ */
 export function SidebarMenuItem({ className, ...props }: SidebarMenuItemProps): ReactElement {
   return <li data-slot="sidebar-menu-item" className={cn(sidebarMenuItemClass, className)} {...props} />;
 }
@@ -804,8 +819,9 @@ export function SidebarMenuButton({
 
 export type SidebarMenuActionProps = useRender.ComponentProps<"button"> & {
   /**
-   * Whether the action hides from 768px up until its menu item is hovered or holds focus, or the action
-   * has `aria-expanded`, so an open dropdown keeps it in view.
+   * Whether the action hides from 768px up, on a device that can hover, until its menu item is
+   * hovered or holds focus, or the action has `aria-expanded`, so an open dropdown keeps it in view.
+   * On a device whose primary pointer cannot hover, such as a touch screen, it stays visible.
    */
   showOnHover?: boolean;
 };
@@ -833,11 +849,33 @@ export function SidebarMenuAction({
   });
 }
 
-export type SidebarMenuBadgeProps = ComponentProps<"div">;
+export type SidebarMenuBadgeProps = Omit<ComponentProps<"div">, "children"> & {
+  /**
+   * The count. Render the badge directly inside the `Sidebar.MenuItem`, because the row reserves
+   * room only for a badge that is the item's direct child. The row reserves the badge's width once
+   * the page measures it, and the badge's 3rem cap before that, such as in the server's HTML. The
+   * badge is at most 3rem wide and clips what is wider at its sides. A wider count of text alone
+   * ends in an ellipsis, so pass a short count such as "99+". To widen the room, set
+   * `--menu-badge-room` on the `Sidebar.MenuItem`.
+   */
+  children?: ComponentProps<"div">["children"];
+};
 
-/** A count at the end of a menu row. */
-export function SidebarMenuBadge({ className, ...props }: SidebarMenuBadgeProps): ReactElement {
-  return <div data-slot="sidebar-menu-badge" className={cn(sidebarMenuBadgeClass, className)} {...props} />;
+/** The ref that writes a badge's width on its menu item while the badge is attached. */
+const watchBadgeRoom = (badge: HTMLDivElement | null): (() => void) | undefined =>
+  badge === null ? undefined : watchMenuBadgeRoom(badge);
+
+/** A count at the end of a menu row, before the row's `Sidebar.MenuAction` when the row has one. */
+export function SidebarMenuBadge({ className, ref, ...props }: SidebarMenuBadgeProps): ReactElement {
+  const measured = useMergedRefs(ref, watchBadgeRoom);
+  return (
+    <div
+      data-slot="sidebar-menu-badge"
+      ref={measured}
+      className={cn(sidebarMenuBadgeClass, className)}
+      {...props}
+    />
+  );
 }
 
 export type SidebarMenuSkeletonProps = ComponentProps<"div"> & {

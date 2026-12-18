@@ -8,12 +8,14 @@ import { DrawerDismissReason } from "effect/ui/kit";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import { watchMenuBadgeRoom } from "@elmeragroup/fuse-core/dom/sidebar-badge-room";
 import {
   SIDEBAR_COOKIE_MAX_AGE,
   SIDEBAR_COOKIE_NAME,
   isSidebarShortcut,
 } from "@elmeragroup/fuse-core/dom/sidebar-shortcut";
 
+import { elementMount } from "./element-mount";
 import { OverlayExclusion } from "./overlay-exclusion";
 
 /**
@@ -141,9 +143,13 @@ const TrackRail = Mount.makeStream(
     })
 );
 
+/** Writes a menu badge's width on its menu item while the badge is in the page, through core's watch. */
+const WatchBadgeRoom = elementMount("Fuse.Sidebar.WatchBadgeRoom", watchMenuBadgeRoom);
+
 /**
  * The Sidebar's state as a headless component: whether the viewport is below 768px, and the
- * toggle requests. `wrapper`, `trigger` and `rail` add its handlers to the consumer's elements.
+ * toggle requests. `wrapper`, `trigger` and `rail` add its handlers to the consumer's elements, and
+ * `menuBadge` writes the badge's width on its menu item, so the menu button reserves it.
  * A press on the trigger or the rail, or the shortcut, emits `ToggledMobile` below 768px and
  * `Toggled` above it. A page Sidebar hears the shortcut on the window, and a contained one on its
  * wrapper, from its own descendants only. The server renders the desktop rail, and the first
@@ -185,6 +191,7 @@ export const SidebarState = Html.component({
       ),
       trigger: p.part("button", (b) => b.on("click", SidebarMessage.Pressed({ reason: "trigger-press" }))),
       rail: p.part("button", (b) => b.on("click", SidebarMessage.Pressed({ reason: "rail-press" }))),
+      menuBadge: p.part("div", (b) => b.onMount(WatchBadgeRoom())),
     };
   },
 });

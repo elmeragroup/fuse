@@ -1,5 +1,6 @@
 import { StrictMode, useLayoutEffect } from "react";
 
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -47,7 +48,9 @@ import {
   withoutShellMotion,
 } from "../../../test/sidebar-browser-fixtures";
 import { DESCRIPTION_COPY, TITLE_COPY, TOGGLE_COPY } from "../../../test/sidebar-contract";
+import { fkasPrivate } from "../../../test/theme-fixtures";
 import { px, renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
+import { ThemeScope } from "../../theme/theme-scope";
 import { Badge } from "../badge/badge";
 import { Tooltip } from "../tooltip";
 import { Sidebar } from "./index";
@@ -632,6 +635,100 @@ describe("Sidebar.Root branches", () => {
     const dialog = page.getByRole("dialog", { name: TITLE_COPY["en-US"], exact: true });
     await expect.element(dialog).toBeVisible();
     await expect.element(dialog).toHaveAccessibleDescription(DESCRIPTION_COPY["en-US"]);
+  });
+
+  it("draws the mobile Sheet at its 18rem --sidebar-width, narrower than a phone", async () => {
+    await page.viewport(MOBILE.width, MOBILE.height);
+    renderThemed(<Frame />);
+    await userEvent.click(roleNamed("button", TOGGLE_COPY["en-US"]));
+    await expect.element(page.getByRole("dialog", { name: TITLE_COPY["en-US"], exact: true })).toBeVisible();
+    const dialog = roleNamed("dialog", TITLE_COPY["en-US"]);
+    // A plain box 18rem wide is the oracle.
+    const mobileWidth = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => mobileWidth.remove());
+    mobileWidth.style.width = "18rem";
+    await expect
+      .poll(() => dialog.getBoundingClientRect().width)
+      .toBe(mobileWidth.getBoundingClientRect().width);
+  });
+});
+
+describe("Sidebar.MenuBadge", () => {
+  // Oracle: the badge's own box. The label's box must stop before the badge, and the room between
+  // them must be narrower than the badge, whatever the count. A fixed room wider than a short count
+  // leaves more, and a room measured once lets a grown count overlap the label.
+  it("reserves its own width beside a truncated label, and follows its count as it grows", async () => {
+    renderThemed(
+      <Frame>
+        <Sidebar.MenuItem data-testid="badge-room">
+          <Sidebar.MenuButton>
+            <span>Customer service requests waiting for a reply</span>
+          </Sidebar.MenuButton>
+          <Sidebar.MenuBadge>3</Sidebar.MenuBadge>
+        </Sidebar.MenuItem>
+      </Frame>
+    );
+    const entry = menuItem("badge-room");
+    const badge = bySlot("sidebar-menu-badge", entry);
+    const label = bySlot("sidebar-menu-button", entry).querySelector("span");
+    const gap = () => badge.getBoundingClientRect().left - (label?.getBoundingClientRect().right ?? 0);
+    // Until the watch measures, the row reserves the badge's 3rem cap, wider than this count.
+    await expect.poll(gap).toBeLessThan(badge.getBoundingClientRect().width);
+    expect(gap()).toBeGreaterThanOrEqual(0);
+    badge.textContent = "1,284";
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
+    expect(gap()).toBeLessThan(badge.getBoundingClientRect().width);
+  });
+
+  // Oracle: a plain box 5rem plus the row's 0.5rem end inset wide. A consumer's CSS rule on a
+  // plain class sets the room, so the recipe's own arms must weigh less than that rule.
+  it("pads its row by a --menu-badge-room set on the item, in place of its own width", async () => {
+    const rule = document.head.appendChild(document.createElement("style"));
+    onTestFinished(() => rule.remove());
+    rule.textContent = ".wide-badge-room { --menu-badge-room: 5rem; }";
+    renderThemed(
+      <Frame>
+        <Sidebar.MenuItem data-testid="badge-room" className="wide-badge-room">
+          <Sidebar.MenuButton>
+            <span>Orders</span>
+          </Sidebar.MenuButton>
+          <Sidebar.MenuBadge>3</Sidebar.MenuBadge>
+        </Sidebar.MenuItem>
+      </Frame>
+    );
+    const room = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => room.remove());
+    room.style.width = "5.5rem";
+    const button = bySlot("sidebar-menu-button", menuItem("badge-room"));
+    await expect
+      .poll(() => px(getComputedStyle(button).paddingInlineEnd))
+      .toBe(room.getBoundingClientRect().width);
+  });
+
+  // Oracle: the badge's own box. The server's HTML runs no watch, so the row must reserve room for
+  // the widest badge: a long label stops before a 1,284 count and the action beside it.
+  it("keeps a long label clear of a wide count in the server's HTML, before the badge is measured", () => {
+    stampDensity("comfortable");
+    const host = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => host.remove());
+    host.innerHTML = renderToString(
+      <ThemeScope theme={fkasPrivate}>
+        <Frame>
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton>
+              <span>Customer service requests waiting for a reply</span>
+            </Sidebar.MenuButton>
+            <Sidebar.MenuAction aria-label="More" />
+            <Sidebar.MenuBadge>1,284</Sidebar.MenuBadge>
+          </Sidebar.MenuItem>
+        </Frame>
+      </ThemeScope>
+    );
+    const badge = bySlot("sidebar-menu-badge", host);
+    const label = bySlot("sidebar-menu-button", host).querySelector("span");
+    expect(
+      badge.getBoundingClientRect().left - (label?.getBoundingClientRect().right ?? 0)
+    ).toBeGreaterThanOrEqual(0);
   });
 });
 

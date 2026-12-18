@@ -451,8 +451,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 280,
+      "forwardedCount": 279,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The heading. A long heading of text alone truncates to one line. Bare text beside an element, such as a chevron, wraps inside the label instead and can pass the label's height, so put the text in a `span` to truncate it. Give a short `span` beside that text, such as a count or an icon in a `span`, `shrink-0`.",
+          "required": false
+        },
         {
           "name": "render",
           "origin": {
@@ -623,7 +632,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the action hides from 768px up until its menu item is hovered or holds focus, or the action has `aria-expanded`, so an open dropdown keeps it in view.",
+          "description": "Whether the action hides from 768px up, on a device that can hover, until its menu item is hovered or holds focus, or the action has `aria-expanded`, so an open dropdown keeps it in view. On a device whose primary pointer cannot hover, such as a touch screen, it stays visible.",
           "required": false
         }
       ]
@@ -635,8 +644,18 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 280,
-      "props": []
+      "forwardedCount": 279,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The count. Render the badge directly inside the `Sidebar.MenuItem`, because the row reserves room only for a badge that is the item's direct child. The row reserves the badge's width once the page measures it, and the badge's 3rem cap before that, such as in the server's HTML. The badge is at most 3rem wide and clips what is wider at its sides. A wider count of text alone ends in an ellipsis, so pass a short count such as \"99+\". To widen the room, set `--menu-badge-room` on the `Sidebar.MenuItem`.",
+          "required": false
+        }
+      ]
     },
     {
       "name": "Sidebar.MenuSkeleton",
