@@ -386,10 +386,11 @@ shortly before the run that uses it. Enable "Allow npm dist-tag" and direct publ
 entry, because the engine publishes under `pending` and then promotes with `npm dist-tag add`.
 
 `npm dist-tag` authenticates over OIDC from npm 11.21.0
-([npm/cli#10038](https://github.com/npm/cli/pull/10038)). The npm bundled with
-the pinned Node is older, so the [publish workflow](../.github/workflows/publish-release.yml)
-installs an exact npm before the engine runs. Raise that pin only to a release older than
-the `minimumReleaseAge` window in `pnpm-workspace.yaml`.
+([npm/cli#10038](https://github.com/npm/cli/pull/10038)). The
+[publish workflow](../.github/workflows/publish-release.yml) installs one exact npm with that
+support before the engine runs, and the job uses it in place of the npm the pinned Node bundles.
+Raise that pin only to a release older than the `minimumReleaseAge` window in
+`pnpm-workspace.yaml`.
 
 Two gaps remain. Build and publish share a job, so build code can request an OIDC token
 during the run. Removing the request pair from the environment stops code that reads its own
