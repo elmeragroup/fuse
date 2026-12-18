@@ -163,6 +163,11 @@ export function NavigationMenuRoot<Value = unknown>({
  * items past the start edge. Give the first `NavigationMenu.Item` `ms-0` to start-align a bar that
  * fits, or the last `NavigationMenu.Item` `me-0` to end-align it.
  *
+ * Once the list mounts, a bar clips only while it has a sideways scroll range, and an adornment that
+ * a trigger or link positions above or below itself, within the bar's width, shows whole while the
+ * bar fits. The list carries `data-fits` then. Before the list mounts, as in the server's HTML, the
+ * bar clips. A consumer's `overflow-*` class on the list wins in both cases.
+ *
  * The bar scrolls its active link into view at mount and when another link turns active. It also
  * scrolls a trigger or link into view as it takes focus. When the bar or one of its items resizes,
  * as when the bar first shows or a web font swaps in, it scrolls the item it last scrolled into

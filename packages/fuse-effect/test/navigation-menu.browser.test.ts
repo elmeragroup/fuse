@@ -1288,3 +1288,81 @@ describe("NavigationMenu bar wider than its box", () => {
     ]);
   });
 });
+
+describe("NavigationMenu bar that fits", () => {
+  const FitMessage = UiSchema.TaggedEnum({ Rendered: {} });
+
+  /**
+   * A button that renders the view again, then, 32px below it, a bar with an Overview link and a
+   * Reports trigger whose "New" badge sits 0.5rem above the trigger's top.
+   */
+  const BadgeBar = Html.component({
+    name: "BadgeBar",
+    model: Schema.Struct({ renders: Schema.Finite }),
+    message: FitMessage,
+  }).make({
+    init: () => ({ renders: 0 }),
+    update: {
+      Rendered: ($) => $.evolve({ renders: (renders) => renders + 1 }),
+    },
+    view: (h, model) =>
+      h.div.children(
+        h.button
+          .attr("type", "button")
+          .on("click", () => FitMessage.Rendered())
+          .children(`Rendered ${String(model.renders)}`),
+        h.div.attr("style", "padding-block-start: 32px").children(
+          NavigationMenu(h, {
+            props: { value: null },
+            onEmit: {
+              RequestedOpen: () => undefined,
+              RequestedClose: () => undefined,
+              Settled: () => undefined,
+            },
+            view: (menu) =>
+              menu.root(h.nav.attr("aria-label", "Site")).children(
+                menu.list(h.ul).children(
+                  menu
+                    .item(h.li)
+                    .children(
+                      menu.link({ element: h.a.attr("href", "#overview"), box: "bar" }).children("Overview")
+                    ),
+                  menu.item(h.li).children(
+                    menu.trigger({ element: h.button, value: "reports" }).children(
+                      "Reports",
+                      h.span
+                        .attrs({
+                          "data-testid": "badge",
+                          style:
+                            "position: absolute; inset-block-start: -0.5rem; inset-inline-end: 0.25rem; font-size: 0.625rem; line-height: 1rem",
+                        })
+                        .children("New")
+                    )
+                  )
+                )
+              ),
+          })
+        )
+      ),
+  });
+
+  /** Whether a pointer just under the badge's top edge lands on the badge. */
+  function badgeTakesItsTop(): boolean {
+    const badge = page.getByTestId("badge").element();
+    const top = badge.getBoundingClientRect();
+    // Oracle: the badge's own box. A list that clips it hit-tests the element above the bar there.
+    const hit = document.elementFromPoint(top.left + top.width / 2, top.top + 1);
+    return hit !== null && badge.contains(hit);
+  }
+
+  it("draws a badge set above a trigger whole, as the view renders again too", async () => {
+    mountEffect((container, key) => BrowserHost.mount(BadgeBar, {}, container, { key }));
+    await expect.element(page.getByTestId("badge")).toBeInTheDocument();
+    await expect.poll(badgeTakesItsTop).toBe(true);
+    // The kit renders the list again, and the watch's mark on it must stay.
+    elementOf(button("Rendered 0")).click();
+    await expect.element(button("Rendered 1")).toBeInTheDocument();
+    await nextFrames(2);
+    expect(badgeTakesItsTop()).toBe(true);
+  });
+});
