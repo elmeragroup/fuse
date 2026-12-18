@@ -335,3 +335,125 @@ describe("an aria-disabled Link", () => {
     expect(clicks).toEqual(["invoice"]);
   });
 });
+
+/** A square stand-in for an external-link icon, marked for the side of the text it sits on. */
+function MarkedIcon({ side }: { side: "inline-end" | "inline-start" }) {
+  return (
+    <svg data-icon={side} aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M2 2h12v12H2z" />
+    </svg>
+  );
+}
+
+/** The client rects of each non-blank text node inside `root`, keyed by the node's text. */
+function textRects(root: Node): readonly { text: string; rects: readonly DOMRect[] }[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const out: { text: string; rects: DOMRect[] }[] = [];
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const text = node.textContent?.trim() ?? "";
+    if (text === "") continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    out.push({ text, rects: [...range.getClientRects()].filter((rect) => rect.width > 0) });
+  }
+  return out;
+}
+
+/** The widest horizontal overlap between `box` and a text rect that shares more than 1px of its height. */
+function coverPx(box: DOMRect, rects: readonly DOMRect[]): number {
+  const covers = rects
+    .filter((rect) => Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top) > 1)
+    .map((rect) => Math.min(rect.right, box.right) - Math.max(rect.left, box.left));
+  return Math.max(0, ...covers);
+}
+
+/**
+ * The link to `href`. A role query would read an end icon's room, whose `content` holds a word joiner
+ * with empty alternative text, into the link's name, so these cases find the link by its `href`.
+ */
+function linkTo(href: string): HTMLAnchorElement {
+  const link = document.querySelector<HTMLAnchorElement>(`a[href="${href}"]`);
+  if (link === null) throw new Error(`no link to ${href}`);
+  return link;
+}
+
+/** The marked icon inside `link`. */
+function markedIcon(link: HTMLElement): Element {
+  const icon = link.querySelector(":scope > svg[data-icon]");
+  if (icon === null) throw new Error("the link renders no marked icon");
+  return icon;
+}
+
+/** The paragraph around `link`. */
+function paragraphOf(link: HTMLElement): HTMLParagraphElement {
+  const paragraph = link.closest("p");
+  if (paragraph === null) throw new Error("the link sits in no paragraph");
+  return paragraph;
+}
+
+describe("an icon Link with its own dir", () => {
+  // Oracle: the text's own client rects from `Range.getClientRects()` and the icon's box, so the
+  // checks hold in any font. A link whose direction differs from the text around it lays out its
+  // out-of-flow icon by the wrong direction unless it gets a line box of its own.
+  it("draws an end icon clear of every word in right-to-left copy", () => {
+    renderThemed(
+      <p dir="rtl" style={{ width: 360 }}>
+        التفاصيل:{" "}
+        <Link href="#billing" dir="ltr">
+          Open billing
+          <MarkedIcon side="inline-end" />
+        </Link>{" "}
+        ثم العودة.
+      </p>
+    );
+    const link = linkTo("#billing");
+    const rects = textRects(paragraphOf(link)).flatMap(({ rects }) => rects);
+    expect(coverPx(markedIcon(link).getBoundingClientRect(), rects)).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps a start icon off the word before it in a paragraph with a hanging indent", () => {
+    renderThemed(
+      <p style={{ width: 324, textIndent: "-1em", paddingInlineStart: "1em" }}>
+        Before the{" "}
+        <Link href="#billing" dir="ltr">
+          <MarkedIcon side="inline-start" />
+          Open billing
+        </Link>{" "}
+        after.
+      </p>
+    );
+    const link = linkTo("#billing");
+    const before = textRects(paragraphOf(link)).find(({ text }) => text === "Before the");
+    expect(before).toBeDefined();
+    expect(coverPx(markedIcon(link).getBoundingClientRect(), before?.rects ?? [])).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps the short pieces of a link inside a narrow paragraph when one piece cannot break", () => {
+    renderThemed(
+      <p dir="rtl" style={{ width: 200, overflow: "hidden" }}>
+        التفاصيل:{" "}
+        <Link href="#account" dir="ltr">
+          <MarkedIcon side="inline-start" />
+          internationalization.example.com/
+          <wbr />
+          account/
+          <wbr />
+          invoice/
+          <wbr />
+          locale
+        </Link>{" "}
+        ثم العودة.
+      </p>
+    );
+    const link = linkTo("#account");
+    const paragraph = paragraphOf(link).getBoundingClientRect();
+    const [long, ...short] = textRects(link);
+    // The case needs one piece wider than the paragraph, so that piece sets the box's minimum width.
+    expect(Math.max(0, ...(long?.rects ?? []).map((rect) => rect.width))).toBeGreaterThan(paragraph.width);
+    expect(short.map(({ text }) => text)).toEqual(["account/", "invoice/", "locale"]);
+    const outside = short
+      .flatMap(({ rects }) => rects)
+      .map((rect) => Math.max(0, paragraph.left - rect.left, rect.right - paragraph.right));
+    expect(Math.max(0, ...outside)).toBeLessThanOrEqual(1);
+  });
+});

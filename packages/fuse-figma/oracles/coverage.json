@@ -3799,6 +3799,18 @@
       },
       {
         "part": "link",
+        "className": "[:where(&[dir]:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:inline-block"
+      },
+      {
+        "part": "link",
+        "className": "[:where(&[dir]:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:max-w-full"
+      },
+      {
+        "part": "link",
+        "className": "[:where(&[dir]:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:indent-0"
+      },
+      {
+        "part": "link",
         "className": "[&>[data-icon=inline-end]]:ms-[0.25em]"
       },
       {
