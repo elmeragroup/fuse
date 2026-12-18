@@ -50,7 +50,8 @@ export function AvatarGroup({
   /**
    * The `Avatar.Root`s to stack. The group overlaps them and rings each in the background
    * color, so they need no negative margin or ring of their own. A ring class on one avatar
-   * wins over the group's.
+   * wins over the group's. The group sets each fallback's initials on one line at 6/7 of the
+   * root's text size, and centers them in the part of the avatar that the next one leaves visible.
    */
   children?: ComponentProps<"div">["children"];
 }): ReactElement {

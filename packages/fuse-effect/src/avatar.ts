@@ -94,7 +94,8 @@ export const Avatar = <Msg, RV = never, RF = never>(h: Html.H<Msg>, options: Ava
 /**
  * A row of overlapping avatars on the consumer's `h.div`. The row overlaps the avatars and rings
  * each in the background color, so they need no negative margin or ring of their own. A ring class
- * on one avatar wins over the row's.
+ * on one avatar wins over the row's. The row sets each fallback's initials on one line at 6/7 of the
+ * root's text size, and centers them in the part of the avatar that the next one leaves visible.
  *
  * @template Msg - The message the row's content sends.
  * @template R - The element's requirements.

@@ -338,6 +338,22 @@ describe("a part's font size of 1em through a var() fallback", () => {
   });
 });
 
+// Oracle: CSS Values 4 §6.1.1 and CSS Fonts 4 §2.5. An `em` in `font-size` multiplies the parent's
+// computed font size, as Avatar.Group's `0.857em` initials do: 0.857 × 14px = 11.998px. A unitless
+// line height multiplies the element's own font size (CSS Inline 3). So 1.5 gives a preferred line
+// height of 1.5 × 11.998px = 17.997px.
+describe("a part's font size in em", () => {
+  it("scales the label's font size and unitless line height", async () => {
+    const { variant, coverage } = await buildWithPart("", { classes: "text-[length:0.857em] leading-[1.5]" });
+    const text = textOf(variant?.root);
+    expect(text?.fontSize.kind === "literal" ? text.fontSize.value : undefined).toBeCloseTo(11.998, 6);
+    expect(text?.lineHeight.kind === "literal" ? text.lineHeight.value : undefined).toBeCloseTo(17.997, 6);
+    expect(
+      notesOf(coverage, "text-[length:0.857em]").map(([property, outcome]) => [property, outcome])
+    ).toEqual([["font-size", "literal"]]);
+  });
+});
+
 // Oracle: CSS Text 3 §8.2, where an `em` spacing is a share of the font size, Tailwind's
 // `tracking-tight`, which is `-0.025em`, and probe PL, where Figma read `{ unit: "PERCENT", value:
 // -2.5 }` back exactly and drew it at any size as the same share. A spacing in pixels has no share.

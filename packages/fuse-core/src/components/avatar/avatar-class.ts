@@ -12,8 +12,18 @@ export const avatarRootClass = cn(
 /**
  * Stack classes for `Avatar.Group`. `:where()` wraps the whole parent-and-child selector, so the
  * group's ring rule scores zero specificity and any explicit ring utility on a child avatar wins.
+ *
+ * Each avatar sits 4px under the next one, whose 2px ring covers 2px more. The fallback of every
+ * avatar but the last pads its end by those 6px, so its initials center in the 26px that stay
+ * visible. The padding is logical, so it mirrors in a right-to-left row. Every fallback in the
+ * group sets its initials at 6/7 of the root's size, 12px on the 14px root, and on one line, so
+ * three letters such as MJC (26px) fit the visible part. An em size follows a consumer's `text-*`
+ * class on a root. The group overlaps each avatar by 4px, not 8px, because an 8px overlap would
+ * leave 22px visible, and two wide letters such as MW measure 26px at 14px.
  */
-export const avatarGroupClass = cn("flex -space-x-2 [:where(&>*)]:ring-2 [:where(&>*)]:ring-background");
+export const avatarGroupClass = cn(
+  "flex -space-x-1 [:where(&_[data-slot=avatar-fallback])]:text-[length:0.857em] [:where(&_[data-slot=avatar-fallback])]:whitespace-nowrap [:where(&>*)]:ring-2 [:where(&>*)]:ring-background [:where(&>*:not(:last-child)_[data-slot=avatar-fallback])]:pe-1.5"
+);
 
 /** The Avatar image, which fills the circle and covers it, cropping what overflows. */
 export const avatarImageClass = cn("size-full object-cover");
