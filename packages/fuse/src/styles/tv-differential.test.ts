@@ -441,7 +441,8 @@ const PLACE: ReadonlyArray<Replacement> = [
   {
     property: "justify-content",
     later: /^place-content-/,
-    earlier: /^justify-(?:normal|start|end|center|between|around|evenly|stretch|baseline)$/,
+    // `justify-center-safe` and `justify-end-safe` set it too, as `safe center` and `safe flex-end`.
+    earlier: /^justify-(?:normal|start|end|center|between|around|evenly|stretch|baseline)(?:-safe)?$/,
   },
   { property: "align-self, justify-self", later: /^place-self-/, earlier: /^(?:self|justify-self)-/ },
 ];

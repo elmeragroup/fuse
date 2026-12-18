@@ -104,9 +104,17 @@ function labelSize(size: "xs" | "sm" | "md" | "lg", height: `[--button-h:${strin
 // color in several branded themes, so without the line nothing but the button's place would mark
 // it (WCAG 1.4.1). The line draws under the label's text and not under an SVG child, such as an
 // icon or the pending spinner, so an icon-only button shows none.
+// The label centers with safe alignment, so a one-line label wider than the Button's content box
+// starts at the start padding and overflows at the end, keeping its start in view (#1569). A label
+// that fits the content box centers as before. One wider than the content box but narrower than the
+// Button, which centering kept inside it, now runs past the end edge, so it needs a Button width
+// that fits it. Below Chrome 115 and Safari 17.6, which lack safe alignment, the label centers and
+// overflows both edges as before: Chrome parses `safe center` and centers, and an engine that
+// doesn't parse it takes the `not-supports` companion, which weighs nothing, so a consumer's own
+// `justify-*` class wins there.
 export const buttonVariants = tv({
   base: cn(
-    "group/button font-medium box-border inline-flex cursor-pointer items-center justify-center rounded-(--radius-button) border border-transparent transition-[color,background-color,border-color,box-shadow,translate,opacity] select-none [--button-px-floor:var(--button-label-px-min,0px)] in-data-[slot=button-group]:rounded-md in-data-[slot=button-group]:[--button-px-floor:0px] enabled-active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden",
+    "group/button font-medium box-border inline-flex cursor-pointer items-center justify-center-safe rounded-(--radius-button) border border-transparent transition-[color,background-color,border-color,box-shadow,translate,opacity] select-none [--button-px-floor:var(--button-label-px-min,0px)] in-data-[slot=button-group]:rounded-md in-data-[slot=button-group]:[--button-px-floor:0px] enabled-active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden not-supports-[justify-content:safe_center]:[:where(&)]:justify-center",
     lineModeClass,
     selfFocusRingClass,
     nativeStateFaceClass,
