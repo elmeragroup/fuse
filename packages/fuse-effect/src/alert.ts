@@ -18,6 +18,8 @@
  * - Icon: Info for `default` and `info`, Warning for `warning`, WarningOctagon for `destructive` and
  *   CheckCircle for `success`, in Phosphor's bold weight, always decorative.
  * - Focus: only the action button takes focus.
+ * - Action: `Alert.Root` draws no button and no `item-actions` part when the action's label is
+ *   `null`, `undefined`, `false` or `""`, as React Fuse does for such an `actionLabel`.
  *
  * **Decided differences from React Fuse**
  *
@@ -71,7 +73,7 @@ const ALERT_ICONS = {
 export type AlertAction<Msg> = {
   /**
    * The button's label and accessible name. Write a label that makes sense without the alert text,
-   * such as "Retry sync".
+   * such as "Retry sync". A `null`, `undefined`, `false` or `""` label draws no button.
    */
   readonly label: View.Input<Msg>;
   /** The message a press sends. */
@@ -91,7 +93,7 @@ export type AlertRootOptions<Msg, RV> = {
    * that is not announced.
    */
   readonly role?: "alert" | "status" | "none" | undefined;
-  /** The action button, drawn after the text. None when left out. */
+  /** The action button, drawn after the text. None when left out or when its label is empty. */
   readonly action?: AlertAction<NoInfer<Msg>> | undefined;
   /**
    * The alert's element, `h.div` when left out. A class chained on it wins over the recipe's. In a
@@ -119,6 +121,7 @@ const Root = <Msg, RV = never>(h: Html.H<Msg>, options: AlertRootOptions<Msg, RV
   const variant = options.variant ?? "default";
   const { base, media, button } = alertVariants({ variant });
   const { action } = options;
+  const label = action?.label;
   return itemRoot(options.element ?? h.div, { variant: "outline", size: "sm", extra: base() })
     .attrs({ role: options.role ?? "alert", "data-alert": "" })
     .children(
@@ -127,14 +130,12 @@ const Root = <Msg, RV = never>(h: Html.H<Msg>, options: AlertRootOptions<Msg, RV
         .class(cn(itemMediaVariants({ variant: "icon" }), media()))
         .children(Icon(h, { variant })),
       h.div.attr("data-slot", "item-content").class(itemContentClass).children(options.children),
-      action === undefined
+      action === undefined || label == null || label === false || label === ""
         ? null
         : h.div
             .attr("data-slot", "item-actions")
             .class(itemActionsClass)
-            .children(
-              Button(h, { size: "sm", onPress: action.onAction }).class(button()).children(action.label)
-            )
+            .children(Button(h, { size: "sm", onPress: action.onAction }).class(button()).children(label))
     );
 };
 
