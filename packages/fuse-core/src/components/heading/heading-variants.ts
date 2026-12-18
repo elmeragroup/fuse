@@ -6,6 +6,9 @@
  * `typographyFragments` recipe through `extend`. Size, font, noMargin and uppercase
  * stay here.
  *
+ * The base takes `breakWordClass`, in `typography-fragments.ts`, so a long word breaks inside the
+ * box.
+ *
  * - `destructive` keeps its old value name for consumer compatibility, but the class is
  *   `text-error`. No `destructive` class appears in library source.
  * - `size` is a type-scale axis, not a control size. It does not read `--control-*`.
@@ -16,11 +19,11 @@
  */
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
-import { typographyFragments } from "../../styles/typography-fragments";
+import { breakWordClass, typographyFragments } from "../../styles/typography-fragments";
 
 export const headingVariants = tv({
   extend: typographyFragments,
-  base: "font-heading text-foreground",
+  base: ["font-heading text-foreground", breakWordClass],
   variants: {
     size: {
       default: "text-base leading-snug",

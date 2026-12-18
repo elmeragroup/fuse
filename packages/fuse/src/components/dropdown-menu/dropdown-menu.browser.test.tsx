@@ -28,6 +28,8 @@ import {
   pixelsAt,
 } from "../../../test/screenshot-pixels";
 import { renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
+import { Span } from "../span/span";
+import { Text } from "../text/text";
 import { DropdownMenu } from "./index";
 
 type ItemRole = "menuitem" | "menuitemcheckbox" | "menuitemradio";
@@ -510,4 +512,68 @@ describe("DropdownMenu highlighted row in forced-colors mode", () => {
       await expectStateFill(share, itemNamed("Moved"), "open sub-trigger");
     });
   });
+});
+
+const ADDRESS = "firstname.lastname.department@subsidiary.example";
+
+// The label kinds a submenu row's address takes: a Span, a Text rendered as a span, and that Text,
+// or one rendered as a strong, inside the consumer's own span. Each breaks as the row's child rule
+// says, so the caret stays in.
+const LONG_LABELS = [
+  { kind: "a Span", slot: "span", label: <Span>{ADDRESS}</Span> },
+  { kind: "a Text rendered as a span", slot: "text", label: <Text elementType="span">{ADDRESS}</Text> },
+  {
+    kind: "a Text rendered as a span inside a plain span",
+    slot: "text",
+    label: (
+      <span>
+        <Text elementType="span">{ADDRESS}</Text>
+      </span>
+    ),
+  },
+  {
+    kind: "a Text rendered as a strong inside a plain span",
+    slot: "text",
+    label: (
+      <span>
+        <Text elementType="strong">{ADDRESS}</Text>
+      </span>
+    ),
+  },
+] as const;
+
+describe("DropdownMenu long labels", () => {
+  it.each(LONG_LABELS)(
+    "breaks an unbreakable address in $kind inside a width-capped popup, with the caret in view",
+    async ({ slot, label }) => {
+      renderThemed(
+        <DropdownMenu.Root defaultOpen>
+          <DropdownMenu.Content style={{ width: "240px" }}>
+            <DropdownMenu.Sub>
+              <DropdownMenu.SubTrigger>{label}</DropdownMenu.SubTrigger>
+              <DropdownMenu.SubContent>
+                <DropdownMenu.Item>Copy</DropdownMenu.Item>
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Sub>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      );
+      const menu = await openedMenu();
+      const row = await mountedItem(ADDRESS);
+      const text = row.querySelector(`[data-slot=${slot}]`);
+      const caret = row.querySelector("svg");
+      if (text === null || caret === null) throw new Error("expected the label and the caret");
+      // Oracle: the popup's own box, which the consumer capped narrower than the address. The label
+      // takes more than one line, and each line and the caret end inside the popup.
+      const popup = menu.getBoundingClientRect();
+      const lines = document.createRange();
+      lines.selectNodeContents(text);
+      const lineBoxes = [...lines.getClientRects()];
+      expect(new Set(lineBoxes.map((line) => line.top)).size).toBeGreaterThan(1);
+      for (const box of [...lineBoxes, caret.getBoundingClientRect()]) {
+        expect(box.left).toBeGreaterThanOrEqual(popup.left);
+        expect(box.right).toBeLessThanOrEqual(popup.right);
+      }
+    }
+  );
 });

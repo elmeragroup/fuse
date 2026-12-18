@@ -24,7 +24,8 @@ import type { TagBuilder } from "./internal/styled";
 type TextRecipe = NonNullable<Parameters<typeof textVariants>[0]>;
 
 /**
- * The recipe axes `Text` and `Span` take, each documented as React Fuse's Text documents it.
+ * The recipe axes `Text` takes, each documented as React Fuse's Text documents it. `Span` takes
+ * them all, and its `truncate` has a behavior and a JSDoc of its own.
  */
 export type TextAxes = TextColorProps<TextRecipe["variant"]> & {
   /**
@@ -36,7 +37,13 @@ export type TextAxes = TextColorProps<TextRecipe["variant"]> & {
   readonly size?: TextRecipe["size"];
   /** The font weight. `bold` renders at the medium weight, which caps body text weight. */
   readonly weight?: TextRecipe["weight"];
-  /** Whether a line too long for its box ends in an ellipsis. */
+  /**
+   * Whether the text stays on one line and ends in an ellipsis where it overflows. The ellipsis
+   * needs a box of limited width that holds the text inline: a block such as the default `p`, a
+   * flex or grid item, an inline block or a table cell. A Text that is itself a flex or grid
+   * container clips its text without an ellipsis. An inline element, such as `h.span` in running
+   * text, does not clip; use `Span` there.
+   */
   readonly truncate?: TextRecipe["truncate"];
   /** The alignment: `left`, `center`, `right` or `justify`. */
   readonly align?: TextRecipe["align"];
@@ -48,7 +55,11 @@ export type TextAxes = TextColorProps<TextRecipe["variant"]> & {
  * @template E - The element's type, `undefined` for none.
  */
 export type TextOptions<E = undefined> = TextAxes & {
-  /** The consumer's builder, of any tag, such as `h.span` or `h.div`. `h.p` when left out. */
+  /**
+   * The consumer's builder, of any tag, such as `h.span` or `h.div`. `h.p` when left out. Only `h1`
+   * to `h6`, `p`, `div` and `li` set an overflow wrap. Another tag, such as `span` or `strong`,
+   * inherits `overflow-wrap` and breaks a long word as the text around it does.
+   */
   readonly element?: E;
   /**
    * The line height. Without `leading`, `sm`, `default` and `lg` follow document density.

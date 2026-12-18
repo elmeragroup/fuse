@@ -28,12 +28,13 @@ import type { TextAxes } from "./text";
 export type SpanElement<Msg, R = never> = TagBuilder<Msg, R, "span">;
 
 /**
- * Options for `Span`: Text's recipe axes, the line height and the element.
+ * Options for `Span`: Text's recipe axes with Span's own `truncate`, the line height and the
+ * element.
  *
  * @template Msg - The message the element's handlers send.
  * @template R - The element's requirements.
  */
-export type SpanOptions<Msg, R> = TextAxes & {
+export type SpanOptions<Msg, R> = Omit<TextAxes, "truncate"> & {
   /** The consumer's `h.span`, to stack a part on it. `h.span` when left out. */
   readonly element?: SpanElement<Msg, R> | undefined;
   /**
@@ -41,6 +42,16 @@ export type SpanOptions<Msg, R> = TextAxes & {
    * take the density's body line height, as a Text without `leading` does.
    */
   readonly leading?: NonNullable<Parameters<typeof spanVariants>[0]>["leading"];
+  /**
+   * Whether the text stays on one line and ends in an ellipsis where it overflows. A truncating
+   * Span is an inline block no wider than its nearest block, such as the paragraph. An inline
+   * parent, such as a Link, does not cap it. In running text a long one moves to its own line and
+   * truncates at that width. The line can break before the Span, so keep brackets and quotes
+   * inside it. A Span takes a Link's underline only as the Link's direct child, so put a `strong`
+   * or other emphasis inside the Span, not between the Link and the Span. While focus is inside
+   * the Span, the Span scrolls to the focused element. Set `title` to the full text.
+   */
+  readonly truncate?: NonNullable<Parameters<typeof spanVariants>[0]>["truncate"];
 };
 
 /**

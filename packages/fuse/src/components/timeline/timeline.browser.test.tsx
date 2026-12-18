@@ -372,6 +372,23 @@ describe("Timeline", () => {
     expectTextInside(oppositeOf(dated), "the vertical opposite");
   });
 
+  it("breaks an unbroken vertical title inside its row when the list is a flex item beside a fixed aside", () => {
+    renderThemed(
+      <div data-testid="row" style={{ display: "flex", width: 320 }}>
+        <aside style={{ flex: "none", width: 120 }}>Filters</aside>
+        <Timeline.Root>
+          <Step>
+            <Timeline.Title>meterreadingconfirmations@gridcompany.example</Timeline.Title>
+          </Step>
+        </Timeline.Root>
+      </div>
+    );
+    // Oracle: the row the consumer sized. The list, and the title's every line, end inside it.
+    const row = page.getByTestId("row").element();
+    expect(box(listRoot()).right).toBeLessThanOrEqual(box(row).right + TOLERANCE);
+    expectTextInside(titleOf(itemsIn(0, 0)[0]), "the title");
+  });
+
   for (const layout of ["vertical", "alternate", "horizontal"] as const) {
     it(`shares one ${layout} line between a dot and an Avatar, and centers an Avatar and a Loader in the lane`, () => {
       const avatarNode = (

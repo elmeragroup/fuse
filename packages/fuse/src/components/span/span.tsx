@@ -12,7 +12,7 @@ import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fr
 
 /** Props for `Span`: a native span's props, the recipe axes and `render`. */
 export type SpanProps = ComponentPropsWithoutRef<"span"> &
-  Omit<VariantProps<typeof spanVariants>, "variant" | "size" | "leading" | "weight"> &
+  Omit<VariantProps<typeof spanVariants>, "variant" | "size" | "leading" | "weight" | "truncate"> &
   TextColorProps<VariantProps<typeof spanVariants>["variant"]> & {
     /**
      * The font size. Span follows Text at each density. In dense documents, `sm`, `default`
@@ -26,6 +26,18 @@ export type SpanProps = ComponentPropsWithoutRef<"span"> &
     leading?: VariantProps<typeof spanVariants>["leading"];
     /** The font weight. `bold` renders at the medium weight, which caps body text weight. */
     weight?: VariantProps<typeof spanVariants>["weight"];
+    /**
+     * Whether the text stays on one line and ends in an ellipsis where it overflows. A truncating
+     * Span is an inline block no wider than its nearest block, such as the paragraph. An inline
+     * parent, such as a Link, does not cap it. In running text a long one moves to its own line and
+     * truncates at that width. The line can break before the Span, so keep brackets and quotes
+     * inside it. A Span takes a Link's underline only as the Link's direct child, so put a `strong`
+     * or other emphasis inside the Span, not between the Link and the Span. While focus is inside
+     * the Span, the Span scrolls to the focused element. Below Safari 17 the Span clips in both
+     * directions, so at `leading="none"` it cuts off the underline and stacked accents. Set `title`
+     * to the full text.
+     */
+    truncate?: VariantProps<typeof spanVariants>["truncate"];
     /** The element that replaces the host `span`. */
     render?: useRender.RenderProp;
   };

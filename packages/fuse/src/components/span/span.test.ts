@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { spanVariants } from "@elmeragroup/fuse-core/components/span/span-variants";
 import { textVariants } from "@elmeragroup/fuse-core/components/text/text-variants";
+import { breakWordClass } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
 import { RAW_PALETTE_RE } from "../../../test/raw-palette";
 
@@ -18,12 +19,13 @@ const VARIANTS = [
 ] as const;
 
 describe("spanVariants", () => {
-  it("resolves a size onto Text's classes at Span's snug leading", () => {
-    // Oracle: the parent Text recipe at the same size and leading, pinned in its own tests.
+  it("resolves a size onto Text's classes at Span's snug leading, without Text's overflow wrap", () => {
+    // Oracle: the Text recipe at the same size and leading, pinned in its own tests, less the
+    // overflow wrap that Text sets on its box and Span leaves to the text around it.
     const tokens = (classes: string) => new Set(classes.split(/\s+/));
-    expect(tokens(spanVariants({ size: "sm" }))).toEqual(
-      tokens(textVariants({ size: "sm", leading: "snug" }))
-    );
+    const text = tokens(textVariants({ size: "sm", leading: "snug" }));
+    expect(text.delete(breakWordClass)).toBe(true);
+    expect(tokens(spanVariants({ size: "sm" }))).toEqual(text);
   });
 
   it.each(VARIANTS)("resolves variant %s onto Text's class", (variant) => {

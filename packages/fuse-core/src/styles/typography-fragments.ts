@@ -42,6 +42,26 @@ export type TextColorProps<Variant> = {
   variant?: Variant;
 };
 
+/**
+ * The overflow wrap a block Heading or Text sets on its own box, `break-word` at zero specificity.
+ * A URL, a path, an email or a long compound wider than the box breaks inside the word instead of
+ * running past it. A word breaks only when it does not fit on a line by itself, so the min-content
+ * width keeps the longest word and a parent that sizes to its content sizes as before.
+ *
+ * At zero specificity a `wrap-*` utility or an unlayered `overflow-wrap` declaration wins: a
+ * consumer's class, a part's slot class such as `Timeline.Title`'s, and a part's rule for its
+ * children such as DropdownMenu's `wrap-anywhere` on a label's Text. A class in
+ * `@layer components` loses, because Fuse's utilities come in a later layer.
+ *
+ * The class applies only to the block elements Heading and Text render: `h1` to `h6`, `p`, `div`
+ * and `li`. A Heading or Text rendered as a phrasing element, such as `span`, `strong` or `a`, sets
+ * none, as Span sets none, and inherits `overflow-wrap` from the text around it. That is a Text's
+ * `break-word`, or `anywhere` inside a part whose box sizes to its content and must shrink, such
+ * as a RadioGroup option, `Field.Label`, a Dialog title or a menu row. A declared wrap on an inline
+ * element would replace the part's inherited one, and the part would stop shrinking below the word.
+ */
+export const breakWordClass = "[:where(&:is(h1,h2,h3,h4,h5,h6,p,div,li))]:wrap-break-word";
+
 export const typographyFragments = tv({
   variants: {
     variant: {

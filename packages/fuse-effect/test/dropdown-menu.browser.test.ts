@@ -14,6 +14,8 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { DropdownMenu } from "../src/dropdown-menu";
 import { Check } from "../src/icons";
+import { Span } from "../src/span";
+import { Text } from "../src/text";
 import { mountEffect } from "./mount";
 import { expectPopoverBoxReset } from "./popover-box";
 
@@ -765,4 +767,99 @@ describe("DropdownMenu item", () => {
       "default",
     ]);
   });
+});
+
+const ADDRESS = "firstname.lastname.department@subsidiary.example";
+
+const LongLabelMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } });
+
+const LongLabelProps = Schema.Struct({
+  /**
+   * The row's label: a Span, a Text on `h.span`, or a Text on `h.span` or `h.strong` inside the
+   * consumer's own `h.span`.
+   */
+  label: Schema.Literals(["span", "text", "wrapped", "strong"]),
+});
+
+/** A Fuse dropdown menu capped at 240px whose submenu row's label holds an unbreakable address. */
+const LongLabel = Html.component({
+  name: "LongLabel",
+  props: LongLabelProps,
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: LongLabelMessage,
+}).make({
+  init: () => ({ open: false }),
+  update: { Requested: ($, { open }) => $.evolve({ open: () => open }) },
+  view: (h, model) => {
+    const events = {
+      Picked: () => undefined,
+      Highlighted: () => undefined,
+      RequestedQuery: () => undefined,
+      Settled: () => undefined,
+    };
+    const label = {
+      span: () => Span(h).children(ADDRESS),
+      text: () => Text(h, { element: h.span }).children(ADDRESS),
+      wrapped: () => h.span.children(Text(h, { element: h.span }).children(ADDRESS)),
+      strong: () => h.span.children(Text(h, { element: h.strong }).children(ADDRESS)),
+    }[h.props.label]();
+    return DropdownMenu(h, {
+      props: { open: model.open, items: [{ value: "address", label: ADDRESS }] },
+      onEmit: {
+        ...events,
+        RequestedOpen: () => LongLabelMessage.Requested({ open: true }),
+        RequestedClose: () => LongLabelMessage.Requested({ open: false }),
+      },
+      view: (parts) =>
+        h.span.children(
+          parts.trigger({ element: h.button }).children("Open"),
+          parts.positioner(h.div).children(
+            parts.popup(h.div.attr("style", "width: 240px")).children(
+              DropdownMenu(h, {
+                props: { open: false, items: [{ value: "copy", label: "Copy" }], parentItem: "address" },
+                onEmit: { ...events, RequestedOpen: () => undefined, RequestedClose: () => undefined },
+                view: (sub) =>
+                  h.div.children(
+                    parts
+                      .submenuItem({ element: sub.submenuTrigger(h.div), value: "address" })
+                      .children(label),
+                    sub.content({}, sub.item({ element: h.div, value: "copy" }).children("Copy"))
+                  ),
+              })
+            )
+          )
+        ),
+    });
+  },
+});
+
+describe("DropdownMenu long labels", () => {
+  it.each([
+    { kind: "a Span", label: "span", slot: "span" },
+    { kind: "a Text on h.span", label: "text", slot: "text" },
+    { kind: "a Text on h.span inside a plain span", label: "wrapped", slot: "text" },
+    { kind: "a Text on h.strong inside a plain span", label: "strong", slot: "text" },
+  ] as const)(
+    "breaks an unbreakable address in $kind inside a width-capped popup, with the caret in view",
+    async ({ label, slot }) => {
+      mountEffect((container, key) => BrowserHost.mount(LongLabel, { label }, container, { key }));
+      await userEvent.click(trigger());
+      const menu = await openedMenu();
+      const row = itemNamed(ADDRESS);
+      const text = row.querySelector(`[data-slot=${slot}]`);
+      const caret = row.querySelector("svg");
+      if (text === null || caret === null) throw new Error("expected the label and the caret");
+      // Oracle: the popup's own box, which the consumer capped narrower than the address. The label
+      // takes more than one line, and each line and the caret end inside the popup.
+      const popup = menu.getBoundingClientRect();
+      const lines = document.createRange();
+      lines.selectNodeContents(text);
+      const lineBoxes = [...lines.getClientRects()];
+      expect(new Set(lineBoxes.map((line) => line.top)).size).toBeGreaterThan(1);
+      for (const box of [...lineBoxes, caret.getBoundingClientRect()]) {
+        expect(box.left).toBeGreaterThanOrEqual(popup.left);
+        expect(box.right).toBeLessThanOrEqual(popup.right);
+      }
+    }
+  );
 });
