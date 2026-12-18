@@ -19,7 +19,8 @@ export const tabsRootClass = cn("group/tabs flex gap-2 data-horizontal:flex-col"
 /**
  * One tab. An inactive tab reads `--muted-foreground`, the text role held to 4.5:1 on `muted` and
  * on every surface a line list sits on. Hover and the active tab read the foreground. The default
- * list fills the active tab, and the line list underlines it.
+ * list fills the active tab, and the line list underlines it. A vertical tab draws that line on its
+ * end side, toward the panel, so right to left it is on the left.
  *
  * A horizontal tab keeps its label on one line, and its list scrolls. A vertical tab fills its
  * list's width, aligns its label to the start and wraps it, inside an ancestor that sets
@@ -43,7 +44,7 @@ export const tabsTriggerClass = cn(
   "bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent",
   // oxlint-disable-next-line fuse/forced-state-arm -- The line list resets this fill and shows its underline, so the companion carries the default variant's scope.
   "data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:forced-highlight group-data-[variant=default]/tabs-list:data-active:text-card-foreground",
-  "after:absolute after:mark-fill-foreground after:opacity-0 after:transition-opacity group-data-[variant=line]/tabs-list:data-active:after:opacity-100 data-horizontal:after:inset-x-0 data-horizontal:after:bottom-[-5px] data-horizontal:after:h-0.5 data-vertical:after:inset-y-0 data-vertical:after:-right-1 data-vertical:after:w-0.5"
+  "after:absolute after:mark-fill-foreground after:opacity-0 after:transition-opacity group-data-[variant=line]/tabs-list:data-active:after:opacity-100 data-horizontal:after:inset-x-0 data-horizontal:after:bottom-[-5px] data-horizontal:after:h-0.5 data-vertical:after:inset-y-0 data-vertical:after:-end-1 data-vertical:after:w-0.5"
 );
 
 /**
