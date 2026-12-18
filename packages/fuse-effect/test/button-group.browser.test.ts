@@ -38,6 +38,30 @@ const Group = Html.component({
 const mount = (orientation: "horizontal" | "vertical") =>
   mountEffect((container, key) => BrowserHost.mount(Group, { orientation }, container, { key }));
 
+/** Three outline buttons in a horizontal group inside a right-to-left wrapper. */
+const RightToLeft = Html.component({
+  name: "ButtonGroupRightToLeft",
+  props: Schema.Struct({}),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.div
+      .attr("dir", "rtl")
+      .children(
+        ButtonGroup(h, { element: h.div.attr("aria-label", "Actions") }).children(
+          Button(h, { variant: "outline" }).children("First"),
+          Button(h, { variant: "outline" }).children("Middle"),
+          Button(h, { variant: "outline" }).children("Last")
+        )
+      ),
+});
+
+/** A computed length in px, such as a corner radius. */
+const px = (value: string): number => Number.parseFloat(value);
+
 function button(name: string): HTMLElement {
   const found = page.getByRole("button", { name, exact: true }).element();
   if (!(found instanceof HTMLElement)) throw new Error(`Expected a button named ${name}`);
@@ -65,6 +89,31 @@ describe("ButtonGroup", () => {
     const text = page.getByText("Draft").element();
     expect(text.tagName).toBe("LABEL");
     expect(text.getAttribute("data-slot")).toBe("button-group-text");
+  });
+
+  it("rounds and borders its outer ends right to left", async () => {
+    mountEffect((container, key) => BrowserHost.mount(RightToLeft, {}, container, { key }));
+    await expect.element(page.getByRole("group", { name: "Actions" })).toBeInTheDocument();
+    const firstButton = button("First");
+    const lastButton = button("Last");
+    // Right to left, the first button is the rightmost.
+    expect(firstButton.getBoundingClientRect().left).toBeGreaterThan(lastButton.getBoundingClientRect().left);
+    const first = getComputedStyle(firstButton);
+    expect(px(first.borderTopRightRadius)).toBeGreaterThan(0);
+    expect(px(first.borderBottomRightRadius)).toBeGreaterThan(0);
+    expect(px(first.borderTopLeftRadius)).toBe(0);
+    expect(px(first.borderBottomLeftRadius)).toBe(0);
+    const middle = getComputedStyle(button("Middle"));
+    expect(px(middle.borderTopLeftRadius)).toBe(0);
+    expect(px(middle.borderTopRightRadius)).toBe(0);
+    expect(px(middle.borderBottomLeftRadius)).toBe(0);
+    expect(px(middle.borderBottomRightRadius)).toBe(0);
+    const last = getComputedStyle(lastButton);
+    expect(px(last.borderTopLeftRadius)).toBeGreaterThan(0);
+    expect(px(last.borderBottomLeftRadius)).toBeGreaterThan(0);
+    expect(px(last.borderTopRightRadius)).toBe(0);
+    expect(px(last.borderBottomRightRadius)).toBe(0);
+    expect(px(last.borderLeftWidth)).toBeGreaterThan(0);
   });
 
   it("tabs between the buttons and does not rove on the arrow keys", async () => {

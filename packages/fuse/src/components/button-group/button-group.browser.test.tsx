@@ -91,6 +91,39 @@ describe("ButtonGroup", () => {
     expect(document.activeElement).toBe(buttonNamed("Save"));
   });
 
+  it("rounds and borders its outer ends right to left", () => {
+    renderThemed(
+      <div dir="rtl">
+        <ButtonGroup.Root aria-label="Actions">
+          <Button variant="outline">First</Button>
+          <Button variant="outline">Middle</Button>
+          <Button variant="outline">Last</Button>
+        </ButtonGroup.Root>
+      </div>
+    );
+
+    const firstButton = buttonNamed("First");
+    const lastButton = buttonNamed("Last");
+    // Right to left, the first button is the rightmost.
+    expect(firstButton.getBoundingClientRect().left).toBeGreaterThan(lastButton.getBoundingClientRect().left);
+    const first = radius(firstButton);
+    expect(first.topRight).toBeGreaterThan(0);
+    expect(first.bottomRight).toBeGreaterThan(0);
+    expect(first.topLeft).toBe(0);
+    expect(first.bottomLeft).toBe(0);
+    const middle = radius(buttonNamed("Middle"));
+    expect(middle.topLeft).toBe(0);
+    expect(middle.topRight).toBe(0);
+    expect(middle.bottomLeft).toBe(0);
+    expect(middle.bottomRight).toBe(0);
+    const last = radius(lastButton);
+    expect(last.topLeft).toBeGreaterThan(0);
+    expect(last.bottomLeft).toBeGreaterThan(0);
+    expect(last.topRight).toBe(0);
+    expect(last.bottomRight).toBe(0);
+    expect(parseFloat(last.borderLeft)).toBeGreaterThan(0);
+  });
+
   it("draws the separator between two filled buttons in forced-colors mode", async () => {
     await withForcedColors("active", async () => {
       renderThemed(

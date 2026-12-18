@@ -105,6 +105,39 @@ describe("ToggleGroup", () => {
     expect(fullWidth.style.getPropertyValue("--gap")).toBe("3");
   });
 
+  it("rounds and borders a segmented group's outer ends right to left", () => {
+    renderThemed(
+      <div dir="rtl">
+        <ToggleGroup.Root aria-label="Segmented" spacing={0} variant="outline">
+          <ToggleGroup.Item value="first">First</ToggleGroup.Item>
+          <ToggleGroup.Item value="middle">Middle</ToggleGroup.Item>
+          <ToggleGroup.Item value="last">Last</ToggleGroup.Item>
+        </ToggleGroup.Root>
+      </div>
+    );
+
+    const firstItem = buttonNamed("First");
+    const lastItem = buttonNamed("Last");
+    // Right to left, the first item is the rightmost.
+    expect(firstItem.getBoundingClientRect().left).toBeGreaterThan(lastItem.getBoundingClientRect().left);
+    const first = getComputedStyle(firstItem);
+    expect(px(first.borderTopRightRadius)).toBeGreaterThan(0);
+    expect(px(first.borderBottomRightRadius)).toBeGreaterThan(0);
+    expect(px(first.borderTopLeftRadius)).toBe(0);
+    expect(px(first.borderBottomLeftRadius)).toBe(0);
+    const middle = getComputedStyle(buttonNamed("Middle"));
+    expect(px(middle.borderTopLeftRadius)).toBe(0);
+    expect(px(middle.borderTopRightRadius)).toBe(0);
+    expect(px(middle.borderBottomLeftRadius)).toBe(0);
+    expect(px(middle.borderBottomRightRadius)).toBe(0);
+    const last = getComputedStyle(lastItem);
+    expect(px(last.borderTopLeftRadius)).toBeGreaterThan(0);
+    expect(px(last.borderBottomLeftRadius)).toBeGreaterThan(0);
+    expect(px(last.borderTopRightRadius)).toBe(0);
+    expect(px(last.borderBottomRightRadius)).toBe(0);
+    expect(px(last.borderLeftWidth)).toBeGreaterThan(0);
+  });
+
   it("takes the segmented look from the item's own group, not from a segmented ancestor group", () => {
     renderThemed(
       <ToggleGroup.Root aria-label="Outer" spacing={0} variant="outline">
