@@ -36,7 +36,10 @@ export type SeparatorOptions<Msg, R> = NonNullable<Parameters<typeof KitSeparato
  * `data-vertical:h-4 data-vertical:self-auto` and center the row with `items-center`. Both classes
  * need a Tailwind build that imports `@elmeragroup/fuse-effect/css`. For a host on the prebuilt
  * `styles.css` whose own Tailwind build does not import that entry, chain
- * `data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-auto!`.
+ * `data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-auto!`. For a line on each side
+ * of a label in a flex row, such as "or continue with", chain `data-horizontal:flex-1` on each line
+ * so the two share the room the label leaves. For a host on the prebuilt `styles.css` whose own
+ * Tailwind build does not import that entry, chain `data-[orientation=horizontal]:flex-1!`.
  *
  * @template Msg - The message the consumer's view sends.
  * @template R - The element's requirements.

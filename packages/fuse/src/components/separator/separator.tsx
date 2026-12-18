@@ -18,7 +18,10 @@ export type SeparatorProps = Omit<SeparatorPrimitiveProps, "className"> & {
    * host on the prebuilt `styles.css` whose own Tailwind build does not import that entry, add
    * `data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-auto!`.
    * The line's own `data-vertical:self-stretch` wins over `self-center`, so `h-4 self-center`
-   * leaves the line at the top of the row.
+   * leaves the line at the top of the row. For a line on each side of a label in a flex row, such
+   * as "or continue with", add `data-horizontal:flex-1` to each line so the two share the room the
+   * label leaves. For a host on the prebuilt `styles.css` whose own Tailwind build does not import
+   * that entry, add `data-[orientation=horizontal]:flex-1!`.
    */
   className?: SeparatorPrimitiveProps["className"];
 };
