@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import { describe, expect, it } from "vitest";
@@ -6,10 +7,12 @@ import { page, userEvent } from "vitest/browser";
 import "../../../dist/styles.css";
 // Role tokens live in themes.css only; the tinted-page fills below read them per theme.
 import "../../../dist/themes.css";
+import { nextTaskAfterFrame } from "../../../test/animation-frames";
 import {
   assertFocusRingAtBothDensities,
   assertFocusRingOnKeyboardAbsentOnMouse,
 } from "../../../test/assert-focus-ring";
+import { expectInside } from "../../../test/date-row-reach";
 import {
   expectFocusInsideFill,
   expectStateFill,
@@ -374,4 +377,67 @@ describe("Tabs", () => {
       ).toEqual([true, false]);
     });
   });
+});
+
+describe("Tabs wider than their box", () => {
+  const LABELS = ["Overview", "Activity", "Members", "Billing", "Settings"];
+
+  /**
+   * A button that opens Overview, then a 240px scroll box whose top 300px is a spacer, so the list
+   * sits below the box's visible area, holding five tabs wider than the box, Settings open. With
+   * `wrapped`, the tabs sit in one presentation element inside the list.
+   */
+  function WideTabs({ dir, wrapped }: { readonly dir: "ltr" | "rtl"; readonly wrapped: boolean }) {
+    const [value, setValue] = useState("Settings");
+    const triggers = LABELS.map((label) => (
+      <Tabs.Trigger key={label} value={label}>
+        {label}
+      </Tabs.Trigger>
+    ));
+    return (
+      <>
+        <button type="button" onClick={() => setValue("Overview")}>
+          Open Overview
+        </button>
+        <div dir={dir} data-testid="box" style={{ width: 240, height: 120, overflow: "auto" }}>
+          <div style={{ height: 300 }} />
+          <Tabs.Root value={value} onValueChange={setValue}>
+            <Tabs.List>
+              {wrapped ? (
+                <div role="presentation" style={{ display: "flex", width: "max-content" }}>
+                  {triggers}
+                </div>
+              ) : (
+                triggers
+              )}
+            </Tabs.List>
+          </Tabs.Root>
+        </div>
+      </>
+    );
+  }
+
+  function box(): HTMLElement {
+    const element = page.getByTestId("box").element();
+    if (!(element instanceof HTMLElement)) throw new Error("Expected the box");
+    return element;
+  }
+
+  it.each([
+    { dir: "ltr", wrapped: false },
+    { dir: "rtl", wrapped: false },
+    { dir: "ltr", wrapped: true },
+  ] as const)(
+    "scrolls the open tab of a $dir list (tabs in a wrapper: $wrapped) into view at load and when the value changes from outside, and only the list",
+    async ({ dir, wrapped }) => {
+      renderThemed(<WideTabs dir={dir} wrapped={wrapped} />);
+      await nextTaskAfterFrame();
+      expectInside(htmlTab("Settings"), htmlTablist(), "Settings in the list at load");
+      htmlControl("Open Overview").click();
+      await expect.element(page.getByRole("tab", { name: "Overview", selected: true })).toBeInTheDocument();
+      await nextTaskAfterFrame();
+      expectInside(htmlTab("Overview"), htmlTablist(), "Overview in the list once it opens");
+      expect([box().scrollTop, box().scrollLeft]).toEqual([0, 0]);
+    }
+  );
 });

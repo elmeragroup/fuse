@@ -397,3 +397,124 @@ describe("Tabs in forced-colors mode", () => {
     });
   });
 });
+
+describe("Tabs wider than their box", () => {
+  const LABELS = ["Overview", "Activity", "Members", "Billing", "Settings"] as const;
+  const Label = Schema.Literals(LABELS);
+  const LabelTabs = makeTabs({ value: Label });
+
+  const WideMessage = UiSchema.TaggedEnum({ Opened: { value: Label } });
+
+  const WideProps = Schema.Struct({
+    dir: Schema.Literals(["ltr", "rtl"]),
+    wrapped: Schema.Boolean,
+  });
+
+  /**
+   * A button that opens Overview, then a 240px scroll box whose top 300px is a spacer, so the list
+   * sits below the box's visible area, holding five tabs wider than the box, Settings open. With
+   * `wrapped`, the tabs sit in one presentation element inside the list.
+   */
+  const WideTabs = Html.component({
+    name: "WideTabs",
+    props: WideProps,
+    model: Schema.Struct({ value: Label }),
+    message: WideMessage,
+  }).make({
+    init: () => ({ value: "Settings" as const }),
+    update: { Opened: ($, { value }) => $.evolve({ value: () => value }) },
+    view: (h, model) =>
+      h.div.children(
+        h.button
+          .attr("type", "button")
+          .on("click", () => WideMessage.Opened({ value: "Overview" }))
+          .children("Open Overview"),
+        h.div
+          .attrs({
+            dir: h.props.dir,
+            "data-testid": "box",
+            style: "width: 240px; height: 120px; overflow: auto",
+          })
+          .children(
+            h.div.attr("style", "height: 300px"),
+            LabelTabs(h, {
+              props: {
+                value: model.value,
+                tabs: LABELS.map((value) => ({ value })),
+              },
+              onEmit: { Selected: ({ value }) => WideMessage.Opened({ value }) },
+              view: (tabs) => {
+                const triggers = LABELS.map((value) =>
+                  tabs.tab({ element: h.button, value }).children(value)
+                );
+                return tabs
+                  .root(h.div)
+                  .children(
+                    tabs
+                      .list(h.div)
+                      .children(
+                        h.props.wrapped
+                          ? h.div
+                              .attrs({ role: "presentation", style: "display: flex; width: max-content" })
+                              .children(triggers)
+                          : triggers
+                      )
+                  );
+              },
+            })
+          )
+      ),
+  });
+
+  const mountWide = (props: typeof WideProps.Type) => {
+    const mounted = mountEffect((container, key) => BrowserHost.mount(WideTabs, props, container, { key }));
+    stampTheme(mounted.host, fkasPrivate);
+    return mounted;
+  };
+
+  function box(): HTMLElement {
+    const element = page.getByTestId("box").element();
+    if (!(element instanceof HTMLElement)) throw new Error("Expected the box");
+    return element;
+  }
+
+  /** Layout rounds lengths to 1/64px, so a tab flush against the list's edge may measure a hair past it. */
+  const EPSILON = 0.5;
+
+  /**
+   * Whether the tab named `name` lies whole inside the list's padding box, on all four edges, so
+   * the list cuts none of it off.
+   */
+  function tabShows(name: string): boolean {
+    const rect = tab(name).getBoundingClientRect();
+    const list = page.getByRole("tablist").element();
+    const outer = list.getBoundingClientRect();
+    const left = outer.left + list.clientLeft;
+    const top = outer.top + list.clientTop;
+    return (
+      rect.left >= left - EPSILON &&
+      rect.top >= top - EPSILON &&
+      rect.right <= left + list.clientWidth + EPSILON &&
+      rect.bottom <= top + list.clientHeight + EPSILON
+    );
+  }
+
+  it.each([
+    { dir: "ltr", wrapped: false },
+    { dir: "rtl", wrapped: false },
+    { dir: "ltr", wrapped: true },
+  ] as const)(
+    "scrolls the open tab of a $dir list (tabs in a wrapper: $wrapped) into view at mount and when the value changes from outside, and only the list",
+    async (props) => {
+      mountWide(props);
+      await selected("Settings").toBeInTheDocument();
+      await expect.poll(() => tabShows("Settings")).toBe(true);
+      const open = page.getByRole("button", { name: "Open Overview" }).element();
+      if (!(open instanceof HTMLElement)) throw new Error("Expected the Open Overview button");
+      open.click();
+      await selected("Overview").toBeInTheDocument();
+      await expect.poll(() => tabShows("Overview")).toBe(true);
+      expect([box().scrollTop, box().scrollLeft]).toEqual([0, 0]);
+    }
+  );
+});

@@ -612,23 +612,36 @@ const FORMULA_VARIABLES = [
   {
     name: "tabs-trigger-h",
     reads: "density",
-    // The list's content height, control-h-md less its 4px padding on each side, less the 1px of
-    // the trigger's `h-[calc(100%-1px)]`.
-    formula: "calc(var(--control-h-md) - 8px - 1px)",
+    // A horizontal trigger's least height: control-h-md, where it passes the list's 24px floor, less
+    // the list's `max(var(--spacing), 4px)` padding on each side and 1px, at Tailwind's 0.25rem
+    // spacing.
+    formula: "calc(var(--control-h-md) - 2 * max(0.25rem, 4px) - 1px)",
     length: (metric) => metric("control-h-md") - 9,
     scopes: ["WIDTH_HEIGHT"],
     description:
-      "The height of a Tabs trigger in its list, control-h-md less the 4px padding of the list on each side and 1px. Figma variables cannot compute, so the sync writes the result for each density.",
+      "The least height of a horizontal Tabs trigger in its list, control-h-md less the 4px padding of the list on each side and 1px. Figma variables cannot compute, so the sync writes the result for each density.",
+  },
+  {
+    name: "tabs-line-list-h",
+    reads: "density",
+    // The line list's least height: it pads 2px more below to keep its underline inside its scroll
+    // box, and grows by those 2px, which a negative margin takes back from the layout.
+    formula: "calc(var(--control-h-md) + 2px)",
+    length: (metric) => metric("control-h-md") + 2,
+    scopes: ["WIDTH_HEIGHT"],
+    description:
+      "The least height of a horizontal Tabs line list, control-h-md plus the 2px more it pads below, which keeps the underline of its active trigger inside the list. Figma variables cannot compute, so the sync writes the result for each density.",
   },
   {
     name: "tabs-line-trigger-h",
     reads: "density",
-    // The line list pads 3px on each side, so its trigger is 2px taller than the default list's.
+    // The line list pads 3px above and 5px below in a list 2px taller, so its trigger is 2px taller
+    // than the default list's.
     formula: "calc(var(--control-h-md) - 6px - 1px)",
     length: (metric) => metric("control-h-md") - 7,
     scopes: ["WIDTH_HEIGHT"],
     description:
-      "The height of a Tabs trigger in a line list, control-h-md less the 3px padding of the list on each side and 1px. Figma variables cannot compute, so the sync writes the result for each density.",
+      "The least height of a horizontal Tabs trigger in a line list, tabs-line-list-h less the 3px padding of the list above, its 5px padding below and 1px. Figma variables cannot compute, so the sync writes the result for each density.",
   },
   {
     name: "frame-bar-inset",

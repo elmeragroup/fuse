@@ -8,14 +8,18 @@
  * designer types into them, where each grows from a zero basis (`flex: 1`), keeps the automatic
  * minimum of its content (`min-width: auto`, with no `width` or `max-width` to lower it) and sets
  * text that does not wrap, so its min-content is its max-content. Their minimums then add up to the
- * row's whole width, so each takes exactly its own, whatever its text. A minimum of zero, a basis of
- * its own, a width, text that wraps, and a row of a width of its own or with a `min-width` or
- * `max-width` let the layers take other widths once the text changes, so their `flex` stays unmapped,
- * and so does every case equal shares draw, which a row of a width of its own takes.
+ * row's whole width, so each takes exactly its own, whatever its text. A row's `max-width` only takes
+ * room away, and a layer that is no scroll container never shrinks under its automatic minimum, so it
+ * overflows the row instead and keeps its width, as a Tabs list that scrolls lets its triggers do. A
+ * minimum of zero, a basis of its own, a width, text that wraps, a row of a width of its own or with a
+ * `min-width`, and a row with a `max-width` around a scroll container, whose automatic minimum is zero,
+ * let the layers take other widths once the text changes, so their `flex` stays unmapped, and so does
+ * every case equal shares draw, which a row of a width of its own takes.
  */
 import type { Holder } from "./box-room";
 import { normalizeCss } from "./css-values";
 import type { LayerStyle } from "./layer-style";
+import { boxOverflow } from "./overflow-axes";
 
 /** The `flex` values that grow from a zero basis: `flex: 1` and its longhands spelled out. */
 const ZERO_BASIS: ReadonlySet<string> = new Set(["1", "1 1 0%", "1 1 0", "1 1 0px"]);
@@ -34,6 +38,19 @@ function keepsContentWidth(style: LayerStyle): boolean {
     value("min-width", "auto") === "auto" &&
     value("text-wrap-mode", "wrap") === "nowrap"
   );
+}
+
+/** The values of a `min-width` or `max-width` that set no limit along the row. */
+const NO_LIMIT: ReadonlySet<string> = new Set(["", "auto", "none", "0", "0px"]);
+
+/**
+ * Whether a layer is no scroll container, so its automatic minimum is its content's (CSS Flexbox 1
+ * §4.5), as under `overflow: visible` or `clip`. An `overflow` the build cannot read counts as a
+ * scroll container.
+ */
+function isNoScrollContainer(style: LayerStyle): boolean {
+  const { scrollContainer, unread } = boxOverflow(style);
+  return !scrollContainer && unread.length === 0;
 }
 
 /** Why each growing layer's `flex` drops where the capture measured it at its own content width. */
@@ -55,10 +72,10 @@ export function readContentShares(
   itemsAtContent: boolean
 ): boolean {
   const { layout, sizing, style } = holder;
-  // A limit along the row can leave room past its layers or take room away, as `readGrowth` says.
-  const limited = ["min-width", "max-width"].some(
-    (property) => !["", "auto", "none", "0", "0px"].includes(normalizeCss(style.resolved(property) ?? ""))
-  );
+  // A limit along the row can leave room past its layers or take room away, as `readGrowth` says. A
+  // maximum takes room only from layers that can shrink under their content.
+  const sets = (property: string) => !NO_LIMIT.has(normalizeCss(style.resolved(property) ?? ""));
+  const limited = sets("min-width") || (sets("max-width") && !growing.every(isNoScrollContainer));
   const applies =
     itemsAtContent &&
     growing.every(keepsContentWidth) &&

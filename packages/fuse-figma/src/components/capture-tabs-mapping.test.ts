@@ -117,10 +117,13 @@ describe("a part's `calc(100% - 1px)` height in a parent of a fixed height", () 
 // from a zero basis (`flex: 1`), with the automatic minimum of their content, `min-width: auto`, and
 // text that does not wrap, so their min-content is their max-content, need at least their content
 // widths, which already fill that row, so each ends at exactly its own content width for any text a
-// designer types, which a hugging layer draws. A minimum of zero, a basis of its own, a width that
-// lowers the automatic minimum, text that wraps, a row of a width of its own or with a limit, and a
-// row the capture did not measure, all let the layers take other widths, so their `flex` stays
-// unmapped.
+// designer types, which a hugging layer draws. A row's `max-width` only takes room away, and a layer
+// that is no scroll container keeps its automatic minimum and overflows the row instead of shrinking
+// (§4.5), so its `flex` drops there too. A minimum of zero, a basis of its own, a width that lowers
+// the automatic minimum, text that wraps, a row of a width of its own or with a `min-width`, a row
+// with a `max-width` around layers that hide their overflow, which makes each a scroll container whose
+// automatic minimum is zero, and a row the capture did not measure, all let the layers take other
+// widths, so their `flex` stays unmapped.
 describe("a row's growing layers", () => {
   /** Build a row of the given classes around two layers of the given classes, with the row's facts. */
   function build(classes: string, item: string, measured: MeasuredFacts) {
@@ -147,6 +150,14 @@ describe("a row's growing layers", () => {
     ["a hugging row without the measurement", "flex w-fit", ITEM, NONE, "unmapped"],
     ["a row of its own width", "flex w-[200px]", ITEM, AT_CONTENT, "unmapped"],
     ["a hugging row with a minimum width", "flex w-fit min-w-[200px]", ITEM, AT_CONTENT, "unmapped"],
+    ["a hugging row with a maximum width", "flex w-fit max-w-full", ITEM, AT_CONTENT, "dropped"],
+    [
+      "a hugging row with a maximum width around layers that hide their overflow",
+      "flex w-fit max-w-full",
+      `${ITEM} overflow-hidden`,
+      AT_CONTENT,
+      "unmapped",
+    ],
     ["layers with a zero minimum", "flex w-fit", `${ITEM} min-w-0`, AT_CONTENT, "unmapped"],
     ["layers whose text wraps", "flex w-fit", "flex-1", AT_CONTENT, "unmapped"],
     [

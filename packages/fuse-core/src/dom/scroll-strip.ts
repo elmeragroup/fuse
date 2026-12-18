@@ -3,17 +3,29 @@
  * scrolls sideways in its own box once they outgrow it, such as a navigation bar. The browser leaves
  * an item it focuses from Tab partly hidden past the strip's edge, and nothing scrolls the active
  * item into view at load. Core's `watchNavigationBar` starts this watch on the bar of React Fuse's
- * `NavigationMenu.List` and of fuse-effect's `NavigationMenu`.
+ * `NavigationMenu.List` and of fuse-effect's `NavigationMenu`, and `watchTabList` on a tab list of
+ * both renderers.
  */
 
 import { isElement, isNode } from "./dom-node";
 
-/** How a strip marks its active item, such as the link to the current page. */
+/** How a strip marks its active item, such as the link to the current page, and finds its items. */
 export type StripActive = {
   /** Finds the strip's active item, or returns `null` when none is active. */
   readonly find: (strip: HTMLElement) => Element | null;
   /** The attributes whose change can move the active item, such as `data-active`. */
   readonly attributes: ReadonlyArray<string>;
+  /**
+   * The item that holds `node`, which the watch scrolls into view, or `undefined` for a node
+   * outside the strip's items. Unset, it is the strip's direct child that holds `node`, so a focus
+   * guard or a nested element scrolls its whole item into view.
+   */
+  readonly item?: ((strip: HTMLElement, node: Node) => Element | undefined) | undefined;
+  /**
+   * Called with whether the strip has a sideways scroll range, at the start of the watch and each
+   * time that changes.
+   */
+  readonly overflows?: ((overflowing: boolean) => void) | undefined;
 };
 
 /** A computed length in pixels, zero when it is not one, such as `auto`. */
@@ -93,8 +105,8 @@ function itemHolding(strip: HTMLElement, target: Node): Element | undefined {
 
 /**
  * Watches `strip` until the returned function is called, and scrolls its items into view with
- * `revealInStrip`. It scrolls the strip's direct child that holds the item, so a focus guard or a
- * nested element scrolls its whole item into view.
+ * `revealInStrip`. It scrolls the item `active.item` resolves, by default the strip's direct child
+ * that holds the active or focused element.
  *
  * - It scrolls the active item into view at the start of the watch, and again each time another
  *   item turns active. A change that leaves the same item active leaves the strip alone.
@@ -115,13 +127,16 @@ function itemHolding(strip: HTMLElement, target: Node): Element | undefined {
  * @returns Stops the watch.
  */
 export function watchScrollStrip(strip: HTMLElement, active: StripActive): () => void {
+  const itemOf = active.item ?? itemHolding;
   // The active item at the last check, so a change elsewhere in the strip moves nothing.
   let activeItem: Element | null = null;
   // The item the watch last scrolled into view, and the strip's `scrollLeft` and scroll range where
   // the watch last saw the strip rest.
   let shown: Element | undefined;
-  let rested = strip.scrollLeft;
-  let range = scrollRange(strip);
+  let rested = 0;
+  let range = 0;
+  // Whether the strip had a scroll range when the watch last told `active.overflows`.
+  let overflowing: boolean | undefined;
   // Whether the user has not scrolled the strip since the watch last scrolled it.
   let following = true;
 
@@ -130,6 +145,10 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
   const rest = (): void => {
     rested = strip.scrollLeft;
     range = scrollRange(strip);
+    if (overflowing !== range > 0) {
+      overflowing = range > 0;
+      active.overflows?.(overflowing);
+    }
   };
 
   const reveal = (item: Element): void => {
@@ -141,7 +160,7 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
 
   const revealActive = (): void => {
     const found = active.find(strip);
-    const item = found === null ? null : (itemHolding(strip, found) ?? null);
+    const item = found === null ? null : (itemOf(strip, found) ?? null);
     if (item !== null && item !== activeItem) {
       reveal(item);
     }
@@ -149,7 +168,7 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
   };
 
   const revealFocused = (event: FocusEvent): void => {
-    const item = isNode(event.target) ? itemHolding(strip, event.target) : undefined;
+    const item = isNode(event.target) ? itemOf(strip, event.target) : undefined;
     if (item !== undefined) {
       reveal(item);
     }
@@ -178,6 +197,7 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
     }
   };
 
+  rest();
   revealActive();
   // The first report of each observed box comes before anything has changed. It finds the shown
   // item already in view, or a strip with no box that has nothing to scroll.
