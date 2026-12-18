@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi, beforeEach } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { nextFrames, pollFrames, useFakeTimeouts } from "../../../test/animation-frames";
-import { carouselSlides, unsteadyReadings } from "../../../test/carousel-fixtures";
+import { carouselSlides, serverRendered, unsteadyReadings } from "../../../test/carousel-fixtures";
 import {
   carouselIndicators,
   carouselViewport,
@@ -32,15 +32,20 @@ type FixtureProps = {
   readonly count?: number;
   /** Slides per view, through a basis class, as a consumer sizes them. */
   readonly perView?: 1 | 3;
+  /** Whether the slides sit in a Suspense boundary inside the viewport. */
+  readonly suspended?: boolean;
   readonly children?: ReactNode;
   readonly root?: Partial<Parameters<typeof Carousel.Root>[0]>;
 };
 
-function Fixture({ count = 4, perView = 1, children, root }: FixtureProps): ReactElement {
+function Fixture({ count = 4, perView = 1, suspended = false, children, root }: FixtureProps): ReactElement {
+  const slides = carouselSlides(count, perView);
   return withLocale(
     "en-US",
     <Carousel.Root aria-label="Offers" style={{ width: WIDTH }} {...root}>
-      <Carousel.Viewport>{carouselSlides(count, perView)}</Carousel.Viewport>
+      <Carousel.Viewport>
+        {suspended ? <Suspense fallback={null}>{slides}</Suspense> : slides}
+      </Carousel.Viewport>
       {children ?? (
         <Carousel.Controls>
           <Carousel.Previous />
@@ -83,6 +88,79 @@ describe("Carousel roles and controls", () => {
     next.click();
     await settledOn(viewport, 2 * WIDTH);
     expect(document.activeElement).toBe(next);
+  });
+
+  it("disables Previous and Next once it measures no slides, even on a page past the first", async () => {
+    renderThemed(<Fixture count={0} root={{ defaultIndex: 2 }} />);
+    const previous = roleNamed("button", "Previous slide");
+    const next = roleNamed("button", "Next slide");
+    await expect.poll(() => next.getAttribute("aria-disabled")).toBe("true");
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("disables Previous and Next while a Suspense boundary that showed the slides suspends again", async () => {
+    const never = new Promise<never>(() => undefined);
+    function Gate({ wait, children }: { readonly wait: boolean; readonly children: ReactNode }): ReactNode {
+      if (wait) {
+        use(never);
+      }
+      return children;
+    }
+    function Resuspending(): ReactElement {
+      const [wait, setWait] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setWait(true)}>
+            Suspend
+          </button>
+          {withLocale(
+            "en-US",
+            <Carousel.Root aria-label="Offers" defaultIndex={1} style={{ width: WIDTH }}>
+              <Carousel.Viewport>
+                <Suspense fallback={<p>Loading</p>}>
+                  <Gate wait={wait}>{carouselSlides(4, 1)}</Gate>
+                </Suspense>
+              </Carousel.Viewport>
+              <Carousel.Controls>
+                <Carousel.Previous />
+                <Carousel.Next />
+              </Carousel.Controls>
+            </Carousel.Root>
+          )}
+        </>
+      );
+    }
+    renderThemed(<Resuspending />);
+    await expect.poll(() => page.getByRole("group", { name: "2 of 4" }).query()).not.toBeNull();
+
+    await userEvent.click(page.getByRole("button", { name: "Suspend" }));
+    await expect.element(page.getByText("Loading")).toBeVisible();
+    // React hides the shown slides and keeps them in the viewport.
+    const viewport = carouselViewport(roleNamed("region", "Offers"));
+    expect(viewport.querySelectorAll('[data-slot="carousel-slide"]')).toHaveLength(4);
+    const next = roleNamed("button", "Next slide");
+    await expect.poll(() => next.getAttribute("aria-disabled")).toBe("true");
+    expect(roleNamed("button", "Previous slide").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("keeps Next enabled from the server's HTML through hydration, with the slides in a Suspense boundary", async () => {
+    // React hydrates the boundary after the Root, so the Root measures before the served slides join.
+    const server = serverRendered(<Fixture count={3} suspended />);
+    const next = roleNamed("button", "Next slide");
+    expect(next.getAttribute("aria-disabled")).not.toBe("true");
+    // Each change's old value, then the current one, is every value Next held.
+    const held: (string | null)[] = [];
+    const record = (records: MutationRecord[]) => held.push(...records.map((change) => change.oldValue));
+    const observer = new MutationObserver(record);
+    observer.observe(next, { attributeFilter: ["aria-disabled"], attributeOldValue: true });
+    onTestFinished(() => observer.disconnect());
+
+    server.hydrate();
+    await expect.poll(() => page.getByRole("group", { name: "1 of 3" }).query()).not.toBeNull();
+    record(observer.takeRecords());
+    expect(next.isConnected).toBe(true);
+    expect([...held, next.getAttribute("aria-disabled")]).not.toContain("true");
+    expect(server.recoverableErrors).toEqual([]);
   });
 
   it("reports each change with its reason and scrolls to an index the parent sets", async () => {

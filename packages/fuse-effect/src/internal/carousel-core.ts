@@ -60,7 +60,7 @@ export const CarouselCore = Html.component({
 }).make({
   init: () => initialModel,
   update: {
-    Measured: ($, measured) => $.evolve(measured),
+    Measured: ($, measurement) => $.evolve({ ...measurement, measured: true }),
     Scrolled: ($, { page, pageCount }) => {
       const next = clampIndex(page, pageCount);
       return next === clampIndex($.props.index, $.model.pageCount)

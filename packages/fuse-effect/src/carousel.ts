@@ -28,11 +28,12 @@
  *   they resolve their page, as React Fuse's Root does, since an inherited layout change can move
  *   the slides without any report. The viewport's mount measures, so a press resolves once the
  *   view draws the `viewport` part.
- * - Pages: Previous is disabled on the first page and Next on the last, and both stay focusable
- *   there. The current page's indicator is `aria-disabled` with `data-current`. `indicators` draws
- *   one dot per page unless the consumer gives it children, and `status` the page count, such as
- *   "3 of 12", unless given children. A slide fully outside the viewport is `inert`, unless it
- *   holds focus, also focus inside a shadow root in it.
+ * - Pages: Previous is disabled on the first page and Next on the last, and both are disabled while
+ *   the viewport's last measurement found no slides. A disabled Previous or Next stays focusable.
+ *   The current page's indicator is `aria-disabled` with `data-current`. `indicators` draws one dot
+ *   per page unless the consumer gives it children, and `status` the page count, such as "3 of 12",
+ *   unless given children. A slide fully outside the viewport is `inert`, unless it holds focus,
+ *   also focus inside a shadow root in it.
  * - Slide state: the viewport's mount finds the slides by a marker the `slide` part writes,
  *   `data-carousel-slide` with the carousel's own id, so a slide whose `data-slot` the consumer
  *   renames still counts, and writes each slide's `inert` and place name onto the slide's element,
@@ -190,11 +191,20 @@ export type CarouselAutoplayOptions<Msg, R = never> = {
 export type CarouselParts<Msg> = {
   /** The current page, from 0, clamped to the pages the viewport has. */
   readonly index: number;
-  /** How many pages the viewport scrolls through, one per distinct snap position. 0 until measured. */
+  /**
+   * How many pages the viewport scrolls through, one per distinct snap position. It is 0 before
+   * the first measurement, and while the last measurement found no slides.
+   */
   readonly pageCount: number;
-  /** Whether a page before the current one exists. */
+  /**
+   * Whether a page before the current one exists. It is `false` while the last measurement found no
+   * slides.
+   */
   readonly canPrevious: boolean;
-  /** Whether a page after the current one exists. `true` before the first measurement. */
+  /**
+   * Whether a page after the current one exists. It is `true` before the first measurement, and
+   * `false` while the last measurement found no slides.
+   */
   readonly canNext: boolean;
   /** Whether rotation is on and nothing stopped it. */
   readonly rotating: boolean;

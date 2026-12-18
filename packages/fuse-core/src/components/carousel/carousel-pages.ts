@@ -166,6 +166,29 @@ export function clampIndex(index: number, pageCount: number): number {
   return pageCount === 0 ? floor : Math.min(pageCount - 1, floor);
 }
 
+/** Whether `Previous` and `Next` have a page to go to. */
+export type Edges = {
+  readonly canPrevious: boolean;
+  readonly canNext: boolean;
+};
+
+/**
+ * The edges `Previous` and `Next` read: whether each has a page to go to. Before the first
+ * measurement `Next` stays enabled, so a server-rendered `Next` does not paint disabled and then
+ * enable. A measurement that finds no slides disables both, whatever the page: with no pages
+ * `clampIndex` leaves the page where it was, so `index > 0` alone would keep `Previous` enabled.
+ *
+ * @param index - The current page.
+ * @param pageCount - How many pages the last measurement found.
+ * @param measured - Whether a measurement has counted the pages, even one that found none.
+ * @returns Whether a page before the current one exists, and whether one after it does.
+ */
+export function edgesOf(index: number, pageCount: number, measured: boolean): Edges {
+  return measured
+    ? { canPrevious: pageCount > 0 && index > 0, canNext: index < pageCount - 1 }
+    : { canPrevious: index > 0, canNext: true };
+}
+
 /**
  * The page whose position is nearest a scroll position. A position halfway between two pages
  * belongs to the earlier one.
