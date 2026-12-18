@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useState } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
@@ -11,13 +12,26 @@ import {
   tabsTriggerClass,
 } from "@elmeragroup/fuse-core/components/tabs/tabs-classes";
 import { tabsListVariants } from "@elmeragroup/fuse-core/components/tabs/tabs-variants";
+import { watchTabList } from "@elmeragroup/fuse-core/dom/tabs/tab-list";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
+import { useMergedRefs } from "../../hooks/use-merged-refs";
 
 type TabsListPrimitiveProps = ComponentProps<typeof TabsPrimitive.List>;
 
 type TabsRootPrimitiveProps = ComponentProps<typeof TabsPrimitive.Root>;
 
-type TabsRootProps = Omit<TabsRootPrimitiveProps, "defaultValue"> & {
+type TabsRootProps = Omit<TabsRootPrimitiveProps, "className" | "defaultValue"> & {
+  /**
+   * Classes for the Root, or a function of its state that returns them. Stretched across a block, a
+   * flex column or a `minmax(0, 1fr)` grid track, the Root is as wide as its container, and a
+   * horizontal list wider than that scrolls. As a flex row's item, or a grid item in a `1fr` track,
+   * the Root is at least as wide as its tabs and runs past a narrower container. Add `min-w-0` to
+   * it there, and to a flex row's item or grid item that wraps it, such as a `Card`. A Root that
+   * does not stretch, under `items-start` or `justify-items-start`, is as wide as its tabs. Add
+   * `w-full` to it there.
+   */
+  className?: TabsRootPrimitiveProps["className"];
   /**
    * The value of the tab that opens first, when the tabs are not controlled. Defaults to `0`.
    * `null` opens no tab. When the first tab is disabled, pass the value of the tab to open first.
@@ -47,13 +61,34 @@ export function TabsRoot({ className, orientation = "horizontal", ...props }: Ta
 /**
  * The strip of tabs. The default list publishes `--inner-corner` for its triggers, its corner
  * less its 4px padding. The `line` list publishes none.
+ *
+ * A horizontal list is as wide as its tabs, up to its container's width. Past that it scrolls
+ * sideways in its own box and shows the browser's scrollbar, the pointer path to a hidden tab. A
+ * scrollbar that takes room adds its height to the list. The list scrolls the selected tab into
+ * view at mount and when another tab is selected, and a tab into view as it takes focus. When the
+ * list or a tab resizes, it scrolls the tab it last scrolled into view back into view, until the
+ * user scrolls the list. It never scrolls the page. A horizontal tab is at least as tall as the
+ * list's floor less its padding and 1px, and the list grows with a taller tab. In a taller list,
+ * the default list centers its tabs vertically and the `line` list sets them on its bottom edge, so
+ * the underline stays there. The list clips what a tab draws past the list's padding, such as a
+ * badge pinned above the tab.
+ *
+ * A vertical list wraps its labels, so the panel keeps the rest of the Root. Its width is at most
+ * the larger of 128px and half the Root's width.
  */
 export function TabsList({
   className,
   variant = "default",
   activateOnFocus = true,
+  ref,
   ...props
-}: Omit<TabsListPrimitiveProps, "activateOnFocus"> & {
+}: Omit<TabsListPrimitiveProps, "activateOnFocus" | "className"> & {
+  /**
+   * Classes for the list, or a function of its state that returns them. Size a horizontal list's
+   * track with a `min-h-*` class, not `h-*`, so the list can grow to fit a scrollbar that takes
+   * room. A fixed height can leave it too little, and the scrollbar then clips the tabs.
+   */
+  className?: TabsListPrimitiveProps["className"];
   /**
    * Whether a tab opens its panel when it gets focus. Unset, it does, so the arrow keys move focus
    * and switch panels in one step. Pass `false` to switch only on Enter, Space or a click.
@@ -65,8 +100,14 @@ export function TabsList({
    */
   variant?: VariantProps<typeof tabsListVariants>["variant"];
 }): ReactElement {
+  // The element in state, so a consumer's ref that changes on every render, such as an inline
+  // callback, attaches again without starting the watch again.
+  const [list, setList] = useState<HTMLDivElement | null>(null);
+  const mergedRef = useMergedRefs(ref, setList);
+  useLayoutEffect(() => (list === null ? undefined : watchTabList(list)), [list]);
   return (
     <TabsPrimitive.List
+      ref={mergedRef}
       data-slot="tabs-list"
       data-variant={variant}
       activateOnFocus={activateOnFocus}

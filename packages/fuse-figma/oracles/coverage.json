@@ -995,6 +995,13 @@
       "reason": "CSS can break a long name within a word. The kit has no overflow-wrap setting and hugs the title. Henrik Aasen fits on one line."
     },
     {
+      "set": "tabs-list",
+      "part": "tabs-list",
+      "className": "data-horizontal:[:where(&)]:max-w-full",
+      "property": "max-width",
+      "reason": "A horizontal list caps its width at its container's and scrolls its triggers past that. The kit's list hugs its triggers and has no maximum tied to its parent's width. The capture's Tabs root is as wide as the list, so the cap meets the list's own width there and the build cannot read that it never narrows it. The demo's two triggers fit, so at rest the browser draws the list as wide as its triggers. The kit's list hugs them to the same width and clips them, as its `overflow-x-auto` does."
+    },
+    {
       "set": "tour-popup",
       "part": "tour-title",
       "className": "wrap-anywhere",
@@ -1821,13 +1828,6 @@
       "className": "h-[var(--field-h,var(--control-h-md))]",
       "property": "height",
       "reason": "The field box's height sets the content height the stepper's `h-full` takes, which binds `field-box-content-h` on the stepper's own row."
-    },
-    {
-      "set": "tabs-trigger",
-      "part": "tabs-list",
-      "className": "group-data-horizontal/tabs:h-(--control-h-md)",
-      "property": "height",
-      "reason": "The list's height sets the content height the trigger's `h-[calc(100%-1px)]` takes, which binds `tabs-trigger-h` or `tabs-line-trigger-h` on the trigger's own row."
     },
     {
       "set": "combobox-chips",
@@ -6559,31 +6559,47 @@
       },
       {
         "part": "tabs-trigger",
+        "className": "data-vertical:[:where(&)]:justify-start"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:[:where(&)]:min-h-[max(1.5rem,24px)]"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:[:where(&)]:text-start"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:[:where(&)]:whitespace-normal"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:[:where(&)]:wrap-anywhere"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:after:-right-1"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:after:inset-y-0"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:after:w-0.5"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "data-vertical:w-full"
+      },
+      {
+        "part": "tabs-trigger",
         "className": "disabled:cursor-not-allowed"
       },
       {
         "part": "tabs-trigger",
         "className": "disabled:opacity-50"
-      },
-      {
-        "part": "tabs-trigger",
-        "className": "group-data-vertical/tabs:after:-right-1"
-      },
-      {
-        "part": "tabs-trigger",
-        "className": "group-data-vertical/tabs:after:inset-y-0"
-      },
-      {
-        "part": "tabs-trigger",
-        "className": "group-data-vertical/tabs:after:w-0.5"
-      },
-      {
-        "part": "tabs-trigger",
-        "className": "group-data-vertical/tabs:justify-start"
-      },
-      {
-        "part": "tabs-trigger",
-        "className": "group-data-vertical/tabs:w-full"
       },
       {
         "part": "tabs-trigger",
@@ -6596,16 +6612,44 @@
       {
         "part": "tabs-trigger",
         "className": "group-data-[variant=default]/tabs-list:data-active:forced-highlight"
+      },
+      {
+        "part": "tabs-trigger",
+        "className": "group-data-[variant=line]/tabs-list:forced-colors:focus-visible:outline-offset-0"
       }
     ],
     "tabs-list": [
       {
         "part": "tabs-list",
-        "className": "group-data-vertical/tabs:flex-col"
+        "className": "data-horizontal:[:where(&[data-has-overflow-x])]:overflow-x-scroll"
       },
       {
         "part": "tabs-list",
-        "className": "group-data-vertical/tabs:h-fit"
+        "className": "data-vertical:[:where(&)]:justify-center"
+      },
+      {
+        "part": "tabs-list",
+        "className": "data-vertical:[:where(&)]:max-w-[max(50%,128px)]"
+      },
+      {
+        "part": "tabs-list",
+        "className": "data-vertical:[:where(&)]:min-w-0"
+      },
+      {
+        "part": "tabs-list",
+        "className": "data-vertical:flex-col"
+      },
+      {
+        "part": "tabs-list",
+        "className": "data-vertical:h-fit"
+      },
+      {
+        "part": "tabs-list",
+        "className": "group-data-vertical/tabs:[&:not([data-orientation])]:flex-col"
+      },
+      {
+        "part": "tabs-list",
+        "className": "group-data-vertical/tabs:[&:not([data-orientation])]:h-fit"
       }
     ],
     "tabs-content": [],

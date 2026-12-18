@@ -14,13 +14,11 @@
       "props": [
         {
           "name": "className",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "string | ((state: TabsRootState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "description": "Classes for the Root, or a function of its state that returns them. Stretched across a block, a flex column or a `minmax(0, 1fr)` grid track, the Root is as wide as its container, and a horizontal list wider than that scrolls. As a flex row's item, or a grid item in a `1fr` track, the Root is at least as wide as its tabs and runs past a narrower container. Add `min-w-0` to it there, and to a flex row's item or grid item that wraps it, such as a `Card`. A Root that does not stretch, under `items-start` or `justify-items-start`, is as wide as its tabs. Add `w-full` to it there.",
           "required": false
         },
         {
@@ -114,13 +112,11 @@
         },
         {
           "name": "className",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "string | ((state: TabsListState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "description": "Classes for the list, or a function of its state that returns them. Size a horizontal list's track with a `min-h-*` class, not `h-*`, so the list can grow to fit a scrollbar that takes room. A fixed height can leave it too little, and the scrollbar then clips the tabs.",
           "required": false
         },
         {

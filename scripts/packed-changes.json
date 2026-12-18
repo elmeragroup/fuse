@@ -1,21 +1,9 @@
 {
-  "fuse css Tailwind": "0cce2fc65bf78a365aadd5bf5a3ce6e500ef7423d553dc2b25d42ed32676e156 -> 7ade4711e510b17e2452f248f9cd24f754cbb8720afe610380ff9093de7746c5",
-  "fuse css styles.css": "10d3e99d05c60f231f8a6ea27b522b8c7b8ca93cd49ff78d8a4030385e662ae1 -> b4b49882b0348f60b8026bdd04e9ea79faf99272605bfb4d5c5ba1afe0d2d6b9",
-  "fuse markup .#ButtonGroup.Root": "c1268a2eefae6322504a7cea49704b12ec3e656e98a5b9e861f17ec1385db727 -> e5f9c368e717f25b172aa3d5b8dca34cc88755cfb30bf3fc31562a60247d6519",
-  "fuse markup .#ToggleGroup.Item": "60f4fb6351284121daa6e1713c4bfb811f5156f514396f6525d1f0f7410c244e -> d0fc4f05eaf9e3dbbf52ba0f0f243c1cfadb21d93d6c981c8173d109938eefd2",
-  "fuse markup ./button-group#ButtonGroup.Root": "c1268a2eefae6322504a7cea49704b12ec3e656e98a5b9e861f17ec1385db727 -> e5f9c368e717f25b172aa3d5b8dca34cc88755cfb30bf3fc31562a60247d6519",
-  "fuse markup ./chart#AreaChart.LegendToggleGroup in Root": "cef46138dd58ad568b408d56f309b0aa3bd8377a914e4c654079b24e9ad46b1e -> 676ac86a6307b53758a858b33c336c5b8dbab09f52b7fd842502d613f343cffe",
-  "fuse markup ./chart#BarChart.LegendToggleGroup in Root": "cef46138dd58ad568b408d56f309b0aa3bd8377a914e4c654079b24e9ad46b1e -> 676ac86a6307b53758a858b33c336c5b8dbab09f52b7fd842502d613f343cffe",
-  "fuse markup ./chart#Chart.LegendToggleGroup in Root": "cef46138dd58ad568b408d56f309b0aa3bd8377a914e4c654079b24e9ad46b1e -> 676ac86a6307b53758a858b33c336c5b8dbab09f52b7fd842502d613f343cffe",
-  "fuse markup ./chart#ClockChart.LegendToggleGroup in Root": "8892ae6fd19cedb7b781e718f29d85a733be4c4f29ccf71fc158299f074f2ff4 -> bfd0d88b80a1abae22c71dd0c08dd41a9efa0b10c534a7f8dbffaf35e7d8f266",
-  "fuse markup ./chart#LineChart.LegendToggleGroup in Root": "cef46138dd58ad568b408d56f309b0aa3bd8377a914e4c654079b24e9ad46b1e -> 676ac86a6307b53758a858b33c336c5b8dbab09f52b7fd842502d613f343cffe",
-  "fuse markup ./chart#PieChart.LegendToggleGroup in Root": "7c2fe1b1e876fce94507e381d034365d9c5ce9db701b67ba0dad6cc311001db9 -> 404b3bedc02ce68089316dbb0f6d098696b238124b47bc11acce145bb0edd280",
-  "fuse markup ./chart#RadarChart.LegendToggleGroup in Root": "444b70137733add0109d4731c6b1cf6d9594345a633513982393ad207a76109d -> 8a81ab729d2b1f510f7fbb4a3683a3e75966926999acada6d02f2c70588a493c",
-  "fuse markup ./chart#RadialChart.LegendToggleGroup in Root": "8ea23d14d0753ce921758b91689659d295a024c8793d9b5dd6a8565f9bc916ca -> 2146dc8a0fcf0462b71496bdd84e4b9aca967a8b7ba9689f63c58a8d57b44959",
-  "fuse markup ./toggle-group#ToggleGroup.Item": "60f4fb6351284121daa6e1713c4bfb811f5156f514396f6525d1f0f7410c244e -> d0fc4f05eaf9e3dbbf52ba0f0f243c1cfadb21d93d6c981c8173d109938eefd2",
-  "fuse types .#buttonGroupVariants": "e28388e3425637cd6e1e3c9c18484c5ea6c0e6be6c6bd7385d8f271b7f885e8d -> d3b0049d5e5e8b3840fc554398c0facb16fa236ef29f963e82f078cc17ca87af",
-  "fuse types ./button-group#buttonGroupVariants": "e28388e3425637cd6e1e3c9c18484c5ea6c0e6be6c6bd7385d8f271b7f885e8d -> d3b0049d5e5e8b3840fc554398c0facb16fa236ef29f963e82f078cc17ca87af",
-  "fuse types declaration core/components/button-group/button-group-variants.d.ts": "e0115ab1ebb7208293526f54f07021a13a48e9c53195196452927996b55e4957 -> 32beb9494e6b4ed26ae41cbfc47f724daa06fd5b358e54356d02afe93bffbb17",
-  "fuse-effect css Tailwind": "1d6a4bad6439dd92db08834ca85b9ee37b3f1530678de956ea616b5c932855cc -> 7bbc5e5699d3fead8473efc01512201c3cf0b739f6f92e60394a4c9b5d25665e",
-  "fuse-effect css styles.css": "6007d971aff6836ae7e3cc6d1a1454d54d06860e87126d213ddb954e76a5128e -> fd85a2cf5be2e30b775b0ef8c1705cd78d0276bf24987c031053a773935606f7"
+  "fuse css Tailwind": "7ade4711e510b17e2452f248f9cd24f754cbb8720afe610380ff9093de7746c5 -> c11ef81941bb8da3fd59e9a4532d05015b6549bfd3de7677c9759288438a3925",
+  "fuse css styles.css": "b4b49882b0348f60b8026bdd04e9ea79faf99272605bfb4d5c5ba1afe0d2d6b9 -> 684cb0406d4697489cb3dcec287d6ab5ce86ecfe62087d4b3cd69ba80cbf9d5c",
+  "fuse markup .#Tabs.List in Root": "a19a62e36cda5c1ed95f29e0940b642eef56a69e697e93b352fc867a22f616c3 -> b5fd3b36150a083bd2775852095448f05b640d81e9c887282a6bd925a8176c7a",
+  "fuse markup ./tabs#Tabs.List in Root": "a19a62e36cda5c1ed95f29e0940b642eef56a69e697e93b352fc867a22f616c3 -> b5fd3b36150a083bd2775852095448f05b640d81e9c887282a6bd925a8176c7a",
+  "fuse types declaration components/tabs/tabs.d.ts": "308456aa7b121b8a6afc5d37c633cf8b5f7e30853abf58e0e9bab96fa30ad106 -> 605dc38d6347b00214de29f885eff4e2e6762a63e919ec3d52775e7977af958d",
+  "fuse-effect css Tailwind": "7bbc5e5699d3fead8473efc01512201c3cf0b739f6f92e60394a4c9b5d25665e -> cd9b15dd8797cd915ca13ef7f255c986ba38b1babc0b13f820341a0a3c7b81eb",
+  "fuse-effect css styles.css": "fd85a2cf5be2e30b775b0ef8c1705cd78d0276bf24987c031053a773935606f7 -> 75acee8fca2c680face9f20ec8a6fe992a84e5b9e58b25e21bae60d77e975903"
 }

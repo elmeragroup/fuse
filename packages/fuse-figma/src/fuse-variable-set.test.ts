@@ -616,11 +616,19 @@ describe("fuseVariableSet", () => {
         dense: 8,
         comfortable: 12,
       },
-      // A Tabs trigger is its list's content height less 1px: --control-h-md, 2.25rem dense and
-      // 2.75rem comfortable, less the default list's 4px padding on each side, or the line list's 3px.
+      // A horizontal Tabs line list is at least --control-h-md, 2.25rem dense and 2.75rem
+      // comfortable, and 2px more. A trigger is --control-h-md less 1px and the default list's 4px
+      // padding on each side, or the line list's 3px above and 5px below in a list 2px taller.
+      {
+        name: "tabs-line-list-h",
+        webSyntax: "calc(var(--control-h-md) + 2px)",
+        scopes: ["WIDTH_HEIGHT"],
+        dense: 38,
+        comfortable: 46,
+      },
       {
         name: "tabs-trigger-h",
-        webSyntax: "calc(var(--control-h-md) - 8px - 1px)",
+        webSyntax: "calc(var(--control-h-md) - 2 * max(0.25rem, 4px) - 1px)",
         scopes: ["WIDTH_HEIGHT"],
         dense: 27,
         comfortable: 35,
