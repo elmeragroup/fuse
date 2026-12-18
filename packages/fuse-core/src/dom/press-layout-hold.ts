@@ -8,7 +8,8 @@
 import { PRESS_HOLD, PRESS_HOLD_SIZE } from "../components/field/press-layout-hold-class";
 import { activeElementFrom } from "./active-element";
 import { containsAcrossShadowRoots, isNode } from "./dom-node";
-import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "./press-release";
+import type { TrackedPress } from "./press-release";
+import { trackPress } from "./press-release";
 
 // The hold starts at a pointerdown captured on the document, which runs before the mousedown that
 // moves focus out of the field, and so before the blur whose validation can resize the field.
@@ -19,22 +20,11 @@ export type Registration = {
   readonly alsoOwns: (node: Node) => boolean;
 };
 
-/**
- * A press outside a focused field root that holds the root's box. While `down`, only the press's
- * own pointer moves it on. Once `up`, it waits for its click until `timer` runs.
- */
+/** A press outside a focused field root that holds the root's box until `press` ends. */
 type Hold = {
-  readonly pointerId: number;
-  readonly pointerType: string;
-  /** The press's path, on which its click lands. */
-  readonly path: ReadonlyArray<EventTarget>;
   /** The roots the press holds. */
   readonly held: ReadonlyArray<HTMLElement>;
-  readonly phase:
-    | { readonly _tag: "down" }
-    | { readonly _tag: "up"; readonly timer: ReturnType<typeof setTimeout> };
-  /** Removes the release listeners, which exist only while the hold does. */
-  readonly listening: AbortController;
+  readonly press: TrackedPress;
 };
 
 /** A document's press detection, with one pointerdown listener that every mounted root shares. */
@@ -83,83 +73,17 @@ function endHold(watch: PressWatch): void {
     return;
   }
   watch.hold = null;
-  hold.listening.abort();
-  if (hold.phase._tag === "up") {
-    clearTimeout(hold.phase.timer);
-  }
+  hold.press.stop();
   hold.held.forEach(unmarkHeld);
 }
 
-/** Ends `hold` after `wait`, unless another end comes first. */
-function endAfter(watch: PressWatch, hold: Hold, wait: number): void {
-  if (hold.phase._tag === "up") {
-    clearTimeout(hold.phase.timer);
-  }
-  const timer = setTimeout(() => {
-    if (watch.hold?.listening === hold.listening) endHold(watch);
-  }, wait);
-  watch.hold = { ...hold, phase: { _tag: "up", timer } };
-}
-
-/** Listens for the ends of `watch`'s new hold, until the hold ends. */
-function listenForEnds(watch: PressWatch, document: Document, view: Window, signal: AbortSignal): void {
-  const capture = { capture: true, signal };
+/**
+ * Ends `watch`'s hold when the page hides or the window loses focus while `press` lasts, which
+ * `trackPress` does not watch for.
+ */
+function listenForPageEnds(watch: PressWatch, document: Document, view: Window, press: TrackedPress): void {
   const end = () => endHold(watch);
-  const current = (event: PointerEvent): Hold | null =>
-    watch.hold?.pointerId === event.pointerId ? watch.hold : null;
-
-  document.addEventListener(
-    "pointerup",
-    (event) => {
-      const hold = current(event);
-      // A mouse release sends its click in the same task as the pointerup. A touch sends its
-      // compat mousedown, mouseup and click after the pointerup, later still in a browser that
-      // waits out a double-tap, and iPad Safari defers an Apple Pencil tap's the same way, so a
-      // touch or pen release waits for its click.
-      if (hold?.phase._tag === "down") {
-        endAfter(watch, hold, event.pointerType === "mouse" ? 0 : TAP_CLICK_WAIT_MS);
-      }
-    },
-    capture
-  );
-  document.addEventListener(
-    "pointercancel",
-    (event) => {
-      if (current(event) !== null) end();
-    },
-    capture
-  );
-  // A release in another document, such as an iframe the pointer moved into, never reaches this
-  // one. The next move this document sees with the primary button up ends the hold then.
-  document.addEventListener(
-    "pointermove",
-    (event) => {
-      if (current(event)?.phase._tag === "down" && (event.buttons & 1) === 0) end();
-    },
-    capture
-  );
-  // A pointer that leaves the document while pressed may release there and stay there. Only a
-  // pressed pointer counts, since a touch leaves the document right after its pointerup.
-  document.addEventListener(
-    "pointerout",
-    (event) => {
-      if (current(event)?.phase._tag === "down" && leavesDocument(event)) end();
-    },
-    capture
-  );
-  // The click ends the hold on the next task, so its own handlers and the form submission it
-  // starts still see the held box.
-  document.addEventListener(
-    "click",
-    (event) => {
-      const hold = watch.hold;
-      if (hold?.phase._tag === "up" && isPressClick(hold, event)) endAfter(watch, hold, 0);
-    },
-    capture
-  );
-  // A native drag of the pressed node never clicks, and Safari can start one without a
-  // pointercancel.
-  document.addEventListener("dragstart", end, capture);
+  const { signal } = press;
   document.addEventListener(
     "visibilitychange",
     () => {
@@ -177,8 +101,7 @@ function onPointerDown(watch: PressWatch, document: Document, event: PointerEven
   if (!event.isTrusted) {
     return;
   }
-  const pressed = watch.hold;
-  if (pressed?.phase._tag === "down" && pressed.pointerId !== event.pointerId) {
+  if (watch.hold?.press.yieldsTo(event) === false) {
     return;
   }
   endHold(watch);
@@ -203,16 +126,19 @@ function onPointerDown(watch: PressWatch, document: Document, event: PointerEven
   if (held.length === 0) {
     return;
   }
-  const listening = new AbortController();
-  watch.hold = {
-    pointerId: event.pointerId,
-    pointerType: event.pointerType,
-    path: event.composedPath(),
-    held,
-    phase: { _tag: "down" },
-    listening,
-  };
-  listenForEnds(watch, document, view, listening.signal);
+  // The press's listeners capture on the document. The press ends in the task after its click, so
+  // the click's own handlers and the form submission it starts still see the held box, and at once
+  // when it ends with no click.
+  const press = trackPress(
+    document,
+    event,
+    () => {
+      if (watch.hold?.press === press) endHold(watch);
+    },
+    "at-once"
+  );
+  watch.hold = { held, press };
+  listenForPageEnds(watch, document, view, press);
 }
 
 /**
