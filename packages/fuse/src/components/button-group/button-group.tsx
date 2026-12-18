@@ -43,7 +43,14 @@ export type ButtonGroupSeparatorProps = Omit<
   orientation?: ComponentProps<typeof Separator>["orientation"];
 };
 
-export type ButtonGroupTextProps = useRender.ComponentProps<"div">;
+export type ButtonGroupTextProps = Omit<useRender.ComponentProps<"div">, "children"> & {
+  /**
+   * The segment's text, such as a unit or a prefix. In a horizontal group it stays on one line, so
+   * keep it short, because beside a field a long text takes the field's room. Pass
+   * `whitespace-normal` in `className` to let it wrap. In a vertical group it wraps.
+   */
+  children?: useRender.ComponentProps<"div">["children"];
+};
 
 /** A row or column of Buttons and other controls joined into one control. */
 export function ButtonGroupRoot({

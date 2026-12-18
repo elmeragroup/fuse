@@ -91,6 +91,8 @@ export const ButtonGroupSeparator = <Msg, R = never>(
 
 /**
  * A static text segment, such as a unit or a prefix, that sits flush with the Buttons beside it.
+ * In a horizontal group the text stays on one line, so keep it short, because beside a field a long
+ * text takes the field's room. Put `whitespace-normal` in the builder's `class` to let it wrap.
  *
  * @template B - The consumer's builder.
  * @param options - `element`, the consumer's builder of any tag, such as `h.div` or `h.label`.

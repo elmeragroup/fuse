@@ -295,13 +295,13 @@
         "root": {
           "tag": "div",
           "attributes": {"aria-label":"Quantity","data-orientation":"vertical","data-slot":"button-group","role":"group"},
-          "classes": ["group/button-group","flex","w-fit","items-stretch","*:focus-visible:relative","*:focus-visible:z-10","has-[>[data-slot=button-group]]:gap-2","has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md","[&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit","[&>input]:flex-1","flex-col","*:data-slot:rounded-b-none","[&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-md!","[&>[data-slot]:not([data-slot]~[data-slot])]:rounded-t-md!","[&>[data-slot]~[data-slot]]:rounded-t-none","[&>[data-slot]~[data-slot]]:border-t-0"],
+          "classes": ["group/button-group","flex","w-fit","items-stretch","*:focus-visible:relative","*:focus-visible:z-10","has-[>[data-slot=button-group]]:gap-2","has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md","[&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit","[&>input]:flex-1","flex-col","*:data-slot:rounded-b-none","*:data-[slot=button-group-text]:whitespace-normal","[&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-md!","[&>[data-slot]:not([data-slot]~[data-slot])]:rounded-t-md!","[&>[data-slot]~[data-slot]]:rounded-t-none","[&>[data-slot]~[data-slot]]:border-t-0"],
           "text": "",
           "declarations": [87,94,6,144,145,146,95,147,148,149,178,150],
           "initial": [94,146,95,147],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"}},
-          "unmatched": ["*:focus-visible:relative","*:focus-visible:z-10","has-[>[data-slot=button-group]]:gap-2","has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md","[&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit","[&>input]:flex-1"],
+          "unmatched": ["*:focus-visible:relative","*:focus-visible:z-10","has-[>[data-slot=button-group]]:gap-2","has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md","[&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit","[&>input]:flex-1","*:data-[slot=button-group-text]:whitespace-normal"],
           "children": [
             {
               "tag": "button",

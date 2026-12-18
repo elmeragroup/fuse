@@ -12,7 +12,13 @@ export const buttonGroupSeparatorClass = cn(
   "relative self-stretch mark-fill-input data-horizontal:w-auto data-vertical:h-auto"
 );
 
-/** A static text segment that sits flush with the Buttons beside it. */
+/**
+ * A static text segment that sits flush with the Buttons beside it. Like a one-line Button, it
+ * stays on one line, so a group wider than its container keeps one line's height and overflows.
+ * Its automatic minimum width is its whole text, so it carries no `shrink-0`, and a consumer who
+ * adds `min-w-0` and a truncating span can narrow it. A vertical group lets it wrap again; see
+ * `buttonGroupVariants`.
+ */
 export const buttonGroupTextClass = cn(
-  "text-sm font-medium shadow-xs flex items-center gap-2 rounded-md border bg-muted px-2.5 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
+  "text-sm font-medium shadow-xs flex items-center gap-2 rounded-md border bg-muted px-2.5 whitespace-nowrap [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
 );
