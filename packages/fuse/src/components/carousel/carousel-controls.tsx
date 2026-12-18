@@ -220,12 +220,18 @@ function CarouselEdge({
   );
 }
 
-/** The button that scrolls to the previous page. It is disabled, and stays focusable, on the first page. */
+/**
+ * The button that scrolls to the previous page. It is disabled, and stays focusable, on the first
+ * page and while the Root's last measurement found no slides.
+ */
 export function CarouselPrevious({ size = "icon-sm", ...props }: CarouselPreviousProps): ReactElement {
   return <CarouselEdge direction="previous" size={size} {...props} />;
 }
 
-/** The button that scrolls to the next page. It is disabled, and stays focusable, on the last page. */
+/**
+ * The button that scrolls to the next page. It is disabled, and stays focusable, on the last page
+ * and while the Root's last measurement found no slides.
+ */
 export function CarouselNext({ size = "icon-sm", ...props }: CarouselNextProps): ReactElement {
   return <CarouselEdge direction="next" size={size} {...props} />;
 }

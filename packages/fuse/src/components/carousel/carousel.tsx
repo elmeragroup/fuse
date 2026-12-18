@@ -6,7 +6,7 @@ import type { FocusEvent, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { clampIndex } from "@elmeragroup/fuse-core/components/carousel/carousel-pages";
+import { clampIndex, edgesOf } from "@elmeragroup/fuse-core/components/carousel/carousel-pages";
 import { carouselVariants } from "@elmeragroup/fuse-core/components/carousel/carousel-variants";
 import { carouselStrings } from "@elmeragroup/fuse-core/components/carousel/intl/index";
 import { createCarouselEngine } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
@@ -170,6 +170,10 @@ export function CarouselRoot({
   // The mounted Slides. The engine reads their order from the document whenever it measures.
   const members = useRef(new Set<HTMLElement>());
   const [snapshot, setSnapshot] = useState<CarouselSnapshot | null>(null);
+  // Whether a measurement says how many pages there are. One that finds no slides does not count
+  // while the viewport shows a slide that has not registered, such as a server-rendered slide in a
+  // Suspense boundary that React hydrates after the Root.
+  const [measured, setMeasured] = useState(false);
   // Bumped when a scroll ends, so a controlled Root whose parent kept the old `index` scrolls back.
   const [settled, setSettled] = useState(0);
 
@@ -227,7 +231,16 @@ export function CarouselRoot({
       return;
     }
     const created = createCarouselEngine(viewport, orientation, members.current, {
-      onSnapshot: setSnapshot,
+      onSnapshot: (next) => {
+        setSnapshot(next);
+        setMeasured(
+          next.slides.length > 0 ||
+            // oxlint-disable-next-line fuse/no-data-slot-selector -- the query finds a server-rendered slide that has not registered yet, which no ref or registration can see. It misses a slide whose `data-slot` a consumer renamed, so the controls show disabled for one frame until that slide registers
+            [...viewport.querySelectorAll<HTMLElement>('[data-slot="carousel-slide"]')].every(
+              (slide) => members.current.has(slide) || slide.getClientRects().length === 0
+            )
+        );
+      },
       onPage: (page, pages) => change(page, "scroll", pages),
       onInteract: stop,
       onSettle: () => setSettled((count) => count + 1),
@@ -257,14 +270,8 @@ export function CarouselRoot({
   }, []);
 
   const state = useMemo<CarouselState>(
-    () => ({
-      index,
-      pageCount,
-      canPrevious: index > 0,
-      canNext: pageCount === 0 || index < pageCount - 1,
-      rotating: rotation.rotating,
-    }),
-    [index, pageCount, rotation.rotating]
+    () => ({ index, pageCount, ...edgesOf(index, pageCount, measured), rotating: rotation.rotating }),
+    [index, pageCount, measured, rotation.rotating]
   );
   const actions = useMemo<CarouselActions>(
     () => ({

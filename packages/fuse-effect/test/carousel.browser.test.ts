@@ -309,6 +309,21 @@ describe("Carousel roles and controls", () => {
     );
   });
 
+  it("disables Previous and Next once it measures no slides, even on a page past the first", async () => {
+    mount({ count: 0, thumbnails: true });
+    await expect.element(page.getByRole("button", { name: "Next slide" })).toBeInTheDocument();
+    const previous = named("button", "Previous slide");
+    const next = named("button", "Next slide");
+    await expect.poll(() => next.getAttribute("aria-disabled")).toBe("true");
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
+
+    await userEvent.click(named("button", "Jump to last"));
+    // With no pages the index stays where the consumer put it.
+    await expect.element(page.getByText("Page 4 of 0", { exact: true })).toBeInTheDocument();
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("reports each change with its reason and scrolls to an index the consumer sets", async () => {
     mount();
     await pollFrames(() => indicators().length, 4);
@@ -488,12 +503,21 @@ describe("Carousel slide identity", () => {
 describe("Carousel hydration", () => {
   // The server draws no slide state, so the client measures the served slides and keeps each
   // slide's state by its key, as a carousel it drew itself does.
-  it("names the served slides by their place and keeps those out of view inert once it hydrates", async () => {
+  it("serves Next enabled, then names the served slides by their place and keeps those out of view inert", async () => {
     const props = { ...DEFAULTS, count: 3, content: "links" as const };
+    let servedNext: Element | null = null;
+    let servedDisabled: string | null = null;
     await serveAndHydrate(
       (key) => HtmlServer.renderToHtml(Fixture, props, { key }),
-      (container, state) => HtmlHydrate.hydrateEffect(Fixture, props, container, state)
+      (container, state) => HtmlHydrate.hydrateEffect(Fixture, props, container, state),
+      (container) => {
+        servedNext = container.querySelector('[data-slot="carousel-next"]');
+        servedDisabled = servedNext?.getAttribute("aria-disabled") ?? null;
+      }
     );
+    // The server cannot measure, so it serves Next enabled.
+    expect(servedNext).not.toBeNull();
+    expect(servedDisabled).not.toBe("true");
     await expect.element(page.getByRole("group", { name: "3 of 3", exact: true })).toBeInTheDocument();
     const inert = () =>
       ["1 of 3", "2 of 3", "3 of 3"].map((name) => named("group", name).hasAttribute("inert"));

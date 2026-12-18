@@ -1,1 +1,4 @@
-{}
+{
+  "fuse types declaration core/components/carousel/carousel-pages.d.ts": "21318b7a0b95bd429df508b20f0e135fae01f36ba47fc075478ced3bb5733eab -> 88d30c65ff8291bc93bda2dc496c6f25b1d259f82b306e88f014a2bf8d52aad3",
+  "fuse-effect types declaration internal/carousel-model.d.ts": "38934231a7360c401260e526d3a7b56dad53535a76adc8ed9cf119e3c616d6d4 -> 37dd1ebe53e78b6bef7c4e4a4be9e56b757b4abfca626b7fe7c1f4d05e451072"
+}

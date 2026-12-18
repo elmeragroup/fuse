@@ -38,14 +38,18 @@ export type CarouselState = {
   /**
    * How many pages the viewport scrolls through, one per distinct snap position. Six slides
    * showing three at a time make four pages. It is 0 until the Root measures the viewport after
-   * mount.
+   * mount, and while the last measurement found no slides.
    */
   readonly pageCount: number;
-  /** Whether a page before the current one exists. */
+  /**
+   * Whether a page before the current one exists. It is `false` while the Root's last measurement
+   * found no slides.
+   */
   readonly canPrevious: boolean;
   /**
    * Whether a page after the current one exists. Before the first measurement it is `true`, so a
-   * server-rendered `Carousel.Next` does not paint disabled and then enable.
+   * server-rendered `Carousel.Next` does not paint disabled and then enable. It is `false` while
+   * the Root's last measurement found no slides.
    */
   readonly canNext: boolean;
   /**

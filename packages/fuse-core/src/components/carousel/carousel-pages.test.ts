@@ -5,7 +5,15 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { clampIndex, nearestPage, pagesOf, parseSnapAlign, samePages, visibleSlides } from "./carousel-pages";
+import {
+  clampIndex,
+  edgesOf,
+  nearestPage,
+  pagesOf,
+  parseSnapAlign,
+  samePages,
+  visibleSlides,
+} from "./carousel-pages";
 import type { ScrollPort, SlideGeometry, SnapAlign } from "./carousel-pages";
 
 /** `count` slides of `size` px from the scroll origin, `gap` px apart, all aligned `align`. */
@@ -164,5 +172,19 @@ describe("clampIndex", () => {
   it("clamps only from below before any page is measured", () => {
     expect(clampIndex(7, 0)).toBe(7);
     expect(clampIndex(-2, 0)).toBe(0);
+  });
+});
+
+describe("edgesOf", () => {
+  it.each([
+    ["before the first measurement, on the first page", 0, 0, false, { canPrevious: false, canNext: true }],
+    ["before the first measurement, past the first page", 2, 0, false, { canPrevious: true, canNext: true }],
+    ["measured with no slides, past the first page", 2, 0, true, { canPrevious: false, canNext: false }],
+    ["on the first of three pages", 0, 3, true, { canPrevious: false, canNext: true }],
+    ["on the middle of three pages", 1, 3, true, { canPrevious: true, canNext: true }],
+    ["on the last of three pages", 2, 3, true, { canPrevious: true, canNext: false }],
+    ["on the only page", 0, 1, true, { canPrevious: false, canNext: false }],
+  ])("%s", (_, index, pageCount, measured, edges) => {
+    expect(edgesOf(index, pageCount, measured)).toEqual(edges);
   });
 });

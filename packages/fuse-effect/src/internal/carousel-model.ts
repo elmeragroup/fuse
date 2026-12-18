@@ -4,7 +4,7 @@
 import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { clampIndex } from "@elmeragroup/fuse-core/components/carousel/carousel-pages";
+import { clampIndex, edgesOf } from "@elmeragroup/fuse-core/components/carousel/carousel-pages";
 
 import { SupportedLocaleSchema } from "../locale-provider";
 
@@ -72,6 +72,8 @@ const PendingChange = Schema.Struct({
 });
 
 export const CarouselModel = Schema.Struct({
+  /** Whether the viewport has reported a measurement, even one that found no slides. */
+  measured: Schema.Boolean,
   pageCount: Schema.Finite,
   slideCount: Schema.Finite,
   /** For each page, the number of the first slide that snaps to it. */
@@ -120,6 +122,7 @@ export const CarouselMessage = UiSchema.TaggedEnum({
 export type CarouselMessage = typeof CarouselMessage.Type;
 
 export const initialModel: CarouselModel = {
+  measured: false,
   pageCount: 0,
   slideCount: 0,
   leading: [],
@@ -136,10 +139,21 @@ export const initialModel: CarouselModel = {
 export type CarouselState = {
   /** The current page, from 0, clamped to the pages the viewport has. */
   readonly index: number;
-  /** How many pages the viewport scrolls through. It is 0 until the viewport is measured. */
+  /**
+   * How many pages the viewport scrolls through. It is 0 before the first measurement, and while
+   * the last measurement found no slides.
+   */
   readonly pageCount: number;
+  /**
+   * Whether a page before the current one exists. It is `false` while the last measurement found no
+   * slides.
+   */
   readonly canPrevious: boolean;
-  /** Whether a page after the current one exists. It is `true` before the first measurement. */
+  /**
+   * Whether a page after the current one exists. It is `true` before the first measurement, so a
+   * server-rendered Next does not paint disabled and then enable. It is `false` while the last
+   * measurement found no slides.
+   */
   readonly canNext: boolean;
   /** Whether rotation is on and nothing stopped it. */
   readonly rotating: boolean;
@@ -165,8 +179,7 @@ export const stateOf = (props: CarouselProps, model: CarouselModel): CarouselSta
   return {
     index,
     pageCount: model.pageCount,
-    canPrevious: index > 0,
-    canNext: model.pageCount === 0 || index < model.pageCount - 1,
+    ...edgesOf(index, model.pageCount, model.measured),
     rotating,
     running: rotating && !paused && !model.hidden && model.pageCount > 1,
   };
