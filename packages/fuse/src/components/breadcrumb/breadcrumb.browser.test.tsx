@@ -8,6 +8,7 @@ import "../../../dist/themes.css";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
 import { SUPPORTED_LOCALES, withLocale } from "../../../test/locale-matrix";
 import { renderThemed } from "../../../test/themed-browser-render";
+import { wordLineCount } from "../../../test/word-lines";
 import { Breadcrumb } from "./index";
 
 const LANDMARK_COPY = {
@@ -174,5 +175,74 @@ describe("Breadcrumb", () => {
     const previous = linkNamed("Before");
     const home = linkNamed("Home");
     await assertFocusRingOnKeyboardAbsentOnMouse(previous, home);
+  });
+});
+
+function elementByTestId(id: string): HTMLElement {
+  const element = page.getByTestId(id).element();
+  if (!(element instanceof HTMLElement)) {
+    throw new Error(`expected element ${id}`);
+  }
+  return element;
+}
+
+// Unit under test: the trail's wrapping. A word that fits keeps the trail's minimum width in a
+// flex row, and a word wider than the list breaks inside any element child of an item or inside an
+// item of text alone. The containers take their widths from the word's measured width, so the
+// checks hold at any font. Oracles: the rendered lines of the word, read through a DOM `Range`, and
+// each container's scroll width against its client width.
+describe("Breadcrumb wrapping", () => {
+  it("keeps a word that fits whole in a flex row beside a shrinking sibling", () => {
+    const word = "Kundenbenachrichtigungen";
+    renderBreadcrumb(
+      <div data-testid="row" style={{ display: "flex", gap: 12, width: "max-content" }}>
+        <h2 style={{ minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
+          Quartalsrechnungen und Korrekturen
+        </h2>
+        <Breadcrumb.Root>
+          <Breadcrumb.List>
+            <Breadcrumb.Item>
+              <Breadcrumb.Link href="#operations">{word}</Breadcrumb.Link>
+            </Breadcrumb.Item>
+          </Breadcrumb.List>
+        </Breadcrumb.Root>
+      </div>
+    );
+    const row = elementByTestId("row");
+    const link = linkNamed(word);
+    row.style.width = `${String(Math.ceil(link.getBoundingClientRect().width) + 48)}px`;
+
+    expect(wordLineCount(link, word)).toBe(1);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  });
+
+  it("breaks a word wider than the list inside a link, a page, a button and bare text", () => {
+    const word = "Kundenbenachrichtigungseinstellungen";
+    renderBreadcrumb(
+      <div data-testid="pane" style={{ width: "max-content", overflow: "hidden" }}>
+        <Breadcrumb.Root>
+          <Breadcrumb.List>
+            <Breadcrumb.Item>
+              <Breadcrumb.Link href="#settings">{word}</Breadcrumb.Link>
+            </Breadcrumb.Item>
+            <Breadcrumb.Item>
+              <button type="button">{word}</button>
+            </Breadcrumb.Item>
+            <Breadcrumb.Item>{word}</Breadcrumb.Item>
+            <Breadcrumb.Item>
+              <Breadcrumb.Page>{word}</Breadcrumb.Page>
+            </Breadcrumb.Item>
+          </Breadcrumb.List>
+        </Breadcrumb.Root>
+      </div>
+    );
+    const pane = elementByTestId("pane");
+    const wordWidth = page.getByRole("button", { name: word }).element().getBoundingClientRect().width;
+    pane.style.width = `${String(Math.floor(wordWidth / 2))}px`;
+
+    expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth);
+    for (const item of pane.querySelectorAll("[data-slot=breadcrumb-item]")) {
+      expect(wordLineCount(item, word)).toBeGreaterThan(1);
+    }
   });
 });

@@ -17,6 +17,14 @@ const styles = breadcrumbVariants();
 
 export type BreadcrumbRootProps = ComponentProps<"nav"> & {
   /**
+   * Classes merged onto the trail's `<nav>`. In a flex row or a `1fr` or `auto` grid track, the
+   * trail is at least as wide as its longest word, so a sibling that can shrink gives up its room
+   * before that word splits. Where the row or track is narrower than the word, the trail runs past
+   * it. Add `min-w-0` there to let the trail shrink below that word, and the word then breaks
+   * across lines.
+   */
+  className?: ComponentProps<"nav">["className"];
+  /**
    * The navigation landmark's name. Unset, it comes from the locale dictionary. An `aria-label`
    * wins over it.
    */
