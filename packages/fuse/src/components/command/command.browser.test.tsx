@@ -792,3 +792,32 @@ describe("Command shortcut at 200% text", () => {
     expect(keys.at(-1)?.getBoundingClientRect().right).toBeCloseTo(end, 0);
   });
 });
+
+describe("Command item label element", () => {
+  it("wraps an email the consumer puts in a span inside its row", () => {
+    const email = "accounts.receivable.department@nordic-energy-example.com";
+    renderPalette(
+      <div style={{ width: "200px" }}>
+        <Command.Root items={[email]}>
+          <Command.Input aria-label="Commands" />
+          <Command.List>
+            {(item: string) => (
+              <Command.Item key={item} value={item}>
+                <span>{item}</span>
+              </Command.Item>
+            )}
+          </Command.List>
+        </Command.Root>
+      </div>
+    );
+    const row = roleNamed("option", email);
+    const label = row.querySelector("span");
+    if (label === null) throw new Error("expected the label span");
+    // Oracle: the row's content box, its border box less its padding.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const text = label.getBoundingClientRect();
+    expect(text.left).toBeGreaterThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
+    expect(text.right).toBeLessThanOrEqual(box.right - Number.parseFloat(style.paddingRight));
+  });
+});

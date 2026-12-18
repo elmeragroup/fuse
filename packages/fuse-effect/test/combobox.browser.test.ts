@@ -8,6 +8,8 @@ import { page, userEvent } from "vitest/browser";
 
 import { expectFocusRing } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { finishPopupEntrance } from "../../fuse/test/screenshot-pixels.ts";
+import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Button } from "../src/button";
@@ -541,5 +543,76 @@ describe("Combobox in a Field and a form", () => {
     const form = page.getByRole("form", { name: "Order" }).element();
     if (!(form instanceof HTMLFormElement)) throw new Error("Expected the form");
     expect([...new FormData(form).entries()]).toEqual([["fruit", "banana"]]);
+  });
+});
+
+describe("Combobox option label element", () => {
+  const EMAIL = "accounts.receivable.department@nordic-energy-example.com";
+  const LabelMessage = UiSchema.TaggedEnum({
+    Requested: { open: Schema.Boolean },
+    Typed: { text: Schema.String },
+  });
+
+  /** An open combobox in a 160px pane whose one option wraps its label in the consumer's span. */
+  const SpanLabel = Html.component({
+    name: "SpanLabel",
+    model: Schema.Struct({ open: Schema.Boolean, text: Schema.String }),
+    message: LabelMessage,
+  }).make({
+    init: () => ({ open: true, text: "" }),
+    update: {
+      Requested: ($, { open }) => $.evolve({ open: () => open }),
+      Typed: ($, { text }) => $.evolve({ text: () => text }),
+    },
+    view: (h, model) =>
+      Combobox(h, {
+        props: {
+          open: model.open,
+          value: null,
+          inputValue: model.text,
+          items: [{ value: "billing", label: EMAIL }],
+        },
+        onEmit: {
+          RequestedOpen: () => LabelMessage.Requested({ open: true }),
+          RequestedClose: () => LabelMessage.Requested({ open: false }),
+          Picked: () => undefined,
+          RequestedInputValue: ({ inputValue }) => LabelMessage.Typed({ text: inputValue }),
+          Highlighted: () => undefined,
+          Settled: () => undefined,
+        },
+        view: (parts) =>
+          h.div
+            .attr("style", "width: 160px")
+            .children(
+              parts.inputWithButtons(h.input.attr("aria-label", "Contact"), {}),
+              parts.content(
+                {},
+                parts
+                  .list(h.div)
+                  .children(
+                    ...parts.items.map(({ value, label }) =>
+                      parts.itemRow({ element: h.div, value }, h.span.children(label))
+                    )
+                  )
+              )
+            ),
+      }),
+  });
+
+  it("wraps an email the consumer puts in a span inside its row", async () => {
+    const { host } = mountEffect((container, key) => BrowserHost.mount(SpanLabel, {}, container, { key }));
+    stampTheme(host, fkasPrivate);
+    const row = await page.getByRole("option", { name: EMAIL, exact: true }).findElement();
+    // The popup takes its width from the input once the positioner has measured it.
+    await vi.waitFor(() => expect(getComputedStyle(row).getPropertyValue("--anchor-width")).not.toBe(""));
+    await finishPopupEntrance(row);
+    const label = row.querySelector("span");
+    if (label === null) throw new Error("expected the label span");
+    // Oracle: the row's content box, its border box less its padding, which leaves the check room.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const text = label.getBoundingClientRect();
+    expect(text.left).toBeGreaterThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
+    expect(text.right).toBeLessThanOrEqual(box.right - Number.parseFloat(style.paddingRight));
   });
 });

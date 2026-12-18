@@ -793,7 +793,13 @@ export type CommandItemProps = Omit<CommandAutocompleteItemProps, "onClick"> & {
    * arrow keys move the highlight, which Base UI marks with `data-highlighted`.
    */
   onClick?: CommandAutocompleteItemProps["onClick"];
-  /** The row's content, such as its text and a `Command.Shortcut`. */
+  /**
+   * The row's content, such as its text and a `Command.Shortcut`.
+   *
+   * A direct child element without a `data-slot`, such as a `<span>` around the label, wraps as
+   * label text when the row is narrow, as a `Span` or `Text` does. Give a part that must stay whole,
+   * such as a trailing id or count, `shrink-0`.
+   */
   children?: CommandAutocompleteItemProps["children"];
 };
 

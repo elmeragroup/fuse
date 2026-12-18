@@ -339,7 +339,13 @@ type AutocompleteItemProps = Omit<AutocompleteItemPrimitiveProps, "onClick"> & {
    * item, such as to fill another field from it, since `onValueChange` receives only the text.
    */
   onClick?: AutocompleteItemPrimitiveProps["onClick"];
-  /** The suggestion's content, such as its text. */
+  /**
+   * The suggestion's content, such as its text.
+   *
+   * A direct child element without a `data-slot`, such as a `<span>` around the label, wraps as
+   * label text when the row is narrow, as a `Span` or `Text` does. Give a part that must stay whole,
+   * such as a trailing id or count, `shrink-0`.
+   */
   children?: AutocompleteItemPrimitiveProps["children"];
 };
 

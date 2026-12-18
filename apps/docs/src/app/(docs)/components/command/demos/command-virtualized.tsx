@@ -47,7 +47,7 @@ export function CommandVirtualized() {
                   setLastRun(point.label);
                 }}>
                 {point.label}
-                <span className="text-xs ms-auto text-muted-foreground tabular-nums in-data-highlighted:text-accent-foreground">
+                <span className="text-xs ms-auto shrink-0 text-muted-foreground tabular-nums in-data-highlighted:text-accent-foreground">
                   {point.id}
                 </span>
               </Command.Item>

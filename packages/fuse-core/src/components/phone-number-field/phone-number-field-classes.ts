@@ -45,8 +45,11 @@ export const phoneFlagBoxClass = cn("inline-flex h-[15px] w-5 shrink-0 items-cen
 /** A decorative flag image. */
 export const phoneFlagImageClass = cn("block h-auto w-full");
 
-/** A picker row's dial code. */
-export const phoneRowDialCodeClass = cn("text-sm leading-tight tabular-nums");
+/**
+ * A picker row's dial code. It keeps its width, since the Combobox row lets a label element with no
+ * `data-slot` shrink and wrap, and the number must stay whole.
+ */
+export const phoneRowDialCodeClass = cn("text-sm leading-tight shrink-0 tabular-nums");
 
 /**
  * A picker row's country name, as React Fuse has always written it. `cn` would drop `truncate`

@@ -787,3 +787,39 @@ describe("Combobox highlighted option in forced-colors mode", () => {
     });
   });
 });
+
+describe("Combobox option label element", () => {
+  it("wraps an email the consumer puts in a span inside its row", async () => {
+    const email = "accounts.receivable.department@nordic-energy-example.com";
+    renderCombobox(
+      <div style={{ width: "160px" }}>
+        <Combobox.Root items={[email]} defaultOpen>
+          <Combobox.Input aria-label="Contact" />
+          <Combobox.Content>
+            <Combobox.List>
+              <Combobox.Collection>
+                {(item: string) => (
+                  <Combobox.Item key={item} value={item}>
+                    <span>{item}</span>
+                  </Combobox.Item>
+                )}
+              </Combobox.Collection>
+            </Combobox.List>
+          </Combobox.Content>
+        </Combobox.Root>
+      </div>
+    );
+    const row = await page.getByRole("option", { name: email, exact: true }).findElement();
+    // The popup takes its width from the input once the positioner has measured it.
+    await vi.waitFor(() => expect(getComputedStyle(row).getPropertyValue("--anchor-width")).not.toBe(""));
+    await finishPopupEntrance(row);
+    const label = row.querySelector("span");
+    if (label === null) throw new Error("expected the label span");
+    // Oracle: the row's content box, its border box less its padding, which leaves the check room.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const text = label.getBoundingClientRect();
+    expect(text.left).toBeGreaterThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
+    expect(text.right).toBeLessThanOrEqual(box.right - Number.parseFloat(style.paddingRight));
+  });
+});

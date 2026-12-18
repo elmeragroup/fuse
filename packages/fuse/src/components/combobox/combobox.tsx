@@ -369,7 +369,13 @@ type ComboboxItemPrimitiveProps = ComponentProps<typeof ComboboxPrimitive.Item>;
 
 /** Props for `Combobox.Item`. */
 type ComboboxItemProps = ComboboxItemPrimitiveProps & {
-  /** The option's content, which the check mark follows while the option is selected. */
+  /**
+   * The option's content, which the check mark follows while the option is selected.
+   *
+   * A direct child element without a `data-slot`, such as a `<span>` around the label, wraps as
+   * label text when the row is narrow, as a `Span` or `Text` does. Give a part that must stay whole,
+   * such as a trailing id or count, `shrink-0`.
+   */
   children?: ComboboxItemPrimitiveProps["children"];
 };
 
