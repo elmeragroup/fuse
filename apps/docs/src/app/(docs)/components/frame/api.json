@@ -9,7 +9,7 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 279,
+      "forwardedCount": 278,
       "props": [
         {
           "name": "children",
@@ -18,6 +18,15 @@
           "shortType": null,
           "defaultValue": null,
           "description": "The Frame's parts: an optional `Frame.Header`, then panels and Tables, then an optional `Frame.Footer`. The Frame lays out its own items, the panels and Tables that are its direct children and those in the `Collapsible.Content` of a `Collapsible.Root` that is its direct child. Each item takes the Frame's corner, the layout's gutter, seams and flush edges, and the Frame's text inset, so the header, the panels, a Table's first and last columns and the footer start their text on one line. A panel inside any other wrapper, such as a `div`, is a plain panel that rounds with `rounded-xl`. To make a panel collapsible, wrap a `Frame.Header` and a `Collapsible.Content` holding the panel in a `Collapsible.Root`.",
+          "required": false
+        },
+        {
+          "name": "className",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Extra classes, merged after the Frame's own. The Frame takes `min-w-0`, so as a grid or flex item it can shrink below its content's width. Content of a fixed width, such as a canvas or a chart, then overflows the Frame, so add `min-w-min` to a Frame that holds it. A long word breaks inside `Frame.Panel`, `Frame.Title`, `Frame.Description` and `Frame.Footer`, and not in text set straight in `Frame.Header`.",
           "required": false
         },
         {
@@ -60,7 +69,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes, merged after the panel's own. A `bg-*` class that changes the fill should set `--surface` and `--surface-muted-foreground` to match, so a chart inside cuts its seams out of the new fill.",
+          "description": "Extra classes, merged after the panel's own. A `bg-*` class that changes the fill should set `--surface` and `--surface-muted-foreground` to match, so a chart inside cuts its seams out of the new fill. The panel takes `min-w-0`, so outside a Frame, as a grid or flex item, it can shrink below its content's width. Add `min-w-min` to a panel outside a Frame that holds content of a fixed width, such as a canvas or a chart, and to the Frame around a panel inside one.",
           "required": false
         }
       ]

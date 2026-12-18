@@ -61,7 +61,11 @@ const holdsOnlyTable = (content: ReadonlyArray<View.Node<unknown, unknown>> | un
  * The Frame surface: an optional `Frame.Header`, then panels and Tables, then an optional
  * `Frame.Footer`. Each item takes the Frame's corner, the layout's gutter, seams and flush edges, and
  * the Frame's text inset. A panel inside any other wrapper, such as a `div`, is a plain panel that
- * rounds with `rounded-xl`.
+ * rounds with `rounded-xl`. The Frame takes `min-w-0`, so as a grid or flex item it can shrink below
+ * its content's width. Content of a fixed width, such as a canvas or a chart, then overflows the
+ * Frame, so chain `min-w-min` on a Frame that holds it. A long word breaks inside `Frame.Panel`,
+ * `Frame.Title`, `Frame.Description` and `Frame.Footer`, and not in text set straight in
+ * `Frame.Header`.
  *
  * @template Msg - The message the Frame's children send.
  * @template R - The element's requirements.
@@ -85,7 +89,13 @@ const Root = <Msg, R = never>(
  * A panel in the `panel` fill. As a Frame's item it rounds with the corner the Frame hands it, and
  * elsewhere with `rounded-xl`. A panel whose only child is a `TableRoot` or a `VerticalTableBody`
  * drops its padding, and the table runs to its edges. A `bg-*` class that changes the fill should
- * set `--surface` and `--surface-muted-foreground` to match.
+ * set `--surface` and `--surface-muted-foreground` to match. A word in the panel's text wider than
+ * the panel, such as an ID or a URL, breaks inside it, as one in `Frame.Title`, `Frame.Description`
+ * or `Frame.Footer` does. Bare text breaks anywhere, and an element child keeps its words whole
+ * unless one is wider than its line, so chain `wrap-anywhere` on a child that should break
+ * anywhere. The panel takes `min-w-0`, so outside a Frame, as a grid or flex item, it
+ * can shrink below its content's width. Chain `min-w-min` on a panel outside a Frame that holds
+ * content of a fixed width, such as a canvas or a chart, and on the Frame around a panel inside one.
  *
  * @template Msg - The message the panel's children send.
  * @template R - The element's requirements.

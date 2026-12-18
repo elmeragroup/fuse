@@ -7,10 +7,14 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { framePanelShellClass, frameShellClass } from "../../styles/inner-corner/frame";
 
-/** The Frame root, the muted band behind a 1px border, with each layout's rules for its items. */
+/**
+ * The Frame root, the muted band behind a 1px border, with each layout's rules for its items. It
+ * takes `min-w-0`, so as a grid or flex item it can shrink below its content's width. Content of a
+ * fixed width, such as a canvas, needs `min-w-min` on the root.
+ */
 export const frameRootClass = cn(
   frameShellClass,
-  "relative flex flex-col bg-muted/72 bg-clip-padding",
+  "relative flex min-w-0 flex-col bg-muted/72 bg-clip-padding",
   // Each layout keys on `data-layout` and reaches the Frame's items through the `frame-*`
   // variants in `frame-variants.css`, as `inner-corner/frame.ts` defines them. The gutter
   // layout sets adjacent panels 4px apart.
@@ -36,10 +40,15 @@ export const frameRootClass = cn(
 
 /**
  * A panel: the Frame's corner or `rounded-xl`, the `panel` fill and its text, and the fill stated as
- * `--surface`.
+ * `--surface`. Its bare text takes `wrap-anywhere`, so a word wider than the panel, such as an ID,
+ * breaks inside it. Its element children take `wrap-break-word` at zero specificity, as a menu
+ * row's do, so a nested component keeps its words whole unless one is wider than its line. The
+ * panel takes `min-w-0`, so outside a Frame, as a grid or flex item, it can shrink below its
+ * content's width.
  */
 export const framePanelClass = cn(
   framePanelShellClass,
+  "min-w-0 wrap-anywhere [:where(&>*)]:wrap-break-word",
   "before:shadow-[0_1px_--theme(--color-black/6%)] relative bg-panel bg-clip-padding text-panel-foreground shadow-[shadow:0_var(--frame-shadow-y,1px)_var(--frame-shadow-blur,2px)_0_black]/5 [--surface-muted-foreground:--theme(--color-muted-foreground)] [--surface:--theme(--color-panel)] before:pointer-events-none before:absolute before:inset-0"
 );
 
@@ -63,10 +72,13 @@ export const frameHeaderClass = cn(
 );
 
 /** The header's title, in the small semibold type. */
-export const frameTitleClass = cn("text-sm font-semibold");
+export const frameTitleClass = cn("text-sm font-semibold wrap-anywhere");
 
 /** The header's description, in the small muted type. */
-export const frameDescriptionClass = cn("text-sm text-muted-foreground");
+export const frameDescriptionClass = cn("text-sm wrap-anywhere text-muted-foreground");
 
-/** The footer band, padded as the header is. */
-export const frameFooterClass = cn("flex flex-col gap-1", barPaddingClass);
+/** The footer band, padded as the header is. It breaks text as the panel does. */
+export const frameFooterClass = cn(
+  "flex flex-col gap-1 wrap-anywhere [:where(&>*)]:wrap-break-word",
+  barPaddingClass
+);
