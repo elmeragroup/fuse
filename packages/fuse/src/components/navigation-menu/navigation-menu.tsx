@@ -1,13 +1,15 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useState } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
 import { NavigationMenu as NavigationMenuPrimitive } from "@base-ui/react/navigation-menu";
 
 import { navigationMenuVariants } from "@elmeragroup/fuse-core/components/navigation-menu/navigation-menu-variants";
+import { watchNavigationBar } from "@elmeragroup/fuse-core/dom/navigation-menu/navigation-bar";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
+import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CaretDown } from "../../icons/generated/caret-down";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps } from "../overlay/overlay-props";
@@ -29,10 +31,12 @@ type NavigationMenuOrientation = NonNullable<
  * Where the nearest Root lays out its list and opens its content. Each Root provides its
  * own, so a List or Trigger styles from its own Root rather than from any ancestor Root a
  * group variant would match. `caret` is the popup's side, or `"none"` for an inline Root.
+ * `scrolls` is whether the list is a bar, the list of a horizontal Root that opens a popup.
  */
 type NavigationMenuPlacement = {
   readonly orientation: NavigationMenuOrientation;
   readonly caret: NonNullable<PositionerProps["side"]> | "none";
+  readonly scrolls: boolean;
 };
 
 const NavigationMenuPlacementContext = createContext<NavigationMenuPlacement | null>(null);
@@ -102,6 +106,10 @@ export type NavigationMenuRootProps<Value = unknown> = Omit<
  * The `<nav>` landmark of a site navigation menu, or a `<div>` when nested in a
  * `NavigationMenu.Content`. It renders the popup every `NavigationMenu.Content` opens into, so a
  * menu needs no portal or positioner of its own. An `inline` Root renders none.
+ *
+ * A horizontal Root that renders its popup holds a bar. It shrinks with its container, down to no
+ * width, and its `NavigationMenu.List` scrolls sideways. Give a wrapper around it in a flex row
+ * `min-w-0`, so the wrapper shrinks too and the bar scrolls instead of overflowing the row.
  */
 export function NavigationMenuRoot<Value = unknown>({
   align = "start",
@@ -114,7 +122,11 @@ export function NavigationMenuRoot<Value = unknown>({
   ...props
 }: NavigationMenuRootProps<Value>): ReactElement {
   const caret = inline ? "none" : side;
-  const placement = useMemo((): NavigationMenuPlacement => ({ orientation, caret }), [orientation, caret]);
+  const scrolls = orientation === "horizontal" && !inline;
+  const placement = useMemo(
+    (): NavigationMenuPlacement => ({ orientation, caret, scrolls }),
+    [orientation, caret, scrolls]
+  );
   return (
     <NavigationMenuPlacementContext.Provider value={placement}>
       <NavigationMenuPrimitive.Root
@@ -123,7 +135,7 @@ export function NavigationMenuRoot<Value = unknown>({
         // horizontal Root nested in a vertical one keeps its bar styles.
         data-orientation={orientation}
         orientation={orientation}
-        className={mergeClassName(className, slots.root())}
+        className={mergeClassName(className, slots.root({ scrolls }))}
         {...props}>
         {children}
         {inline ? null : (
@@ -144,18 +156,37 @@ export function NavigationMenuRoot<Value = unknown>({
   );
 }
 
-/** The list of top-level items. It renders a `<ul>`. */
+/**
+ * The list of top-level items. It renders a `<ul>`. The list of a horizontal Root that opens a popup
+ * is a bar, which scrolls sideways in its own box once its items do not fit. The bar centers its
+ * items while they fit. Leave `justify-*` off it, since a bar that overflows would push its first
+ * items past the start edge. Give the first `NavigationMenu.Item` `ms-0` to start-align a bar that
+ * fits, or the last `NavigationMenu.Item` `me-0` to end-align it.
+ *
+ * The bar scrolls its active link into view at mount and when another link turns active. It also
+ * scrolls a trigger or link into view as it takes focus. When the bar or one of its items resizes,
+ * as when the bar first shows or a web font swaps in, it scrolls the item it last scrolled into
+ * view back into view. A bar the user scrolled stays where the user left it until another link
+ * turns active or an item takes focus.
+ */
 export function NavigationMenuList({
   className,
+  ref,
   ...props
 }: ComponentProps<typeof NavigationMenuPrimitive.List>): ReactElement {
-  const { orientation } = useNavigationMenuPlacement("List");
+  const { orientation, scrolls } = useNavigationMenuPlacement("List");
+  // The element in state, so a consumer's ref that changes on every render, such as an inline
+  // callback, attaches again without starting the watch again.
+  const [list, setList] = useState<HTMLUListElement | null>(null);
+  const mergedRef = useMergedRefs(ref, setList);
+  useLayoutEffect(() => (scrolls && list !== null ? watchNavigationBar(list) : undefined), [scrolls, list]);
   return (
     <NavigationMenuLinkBoxContext.Provider value={orientation === "horizontal" ? "bar" : "row"}>
       <NavigationMenuPrimitive.List
+        ref={mergedRef}
         data-slot="navigation-menu-list"
         data-orientation={orientation}
-        className={mergeClassName(className, slots.list())}
+        className={mergeClassName(className, slots.list({ scrolls }))}
         {...props}
       />
     </NavigationMenuLinkBoxContext.Provider>
@@ -231,7 +262,10 @@ export function NavigationMenuContent({
   );
 }
 
-/** A navigation link, at the top level or in a content panel. It renders an `<a>`. */
+/**
+ * A navigation link, at the top level or in a content panel. It renders an `<a>`. Directly in a
+ * `NavigationMenu.Item` of a bar that scrolls, it keeps one line.
+ */
 export function NavigationMenuLink({
   active = false,
   className,

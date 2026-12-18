@@ -3764,6 +3764,10 @@
       {
         "part": "navigation-menu-link",
         "className": "data-active:forced-highlight"
+      },
+      {
+        "part": "navigation-menu-link",
+        "className": "forced-colors:focus-visible:outline-offset-0"
       }
     ],
     "navigation-menu-bar-trigger": [
@@ -3802,6 +3806,10 @@
       {
         "part": "navigation-menu-trigger",
         "className": "aria-invalid:focus-visible:ring-offset-error"
+      },
+      {
+        "part": "navigation-menu-trigger",
+        "className": "forced-colors:focus-visible:outline-offset-0"
       },
       {
         "part": "Caret",

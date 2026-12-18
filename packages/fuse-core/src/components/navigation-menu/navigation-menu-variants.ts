@@ -48,8 +48,8 @@ const barBoxClass = cn(
  * than the space under the trigger scrolls inside the content instead of the viewport clipping
  * it.
  *
- * Only Root and List write `data-orientation`; the trigger's `orientation` axis and the link's
- * `box` axis come from their parts.
+ * Only Root and List write `data-orientation`; the trigger's `orientation` axis, the link's `box`
+ * axis and the `scrolls` axis of the Root and the List come from their parts.
  *
  * The central reduced-motion rule keeps only opacity and color transitions, which turns
  * the resize, the slide and the caret rotation off together.
@@ -105,10 +105,43 @@ export const navigationMenuVariants = tv({
   // is the role defined as a lift from the popover, so a row tint stays off the popup. A
   // highlighted row also recolors its descendants to accent-foreground, as those menus' items do.
   variants: {
+    // The list of a horizontal Root that opens a popup is a bar, which scrolls sideways in its own
+    // box once its items outgrow it. The Root shrinks with its container from its content's width,
+    // so a bar beside another growing flex item takes the room it needs before the row splits what
+    // is left. Auto margins on the first and last item center the items while they fit and collapse
+    // to zero once they do not, so the bar starts at the box's start edge, where every item can be
+    // scrolled to. They weigh nothing, so a consumer's margin on an item wins.
+    //
+    // The box clips on both axes. It pads 2px, in px as the ring is, for the 2px focus ring, and in
+    // forced colors for the outline the bar items draw at no offset in its place. Its bottom pads the
+    // height of the indicator under a trigger, in rem as the indicator is. Negative block margins keep
+    // the bar's height where the scrollbar takes no room. A scrollbar that takes room, as on Windows
+    // or with a mouse on macOS, adds its height while the bar overflows. The bar keeps it, because it
+    // is the only pointer path to a hidden item without a sideways wheel. An inline Root's list sits
+    // beside its viewport and keeps its width.
+    //
+    // A link directly in an item of the bar is as wide as its label, as the bar trigger is, so the
+    // label keeps one line. The bar's list sets that width, so a link in a list that does not scroll,
+    // such as an inline list in a panel, keeps a width that can shrink, whichever menu draws it. The
+    // width weighs nothing, so a consumer's width class on the link wins.
+    scrolls: {
+      true: {
+        root: "min-w-0 basis-auto",
+        list: [
+          "min-w-0 scroll-px-[2px] justify-normal overflow-x-auto overscroll-x-contain",
+          "-mt-[2px] -mb-1.5 px-[2px] pt-[2px] pb-1.5",
+          "[:where(&>:first-child)]:ms-auto [:where(&>:last-child)]:me-auto",
+          "[:where(&>*>[data-slot=navigation-menu-link])]:w-max",
+        ],
+      },
+    },
     orientation: {
       horizontal: {
-        // oxlint-disable-next-line fuse/forced-state-arm -- the open popup's content shows the state; the caret turns only on bottom placement
-        trigger: [barBoxClass, "w-max justify-center data-popup-open:bg-muted enabled-hover:bg-muted"],
+        trigger: [
+          barBoxClass,
+          // oxlint-disable-next-line fuse/forced-state-arm -- the open popup's content shows the state; the caret turns only on bottom placement
+          "w-max justify-center data-popup-open:bg-muted forced-colors:focus-visible:outline-offset-0 enabled-hover:bg-muted",
+        ],
       },
       // A vertical trigger is full width and start-aligned, so it can hold a title and a description.
       vertical: {
@@ -121,8 +154,12 @@ export const navigationMenuVariants = tv({
       },
     },
     box: {
-      // oxlint-disable-next-line fuse/state-face -- navigation links have no disabled state
-      bar: { link: [barBoxClass, "hover:bg-muted"] },
+      // A bar link takes the `md` height as its floor and grows with a label that wraps, as in a list
+      // that does not scroll, so the label stays inside its box.
+      bar: {
+        // oxlint-disable-next-line fuse/state-face -- navigation links have no disabled state
+        link: [barBoxClass, "h-auto hover:bg-muted forced-colors:focus-visible:outline-offset-0"],
+      },
       row: {
         link: [
           contentRowClass,
@@ -132,6 +169,7 @@ export const navigationMenuVariants = tv({
       },
     },
   },
-  // Trigger and Link always pass their axis, so neither has a default.
+  // Trigger and Link always pass their axis, and Root and List always pass `scrolls`, so none has a
+  // default.
   defaultVariants: {},
 });

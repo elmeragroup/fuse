@@ -1053,3 +1053,238 @@ describe("inline NavigationMenu, focus rules", () => {
     expect(await presses("{ArrowDown}", 1)).toEqual(["Homes"]);
   });
 });
+
+describe("NavigationMenu bar wider than its box", () => {
+  const LABELS = [
+    "Overview",
+    "Electricity prices",
+    "Gas and district heating",
+    "Customer service",
+    "Careers",
+  ];
+
+  const BarMessage = UiSchema.TaggedEnum({
+    RequestedOpen: { value: Schema.String },
+    RequestedClose: {},
+    Activated: { label: Schema.String },
+    Shown: {},
+    Rendered: {},
+  });
+
+  /**
+   * Buttons that make Overview the active link, show the box and render the view again, then a
+   * 240px scroll box whose top 300px is a spacer, so the bar sits below the box's visible area,
+   * holding a bar of links wider than the box. `hidden` starts the box under `display: none`.
+   */
+  const NarrowBar = Html.component({
+    name: "NarrowBar",
+    props: Schema.Struct({ dir: Schema.Literals(["ltr", "rtl"]), hidden: Schema.Boolean }),
+    model: Schema.Struct({
+      value: Schema.NullOr(Schema.String),
+      active: Schema.String,
+      shown: Schema.Boolean,
+      renders: Schema.Finite,
+    }),
+    message: BarMessage,
+  }).make({
+    init: ({ props }) => ({ value: null, active: "Careers", shown: !props.hidden, renders: 0 }),
+    update: {
+      RequestedOpen: ($, { value }) => $.evolve({ value: () => value }),
+      RequestedClose: ($) => $.evolve({ value: () => null }),
+      Activated: ($, { label }) => $.evolve({ active: () => label }),
+      Shown: ($) => $.evolve({ shown: () => true }),
+      Rendered: ($) => $.evolve({ renders: (renders) => renders + 1 }),
+    },
+    view: (h, model) =>
+      h.div.children(
+        h.button
+          .attr("type", "button")
+          .on("click", () => BarMessage.Activated({ label: "Overview" }))
+          .children("Activate Overview"),
+        h.button
+          .attr("type", "button")
+          .on("click", () => BarMessage.Shown())
+          .children("Show the bar"),
+        h.button
+          .attr("type", "button")
+          .on("click", () => BarMessage.Rendered())
+          .children(`Rendered ${String(model.renders)}`),
+        h.div
+          .attrs({
+            dir: h.props.dir,
+            "data-testid": "box",
+            style: model.shown ? "width: 240px; height: 120px; overflow: auto" : "display: none",
+          })
+          .children(
+            h.div.attr("style", "height: 300px"),
+            NavigationMenu(h, {
+              props: { value: model.value },
+              onEmit: {
+                RequestedOpen: ({ value }) => BarMessage.RequestedOpen({ value }),
+                RequestedClose: () => BarMessage.RequestedClose(),
+                Settled: () => undefined,
+              },
+              view: (menu) =>
+                menu.root(h.nav.attr("aria-label", "Site")).children(
+                  menu.list(h.ul).children(
+                    LABELS.map((label) =>
+                      menu.item(h.li.key(label)).children(
+                        menu
+                          .link({
+                            element: h.a.attr("href", `#${label}`),
+                            active: label === model.active,
+                            box: "bar",
+                          })
+                          .children(label)
+                      )
+                    )
+                  )
+                ),
+            })
+          )
+      ),
+  });
+
+  /** The same box holding a bar of three triggers and two links, the last link active. */
+  const NarrowMenu = Html.component({
+    name: "NarrowMenu",
+    model: Schema.Struct({ value: Schema.NullOr(Schema.String) }),
+    message: BarMessage,
+  }).make({
+    init: () => ({ value: null }),
+    update: {
+      RequestedOpen: ($, { value }) => $.evolve({ value: () => value }),
+      RequestedClose: ($) => $.evolve({ value: () => null }),
+      Activated: ($) => $.model,
+      Shown: ($) => $.model,
+      Rendered: ($) => $.model,
+    },
+    view: (h, model) =>
+      h.div.attrs({ "data-testid": "box", style: "width: 240px; height: 120px; overflow: auto" }).children(
+        h.div.attr("style", "height: 300px"),
+        NavigationMenu(h, {
+          props: { value: model.value },
+          onEmit: {
+            RequestedOpen: ({ value }) => BarMessage.RequestedOpen({ value }),
+            RequestedClose: () => BarMessage.RequestedClose(),
+            Settled: () => undefined,
+          },
+          view: (menu) =>
+            menu.root(h.nav.attr("aria-label", "Site")).children(
+              menu.list(h.ul).children(
+                ["Products and services", "Customer service", "Sustainability report"].map((label) =>
+                  menu
+                    .item(h.li.key(label))
+                    .children(menu.trigger({ element: h.button, value: label }).children(label))
+                ),
+                menu
+                  .item(h.li.key("about"))
+                  .children(
+                    menu.link({ element: h.a.attr("href", "#about"), box: "bar" }).children("About us")
+                  ),
+                menu
+                  .item(h.li.key("careers"))
+                  .children(
+                    menu
+                      .link({ element: h.a.attr("href", "#careers"), active: true, box: "bar" })
+                      .children("Careers")
+                  )
+              ),
+              menu.panelPopup(
+                {},
+                model.value !== null &&
+                  menu
+                    .content(h.div)
+                    .children(menu.link({ element: h.a.attr("href", "#overview") }).children("Overview"))
+              )
+            ),
+        })
+      ),
+  });
+
+  const mountBar = (dir: "ltr" | "rtl" = "ltr", hidden = false) =>
+    mountEffect((container, key) => BrowserHost.mount(NarrowBar, { dir, hidden }, container, { key }));
+
+  const box = (): HTMLElement => elementOf(page.getByTestId("box"));
+
+  function list(): HTMLElement {
+    const element = document.querySelector('[data-slot="navigation-menu-list"]');
+    if (!(element instanceof HTMLElement)) throw new Error("Expected the bar's list");
+    return element;
+  }
+
+  /** Whether an element lies whole between the inline edges of the bar's list, to the nearest pixel. */
+  function showsWhole(element: Element): boolean {
+    const rect = element.getBoundingClientRect();
+    const bar = list();
+    const left = bar.getBoundingClientRect().left + bar.clientLeft;
+    return (
+      Math.round(rect.left) >= Math.round(left) &&
+      Math.round(rect.right) <= Math.round(left + bar.clientWidth)
+    );
+  }
+
+  const linkShows = (name: string): boolean => showsWhole(elementOf(link(name)));
+
+  it.each(["ltr", "rtl"] as const)(
+    "scrolls the active link of a %s bar into view at load, and only the bar",
+    async (dir) => {
+      mountBar(dir);
+      await expect.element(link("Careers")).toBeInTheDocument();
+      await expect.poll(() => linkShows("Careers")).toBe(true);
+      expect([box().scrollTop, box().scrollLeft]).toEqual([0, 0]);
+    }
+  );
+
+  it("brings the newly active link into view when the active link changes", async () => {
+    mountBar();
+    await expect.element(link("Careers")).toBeInTheDocument();
+    await expect.poll(() => linkShows("Careers")).toBe(true);
+    elementOf(button("Activate Overview")).click();
+    await expect.element(link("Overview")).toHaveAttribute("aria-current", "page");
+    await expect.poll(() => linkShows("Overview")).toBe(true);
+    expect(box().scrollTop).toBe(0);
+  });
+
+  it("scrolls the active link into view once a bar hidden at load shows", async () => {
+    mountBar("ltr", true);
+    await expect.element(button("Show the bar")).toBeInTheDocument();
+    await nextFrames(2);
+    elementOf(button("Show the bar")).click();
+    await expect.poll(() => linkShows("Careers")).toBe(true);
+  });
+
+  it("keeps a bar the user scrolled where the user left it as the view renders again", async () => {
+    mountBar();
+    await expect.element(link("Careers")).toBeInTheDocument();
+    await expect.poll(() => linkShows("Careers")).toBe(true);
+    const scrolled = new Promise((resolve) => {
+      list().addEventListener("scroll", resolve, { once: true });
+    });
+    list().scrollLeft = 0;
+    await scrolled;
+    elementOf(button("Rendered 0")).click();
+    await expect.element(button("Rendered 1")).toBeInTheDocument();
+    await nextFrames(2);
+    expect(list().scrollLeft).toBe(0);
+  });
+
+  it("scrolls each item whole into view as Shift+Tab moves focus back along the bar", async () => {
+    mountEffect((container, key) => BrowserHost.mount(NarrowMenu, {}, container, { key }));
+    await expect.element(link("Careers")).toBeInTheDocument();
+    await expect.poll(() => linkShows("Careers")).toBe(true);
+    elementOf(link("Careers")).focus();
+    const visited: Array<string | null> = [];
+    for (let step = 0; step < 4; step += 1) {
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      visited.push(document.activeElement?.textContent ?? null);
+      await expect.poll(() => showsWhole(document.activeElement ?? document.body)).toBe(true);
+    }
+    expect(visited).toEqual([
+      "About us",
+      "Sustainability report",
+      "Customer service",
+      "Products and services",
+    ]);
+  });
+});

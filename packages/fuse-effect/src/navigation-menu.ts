@@ -77,6 +77,20 @@
  *   `closeOnClick` sends `link-press`.
  * - Active link: `link`'s `active` marks the link to the current page with `aria-current="page"` and
  *   `data-active`, which the recipe reads, as Base UI's `active` does.
+ * - Bar: a horizontal menu's list is a bar. Its triggers and the links directly in its items keep
+ *   one line. The bar centers its items while they fit. Leave `justify-*` off the list, since a bar
+ *   that overflows would push its first items past the start edge. Give the first item `ms-0` to
+ *   start-align a bar that fits, or the last item `me-0` to end-align it. Once the items outgrow the
+ *   list, it scrolls sideways in its own box from its start edge, and the root shrinks with its
+ *   container. Give a wrapper around the root in a flex row `min-w-0` for the bar to scroll.
+ * - Bar scroll: core's `watchNavigationBar` scrolls the active link into view at mount and each time
+ *   another link turns active. It also scrolls a trigger or link into view as it takes focus. When
+ *   the bar or one of its items resizes, as when the bar first shows or a web font swaps in, it
+ *   scrolls the item it last scrolled into view back into view. It scrolls only the list, never the
+ *   page or another ancestor, in right-to-left text too. A bar the user scrolled stays where the
+ *   user left it until another link turns active or an item takes focus, as React Fuse's
+ *   `NavigationMenu.List` does. `NavigationMenuInline`'s list does not scroll, as React Fuse's
+ *   inline Root's does not.
  *
  * **Decided differences from React Fuse**
  *
@@ -134,9 +148,11 @@ import { NavigationMenu as KitNavigationMenu } from "effect/ui/kit";
 import * as View from "effect/ui/View";
 
 import { navigationMenuVariants } from "@elmeragroup/fuse-core/components/navigation-menu/navigation-menu-variants";
+import { watchNavigationBar } from "@elmeragroup/fuse-core/dom/navigation-menu/navigation-bar";
 import { CaretDown as CaretDownGlyph } from "@elmeragroup/fuse-core/icons/phosphor/caret-down";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
+import { elementMount, mountPart } from "./internal/element-mount";
 import { failureBoundary } from "./internal/failure-boundary";
 import { InlineNavigation } from "./internal/inline-navigation";
 import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
@@ -182,19 +198,43 @@ const switchMotionClass = cn(
   "motion-safe:data-[activation-direction~=left]:*:data-ending-style:translate-x-1/2 motion-safe:data-[activation-direction~=right]:*:data-ending-style:-translate-x-1/2"
 );
 
-/** The root both menus draw, from the recipe with React Fuse's slot and the menu's orientation. */
+/**
+ * The root both menus draw, from the recipe with React Fuse's slot and the menu's orientation.
+ * `scrolls` is whether its list is a bar, the list of a horizontal menu that opens a popup.
+ */
 const rootPart = <B extends View.PartTarget<string>>(
   element: B,
-  orientation: string
+  orientation: string,
+  scrolls: boolean
 ): ReturnType<B["attr"]> =>
-  styled(element, slots.root(), { "data-slot": "navigation-menu", "data-orientation": orientation });
+  styled(element, slots.root({ scrolls }), {
+    "data-slot": "navigation-menu",
+    "data-orientation": orientation,
+  });
 
-/** The list both menus draw, from the recipe with React Fuse's slot and the menu's orientation. */
+/**
+ * The list both menus draw, from the recipe with React Fuse's slot and the menu's orientation.
+ * `scrolls` is whether it is a bar, the list of a horizontal menu that opens a popup.
+ */
 const listPart = <B extends View.PartTarget<string>>(
   element: B,
-  orientation: string
+  orientation: string,
+  scrolls: boolean
 ): ReturnType<B["attr"]> =>
-  styled(element, slots.list(), { "data-slot": "navigation-menu-list", "data-orientation": orientation });
+  styled(element, slots.list({ scrolls }), {
+    "data-slot": "navigation-menu-list",
+    "data-orientation": orientation,
+  });
+
+/**
+ * Core's `watchNavigationBar` on a bar's list as a headless part, as the kit draws its own behavior.
+ * Its `root`, on the list, adds the watch in a layer of its own, so the kit's parts on the same
+ * builder keep their slots.
+ */
+const BarScroll = mountPart(
+  "FuseNavigationMenuBarScroll",
+  elementMount("Fuse.NavigationMenu.BarScroll", watchNavigationBar)
+);
 
 /** A link's box: the `md` control in a horizontal bar, or a row in a panel or a vertical list. */
 export type NavigationMenuLinkBox = "bar" | "row";
@@ -212,8 +252,8 @@ type NavigationMenuLinkOptions<B> = {
   /** Whether a press on the link asks to close the open panel, with `link-press`. */
   readonly closeOnClick?: boolean | undefined;
   /**
-   * The link's box: `bar` for a link directly in a horizontal list, the `md` control size beside
-   * the triggers, or `row` for a link in a panel or a vertical list. `row` when left out.
+   * The link's box: `bar` for a link directly in a horizontal list, at the triggers' height, or
+   * `row` for a link in a panel or a vertical list. `row` when left out.
    */
   readonly box?: NavigationMenuLinkBox | undefined;
 };
@@ -238,7 +278,13 @@ export type NavigationMenuParts<Msg> = Omit<KitNavigationMenuParts, "link"> & {
    * such as after the trigger whose panel holds it, since it is a landmark of its own.
    */
   readonly root: KitNavigationMenuParts["root"];
-  /** The consumer's `h.ul`, drawn as the list of top-level items. */
+  /**
+   * The consumer's `h.ul`, drawn as the list of top-level items. In a horizontal menu it is a bar
+   * that scrolls sideways once its items outgrow it. The bar centers its items while they fit. Leave
+   * `justify-*` off it, since a bar that overflows would push its first items past the start edge.
+   * Give the first item `ms-0` to start-align a bar that fits, or the last item `me-0` to end-align
+   * it.
+   */
   readonly list: KitNavigationMenuParts["list"];
   /** The consumer's `h.li`, drawn as one top-level item: a trigger or a link. */
   readonly item: KitNavigationMenuParts["item"];
@@ -297,6 +343,7 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
 ) => {
   const { view, ...kit } = options;
   const orientation = kit.props.orientation ?? "horizontal";
+  const scrolls = orientation === "horizontal";
   // The caret points to the side the menu asks for, as React Fuse's does, not the one a flip lands on.
   const caretSide = kit.props.side ?? "bottom";
   return OverlayExclusionReader(h, {
@@ -316,71 +363,80 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
             view: (focus) =>
               StillPointerGuard(h, {
                 ...failureBoundary(kit),
-                view: (still) => {
-                  const positioner: KitNavigationMenuParts["positioner"] = (element) =>
-                    menu.positioner(styled(element, positionerClass));
-                  const popup: KitNavigationMenuParts["popup"] = (element) =>
-                    menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
-                  const viewport: KitNavigationMenuParts["viewport"] = (element) =>
-                    menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
-                  const portal = excluded ? excludedPortal : menu.portal;
-                  return view({
-                    ...menu,
-                    portal,
-                    positioner,
-                    popup,
-                    viewport,
-                    root: (element) => menu.root(rootPart(still.root(element), orientation)),
-                    list: (element) => menu.list(listPart(element, orientation)),
-                    item: (element) =>
-                      menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
-                    trigger: ({ element, value, disabled }) =>
-                      menu.trigger({
-                        element: withForward(
-                          styled(focus.root(element), slots.trigger({ orientation }), {
-                            "data-slot": "navigation-menu-trigger",
+                view: (still) =>
+                  BarScroll(h, {
+                    ...failureBoundary(kit),
+                    view: (scroll) => {
+                      const positioner: KitNavigationMenuParts["positioner"] = (element) =>
+                        menu.positioner(styled(element, positionerClass));
+                      const popup: KitNavigationMenuParts["popup"] = (element) =>
+                        menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
+                      const viewport: KitNavigationMenuParts["viewport"] = (element) =>
+                        menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
+                      const portal = excluded ? excludedPortal : menu.portal;
+                      return view({
+                        ...menu,
+                        portal,
+                        positioner,
+                        popup,
+                        viewport,
+                        root: (element) => menu.root(rootPart(still.root(element), orientation, scrolls)),
+                        // A vertical menu's list takes no watch. The watch's part still wraps the view,
+                        // so a menu whose orientation changes does not replace the consumer's nodes.
+                        list: (element) =>
+                          menu.list(listPart(scrolls ? scroll.root(element) : element, orientation, scrolls)),
+                        item: (element) =>
+                          menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
+                        trigger: ({ element, value, disabled }) =>
+                          menu.trigger({
+                            element: withForward(
+                              styled(focus.root(element), slots.trigger({ orientation }), {
+                                "data-slot": "navigation-menu-trigger",
+                              }),
+                              // The caret follows the consumer's children, as React Fuse's does.
+                              () => ({
+                                append: [caretDown(slots.triggerIcon()).attr("data-side", caretSide)],
+                              })
+                            ),
+                            value,
+                            disabled,
                           }),
-                          // The caret follows the consumer's children, as React Fuse's does.
-                          () => ({
-                            append: [caretDown(slots.triggerIcon()).attr("data-side", caretSide)],
-                          })
+                        link: View.wrapPart(
+                          menu.link,
+                          <B extends View.PartTarget<"a">>({
+                            element,
+                            active,
+                            closeOnClick,
+                            box = "row",
+                          }: NavigationMenuLinkOptions<B>) =>
+                            menu.link({
+                              element: styled(element, slots.link({ box }), {
+                                "data-slot": "navigation-menu-link",
+                              }),
+                              active,
+                              closeOnClick,
+                            })
                         ),
-                        value,
-                        disabled,
-                      }),
-                    link: View.wrapPart(
-                      menu.link,
-                      <B extends View.PartTarget<"a">>({
-                        element,
-                        active,
-                        closeOnClick,
-                        box = "row",
-                      }: NavigationMenuLinkOptions<B>) =>
-                        menu.link({
-                          element: styled(element, slots.link({ box }), {
-                            "data-slot": "navigation-menu-link",
-                          }),
-                          active,
-                          closeOnClick,
-                        })
-                    ),
-                    content: (element) =>
-                      styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
-                    indicator: ({ element, value }) =>
-                      styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
-                        .attrs({
-                          "aria-hidden": "true",
-                          "data-popup-open": menu.open && menu.value === value ? "" : undefined,
-                        })
-                        .children(h.span.class(slots.indicatorArrow())),
-                    panelPopup: (popupOptions, ...body) =>
-                      portal(h.div)?.children(
-                        positioner(h.div).children(
-                          popup(h.div.class(popupOptions.class)).children(viewport(h.div).children(...body))
-                        )
-                      ),
-                  });
-                },
+                        content: (element) =>
+                          styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
+                        indicator: ({ element, value }) =>
+                          styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
+                            .attrs({
+                              "aria-hidden": "true",
+                              "data-popup-open": menu.open && menu.value === value ? "" : undefined,
+                            })
+                            .children(h.span.class(slots.indicatorArrow())),
+                        panelPopup: (popupOptions, ...body) =>
+                          portal(h.div)?.children(
+                            positioner(h.div).children(
+                              popup(h.div.class(popupOptions.class)).children(
+                                viewport(h.div).children(...body)
+                              )
+                            )
+                          ),
+                      });
+                    },
+                  }),
               }),
           }),
       }),
@@ -427,7 +483,10 @@ export type NavigationMenuInlineParts<Msg> = {
     readonly element: TagBuilder<Msg, R, "a">;
     /** Whether the link points to the current page, which sets `aria-current="page"`. */
     readonly active?: boolean | undefined;
-    /** The link's box: `bar` for a link directly in a horizontal list, `row` when left out. */
+    /**
+     * The link's box: `bar` for a link directly in a horizontal list, `row` when left out. This list
+     * does not scroll, so a `bar` link's label can wrap, and the link grows taller to hold it.
+     */
     readonly box?: NavigationMenuLinkBox | undefined;
   }) => TagBuilder<Msg, R, "a">;
   /**
@@ -512,8 +571,8 @@ export const NavigationMenuInline = <Msg, RV = never, RF = never>(
         view: (still) =>
           view({
             value: inline.value,
-            root: (element) => inline.root(rootPart(still.root(element), orientation)),
-            list: (element) => inline.list(listPart(element, orientation)),
+            root: (element) => inline.root(rootPart(still.root(element), orientation, false)),
+            list: (element) => inline.list(listPart(element, orientation, false)),
             item: (element) =>
               inline.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
             trigger: ({ element, value, disabled }) =>
@@ -526,7 +585,9 @@ export const NavigationMenuInline = <Msg, RV = never, RF = never>(
               }),
             link: ({ element, active, box = "row" }) =>
               inline.link({
-                element: styled(element, slots.link({ box }), { "data-slot": "navigation-menu-link" }),
+                element: styled(element, slots.link({ box }), {
+                  "data-slot": "navigation-menu-link",
+                }),
                 active,
               }),
             viewport: (element) =>
