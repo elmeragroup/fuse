@@ -1,10 +1,20 @@
 {
-  "fuse css Tailwind": "b5fd934e2087c98e06a3338783a6a08b55246c3b88c873bd75177a3597aaf574 -> 478f30f755af4f6f232e48ce4d3688eec7ec7869e0c4de2881d6b7a4b77b1fef",
-  "fuse css styles.css": "6f69e3ef98988dd842c77db321355af22ef8b4e95a908d956c2add2f971a28e5 -> 771d8f015d7c9f5cb2c36b17a9b5e9aadcf1623c2a17c433024225b61bd4bb17",
-  "fuse markup .#Pagination.Link": "016c854b7890bfac310ec89227fcfb8f80752b6e4040570d57fefad4e0a02b5a -> 126bbc3de4140e0c2760646f95514860fe2a0f4743bfee5b2e2640e5813aef6e",
-  "fuse markup ./pagination#Pagination.Link": "016c854b7890bfac310ec89227fcfb8f80752b6e4040570d57fefad4e0a02b5a -> 126bbc3de4140e0c2760646f95514860fe2a0f4743bfee5b2e2640e5813aef6e",
-  "fuse types declaration components/pagination/pagination.d.ts": "831f48c4c4ca5723b052045e918fcff34a38b9e21b632b6b04b06bd687a8ca5b -> c9fd1ed8415df7ef3a4892276b61a78d6d888e1a2cf67d8d54324498504e00fe",
-  "fuse types declaration core/components/pagination/pagination-variants.d.ts": "d57dfe194aef9f5594d46b8fe878665aef188725ef1f0c1fade1b0f00f6959c7 -> 9aa14abe8bd3a6d17f6cd66a615eca3b216b28620c34bbc0677f947661738795",
-  "fuse-effect css Tailwind": "98d3a51d84918b9ec417d2b1defcbf13d43add85f3432960972d78e50af9dc5a -> d20356ea34824663a64767af68d7b37051e45dfb0d2563296f7398bd4ee54813",
-  "fuse-effect css styles.css": "f22655b037bee7323dac922ba3f47a5fa55e0910b8c901d22eed8d3410baeb86 -> caf7d8f657c6970a8b368efce742f1fd72efaef4410874caf469a953bb9eb98f"
+  "fuse css Tailwind": "478f30f755af4f6f232e48ce4d3688eec7ec7869e0c4de2881d6b7a4b77b1fef -> a4e0a55ef1b4a5544b554b89584856deb593e8ebe14e859eb7b92df687ca8a67",
+  "fuse css styles.css": "771d8f015d7c9f5cb2c36b17a9b5e9aadcf1623c2a17c433024225b61bd4bb17 -> fb4d4ee028bea9ea54687e9e88705d475ff544fee528db3c74e333623c8a252f",
+  "fuse markup .#Table.Root": "90fabf940547d46b058512fc59c2486c2a742e60b7d0fa0b94d7e3e6da347cff -> 62d3921f57d78b303d14aa0113e0d5aaa809f9496e7e6539942f9f49c588bba7",
+  "fuse markup .#VerticalTable.Body": "c2d1080a877c40c0b16d517d4ebf286a61f7aef7ea2ac16dc8a8e8b038afcae5 -> 6501edfd99a67afde487bf8e3a474719321b5bf482a8a3eaee7a5e0347a2c2b8",
+  "fuse markup ./chart#AreaChart.Table in Root": "80971d4ecfa902c2b0d3d0791e45251d253544196a8c5622473e0fe93e77b6f2 -> 8f5df1912650897fc220683663bc854a36f3c524e5ab9533ef4442f825299b34",
+  "fuse markup ./chart#BarChart.Table in Root": "80971d4ecfa902c2b0d3d0791e45251d253544196a8c5622473e0fe93e77b6f2 -> 8f5df1912650897fc220683663bc854a36f3c524e5ab9533ef4442f825299b34",
+  "fuse markup ./chart#Chart.Table in Root": "80971d4ecfa902c2b0d3d0791e45251d253544196a8c5622473e0fe93e77b6f2 -> 8f5df1912650897fc220683663bc854a36f3c524e5ab9533ef4442f825299b34",
+  "fuse markup ./chart#ClockChart.Table in Root": "967fb779af46a75e64732f13726ada7ea2670571415a3d7c0cd9e47a50950ce3 -> a0e689f71225bc9a8beabbef09cff545728c6258e6ebbdfb4a8b7c1da28d0bb4",
+  "fuse markup ./chart#LineChart.Table in Root": "80971d4ecfa902c2b0d3d0791e45251d253544196a8c5622473e0fe93e77b6f2 -> 8f5df1912650897fc220683663bc854a36f3c524e5ab9533ef4442f825299b34",
+  "fuse markup ./chart#LiveLineChart.Table in Root": "674fe03b5bed1e74f4e3dd28d7ddcc2620a4fd1553f70fb93b7e052c956ee563 -> 8d56004dc602cf7b1f14a86a824a93513ce70060e7c61f7bd4f1e7ea0d3dd832",
+  "fuse markup ./chart#PieChart.Table in Root": "cfbcaeed9bcaf470c0f2025f6c76efc5dd1602cd0eb6bad76e781f6d381665f8 -> b04f367cc060757842461dc34158b4f186dd6e0ff3fcc89b7f6af4709e7e50ed",
+  "fuse markup ./chart#RadarChart.Table in Root": "10890e57b257dd3aabf609bf32292b0342ff6d54135446b9190dba71ca44e025 -> bf0f67d70fd53884e82fd66d6683e84f1fefe746d7f17f1380d1e402d28af646",
+  "fuse markup ./chart#RadialChart.Table in Root": "f8edc3bff628570ee3ec2bcae1c8a8b9325b642e465c9ab97eb02477326a0aaa -> 21ab5365ff1697b479769683b5c725caa0846f6e8d04d35cdd10205bf668e371",
+  "fuse markup ./chart#ScatterChart.Table in Root": "c17f494454154fb9495b8a28708c8246ddc5ab2014eee40a24cf03ed1b30b705 -> 44303ad0977618bcc3bd425c85097b135db93d1cdc5aef02f116123ed872edcb",
+  "fuse markup ./table#Table.Root": "90fabf940547d46b058512fc59c2486c2a742e60b7d0fa0b94d7e3e6da347cff -> 62d3921f57d78b303d14aa0113e0d5aaa809f9496e7e6539942f9f49c588bba7",
+  "fuse markup ./table#VerticalTable.Body": "c2d1080a877c40c0b16d517d4ebf286a61f7aef7ea2ac16dc8a8e8b038afcae5 -> 6501edfd99a67afde487bf8e3a474719321b5bf482a8a3eaee7a5e0347a2c2b8",
+  "fuse-effect css Tailwind": "d20356ea34824663a64767af68d7b37051e45dfb0d2563296f7398bd4ee54813 -> ca78f8317ac55baf15e46e476e011ac8ec35bbcfb7d2edd6ce6bdfdf2b93b0ea",
+  "fuse-effect css styles.css": "caf7d8f657c6970a8b368efce742f1fd72efaef4410874caf469a953bb9eb98f -> 178ff88ca5db0d726913e986555619a26b1f0200d1018cd1173363e121a6486a"
 }

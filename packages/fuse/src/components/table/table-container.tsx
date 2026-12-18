@@ -11,12 +11,10 @@ import {
   weightedViewportClass,
 } from "@elmeragroup/fuse-core/components/table/table-classes";
 import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+import { measureTableViewport } from "@elmeragroup/fuse-core/dom/table/viewport-inline-size";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { definedProps } from "../../internal/defined-props";
-
-/** The `overflow-x` values that let a box scroll. `visible` and `clip` never do. */
-const SCROLLING_OVERFLOW = new Set(["auto", "scroll"]);
 
 /**
  * The minimum width in px of the weighted `DataTable` whose `Table.Root` renders inside, or
@@ -58,7 +56,7 @@ type TableContainerProps = {
  *
  * A table that sets its own `tabIndex` handles its own focus, as the chart's data table does. The
  * viewport then writes `tabIndex` -1, since Chromium otherwise makes a scrolling box with no tab stop
- * inside it a stop of its own, and it measures nothing.
+ * inside it a stop of its own. The viewport still measures its width for the empty row.
  *
  * The stop is a `group` named by the table's `aria-labelledby` and `aria-label`, as given, so the
  * browser applies its own fallback between them. With neither, the group references the table's
@@ -90,9 +88,9 @@ export function TableContainer({
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (viewport === null || tableHandlesFocus) return;
+    if (viewport === null) return;
     // The consumer's `ref` lands on the table, so the viewport finds its table instead of holding a ref.
-    const table = viewport.querySelector<HTMLTableElement>(":scope > table");
+    const table = viewport.querySelector<HTMLTableElement>("table");
     if (table === null) return;
     const view = windowOf(viewport);
     if (!("ResizeObserver" in view) || !("MutationObserver" in view)) return;
@@ -101,10 +99,9 @@ export function TableContainer({
     let frame: number | null = null;
     const measure = (): void => {
       frame = null;
-      setScrolls(
-        viewport.scrollWidth > viewport.clientWidth &&
-          SCROLLING_OVERFLOW.has(getComputedStyle(viewport).overflowX)
-      );
+      const canScroll = measureTableViewport(viewport, table, window);
+      if (tableHandlesFocus) return;
+      setScrolls(canScroll);
       const caption = table.caption;
       if (caption?.id === "") caption.id = generatedCaptionId;
       setCaptionId(caption?.id);

@@ -16,14 +16,12 @@ import {
   weightedViewportClass,
 } from "@elmeragroup/fuse-core/components/table/table-classes";
 import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
+import { measureTableViewport } from "@elmeragroup/fuse-core/dom/table/viewport-inline-size";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { listenerMount } from "./element-mount";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
-
-/** The `overflow-x` values that let a box scroll. `visible` and `clip` never do. */
-const SCROLLING_OVERFLOW: ReadonlySet<string> = new Set(["auto", "scroll"]);
 
 let captionIds = 0;
 
@@ -98,9 +96,7 @@ const watchStop = (viewport: HTMLElement): (() => void) => {
   let frame: { readonly id: number; readonly document: Document } | null = null;
   const measure = (): void => {
     frame = null;
-    const scrolls =
-      viewport.scrollWidth > viewport.clientWidth &&
-      SCROLLING_OVERFLOW.has(view.getComputedStyle(viewport).overflowX);
+    const scrolls = measureTableViewport(viewport, table, view);
     last = { scrolls, caption: table?.caption ?? null };
     write();
   };
@@ -155,8 +151,8 @@ const watchStop = (viewport: HTMLElement): (() => void) => {
  * the measure and from the mounted table's own name and `tabindex`, so a renamed table's stop
  * follows it. It is the one writer of those attributes on the viewport it watches, and it keeps
  * its state on that viewport, so two tables in one view need no `key`. It sends nothing, and the
- * watch lasts until the viewport goes. A table drawn with a `tableTabIndex` gets no watch; see
- * `drawTableRoot`.
+ * watch lasts until the viewport goes. Even a table with its own `tabindex` needs the viewport's
+ * width for its empty row.
  */
 const WatchScrollStop = listenerMount("Fuse.Table.WatchScrollStop", watchStop);
 
@@ -199,10 +195,8 @@ export const drawTableRoot = <Msg, R>(
     .class(cn(tableViewportClass, weighted && weightedViewportClass));
   // Chromium makes a scrolling box with no `tabindex` a stop of its own, so a table that handles
   // its own focus gets the viewport's `-1` in the server's HTML, not from a mount after adoption.
-  // The mount would write the same `-1` and no stop role, name or caption id, so it gets none.
   const table = tableTabIndex === undefined ? element : element.attr("tabindex", tableTabIndex);
-  const scroller =
-    tableTabIndex === undefined ? viewport.onMount(WatchScrollStop()) : viewport.attr("tabindex", "-1");
+  const scroller = tableTabIndex === undefined ? viewport : viewport.attr("tabindex", "-1");
   const container = h.div
     .attr("data-slot", "table-container")
     .class(cn(tableContainerClass, weighted && weightedContainerClass));
@@ -211,7 +205,7 @@ export const drawTableRoot = <Msg, R>(
       ? container.attr("style", `--_table-min-width:${String(weightedMinWidth)}px`)
       : container
     ).children(
-      scroller.children(node),
+      scroller.onMount(WatchScrollStop()).children(node),
       // While the viewport has focus it isolates, so a framed body, a sticky cell or a table's own
       // z-index stacks inside it, and this later sibling paints the outline above them.
       h.span
