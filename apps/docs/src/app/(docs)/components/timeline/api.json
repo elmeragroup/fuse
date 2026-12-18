@@ -113,7 +113,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The content across the rail from the body, such as a `Timeline.Time`. A vertical list then gives every Item a 7rem column before the rail, and a horizontal list puts the content above the rail; below Chrome 117, which lacks row subgrid, under it. An Opposite with no children, such as one whose condition renders `false`, takes no column or row. A `Timeline.Time` in the `Timeline.Content` stays inline with the body.",
+          "description": "The content across the rail from the body, such as a `Timeline.Time`. A vertical list then gives every Item a column before the rail, from 1rem to 7rem wide. In a narrow list or at large text the column narrows so the body keeps 5rem, or three quarters of the Item less the rail and the gaps beside it where that is less, and long content wraps inside the column. At a 32px root the body keeps at least 40% of each Item in a 320px list. A parent that holds the list below its content width, such as one sized to `min-content`, narrows the column first. A horizontal list puts the content above the rail; below Chrome 117, which lacks row subgrid, under it. An Opposite with no children, such as one whose condition renders `false`, takes no column or row. A `Timeline.Time` in the `Timeline.Content` stays inline with the body.",
           "required": false
         }
       ]

@@ -131,7 +131,27 @@ export const timelineVariants = tv({
       "[--timeline-anchor:var(--timeline-head)] timeline-alternate:@max-[32rem]/timeline:timeline-dated:[--timeline-anchor:var(--timeline-line)]",
       "[--timeline-lead:max(calc(var(--timeline-anchor)/2),calc(var(--timeline-mark)/2+var(--timeline-gap)))]",
       "supports-[width:round(1px,1px)]:[--timeline-lead:round(up,max(calc(var(--timeline-anchor)/2),calc(var(--timeline-mark)/2+var(--timeline-gap))),1px)]",
-      "timeline-opposite:grid timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)] timeline-opposite:[grid-template-areas:'opposite_rail_content']",
+      // Vertical with an opposite cell. The opposite track's maximum is a fixed 7rem, so a list that
+      // sizes to its content counts 7rem for every Item, dated or not, as a plain `7rem` track did.
+      // Its minimum is 1rem, the width of a full-width glyph at `text-base`, so a list held to its
+      // min-content keeps a date column with every glyph inside it. The content track's minimum is
+      // 5rem, or 75% of the Item less the mark and the two `gap-x-3` gaps, `2*--spacing(3)`, where
+      // that is smaller. Below a 4rem row the 75% becomes the row less the opposite track's 1rem,
+      // so the two minimums never add up past the row. Grid sizing grows the opposite track before
+      // it gives the rest to the `1fr`, so the opposite cell takes what the body's minimum leaves,
+      // from 1rem to 7rem: `min(7rem, max(1rem, 25%, row - mark - gaps - 5rem))`. At a 16px root a
+      // list 320px wide or wider keeps 7rem. At a 32px root the body of a 320px Item keeps at least
+      // 40% of it at every lane size, where a 7rem track left it 40px or less. In a list that sizes
+      // to its content, the opposite cell is 2rem plus the widest body, up to 7rem: a body as wide
+      // as "Delivered" keeps "12 March 2024" on one line, and one as short as "Paid" wraps it. A
+      // 6rem minimum leaves that date 86px beside "Delivered", where it wraps at 82px, and a 4rem
+      // one leaves an `lg` body 0.34 of a 375px Item at a 32px root, against 0.43 at 5rem. A parent
+      // that holds the list below its content width shrinks the date column first: in a
+      // `min-content` parent it is 1rem and "12 March 2024" takes 6 to 8 lines. In a 320px grid
+      // whose two `auto` tracks hold the list and a wrapping paragraph, an `lg` list of "Paid" and
+      // "Sent" is 159px wide, where a 7rem track kept it at 202px, and its date takes 4 lines. In
+      // a 360px grid it is 179px wide, with the date on 3 lines.
+      "timeline-opposite:grid timeline-opposite:grid-cols-[minmax(1rem,7rem)_var(--timeline-mark)_minmax(min(5rem,calc(min(75%,100%-1rem)-var(--timeline-mark)-2*--spacing(3))),1fr)] timeline-opposite:[grid-template-areas:'opposite_rail_content']",
       // Alternate, wide: the body and the opposite cell on either side of the rail, swapped on even
       // Items.
       "timeline-alternate:grid timeline-alternate:@min-[32rem]/timeline:grid-cols-[minmax(0,1fr)_var(--timeline-mark)_minmax(0,1fr)]",

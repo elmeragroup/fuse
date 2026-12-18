@@ -45,6 +45,7 @@ import {
 } from "../../../test/timeline-browser-fixtures";
 import type { StepProps } from "../../../test/timeline-browser-fixtures";
 import { expectVisuallyHidden } from "../../../test/visually-hidden";
+import { wordLineCount } from "../../../test/word-lines";
 import { Avatar } from "../avatar";
 import { Loader } from "../loader/loader";
 import { ScrollArea } from "../scroll-area";
@@ -454,6 +455,113 @@ describe("Timeline", () => {
     expectRail(items, { anchor: oppositeOf });
     const [wrapped] = itemsIn(0, 1);
     expect(box(oppositeOf(wrapped)).height).toBeGreaterThan(firstLine(oppositeOf(wrapped)).height * 2);
+  });
+
+  for (const indicatorSize of ["dot", "md", "lg"] as const) {
+    it(`keeps 40% of a narrow vertical ${indicatorSize} row for the body beside a date at 200% text`, () => {
+      renderEvents({ indicatorSize }, { width: 320, opposite: true });
+      const html = document.documentElement;
+      try {
+        // At a 32px root a 7rem date column is 224px, more than two thirds of the 320px row.
+        html.style.fontSize = "32px";
+        itemsOf(listRoot()).forEach((item, index) => {
+          const label = `item ${String(index)}`;
+          // Oracle: the 40% the Opposite JSDoc documents for this list.
+          expect(box(contentOf(item)).width / box(item).width, `${label} body share`).toBeGreaterThanOrEqual(
+            0.4
+          );
+          expect(box(oppositeOf(item)).right, `${label} date before the rail`).toBeLessThanOrEqual(
+            box(railOf(item).rail).left
+          );
+          expectTextInside(oppositeOf(item), `${label} date`);
+        });
+      } finally {
+        html.style.removeProperty("font-size");
+      }
+    });
+  }
+
+  it("keeps each date and Description on one line in a vertical list that sizes to its content", () => {
+    const date = (label: string): ReactNode => <Timeline.Time date="2024-03-12">{label}</Timeline.Time>;
+    renderThemed(
+      withLocale(
+        "en-US",
+        <>
+          {/* A dated first Item, then undated Items whose bodies are the widest. */}
+          <div>
+            <div style={{ display: "inline-block" }}>
+              <Timeline.Root>
+                <Step opposite={date("3 March 2024")}>
+                  <Timeline.Title>Order placed</Timeline.Title>
+                  <Timeline.Description>Confirmed.</Timeline.Description>
+                </Step>
+                <Step>
+                  <Timeline.Title>Meter reading received</Timeline.Title>
+                  <Timeline.Description>Submitted by the customer.</Timeline.Description>
+                </Step>
+                <Step>
+                  <Timeline.Title>Invoice issued</Timeline.Title>
+                  <Timeline.Description>Ready for payment.</Timeline.Description>
+                </Step>
+              </Timeline.Root>
+            </div>
+          </div>
+          {/* Every Item dated, with a one-word Title and no Description. */}
+          <div>
+            <div style={{ display: "inline-block" }}>
+              <Timeline.Root>
+                {["Placed", "Shipped", "Delivered"].map((title) => (
+                  <Step key={title} opposite={date("12 March 2024")}>
+                    <Timeline.Title>{title}</Timeline.Title>
+                  </Step>
+                ))}
+              </Timeline.Root>
+            </div>
+          </div>
+        </>
+      )
+    );
+    const cells = [0, 1].flatMap((list) =>
+      itemsOf(listRoot(list)).flatMap((item) => [
+        ...item.querySelectorAll<HTMLElement>("[data-timeline-part=time], [data-timeline-part=description]"),
+      ])
+    );
+    // Each text in its cell, in order; `wordLineCount` throws when a cell does not hold its text.
+    const texts = [
+      "3 March 2024",
+      "Confirmed.",
+      "Submitted by the customer.",
+      "Ready for payment.",
+      "12 March 2024",
+      "12 March 2024",
+      "12 March 2024",
+    ];
+    expect(cells).toHaveLength(texts.length);
+    expect(texts.map((text, index) => wordLineCount(required(cells[index], text), text))).toEqual([
+      1, 1, 1, 1, 1, 1, 1,
+    ]);
+  });
+
+  it("keeps a date column with its date inside it in a vertical list as narrow as its content allows", () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        // A dated first Item, then undated Items.
+        <div style={{ width: "min-content" }}>
+          <Timeline.Root>
+            <Step opposite={<Timeline.Time date="2024-03-12">12 March 2024</Timeline.Time>}>
+              <Timeline.Title>Order placed</Timeline.Title>
+            </Step>
+            <Step>
+              <Timeline.Title>Invoice issued</Timeline.Title>
+            </Step>
+          </Timeline.Root>
+        </div>
+      )
+    );
+    const date = oppositeOf(required(itemsOf(listRoot())[0], "dated Item"));
+    expect(box(date).width, "date column width").toBeGreaterThan(0);
+    expectTextInside(date, "date");
   });
 
   it("wraps horizontal Item text, unbroken text too, inside a horizontal ScrollArea, which overflows and scrolls sideways", () => {
