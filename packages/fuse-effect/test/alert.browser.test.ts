@@ -15,13 +15,15 @@ import { mountEffect } from "./mount";
 // Expectations come from React Fuse's alert.browser.test.tsx and alert.test.ts: the `alert` role by
 // default and a consumer's `status` in its place, a level-3 heading in the `item-title` slot unless
 // another heading is drawn, a body in a `<div>` that holds a list and shows every line, the decorative
-// icon, and an action button of `type="button"` that fires, drawn only when the alert has an action.
+// icon, and an action button of `type="button"` that fires, drawn only when the alert has an action
+// whose label is not empty.
 
 const AlertMessage = UiSchema.TaggedEnum({ Retried: {} });
 
 const AlertsProps = Schema.Struct({
   role: Schema.Literals(["alert", "status"]),
-  action: Schema.Boolean,
+  /** No action, a "Retry" action, or an action whose label is empty. */
+  action: Schema.Literals(["none", "retry", "empty"]),
 });
 
 const SENTENCE = "The supplier switch completes on the first day of next month.";
@@ -40,7 +42,10 @@ const Alerts = Html.component({
       Alert.Root(h, {
         variant: "warning",
         role: h.props.role,
-        action: h.props.action ? { label: "Retry", onAction: AlertMessage.Retried() } : undefined,
+        action:
+          h.props.action === "none"
+            ? undefined
+            : { label: h.props.action === "retry" ? "Retry" : "", onAction: AlertMessage.Retried() },
         children: [
           Alert.Title(h).children("Sync delayed"),
           Alert.Description(h).children(
@@ -77,7 +82,7 @@ const alertRoot = () => element(page.getByRole("alert"));
 
 describe("Alert", () => {
   it("is an alert holding its heading and body, with a decorative icon, and passes axe", async () => {
-    const { host } = mountAlerts({ role: "alert", action: false });
+    const { host } = mountAlerts({ role: "alert", action: "none" });
     await expect.element(page.getByRole("alert")).toBeInTheDocument();
     const root = alertRoot();
     const title = element(page.getByRole("heading", { name: "Sync delayed", level: 3 }));
@@ -93,7 +98,7 @@ describe("Alert", () => {
   });
 
   it("holds a list in its body and shows every line instead of clamping it", async () => {
-    mountAlerts({ role: "alert", action: false });
+    mountAlerts({ role: "alert", action: "none" });
     await expect.element(page.getByRole("alert")).toBeInTheDocument();
     const description = alertRoot().querySelector('[data-slot="item-description"]');
     if (!(description instanceof HTMLElement)) throw new Error("Expected the alert body");
@@ -105,7 +110,7 @@ describe("Alert", () => {
   });
 
   it("takes a status role in place of alert and sends its action's message from a button", async () => {
-    mountAlerts({ role: "status", action: true });
+    mountAlerts({ role: "status", action: "retry" });
     const retry = page.getByRole("button", { name: "Retry" });
     await expect.element(retry).toBeInTheDocument();
     expect(page.getByRole("alert").query()).toBeNull();
@@ -114,5 +119,12 @@ describe("Alert", () => {
     await expect.element(retry).toHaveAttribute("type", "button");
     await userEvent.click(retry);
     await expect.element(page.getByRole("status", { name: "Retries" })).toHaveTextContent("1");
+  });
+
+  it("draws no action button when the action's label is empty", async () => {
+    mountAlerts({ role: "alert", action: "empty" });
+    await expect.element(page.getByRole("alert")).toBeInTheDocument();
+    expect(alertRoot().querySelector('[data-slot="item-actions"]')).toBeNull();
+    expect(page.getByRole("button").query()).toBeNull();
   });
 });
