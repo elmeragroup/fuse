@@ -216,6 +216,67 @@ export function valueTickStep(format: ValueFormat): number {
 }
 
 /**
+ * A format that prints a value with every fraction digit `format` can print and its trailing zeros
+ * kept. The digits come from the options Intl resolves, so they hold for a currency's own digits
+ * and any numbering system. Where significant digits decide the rounding they still decide it, so a
+ * value can print fewer fraction digits than another. A compact format keeps its own rounding.
+ *
+ * @param format - The series' number options or preset.
+ * @returns The format with its least fraction digits raised to its most.
+ */
+export function everyFractionDigit(format: ValueFormat): ValueFormat {
+  const { maximumFractionDigits, notation } = numberFormat("en-US", visualOptions(format)).resolvedOptions();
+  // Compact notation rounds by its own rule, which a fraction digit option would replace.
+  if (notation === "compact") return format;
+  const fraction =
+    maximumFractionDigits === undefined
+      ? {}
+      : { minimumFractionDigits: maximumFractionDigits, maximumFractionDigits };
+  if (format.preset === undefined) return { ...format, ...fraction, trailingZeroDisplay: "auto" };
+  return { ...format, ...fraction };
+}
+
+/**
+ * Values between `min` and `max` whose text a compact format prints widest in each decade the
+ * domain reaches: those just below the top of the decade's part of the domain, such as 7,900 as
+ * `7.9K` in a domain that ends at 8,000, and 990,000,000 as `990M` at two significant digits. Each
+ * prints as many digits as the format keeps before rounding rolls it over. The decades start at a
+ * tenth, or one under the decade of the domain's largest size on each side where that is smaller,
+ * and compact notation prints a reading further down to its significant digits, so such a reading
+ * can print wider.
+ *
+ * @param min - The least value.
+ * @param max - The greatest value.
+ * @param format - The series' number options or preset.
+ * @returns The values, or none for a format in another notation.
+ */
+export function compactSampleValues(min: number, max: number, format: ValueFormat): readonly number[] {
+  if (numberFormat("en-US", visualOptions(format)).resolvedOptions().notation !== "compact") return [];
+  // The least and greatest size the domain holds on each side of zero.
+  const sides = [
+    { sign: 1, low: Math.max(min, 0), high: max },
+    { sign: -1, low: Math.max(-max, 0), high: -min },
+  ];
+  return sides.flatMap(({ sign, low, high }) => {
+    const values: number[] = [];
+    // Compact notation names steps up to a trillion, so a decade past a quadrillion prints no wider.
+    for (
+      let decade = Math.min(0.1, 10 ** (Math.floor(Math.log10(high)) - 1));
+      decade < high && decade <= 1e15;
+      decade *= 10
+    ) {
+      const top = Math.min(high, decade * 10);
+      const bottom = Math.max(low, decade);
+      for (const places of [0, 1, 2, 3, 4, 5, 6]) {
+        const value = top - decade * 10 ** -places;
+        if (value >= bottom) values.push(sign * value);
+      }
+    }
+    return values;
+  });
+}
+
+/**
  * A format's unit around a value's number: the Intl options the visual and the spoken number print
  * with, and the unit's text after the number in either form, such as ` kWh` and ` kilowattimer`.
  */

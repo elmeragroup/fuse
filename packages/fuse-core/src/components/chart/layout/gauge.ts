@@ -8,10 +8,13 @@
  */
 import { tickIncrement } from "d3-array";
 
+import type { SupportedLocale } from "../../../intl/supported-locale";
+import { compactSampleValues, everyFractionDigit, formatValueRun } from "../format/value-format";
+import type { ValueFormat, ValueRun } from "../format/value-format";
 import { arcPath } from "./arc-path";
 import { labelBound } from "./label-bound";
-import { isFullTurn, sweepBox, toDegrees, toRadians } from "./polar-angle";
-import type { Sweep } from "./polar-angle";
+import { isFullTurn, polarPoint, sweepBox, toDegrees, toRadians } from "./polar-angle";
+import type { PolarPoint, Sweep } from "./polar-angle";
 import { LABEL_ROOMS, POLAR_ROOM_CAP } from "./polar-labels";
 import type { LabelRoom } from "./polar-labels";
 import { leastArc } from "./rings";
@@ -269,6 +272,14 @@ const RULER_LABEL_GAP = 4;
 export const GAUGE_POLAR_SIZE = 15;
 
 /**
+ * The width a gauge's dial draws at in a figure, beside a gutter on each side, all in CSS pixels at
+ * a 16 px root. The dial is at most {@link GAUGE_POLAR_SIZE} wide.
+ */
+function dialWidth(figure: number, gutter: number): number {
+  return Math.min(GAUGE_POLAR_SIZE * 16, figure - 2 * gutter);
+}
+
+/**
  * The figure widths, in CSS pixels at a 16 px root, from which an outside ruler label may show.
  * `chart.css` holds two `polar-figure` container rules per width. In a narrower figure, one hides a
  * label whose `data-min` names the width. The other drops the gutter of a ruler whose
@@ -276,8 +287,20 @@ export const GAUGE_POLAR_SIZE = 15;
  */
 export const RULER_FIGURE_WIDTHS = [120, 160, 200, 240, 280, 320, 360, 400, 480, 640, 800, 960] as const;
 
-/** One of {@link RULER_FIGURE_WIDTHS}. */
-export type RulerFigureWidth = (typeof RULER_FIGURE_WIDTHS)[number];
+/**
+ * The figure widths, in CSS pixels at a 16 px root, from which an inside ruler label may show. It
+ * steps more finely than {@link RULER_FIGURE_WIDTHS} below 160, where a phone at large text sizes
+ * draws a gauge. `chart.css` holds a rule per width that, in a narrower figure, hides a label whose
+ * `data-min` names the width.
+ */
+export const INSIDE_RULER_FIGURE_WIDTHS = [
+  80, 100, 120, 140, 160, 200, 240, 280, 320, 360, 400, 480, 640, 800, 960,
+] as const;
+
+/** One of {@link RULER_FIGURE_WIDTHS} or {@link INSIDE_RULER_FIGURE_WIDTHS}. */
+export type RulerFigureWidth =
+  | (typeof RULER_FIGURE_WIDTHS)[number]
+  | (typeof INSIDE_RULER_FIGURE_WIDTHS)[number];
 
 /** The gutter an outside Ruler's labels ask for, and the figure each of its labels needs. */
 export type RulerLabelFit = {
@@ -339,7 +362,7 @@ export function rulerLabelFit(
   // The frame gives each side its gutter and centers a dial up to the polar size between them.
   const holds = (width: number, room: LabelRoom | undefined, label: Label): boolean => {
     const gutter = Math.min(Math.max(RULER_LABEL_ROOM, room ?? 0) * 16, width * POLAR_ROOM_CAP);
-    const dial = Math.min(GAUGE_POLAR_SIZE * 16, width - 2 * gutter);
+    const dial = dialWidth(width, gutter);
     const side = (width - dial) / 2;
     const radius = dial / across;
     return (
@@ -402,6 +425,276 @@ export function rulerLabelFit(
     roomFrom,
     shownFrom: marks.map((mark, index) => (mark.major ? shownFrom.get(index) : undefined)),
   };
+}
+
+/**
+ * The half width and half height of a gauge's center, in units of the track's radius, as `chart.css`
+ * sizes its box before keeping it to the sweep's box.
+ */
+export const GAUGE_CENTER_HALF = { width: 0.48, height: 0.34 } as const;
+
+/** An inside ruler label's line in CSS pixels, its 1rem line height at a 16 px root. */
+const INSIDE_LABEL_LINE = 16;
+
+/**
+ * A gauge's center value as `chart.css` sets it: its font size `clamp(0.75rem, 22cqmin, 1.25rem)` of
+ * the center's box, which `--heading-4-size` sets in place of 1.25rem, its line at 1.2 of the font,
+ * and the 0.25em gap before its unit, which takes 12 px on a 16 px line. A caption takes a 16 px
+ * line under it, and hides in a box narrower than 64 px.
+ */
+export const GAUGE_CENTER_TEXT = {
+  least: 12,
+  share: 0.22,
+  most: 20,
+  line: 1.2,
+  gap: 0.25,
+  caption: 16,
+  captionFrom: 64,
+} as const;
+
+/** A box about the dial's center in CSS pixels, y down. */
+type Bounds = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+};
+
+/**
+ * The box a gauge's center prints its widest reading in, centered in the center's box. The number
+ * takes the label bound at the value's font size and each unit the bound at 12 px. A row too wide
+ * for the center's box wraps as the value's flex layout does: each line takes the parts that fit
+ * in order, and the value then takes the box's whole width. A unit wider than the box takes a line
+ * of its own and breaks at its first space onto a second. The box allows for a caption line under
+ * the value, since a Ruler cannot see whether `CenterLabel` draws one, unless the center's fit guard
+ * would drop it.
+ */
+function centerBounds(hole: Bounds, readings: readonly ValueRun[]): Bounds {
+  const room = hole.right - hole.left;
+  const font = Math.min(
+    GAUGE_CENTER_TEXT.most,
+    Math.max(GAUGE_CENTER_TEXT.least, GAUGE_CENTER_TEXT.share * Math.min(room, hole.bottom - hole.top))
+  );
+  const line = GAUGE_CENTER_TEXT.line * font;
+  const sizes = readings.map((reading) => {
+    const unit = (text: string) =>
+      text === ""
+        ? []
+        : [
+            {
+              width: labelBound(text),
+              // The one break the value run allows a unit is at its first space.
+              height: labelBound(text) > room && /\s/u.test(text) ? 2 * INSIDE_LABEL_LINE : INSIDE_LABEL_LINE,
+            },
+          ];
+    const parts = [
+      ...unit(reading.before.trim()),
+      { width: (labelBound(reading.number) * font) / 12, height: line },
+      ...unit(reading.after.trim()),
+    ];
+    const lines = parts.reduce<readonly { width: number; height: number }[]>((packed, part) => {
+      const last = packed.at(-1);
+      const width = last === undefined ? Infinity : last.width + GAUGE_CENTER_TEXT.gap * font + part.width;
+      return last !== undefined && width <= room
+        ? [...packed.slice(0, -1), { width, height: Math.max(last.height, part.height) }]
+        : [...packed, part];
+    }, []);
+    return {
+      width: lines.length > 1 ? room : Math.max(0, ...lines.map((packed) => packed.width)),
+      height: lines.reduce((sum, packed) => sum + packed.height, 0),
+    };
+  });
+  const width = Math.min(room, Math.max(0, ...sizes.map((size) => size.width)));
+  const value = Math.max(0, ...sizes.map((size) => size.height));
+  // The center's fit guard keeps only the value where the value and the caption overflow the box.
+  const caption =
+    room >= GAUGE_CENTER_TEXT.captionFrom && value + GAUGE_CENTER_TEXT.caption <= hole.bottom - hole.top
+      ? GAUGE_CENTER_TEXT.caption
+      : 0;
+  const height = value + caption;
+  const x = (hole.left + hole.right) / 2;
+  const y = (hole.top + hole.bottom) / 2;
+  // The center's fit guard drops the lines that would run out of its box, so the text stays inside.
+  return {
+    left: x - width / 2,
+    top: Math.max(hole.top, y - height / 2),
+    right: x + width / 2,
+    bottom: Math.min(hole.bottom, y + height / 2),
+  };
+}
+
+/** Whether two boxes share any area. Boxes that only touch share none. */
+function overlaps(a: Bounds, b: Bounds): boolean {
+  return (
+    Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
+    Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top)
+  );
+}
+
+/**
+ * The center's widest text over the domain, by `min` and by `max` printed with every fraction digit
+ * the format prints and their trailing zeros kept. A compact format keeps its own rounding and adds
+ * the widest readings in each decade the domain reaches, such as `7.9K` and `990M`. A reading between
+ * them prints no more integer digits than the widest on its side, and no more fraction digits. This does not
+ * reckon a format that rounds to significant digits, which can print a reading near zero with more
+ * digits than any of them, or scientific and engineering notation, which can print a longer
+ * exponent, such as `1.000E−3` against `5.000E2`.
+ *
+ * @param locale - The gauge's locale.
+ * @param domain - The domain.
+ * @param format - The center value's format.
+ * @returns The center's text at `min`, at each compact sample and at `max`, each with every
+ *   fraction digit a format other than compact prints.
+ */
+export function insideRulerReadings(
+  locale: SupportedLocale,
+  domain: GaugeDomain,
+  format: ValueFormat
+): readonly ValueRun[] {
+  const widest = everyFractionDigit(format);
+  return [domain.min, ...compactSampleValues(domain.min, domain.max, format), domain.max].map((value) =>
+    formatValueRun(locale, value, widest, "full")
+  );
+}
+
+/**
+ * The shares of its radius an inside ruler's track draws at, as `chart.css` sets `--_gauge-track`:
+ * the whole of it, or less 0.06 for a ProgressRing, 0.08 for a Zone, or 0.14 for both. The 0.11
+ * rim an outside ruler takes does not apply to an inside ruler.
+ */
+export const GAUGE_TRACKS = [1, 0.94, 0.92, 0.86] as const;
+
+/**
+ * The narrowest figure each inside Ruler label shows from, by the label's bound, the widest any
+ * common face draws it. A label reads inward from its anchor, 4 px off, on a 16 px line. A figure
+ * W px wide draws the dial `min(240, W)` wide, with no gutter, centered between the figure's
+ * edges. A label shows in a figure only where it stays between those edges and clear of the
+ * center's text. A figure wider than 240 px leaves room beside the dial, so a label near the edge
+ * of an uneven sweep can show only from a wider figure.
+ *
+ * A Zone draws the track at 92% of its radius, a ProgressRing at 94%, and both at 86%. The labels'
+ * anchors and the center's box scale in with the track, while the text keeps its size. The fit
+ * cannot see which parts the chart draws, so it keeps the labels clear of each other and of the
+ * center on each of those tracks, and between the figure's two sides on each, since a smaller track
+ * moves a label on an uneven sweep toward the side it sits near. A gauge with no Track draws its
+ * track larger, by 1 over `GAUGE_RADII.notchInner`, which the fit does not reckon.
+ *
+ * Where both ends of an open sweep show and overlap each other, the last one hides. Otherwise the
+ * last stays, and a label it would overlap hides, other than the first. The rest thin by the least
+ * stride whose labels share no area, each figure's stride a multiple of the next wider one's, so a
+ * narrower figure shows only labels a wider one shows.
+ *
+ * The center's text is the box the wider of `readings` prints in, with a caption line under it,
+ * centered in the center's box and no larger than it. The fit cannot see a `--chart-polar-size`
+ * that draws the dial narrower than the figure allows, which crowds the labels. Nor can it see a
+ * CenterValue `format` of its own or a reading past the domain, either of which can print wider
+ * than it reckons. A gauge with no Center keeps its labels clear of a center it does not draw. An
+ * outside ruler on the same gauge draws the dial smaller, by its gutter and its rim, than the width
+ * the fit checks.
+ *
+ * @param sweep - The sweep.
+ * @param marks - The ruler's ticks.
+ * @param text - Prints a major tick's label.
+ * @param radius - Where the labels' anchors sit, a share of the track's radius.
+ * @param readings - The center's widest text, as {@link insideRulerReadings} gives it.
+ * @returns Each tick's narrowest figure, one of {@link INSIDE_RULER_FIGURE_WIDTHS}, by the tick's
+ *   index. A minor tick and a label that no listed figure holds map to undefined, so an inside
+ *   ruler shows no label in a figure narrower than the narrowest listed.
+ */
+export function insideRulerLabelFit(
+  sweep: Sweep,
+  marks: readonly RulerTick[],
+  text: (mark: RulerTick) => string,
+  radius: number,
+  readings: readonly ValueRun[]
+): readonly (RulerFigureWidth | undefined)[] {
+  const box = sweepBox(sweep);
+  const across = box.right - box.left;
+  type Label = {
+    readonly index: number;
+    readonly place: number;
+    readonly at: PolarPoint;
+    readonly away: PolarPoint;
+    readonly width: number;
+  };
+  const labels: Label[] = [];
+  marks.forEach((mark, index) => {
+    if (!mark.major) return;
+    const angle = gaugeAngle(sweep, mark.offset);
+    labels.push({
+      index,
+      place: labels.length,
+      at: polarPoint(angle, radius),
+      away: polarPoint(angle, -1),
+      width: labelBound(text(mark)),
+    });
+  });
+  // A full turn's last label sits just before its first, so only an open sweep keeps an end.
+  const end = isFullTurn(sweep) ? undefined : labels.at(-1);
+  const shownFrom = new Map<number, RulerFigureWidth>();
+  let shown: readonly Label[] = labels;
+  let stride = 1;
+  // From the widest figure in, each width shows the labels the next wider one showed that still fit.
+  for (const width of [...INSIDE_RULER_FIGURE_WIDTHS].reverse()) {
+    const dial = dialWidth(width, 0);
+    const scale = dial / across;
+    const side = (width - dial) / 2;
+    /** A label's box on a track that draws at `track` of the dial's radius. */
+    const boundsOf = (label: Label, track: number): Bounds => {
+      const left =
+        label.at.x * scale * track + ((label.away.x - 1) / 2) * label.width + RULER_LABEL_GAP * label.away.x;
+      const top =
+        label.at.y * scale * track +
+        ((label.away.y - 1) / 2) * INSIDE_LABEL_LINE +
+        RULER_LABEL_GAP * label.away.y;
+      return { left, top, right: left + label.width, bottom: top + INSIDE_LABEL_LINE };
+    };
+    const centers = GAUGE_TRACKS.map((track) => ({
+      track,
+      bounds: centerBounds(
+        {
+          left: Math.max(-GAUGE_CENTER_HALF.width * track, box.left) * scale,
+          top: Math.max(-GAUGE_CENTER_HALF.height * track, box.top) * scale,
+          right: Math.min(GAUGE_CENTER_HALF.width * track, box.right) * scale,
+          bottom: Math.min(GAUGE_CENTER_HALF.height * track, box.bottom) * scale,
+        },
+        readings
+      ),
+    }));
+    const meet = (a: Label, b: Label): boolean =>
+      GAUGE_TRACKS.some((track) => overlaps(boundsOf(a, track), boundsOf(b, track)));
+    const open = shown.filter((label) =>
+      centers.every((center) => {
+        const bounds = boundsOf(label, center.track);
+        return (
+          bounds.left >= box.left * scale - side &&
+          bounds.right <= box.right * scale + side &&
+          !overlaps(bounds, center.bounds)
+        );
+      })
+    );
+    // The ends settle first: where the first and the last both show and overlap, the last hides.
+    // Otherwise the last stays, and every label it would overlap but the first hides.
+    const first = open.find((label) => label.place === 0);
+    const found = open.find((label) => label === end);
+    const last = found !== undefined && first !== undefined && meet(first, found) ? undefined : found;
+    const rest = open.filter(
+      (label) => label !== end && (last === undefined || label.place === 0 || !meet(label, last))
+    );
+    const pick = (step: number): readonly Label[] => [
+      ...rest.filter((label) => label.place % step === 0),
+      ...(last === undefined ? [] : [last]),
+    ];
+    const fits = (picked: readonly Label[]): boolean =>
+      picked.every((label, at) => picked.slice(at + 1).every((other) => !meet(label, other)));
+    // Each stride tried is a multiple of the wider figure's. One as long as the labels leaves at most
+    // the first label and the last, which share no area.
+    const base = stride;
+    while (!fits(pick(stride))) stride += base;
+    shown = pick(stride);
+    for (const label of shown) shownFrom.set(label.index, width);
+  }
+  return marks.map((_, index) => shownFrom.get(index));
 }
 
 /**

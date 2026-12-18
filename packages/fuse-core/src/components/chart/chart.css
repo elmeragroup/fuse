@@ -1797,12 +1797,26 @@
   }
 
   /*
-    An outside ruler label hides whole in a figure too narrow to hold it beside the dial, so it
-    never shows a number cut at the figure's edge. Its data-min names the narrowest figure that
-    holds it, one of RULER_FIGURE_WIDTHS in gauge.ts, in CSS pixels at a 16 px root. A ruler's
+    A ruler label hides whole in a figure too narrow to hold it, beside the dial for an outside
+    label and clear of the other labels and the center for an inside one, so it never shows a
+    number cut at either side of the figure or drawn over text. Every tick mark stays visible. Its
+    data-min names the narrowest figure that holds it, one of RULER_FIGURE_WIDTHS or
+    INSIDE_RULER_FIGURE_WIDTHS in gauge.ts, in CSS pixels at a 16 px root. An outside ruler's
     data-room-from names the narrowest figure that shows the labels its data-room is for, and a
     narrower figure keeps the ruler's own gutter.
   */
+  @container polar-figure (width < 5rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="80"] {
+      display: none;
+    }
+  }
+
+  @container polar-figure (width < 6.25rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="100"] {
+      display: none;
+    }
+  }
+
   @container polar-figure (width < 7.5rem) {
     [data-slot="gauge-chart-ruler-label"][data-min="120"] {
       display: none;
@@ -1810,6 +1824,12 @@
 
     [data-slot="gauge-chart"] > [data-slot="chart-polar-frame"]:has(> [data-room-from="120"]) {
       --_label-room: 0rem;
+    }
+  }
+
+  @container polar-figure (width < 8.75rem) {
+    [data-slot="gauge-chart-ruler-label"][data-min="140"] {
+      display: none;
     }
   }
 

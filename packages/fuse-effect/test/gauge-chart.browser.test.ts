@@ -7,13 +7,16 @@
 // at 75.6°; the lit-notch rule, round(40 · share) and at least one above min, 31 at 3.9; the
 // ruler's 0.2 kWh ticks, 20 of them at or behind 3.9; the rim's room, 0.11 for an outside ruler,
 // 0.08 for a zone and 0.06 for a ring; the browser's own fill test for the gap between two notches,
-// which keeps its whole device pixels on a larger dial; and the motion rules: one value per frame
-// for every mark, a sweep that only grows, and a retarget that starts where the dial shows.
+// which keeps its whole device pixels on a larger dial; the motion rules: one value per frame for
+// every mark, a sweep that only grows, and a retarget that starts where the dial shows; and the
+// inside ruler's rule: no shown label shares area with another or with the center value, here
+// "386.999" printed in Inter in a 120 px figure, where the fit shows "200".
+import interUrl from "@fontsource/inter/files/inter-latin-400-normal.woff2?url";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { CHART_UPDATE_MS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
@@ -50,6 +53,7 @@ const Marks = Schema.Literals([
   "empty",
   "headline",
   "zones",
+  "ruler",
 ]);
 type Marks = typeof Marks.Type;
 
@@ -62,6 +66,8 @@ const Scene = UiSchema.TaggedEnum({
 });
 
 const energy = { preset: "energy", unit: "kWh", maximumFractionDigits: 1 } as const;
+/** The value formats a scene picks from: energy and the default number format. */
+const FORMATS = { energy, plain: {} } as const;
 const price = { preset: "unit-price", currency: "NOK", minor: true, vat: "included" } as const;
 
 /** Each scene's body, as React Fuse's test draws it. */
@@ -113,6 +119,8 @@ const body = <Msg>(gauge: GaugeChartParts<Msg>, h: Html.H<Msg>, marks: Marks) =>
         gauge.zone({ from: 4, to: 9, color: "chart-sentiment-negative" }),
         gauge.zone({ from: 6, to: 9, color: "chart-2" }),
       ];
+    case "ruler":
+      return [gauge.track(), gauge.ruler(), gauge.center(h.div, gauge.centerValue())];
   }
 };
 
@@ -124,6 +132,9 @@ const SceneProps = Schema.Struct({
   marks: Marks,
   labelledBy: Schema.Boolean,
   price: Schema.Boolean,
+  /** The domain's top and the value's format, unless `price` sets them. */
+  max: Schema.Finite,
+  format: Schema.Literals(["energy", "plain"]),
   /** The values, ends, widths and bodies the scene has a button for. */
   values: Schema.Array(Schema.NullOr(Schema.Finite)),
   ends: Schema.Array(Schema.Finite),
@@ -160,8 +171,8 @@ const GaugeScene = Html.component({
       ...name,
       props: {
         value: model.value,
-        max: props.price ? 300 : 5,
-        valueFormat: props.price ? price : energy,
+        max: props.price ? 300 : props.max,
+        valueFormat: props.price ? price : FORMATS[props.format],
         endAngle: model.end,
         intro: props.intro ? undefined : "none",
       },
@@ -196,6 +207,8 @@ const mountGauge = (scene: Partial<SceneProps> = {}) => {
     marks: "default",
     labelledBy: false,
     price: false,
+    max: 5,
+    format: "energy",
     values: [],
     ends: [],
     widths: [],
@@ -611,6 +624,61 @@ describe("the center", () => {
       "øre/kWh inkl. mva"
     );
     expect(centerText(host, "gauge-chart-center-value")).toBe("142,3 øre/kWh inkl. mva");
+  });
+});
+
+describe("the inside ruler", () => {
+  /** The center value's box, and each shown ruler label's text and box, one entry per label. */
+  function shownBoxes(host: HTMLElement) {
+    const labels = [...host.querySelectorAll<HTMLElement>('[data-slot="gauge-chart-ruler-label"]')]
+      .filter((label) => getComputedStyle(label).display !== "none")
+      .map((label) => ({ text: label.textContent, box: label.getBoundingClientRect() }));
+    return {
+      value: host.querySelector('[data-slot="gauge-chart-center-value"]')?.getBoundingClientRect(),
+      labels,
+    };
+  }
+
+  /** The most area, in square CSS pixels, that any two of the boxes share. */
+  function sharedArea(boxes: readonly DOMRect[]): number {
+    return Math.max(
+      0,
+      ...boxes.flatMap((box, at) =>
+        boxes.slice(at + 1).map((other) => {
+          const across = Math.min(box.right, other.right) - Math.max(box.left, other.left);
+          const down = Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top);
+          return across > 0 && down > 0 ? across * down : 0;
+        })
+      )
+    );
+  }
+
+  it("keeps its labels off a reading with more fraction digits than either end, in a 120 px gauge", async () => {
+    // Inter, one of the faces the label bound covers, draws "386.999" wide enough to meet "400".
+    const inter = new FontFace("GaugeInter", `url(${interUrl})`);
+    document.fonts.add(inter);
+    onTestFinished(() => {
+      document.fonts.delete(inter);
+    });
+    await inter.load();
+    const host = mountGauge({
+      value: 386.999,
+      locale: "en-US",
+      width: 120,
+      max: 500,
+      format: "plain",
+      marks: "ruler",
+    });
+    host.style.fontFamily = '"GaugeInter"';
+    await nextFrames(2);
+    // The fit shows "200" here: at −27° it ends 13.5 px above the center on the 0.86 track, and
+    // farther up on the others.
+    const { value, labels } = shownBoxes(host);
+    expect(centerText(host, "gauge-chart-center-value")).toBe("386.999");
+    expect((value?.width ?? 0) * (value?.height ?? 0)).toBeGreaterThan(0);
+    expect(labels.map((label) => label.text)).toContain("200");
+    const boxes = labels.map((label) => label.box);
+    expect(sharedArea([...(value === undefined ? [] : [value]), ...boxes])).toBe(0);
   });
 });
 
