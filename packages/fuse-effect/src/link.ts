@@ -153,6 +153,15 @@ const drawLink = <B extends View.PartTarget<LinkTag>>(
  * left, in a scroll container that is not positioned, the icon does not scroll or clip with its
  * text, so give the container `relative`.
  *
+ * In text that mixes directions, an icon can draw over the text beside it. Give the link its
+ * label's own direction with `dir` on the link's element itself, such as `dir="ltr"` for an English
+ * label in Arabic text or `dir="rtl"` for an Arabic label in an English paragraph, and keep the
+ * paragraph's own `dir`. `dir="auto"` takes the direction from the label. A `dir` on an element
+ * between the link and its paragraph, such as a `span`, does not help. A link with an icon and its
+ * own `dir` is an `inline-block`. It moves to the next line as one box when it does not fit, and its
+ * text wraps inside it, so punctuation right after it can wrap onto a line of its own. A display
+ * class on the link, such as `inline`, wins over the `inline-block` and brings the overlap back.
+ *
  * A property that breaks inside words on the link or an ancestor, `overflow-wrap: anywhere`,
  * `overflow-wrap: break-word` or `word-break: break-all`, can move the icon off its word's line or
  * past the container. To break a long URL or word, set `overflow-wrap: normal` and

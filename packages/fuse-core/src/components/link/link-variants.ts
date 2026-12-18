@@ -50,7 +50,9 @@ const {
  * sits `0.25em` from the text and stays on the line of the word beside it, while the text wraps
  * like any link's. A property that breaks inside words, `overflow-wrap: anywhere`,
  * `overflow-wrap: break-word` or `word-break: break-all`, can still move the icon off its word's
- * line.
+ * line. The recipe sets `inline-block` on a link with such an icon and its own `dir` attribute,
+ * because an inline one draws its icon over the text beside it when its direction differs from the
+ * text around it.
  *
  * Link renders a `<button>` for an action in a sentence, and a button can be disabled. The
  * `enabled-hover:` classes already skip a disabled link, so the base takes the state face's
@@ -118,7 +120,17 @@ export const linkVariants = tv({
         // an icon inside a positioned inline box there, by up to the width of the line. So right
         // to left, in a scroll container that is not positioned, the icon does not scroll or clip
         // with its text. Both arms weigh nothing, so a consumer's own position class wins.
-        "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:relative rtl:[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:static"
+        "[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:relative rtl:[:where(&:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:static",
+        // An inline link whose direction differs from the text around it draws its out-of-flow icon
+        // over that text, so a link with its own `dir` and an icon turns `inline-block` and lays out
+        // in a line box of its own direction. The rule keys on the `dir` attribute because `:dir()`
+        // also matches a direction the link inherits, and only a link that sets its own needs the
+        // box. The box inherits the paragraph's `text-indent` and would indent its own first line
+        // again, so `indent-0` resets it. An unbreakable word sets the box's minimum width and
+        // shifts every line of the link, so `max-w-full` caps the box at the paragraph's width. The
+        // classes have zero specificity, so a consumer's own display, indent and width classes win.
+        // The `children` JSDoc in both renderers gives the consumer rule.
+        "[:where(&[dir]:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:inline-block [:where(&[dir]:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:max-w-full [:where(&[dir]:has(>:is([data-icon=inline-end],[data-icon=inline-start])))]:indent-0"
       ),
       true: cn(
         "inline-block max-w-full truncate align-bottom",
