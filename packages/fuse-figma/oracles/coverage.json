@@ -7689,6 +7689,10 @@
       },
       {
         "part": "button",
+        "className": "forced-colors:focus-visible:outline-offset-0"
+      },
+      {
+        "part": "button",
         "className": "group-data-[kind=date]/dtf-chip:max-w-none"
       },
       {
