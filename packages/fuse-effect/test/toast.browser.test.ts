@@ -16,7 +16,9 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { cssVarColor } from "../../fuse/test/css-var-color.ts";
 import "../../fuse/test/pointer-press.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
-import { tallToastChecks } from "../../fuse/test/toast-overflow.ts";
+import { restingMouseChecks } from "../../fuse/test/toast-hover-rest.ts";
+import { part, settle, tallToastChecks } from "../../fuse/test/toast-overflow.ts";
+import type { ToastScene } from "../../fuse/test/toast-overflow.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Dialog } from "../src/dialog";
@@ -925,7 +927,7 @@ describe("tall toasts", () => {
 
   let toaster: Promise<Toaster["Service"]> | undefined;
 
-  tallToastChecks({
+  const scene: ToastScene = {
     mount: async (toasts) => {
       const built = Promise.withResolvers<Toaster["Service"]>();
       toaster = built.promise;
@@ -958,5 +960,60 @@ describe("tall toasts", () => {
         expect(toastRoot(toast.title)).not.toBeNull();
       });
     },
+  };
+
+  tallToastChecks(scene);
+  restingMouseChecks(scene, { cappedBehind: true });
+
+  // The kit measures a grown toast as its text lands and writes the new `--toast-height` in a later
+  // task, and the recipe glides a toast's height. A page that lays out between the two, as a frame
+  // between them does, starts that glide from the old height. The check lays the toast out as the
+  // text lands, after the kit's measure, so the glide would start wherever the update falls in a
+  // frame. It goes red only at the write, before a frame draws it: without the snap, the toast stands
+  // at its new height by the next frame. Oracle: the description's box, which must end inside the
+  // root's at the write.
+  it("holds a grown toast's text inside it as its new height is written", async () => {
+    await scene.mount([{ id: "grown", title: "Sending", description: "Wait." }]);
+    if (toaster === undefined) throw new Error("The scene is not mounted");
+    const service = await toaster;
+    const root = rootOf("Sending");
+    const description = part(root, "toast-description");
+    await settle();
+    const before = root.style.getPropertyValue("--toast-height");
+    expect(before, "the measured height before the update").not.toBe("");
+    const laidOut: number[] = [];
+    const layout = new MutationObserver(() => {
+      laidOut.push(root.getBoundingClientRect().height);
+    });
+    layout.observe(description, { childList: true, subtree: true, characterData: true });
+    const { promise: written, resolve } = Promise.withResolvers<number>();
+    // Reads the boxes in the microtask after the write, before any frame draws it, where a glide
+    // from the old height has just started.
+    const write = new MutationObserver(() => {
+      if (root.style.getPropertyValue("--toast-height") === before) return;
+      write.disconnect();
+      resolve(description.getBoundingClientRect().bottom - root.getBoundingClientRect().bottom);
+    });
+    write.observe(root, { attributes: true, attributeFilter: ["style"] });
+    onTestFinished(() => {
+      layout.disconnect();
+      write.disconnect();
+    });
+    await Effect.runPromise(
+      service.update({
+        id: "grown",
+        description:
+          "We could not reach your meter for the March reading. The next bill shows an estimate until you send one.",
+      })
+    );
+    const past = await written;
+    expect(laidOut[0], "the height laid out as the text landed, before the write").toBe(
+      Number.parseFloat(before)
+    );
+    expect(
+      Number.parseFloat(root.style.getPropertyValue("--toast-height")),
+      "the grown height the kit wrote"
+    ).toBeGreaterThan(Number.parseFloat(before));
+    expect(past, "how far the grown text reaches past the toast at the write").toBeLessThanOrEqual(0.5);
   });
 });

@@ -31,15 +31,17 @@ export type ToastScene = {
 const TALL_TEXT =
   "We could not reach your meter for the March reading. The reading is estimated from last year's usage, and the next bill shows it as an estimate. Send a reading from the app before the end of the month to replace it. Readings sent later are used on the following bill. Contact support if the meter shows an error code.";
 
-const tall = (id: string): ToastSpec => ({ id, title: `Tall ${id}`, description: TALL_TEXT });
+/** A toast whose description runs past its share of the phone window at 200% text. */
+export const tall = (id: string): ToastSpec => ({ id, title: `Tall ${id}`, description: TALL_TEXT });
 
 /** Four lines in a toast at 667 by 375 and 100% text: taller than a third of that window's share. */
 const FOUR_LINE_TEXT =
   "We could not reach your meter for the March reading. The next bill shows an estimate until you send one. We could not reach your meter for the March reading.";
-const short = (id: string): ToastSpec => ({ id, title: `Short ${id}`, description: "Saved." });
+/** A one-line toast. */
+export const short = (id: string): ToastSpec => ({ id, title: `Short ${id}`, description: "Saved." });
 
 /** Sets the window and the root text size until the test ends. */
-async function windowAt(width: number, height: number, text: string): Promise<void> {
+export async function windowAt(width: number, height: number, text: string): Promise<void> {
   const { innerWidth, innerHeight } = window;
   onTestFinished(async () => {
     document.documentElement.style.removeProperty("font-size");
@@ -65,7 +67,8 @@ function shown(): HTMLElement[] {
   ];
 }
 
-function rootOf(title: string): HTMLElement {
+/** The toast root titled `title`. */
+export function rootOf(title: string): HTMLElement {
   const heading = [...document.querySelectorAll('[data-slot="toast-title"]')].find(
     (element) => element.textContent === title
   );
@@ -74,7 +77,8 @@ function rootOf(title: string): HTMLElement {
   return root;
 }
 
-function part(root: HTMLElement, slot: string): HTMLElement {
+/** The part of `root` named `slot`. */
+export function part(root: HTMLElement, slot: string): HTMLElement {
   const found = root.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
   if (found === null) throw new Error(`no ${slot}`);
   return found;
@@ -92,7 +96,7 @@ function expectOnScreen(box: DOMRect, what: string): void {
 }
 
 /** Waits until every toast root holds still for eight frames, and no root is starting or ending. */
-async function settle(): Promise<void> {
+export async function settle(): Promise<void> {
   let last = "";
   let still = 0;
   for (let frame = 0; frame < 400; frame += 1) {

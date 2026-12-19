@@ -22,8 +22,10 @@ export const toastVariants = tv({
       // front. Expanded toasts sit `--gap` apart at Base UI's measured `--toast-offset-y`.
       "[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc((var(--side)*((var(--toast-offset-y)*-1)+(var(--toast-index)*var(--gap)*-1)))+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))] [--side:1]",
       // A collapsed toast follows the swipe, then lifts by the peek and the height lost to
-      // scaling, toward the far side of the stack.
-      "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--side)*((var(--toast-index)*var(--peek))+(var(--shrink)*var(--height))))))_scale(var(--scale))] [transition:transform_0.2s_cubic-bezier(0.22,1,0.36,1),opacity_0.2s]",
+      // scaling, toward the far side of the stack. The height moves with the transform, so a
+      // toast behind keeps a resting mouse covered while the stack expands or collapses. A height
+      // that snapped would pull its box off the mouse for a frame, which collapses the stack (#1715).
+      "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--side)*((var(--toast-index)*var(--peek))+(var(--shrink)*var(--height))))))_scale(var(--scale))] [transition:transform_0.2s_cubic-bezier(0.22,1,0.36,1),height_0.2s_cubic-bezier(0.22,1,0.36,1),opacity_0.2s]",
       // An expanded toast has its full height at the measured offset. The `after:` strip covers
       // the gap to the next toast, so a pointer that crosses the gap does not collapse the stack.
       "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-[''] data-[expanded]:h-[var(--toast-height)] data-[expanded]:[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--offset-y)))]",
