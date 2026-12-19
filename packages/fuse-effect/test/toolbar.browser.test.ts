@@ -12,6 +12,7 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Button } from "../src/button";
+import { Input } from "../src/input";
 import { Popover } from "../src/popover";
 import { ToggleGroup } from "../src/toggle-group";
 import { Toolbar } from "../src/toolbar";
@@ -28,7 +29,10 @@ import { mountEffect } from "./mount";
 
 const MessageMessage = UiSchema.TaggedEnum({ Pressed: { name: Schema.String } });
 
-/** Two toolbars: "Message", with a disabled item and a disabled group, and a disabled "Document". */
+/**
+ * Two toolbars: "Message", with a disabled item, a disabled group and a Fuse Input named "Find", and
+ * a disabled "Document".
+ */
 const Mail = Html.component({
   name: "ToolbarMail",
   model: Schema.Struct({ pressed: Schema.Array(Schema.String) }),
@@ -48,20 +52,28 @@ const Mail = Html.component({
       Toolbar(h, {
         key: "message",
         props: {
-          items: [{ value: "reply" }, { value: "archive", disabled: true }, { value: "spam", group: "move" }],
+          items: [
+            { value: "reply" },
+            { value: "archive", disabled: true },
+            { value: "spam", group: "move" },
+            { value: "find" },
+          ],
           groups: [{ value: "move", disabled: true }],
         },
         view: (toolbar) =>
-          toolbar
-            .root(h.div.attr("aria-label", "Message"))
-            .children(
-              ghost(toolbar.button({ element: h.button, value: "reply" }), "Reply"),
-              ghost(toolbar.button({ element: h.button, value: "archive" }), "Archive"),
-              toolbar.separator(h.div),
-              toolbar
-                .group({ element: h.div.attr("aria-label", "Move"), value: "move" })
-                .children(ghost(toolbar.button({ element: h.button, value: "spam" }), "Spam"))
-            ),
+          toolbar.root(h.div.attr("aria-label", "Message")).children(
+            ghost(toolbar.button({ element: h.button, value: "reply" }), "Reply"),
+            ghost(toolbar.button({ element: h.button, value: "archive" }), "Archive"),
+            toolbar.separator(h.div),
+            toolbar
+              .group({ element: h.div.attr("aria-label", "Move"), value: "move" })
+              .children(ghost(toolbar.button({ element: h.button, value: "spam" }), "Spam")),
+            Input(h, {
+              element: toolbar.input({ element: h.input.attr("aria-label", "Find"), value: "find" }),
+              props: { value: "" },
+              onUpdate: () => undefined,
+            })
+          ),
       }),
       Toolbar(h, {
         key: "document",
@@ -230,6 +242,10 @@ describe("Toolbar", () => {
     await expect.element(message).toHaveAttribute("aria-orientation", "horizontal");
     expect(host.querySelector('[data-slot="toolbar-group"]')?.getAttribute("role")).toBe("group");
     expect(named("link", "History").getAttribute("data-slot")).toBe("toolbar-link");
+    // The Fuse Input stacked on the input part keeps the part's slot, as React Fuse's `render` does.
+    await expect
+      .element(page.getByRole("textbox", { name: "Find" }))
+      .toHaveAttribute("data-slot", "toolbar-input");
     await assertNoAxeViolations(host);
 
     named("button", "Reply").focus();

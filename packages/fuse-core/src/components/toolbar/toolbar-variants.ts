@@ -7,11 +7,10 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
 /**
  * The floor of a text box that is an item of a horizontal bar or of its group. The arms list the
  * text boxes a bar can hold: a `Toolbar.Input`, a Fuse `Input` that is a direct child and an
- * `InputGroup.Root`, which a Combobox input also draws. An Effect `Input` on the toolbar's input
- * part writes its own slot over `toolbar-input`, so the `input` arm matches it too. A Fuse `Input`
- * and an `InputGroup.Root` are `w-full`, and a `w-full` item in a wrapping row takes a row of its
- * own, so the floor's `flex-basis` replaces that width as the item's size along the row. It
- * replaces a consumer's `w-*` on the text box the same way.
+ * `InputGroup.Root`, which a Combobox input also draws. A Fuse `Input` and an `InputGroup.Root`
+ * are `w-full`, and a `w-full` item in a wrapping row takes a row of its own, so the floor's
+ * `flex-basis` replaces that width as the item's size along the row. It replaces a consumer's `w-*`
+ * on the text box the same way.
  *
  * The text box grows into the row's free space from a floor of 11 digits of its own text plus its
  * inline inset at each end. An `Input` holds the 11 digits, and an `InputGroup.Root` gives part of
