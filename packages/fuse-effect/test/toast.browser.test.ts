@@ -3,7 +3,9 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Component from "effect/ui/Component";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -14,11 +16,21 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { cssVarColor } from "../../fuse/test/css-var-color.ts";
 import "../../fuse/test/pointer-press.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
+import { tallToastChecks } from "../../fuse/test/toast-overflow.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Dialog } from "../src/dialog";
 import { LocaleProvider } from "../src/locale-provider";
-import { addToast, Toast, ToastData, Toaster, ToastProvider, updateToast, withToast } from "../src/toast";
+import {
+  addToast,
+  Toast,
+  ToastData,
+  Toaster,
+  ToasterRelay,
+  ToastProvider,
+  updateToast,
+  withToast,
+} from "../src/toast";
 import { mountEffect } from "./mount";
 import { mountRelayed } from "./toast-relayed-fixture";
 
@@ -881,5 +893,70 @@ describe("Toast helpers with a Toaster", () => {
     await awaitExit(fork(addToast({ title: "Marker" })));
     await waitForToastWith("Marker");
     expect(toastWith("Exported")).toBeNull();
+  });
+});
+
+describe("tall toasts", () => {
+  /** The built-in stack fed by a `Toaster`, under the kit's default `limit` of 3. */
+  const TallScene = Html.component({
+    name: "TallScene",
+    props: Schema.Struct({}),
+    model: Schema.Struct({}),
+    message: Schema.Never,
+  }).make({
+    init: () => ({}),
+    update: ($) => $.model,
+    view: (h) =>
+      h.div.children(
+        h.button
+          .attr("type", "button")
+          .attr("style", "position:fixed;inset:0;width:100%;height:100%")
+          .children("Page"),
+        Toast(h, {
+          props: { timeout: 0 },
+          view: (toasts) =>
+            h.div.children(
+              ToasterRelay(h, {}),
+              toasts.viewport(h.div).children(...toasts.toasts.map((toast) => toasts.toast(toast)))
+            ),
+        })
+      ),
+  });
+
+  let toaster: Promise<Toaster["Service"]> | undefined;
+
+  tallToastChecks({
+    mount: async (toasts) => {
+      const built = Promise.withResolvers<Toaster["Service"]>();
+      toaster = built.promise;
+      const capture = Layer.effectDiscard(
+        Effect.gen(function* () {
+          built.resolve(yield* Toaster);
+        })
+      );
+      mountEffect((container, key) =>
+        BrowserHost.mount(
+          Component.provide(TallScene, Layer.provideMerge(capture, Toaster.layer)),
+          {},
+          container,
+          {
+            key,
+          }
+        )
+      );
+      const service = await built.promise;
+      await expect.element(page.getByRole("region", { name: "Notifications" })).toBeInTheDocument();
+      for (const toast of toasts) await Effect.runPromise(service.add(toast));
+      await vi.waitFor(() => {
+        expect(toastRoot(toasts.at(-1)?.title ?? "")).not.toBeNull();
+      });
+    },
+    add: async (toast) => {
+      if (toaster === undefined) throw new Error("The scene is not mounted");
+      await Effect.runPromise((await toaster).add(toast));
+      await vi.waitFor(() => {
+        expect(toastRoot(toast.title)).not.toBeNull();
+      });
+    },
   });
 });

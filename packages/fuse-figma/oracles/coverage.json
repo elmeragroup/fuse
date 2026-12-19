@@ -2141,6 +2141,34 @@
       "className": "[:where(&_[data-slot=avatar-fallback])]:text-[length:0.857em]",
       "property": "font-size",
       "reason": "The group sets every Avatar fallback's initials at `0.857em`, about 12px on the 14px Avatar root, on one line. `text-sm`'s unitless line height scales with them to about 17px. Every fallback but the last pads its end by 6px, `pe-1.5`, so its initials center in the 26px the next avatar leaves visible. An Avatar instance keeps its fallback label's font size and line height and its nested fallback frame's padding. So the build draws the Avatar variant's 14px initials on their 20px line, centered in the 32px circle."
+    },
+    {
+      "set": "toast",
+      "part": "toast-content",
+      "className": "max-h-[max(4rem,calc((100dvh-(var(--_toast-gutter)*2)-(var(--_toast-count)-1)*var(--gap))/var(--_toast-count)-var(--surface-pad-md)*2))]",
+      "property": "max-height",
+      "reason": "The cap is the toast's share of the window, the viewport's `--_toast-count` shown toasts and their gaps between its gutters, no less than 4rem, so it reads `100dvh`, which a Figma component has no value for. Every captured toast is shorter than its share of the capture's window, so the cap draws nothing, and the build leaves the content's height to its text."
+    },
+    {
+      "set": "toast",
+      "part": "toast-root",
+      "className": "[--gap:0.75rem]",
+      "property": "--gap",
+      "reason": "The toast's `--gap` spaces an expanded stack and feeds the content's cap on `100dvh`. A Figma toast is one toast with no stack around it and no window to share, so the build draws neither."
+    },
+    {
+      "set": "toast",
+      "part": "toast-viewport",
+      "className": "inline style",
+      "property": "--_toast-count",
+      "reason": "The renderer writes the number of shown toasts as `--_toast-count` on the viewport, over the recipe's 1. It feeds only the toast content's cap on `100dvh`, which the build leaves out, so no Figma variable needs it."
+    },
+    {
+      "set": "toast",
+      "part": "toast-viewport",
+      "className": "sm:[--_toast-gutter:--spacing(8)]",
+      "property": "--_toast-gutter",
+      "reason": "The viewport's private stack variables feed only the toast content's cap on `100dvh`, which the build leaves out, so no Figma variable needs them."
     }
   ],
   "unbound": [
@@ -7820,6 +7848,42 @@
       {
         "part": "toast-content",
         "className": "data-[expanded]:pointer-events-auto"
+      },
+      {
+        "part": "toast-content",
+        "className": "data-scrolls:-m-[2px]"
+      },
+      {
+        "part": "toast-content",
+        "className": "data-scrolls:box-content"
+      },
+      {
+        "part": "toast-content",
+        "className": "data-scrolls:overflow-y-auto"
+      },
+      {
+        "part": "toast-content",
+        "className": "data-scrolls:overscroll-y-contain"
+      },
+      {
+        "part": "toast-content",
+        "className": "data-scrolls:p-[2px]"
+      },
+      {
+        "part": "toast-content",
+        "className": "data-scrolls:scroll-p-[2px]"
+      },
+      {
+        "part": "toast-content",
+        "className": "focus-visible:outline-hidden"
+      },
+      {
+        "part": "toast-content",
+        "className": "focus-visible:ring-2"
+      },
+      {
+        "part": "toast-content",
+        "className": "focus-visible:ring-ring"
       },
       {
         "part": "toast-root",

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useMemo } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
@@ -24,16 +24,19 @@ import {
   toastTextClass,
 } from "@elmeragroup/fuse-core/components/toast/toast-classes";
 import type { ToastStatus } from "@elmeragroup/fuse-core/components/toast/toast-classes";
+import { shownToastCount } from "@elmeragroup/fuse-core/components/toast/toast-count";
 import {
   withAddedToastPriority,
   withUpdatedToastPriority,
 } from "@elmeragroup/fuse-core/components/toast/toast-priority";
 import { toastVariants, toastViewportVariants } from "@elmeragroup/fuse-core/components/toast/toast-variants";
+import { watchToastOverflow } from "@elmeragroup/fuse-core/dom/toast/toast-overflow";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMediaQuery } from "../../hooks/use-media-query";
+import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CheckCircle } from "../../icons/generated/check-circle";
 import { Info } from "../../icons/generated/info";
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
@@ -416,6 +419,20 @@ function ToastManagerBridge({ connect }: { connect: ConnectToastStore }): null {
 
 export type ToastProviderProps = Omit<ComponentProps<typeof ToastPrimitive.Provider>, "toastManager"> & {
   /**
+   * The most toasts the stack shows at once; older ones wait, hidden, until newer ones close.
+   * Each shown toast's text is capped at its share of the window, the window less its gutters
+   * split between the toasts shown now, and scrolls past it, so a lone toast has the whole
+   * window. A closing toast keeps its share until it is removed. The share never falls below a
+   * title line and two description lines, 4rem. Where the shown toasts at that floor are taller
+   * than the window, the expanded stack passes the window's top edge, as it does with no cap.
+   * Three tall toasts do so where their 4rem of text each, their padding and the two gaps between
+   * them are taller than the window less one gutter: in a window shorter than 19rem at the default
+   * dense density or 20.5rem at the comfortable density, and 1rem more from the `sm` breakpoint up.
+   *
+   * @default 3
+   */
+  limit?: ComponentProps<typeof ToastPrimitive.Provider>["limit"];
+  /**
    * A manager from `Toast.createToastManager()`, for code outside React, such as a timer or a
    * query-cache listener, to raise toasts in this provider. The manager queues calls made
    * before this provider connects and replays them in order.
@@ -429,14 +446,33 @@ export type ToastProviderProps = Omit<ComponentProps<typeof ToastPrimitive.Provi
 };
 
 /** The provider that holds the toast stack for its subtree. */
-export function ToastProvider({ toastManager, children, ...props }: ToastProviderProps): ReactElement {
+export function ToastProvider({
+  toastManager,
+  children,
+  limit = 3,
+  ...props
+}: ToastProviderProps): ReactElement {
   const connect = toastManager === undefined ? undefined : storeConnection(toastManager);
   return (
-    <ToastPrimitive.Provider {...props}>
+    <ToastPrimitive.Provider limit={limit} {...props}>
       {connect === undefined ? null : <ToastManagerBridge connect={connect} />}
-      {children}
+      <ToastShownCount>{children}</ToastShownCount>
     </ToastPrimitive.Provider>
   );
+}
+
+/**
+ * The number of toasts the stack shows, from core's `shownToastCount`, for the viewport to split
+ * the window between them. The provider supplies it, so a viewport outside a `Toast.Provider`
+ * still renders on the server, where it renders nothing, as Base UI's does. Base UI's
+ * `useToastManager` throws there.
+ */
+const ToastShownContext = createContext(1);
+
+/** Counts the shown toasts from the provider's store. Its children keep their identity. */
+function ToastShownCount({ children }: { children?: ReactNode }): ReactElement {
+  const shown = shownToastCount(ToastPrimitive.useToastManager().toasts);
+  return <ToastShownContext value={shown}>{children}</ToastShownContext>;
 }
 
 type ToastPlacement = NonNullable<VariantProps<typeof toastViewportVariants>["placement"]>;
@@ -486,9 +522,22 @@ export function ToastViewport({
   className,
   container,
   placement = "bottom-right",
+  ref,
   children,
   ...props
 }: ToastViewportProps): ReactElement | null {
+  const shown = use(ToastShownContext);
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const merged = useMergedRefs<HTMLDivElement>(setNode, ref);
+  // The number of toasts the stack shows splits the window between them. It is written on the
+  // node, so it sits under the consumer's `style` in either of the two forms Base UI takes.
+  useLayoutEffect(() => {
+    if (node === null) return undefined;
+    node.style.setProperty("--_toast-count", String(shown));
+    return () => {
+      node.style.removeProperty("--_toast-count");
+    };
+  }, [node, shown]);
   const strings = useLocalizedStrings(toastStrings);
   const isSmUp = useMediaQuery(TOAST_SM_UP_MEDIA_QUERY);
   const swipeDirection = swipeDirectionFor(placement, isSmUp);
@@ -510,6 +559,7 @@ export function ToastViewport({
             toastLayer,
             selfFocusRingClass
           )}
+          ref={merged}
           {...definedProps(props)}>
           {children ?? <ToastList />}
         </ToastPrimitive.Viewport>
@@ -544,15 +594,28 @@ export function ToastRoot({
   );
 }
 
-/** The toast's body, which hides behind the front toast while the stack is collapsed. */
+/**
+ * The toast's body, which hides behind the front toast while the stack is collapsed. Inside
+ * `Toast.Viewport` it is capped at the toast's share of the window, and text taller than that
+ * scrolls in it, by touch, wheel or keyboard, with the content a Tab stop that does not start a
+ * swipe while it overflows.
+ */
 export function ToastContent({
   className,
+  ref,
   ...props
 }: ComponentProps<typeof ToastPrimitive.Content>): ReactElement {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const merged = useMergedRefs<HTMLDivElement>(setNode, ref);
+  useEffect(
+    () => (node === null ? undefined : watchToastOverflow(node, "data-base-ui-swipe-ignore")),
+    [node]
+  );
   return (
     <ToastPrimitive.Content
       data-slot="toast-content"
       className={mergeClassName(className, content())}
+      ref={merged}
       {...props}
     />
   );

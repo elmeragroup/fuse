@@ -43,6 +43,18 @@ export function regionScrolls(region: HTMLElement, view: Window): boolean {
   return scrollsOnAxis(region, style, "y") || scrollsOnAxis(region, style, "x");
 }
 
+/**
+ * Whether `region`'s content is taller than its box, whatever its `overflow`. A box that becomes a
+ * scroll container only while its content overflows, such as a toast's content, measures with this,
+ * since `regionScrolls` reads `visible` as no scrolling.
+ *
+ * @param region - The box that may overflow.
+ * @returns `true` while the content is taller than the box.
+ */
+export function regionOverflows(region: HTMLElement): boolean {
+  return region.clientHeight > 0 && region.scrollHeight > region.clientHeight;
+}
+
 /** A running watch: `remeasure` schedules a measure, and `stop` ends the watch. */
 export type ScrollStopWatch = {
   readonly remeasure: () => void;
@@ -60,9 +72,14 @@ export type ScrollStopWatch = {
  *
  * @param region - The scrolling box.
  * @param onChange - Receives `true` when the region starts to scroll and `false` when it stops.
+ * @param scrolls - Whether the region scrolls now, `regionScrolls` unless given.
  * @returns The running watch.
  */
-export function watchScrollStop(region: HTMLElement, onChange: (scrolls: boolean) => void): ScrollStopWatch {
+export function watchScrollStop(
+  region: HTMLElement,
+  onChange: (scrolls: boolean) => void,
+  scrolls: (region: HTMLElement, view: Window) => boolean = regionScrolls
+): ScrollStopWatch {
   const owner = region.ownerDocument.defaultView;
   if (owner === null || !("ResizeObserver" in owner) || !("MutationObserver" in owner)) {
     return { remeasure: () => undefined, stop: () => undefined };
@@ -100,10 +117,10 @@ export function watchScrollStop(region: HTMLElement, onChange: (scrolls: boolean
     const view = windowShowing(home);
     if (view === null) return;
     watchChildren();
-    const scrolls = regionScrolls(region, view);
-    if (scrolls === last) return;
-    last = scrolls;
-    onChange(scrolls);
+    const next = scrolls(region, view);
+    if (next === last) return;
+    last = next;
+    onChange(next);
   }
   sizes.observe(region);
   watchChildren();

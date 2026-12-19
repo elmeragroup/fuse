@@ -22,13 +22,11 @@
         },
         {
           "name": "limit",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "number | undefined",
           "shortType": null,
           "defaultValue": "3",
-          "description": "The maximum number of toasts that can be displayed at once. When the limit is exceeded, the oldest toasts are marked as `limited` (via the `data-limited` attribute) rather than removed, so they can be hidden or animated out.",
+          "description": "The most toasts the stack shows at once; older ones wait, hidden, until newer ones close. Each shown toast's text is capped at its share of the window, the window less its gutters split between the toasts shown now, and scrolls past it, so a lone toast has the whole window. A closing toast keeps its share until it is removed. The share never falls below a title line and two description lines, 4rem. Where the shown toasts at that floor are taller than the window, the expanded stack passes the window's top edge, as it does with no cap. Three tall toasts do so where their 4rem of text each, their padding and the two gaps between them are taller than the window less one gutter: in a window shorter than 19rem at the default dense density or 20.5rem at the comfortable density, and 1rem more from the `sm` breakpoint up.",
           "required": false
         },
         {

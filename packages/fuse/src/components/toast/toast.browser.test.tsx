@@ -9,6 +9,7 @@ import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { SUPPORTED_LOCALES, withLocale } from "../../../test/locale-matrix";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
+import { tallToastChecks } from "../../../test/toast-overflow";
 import { Dialog } from "../dialog/index";
 import { Sheet } from "../sheet/index";
 import { Toast } from "./index";
@@ -524,5 +525,34 @@ describe("early queue", () => {
 
       await expectTitles(["Still open"]);
     });
+  });
+});
+
+describe("tall toasts", () => {
+  let manager = Toast.createToastManager();
+
+  /** The built-in stack under the default `limit`. */
+  function TallScene() {
+    return (
+      <Toast.Provider toastManager={manager} timeout={0}>
+        <button type="button" style={{ position: "fixed", inset: 0, width: "100%", height: "100%" }}>
+          Page
+        </button>
+        <Toast.Viewport />
+      </Toast.Provider>
+    );
+  }
+
+  tallToastChecks({
+    mount: async (toasts) => {
+      manager = Toast.createToastManager();
+      renderThemed(withLocale("en-US", <TallScene />));
+      for (const toast of toasts) manager.add(toast);
+      await waitForToast(toasts.at(-1)?.title ?? "");
+    },
+    add: async (toast) => {
+      manager.add(toast);
+      await waitForToast(toast.title);
+    },
   });
 });
