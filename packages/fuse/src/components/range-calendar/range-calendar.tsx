@@ -192,7 +192,8 @@ function sameRange(a: DayRange | null, b: DayRange | null): boolean {
  * A calendar that selects a range of days, on the same parts as Calendar. It is a `group`. A host
  * without native Temporal imports `@elmeragroup/fuse/temporal-polyfill` once. The calendar marks today
  * from the first client effect on; a server render marks no today. The Root's first element child is
- * a hidden prompt the days' `aria-describedby` points at.
+ * a hidden prompt the days' `aria-describedby` points at. Its day columns take Calendar's cap from
+ * the window, so inside a page gutter at 200% text it runs past the gutter.
  *
  * @throws TypeError naming the prop and the fix when a range end, `minValue` or `maxValue` is a
  *   string rather than a Temporal object, or a range lacks an end, a host defect.

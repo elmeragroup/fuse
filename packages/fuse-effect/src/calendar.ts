@@ -99,7 +99,13 @@ type KitParts = Component.Headless.Parts<typeof KitCalendar>;
 
 /** The parts `Calendar`'s `view` draws: the kit's, styled, and the ones Fuse adds. */
 export type CalendarParts = Omit<GridParts, "root"> & {
-  /** The kit's root, the calendar's `group`. */
+  /**
+   * The kit's root, the calendar's `group`. Each day column is at most a seventh of the window,
+   * less the calendar's padding and border and 5px at each screen edge, so at large text the
+   * calendar fits a phone when it spans the screen edge to edge, as in a picker's popup. The cap
+   * reads the window, not the root's parent: inside a page gutter at 200% text the calendar runs
+   * past the gutter, and the page scrolls sideways.
+   */
   readonly root: KitParts["root"];
 };
 

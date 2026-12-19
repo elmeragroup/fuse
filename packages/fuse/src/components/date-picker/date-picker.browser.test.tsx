@@ -13,7 +13,7 @@ import type { FocusEvent, ReactElement } from "react";
 
 import type { BaseUIEvent } from "@base-ui/react/types";
 import { renderToString } from "react-dom/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -2331,5 +2331,49 @@ describe("DatePicker checked preset in forced-colors mode", () => {
       await expectStateFill(checked, unchecked, "focused checked preset");
       await expectFocusInsideFill(checked, "focused checked preset");
     });
+  });
+});
+
+// #1574: at 200% text a 36px day is 72px, so seven columns overflowed a 375px phone by about 150px.
+// The picker sits in a page with a 16px gutter, and its popup spans the screen past it.
+describe("DatePicker at 200% text on a phone", () => {
+  it("keeps every day of the open calendar on the screen at the 24px target or larger", async () => {
+    await page.viewport(375, 812);
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(async () => {
+      document.documentElement.style.fontSize = "";
+      await page.viewport(414, 896);
+    });
+    renderThemed(
+      withLocale(
+        "en-US",
+        <main style={{ padding: 16 }}>
+          <DatePicker.Root aria-label="Start date" defaultValue={Temporal.PlainDate.from("2026-10-14")}>
+            <DatePicker.Group>
+              <DatePicker.Input />
+              <DatePicker.Trigger />
+            </DatePicker.Group>
+            <DatePicker.Popup>
+              <DatePicker.Calendar />
+            </DatePicker.Popup>
+          </DatePicker.Root>
+        </main>
+      )
+    );
+    await userEvent.click(page.getByRole("button", { name: /^Calendar/ }));
+    await waitForPopupSettled();
+    const days = page
+      .getByRole("dialog")
+      .getByRole("button", { name: /October/ })
+      .elements();
+    expect(days).toHaveLength(31);
+    const outside = days.flatMap((day) => {
+      const { left, right, width, height } = day.getBoundingClientRect();
+      return left < 0 || right > document.documentElement.clientWidth || width < 24 || height < 24
+        ? [`${day.textContent}: ${left}..${right}, ${width}x${height}`]
+        : [];
+    });
+    expect(outside).toEqual([]);
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
   });
 });

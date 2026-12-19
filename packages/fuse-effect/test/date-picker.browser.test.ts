@@ -799,3 +799,37 @@ describe("DatePicker time entry", () => {
     await expect.element(events()).toHaveTextContent("open trigger-press,time 09:15");
   });
 });
+
+// #1574: at 200% text a 36px day is 72px, so seven columns overflowed a 375px phone by about 150px.
+// The picker sits in a page with a 16px gutter, and its popup spans the screen past it.
+describe("DatePicker at 200% text on a phone", () => {
+  it("keeps every day of the open calendar on the screen at the 24px target or larger", async () => {
+    await page.viewport(375, 812);
+    document.documentElement.style.fontSize = "32px";
+    const gutter = document.body.appendChild(document.createElement("main"));
+    gutter.style.padding = "16px";
+    onTestFinished(async () => {
+      gutter.remove();
+      document.documentElement.style.fontSize = "";
+      await page.viewport(414, 896);
+    });
+    mount({}, gutter);
+    await userEvent.click(trigger());
+    await expect.element(dialog()).toBeInTheDocument();
+    const days = dialog()
+      .getByRole("button", { name: /October/ })
+      .elements();
+    expect(days).toHaveLength(31);
+    await expect
+      .poll(() =>
+        days.flatMap((day) => {
+          const { left, right, width, height } = day.getBoundingClientRect();
+          return left < 0 || right > document.documentElement.clientWidth || width < 24 || height < 24
+            ? [`${day.textContent}: ${left}..${right}, ${width}x${height}`]
+            : [];
+        })
+      )
+      .toEqual([]);
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+  });
+});

@@ -50,6 +50,12 @@ const TITLE = "flex-1 mx-[8px] text-center";
 /** A fixed button beside the title, which neither grows nor shrinks. */
 const BUTTON = "shrink-0 size-[24px]";
 
+/**
+ * A header that wraps, with a least width of its own, in a card that caps its width, so the header
+ * hugs with its room bounded. Each case adds what the capture measured.
+ */
+const CAPPED = { header: `${HEADER} flex-wrap min-w-[200px]`, card: "max-w-[300px]" } as const;
+
 /** What a case changes from Calendar's header and card. */
 type CardChange = {
   readonly header?: string;
@@ -202,6 +208,15 @@ describe("a middle layer that grows between two that keep their width", () => {
     expect(outcomeOf(coverage, "gap-[4px]", "gap")).toBe("literal");
   });
 
+  // A row that wraps and hugs with nothing bounding it, as Calendar's header in its `w-fit` card,
+  // sets its three layers on one line (CSS Flexbox 1 §9.3 step 1), so CSS centers the text as in a
+  // row that does not wrap.
+  it("hugs between them in a row that wraps in a card with nothing bounding it", async () => {
+    const { variant, coverage } = await buildCard({ header: `${HEADER} flex-wrap` });
+    expect(headerOf(variant?.root)?.primaryAlign).toBe("SPACE_BETWEEN");
+    expect(outcomeOf(coverage, "flex-1", "flex")).toBe("literal");
+  });
+
   it.each([
     ["sets its text at its start", { title: "flex-1 mx-[8px] text-left" }],
     ["takes unequal margins", { title: "flex-1 ms-[8px] me-[4px] text-center" }],
@@ -217,6 +232,13 @@ describe("a middle layer that grows between two that keep their width", () => {
     ["paints a fill", { title: `${TITLE} bg-[#ff0000]` }],
     ["draws a border", { title: `${TITLE} border border-[#ff0000]` }],
     ["casts a shadow", { title: `${TITLE} shadow-[0_0_0_1px_#ff0000]` }],
+    // The card's cap bounds the row, so the growing title's minimum may break a line before the
+    // next-month button, which a measured one line does not rule out (CSS Flexbox 1 §9.2, §9.3).
+    ["sits in a row that wraps in a card that caps its width", { ...CAPPED, measured: {} }],
+    [
+      "sits in a row that wraps in a card that caps its width, measured on one line",
+      { ...CAPPED, measured: { oneFlexLine: true as const } },
+    ],
   ])("stays unmapped where it %s", async (_case, change: CardChange) => {
     const { variant, coverage } = await buildCard(change);
     expect(headerOf(variant?.root)?.primaryAlign).not.toBe("SPACE_BETWEEN");
