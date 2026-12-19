@@ -12,6 +12,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 import { DENSITY_METRICS } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Field } from "../src/field";
@@ -183,7 +184,8 @@ async function closed(): Promise<void> {
   });
 }
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-density");
 });
 

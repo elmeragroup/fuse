@@ -40,6 +40,7 @@ import { readerFamily } from "./rules/reader-family.ts";
 import { redeclaredProps } from "./rules/redeclared-props.ts";
 import { renderElementWiring } from "./rules/render-element-wiring.ts";
 import { restrictedImports } from "./rules/restricted-imports.ts";
+import { saveFailureFirst } from "./rules/save-failure-first.ts";
 import { sideOverlayState } from "./rules/side-overlay-state.ts";
 import { skeletonPartMarker } from "./rules/skeleton-part-marker.ts";
 import { startingTransformBothAxes } from "./rules/starting-transform-both-axes.ts";
@@ -94,6 +95,7 @@ const plugin: Plugin = {
     "redeclared-props": redeclaredProps,
     "render-element-wiring": renderElementWiring,
     "restricted-imports": restrictedImports,
+    "save-failure-first": saveFailureFirst,
     "side-overlay-state": sideOverlayState,
     "skeleton-part-marker": skeletonPartMarker,
     "starting-transform-both-axes": startingTransformBothAxes,

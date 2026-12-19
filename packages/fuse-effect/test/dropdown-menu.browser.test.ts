@@ -10,6 +10,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 import { nextFrames } from "../../fuse/test/animation-frames.ts";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { DropdownMenu } from "../src/dropdown-menu";
@@ -226,7 +227,8 @@ const mount = (props: Partial<typeof AppProps.Type> = {}) =>
     BrowserHost.mount(App, { open: false, at: "flow", draw: "content", ...props }, container, { key })
   );
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-density");
 });
 

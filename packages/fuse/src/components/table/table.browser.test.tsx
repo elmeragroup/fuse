@@ -10,6 +10,7 @@ import "../../../dist/themes.css";
 import { nextFrames } from "../../../test/animation-frames";
 import { axFocused, axNodes } from "../../../test/ax-tree";
 import { assertNoAxeViolations } from "../../../test/axe";
+import { saveFailure } from "../../../test/failure-capture";
 import { focusByKeyboard } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
@@ -47,7 +48,8 @@ import { Table, VerticalTable } from "./table";
 import type { VerticalTableItem } from "./table";
 
 describe("VerticalTable", () => {
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     document.documentElement.removeAttribute("data-density");
   });
 

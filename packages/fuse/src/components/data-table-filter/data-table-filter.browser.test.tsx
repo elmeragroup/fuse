@@ -41,6 +41,7 @@ import {
   tapShownStart,
 } from "../../../test/data-table-filter-fixture";
 import { finishMotion } from "../../../test/document-motion";
+import { saveFailure } from "../../../test/failure-capture";
 import { centerY, expectWholeOnFirstLine } from "../../../test/first-line";
 import { expectFocusInsideFill, expectStateFill } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
@@ -67,7 +68,8 @@ import { useDataTableFilterChip } from "./data-table-filter-context";
 import type { FilterField, FilterFieldMap } from "./filter-fields";
 import { DataTableFilter } from "./index";
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await emulateReducedMotion("no-preference");
   await page.viewport(414, 896);
 });

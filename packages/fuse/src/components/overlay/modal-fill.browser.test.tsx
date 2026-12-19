@@ -9,6 +9,7 @@ import type { ThemeInput, ThemeIdentity } from "@elmeragroup/fuse-core/theme/the
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
+import { saveFailure } from "../../../test/failure-capture";
 import { DESKTOP } from "../../../test/sidebar-browser-fixtures";
 import {
   cssVarColor,
@@ -29,7 +30,8 @@ beforeEach(() => {
   restoreDocumentTheme = snapshotDocumentTheme();
 });
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   restoreDocumentTheme();
   await page.viewport(DESKTOP.width, DESKTOP.height);
 });

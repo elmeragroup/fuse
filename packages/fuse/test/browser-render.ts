@@ -1,10 +1,14 @@
 import { afterEach } from "vitest";
 
 import { unmountAll } from "./browser-render-core";
+import { saveFailure } from "./failure-capture";
 
 export { render } from "./browser-render-core";
 
-afterEach(unmountAll);
+afterEach(async ({ task }) => {
+  await saveFailure(task);
+  unmountAll();
+});
 
 /**
  * Waits until the work React can run now has drained, so a test can assert that a dehydrated

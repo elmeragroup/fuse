@@ -5,6 +5,7 @@ import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
 import { render } from "../../test/browser-render";
 import { CaughtError, caughtError } from "../../test/caught-error";
 import { DEFAULT_BOOTSTRAP_MANIFEST } from "../../test/color-scheme-contract";
+import { saveFailure } from "../../test/failure-capture";
 import {
   fkasPrivate,
   guenPrivate,
@@ -21,7 +22,8 @@ beforeEach(() => {
   writeManifest(DEFAULT_BOOTSTRAP_MANIFEST);
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   resetThemeDocument();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();

@@ -11,6 +11,7 @@ import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { settleTransitions } from "../../../test/assert-invalid-ring";
 import { assertNoAxeViolations } from "../../../test/axe";
+import { saveFailure } from "../../../test/failure-capture";
 import { withForcedColors } from "../../../test/media-emulation";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { expectTokenColor, pixelsAt } from "../../../test/screenshot-pixels";
@@ -286,7 +287,8 @@ describe("Attachment.Trigger and Attachment.Actions", () => {
 });
 
 describe("Attachment.Action", () => {
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     document.documentElement.removeAttribute("data-density");
   });
 
@@ -307,7 +309,8 @@ describe("Attachment.Action", () => {
 });
 
 describe("Attachment state", () => {
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     await emulateReducedMotion("no-preference");
   });
 

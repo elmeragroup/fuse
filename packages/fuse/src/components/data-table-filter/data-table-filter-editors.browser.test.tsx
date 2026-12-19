@@ -25,10 +25,12 @@ import {
 } from "../../../test/data-table-filter-fixture";
 import type { CountedRender } from "../../../test/data-table-filter-fixture";
 import { finishMotion } from "../../../test/document-motion";
+import { saveFailure } from "../../../test/failure-capture";
 import { inputNamed, roleNamed } from "../../../test/themed-browser-render";
 import { DataTableFilter } from "./index";
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await finishMotion();
 });
 

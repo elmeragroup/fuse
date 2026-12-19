@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import "../../dist/styles.css";
 import { render } from "../../test/browser-render";
+import { saveFailure } from "../../test/failure-capture";
 import { emulateReducedMotion } from "../../test/reduced-motion";
 
 /** A chart part authored as the rule's comment asks: movement and its delay sit under no-preference. */
@@ -45,7 +46,8 @@ function timingOf(element: Element, property: string): Timing {
 describe("the central reduced-motion rule", () => {
   let sheet: HTMLStyleElement | undefined;
 
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     sheet?.remove();
     await emulateReducedMotion("no-preference");
   });

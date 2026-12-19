@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 
 import "../../dist/styles.css";
 import { render } from "../../test/browser-render";
+import { saveFailure } from "../../test/failure-capture";
 import { useIsMobile } from "./use-is-mobile";
 
 const MOBILE_MEDIA_QUERY = "(width < 48rem)";
@@ -22,7 +23,8 @@ function viewportStatus() {
   return page.getByRole("status", { name: "Viewport", exact: true });
 }
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   vi.restoreAllMocks();
   await page.viewport(1024, 768);
 });

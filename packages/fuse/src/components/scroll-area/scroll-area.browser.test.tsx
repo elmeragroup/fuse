@@ -6,12 +6,14 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import { saveFailure } from "../../../test/failure-capture";
 import { withForcedColors } from "../../../test/media-emulation";
 import { expectTokenColor, pixelsAt, rows } from "../../../test/screenshot-pixels";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { ScrollArea } from "./index";
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   // Injected test styles have no role; remove them by the marker attribute.
   for (const styles of document.head.querySelectorAll("[data-scroll-area-test-styles]")) {
     styles.remove();

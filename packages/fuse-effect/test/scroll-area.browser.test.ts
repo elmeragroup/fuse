@@ -4,6 +4,7 @@ import * as Html from "effect/ui/html/Html";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -15,7 +16,8 @@ import { mountEffect } from "./mount";
 // scrolls natively on keys and the wheel, the focus outline paints at the root's edge and over the
 // thumb, and a vertical area holds its content to the viewport where a horizontal one lets it grow.
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   for (const styles of document.head.querySelectorAll("[data-scroll-area-test-styles]")) styles.remove();
 });
 

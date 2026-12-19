@@ -26,6 +26,7 @@ import "../../../dist/themes.css";
 import { nextFrames, pollFrames, recordFrames, useFakeFrames } from "../../../test/animation-frames";
 import { render } from "../../../test/browser-render";
 import { centerText } from "../../../test/chart/pie";
+import { saveFailure } from "../../../test/failure-capture";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import {
   computedContrast,
@@ -52,7 +53,8 @@ function angleOf(kwh: number): number {
   return -135 + Math.min(5, Math.max(0, kwh)) * PER_KWH;
 }
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await emulateReducedMotion("no-preference");
 });
 
@@ -841,7 +843,8 @@ describe("print", () => {
 });
 
 describe("contrast", () => {
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     restoreTheme();
   });
 

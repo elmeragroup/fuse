@@ -15,6 +15,7 @@ import {
 } from "../../../test/carousel-queries";
 import { CaughtError, caughtError } from "../../../test/caught-error";
 import { clickHeld } from "../../../test/clock-neutral-input";
+import { saveFailure } from "../../../test/failure-capture";
 import { whileKeyHeld } from "../../../test/key-hold";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
@@ -57,7 +58,8 @@ function Fixture({ count = 4, perView = 1, suspended = false, children, root }: 
   );
 }
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-density");
 });
 

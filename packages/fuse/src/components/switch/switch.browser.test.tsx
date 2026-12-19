@@ -9,6 +9,7 @@ import { getOrThrow } from "@elmeragroup/color/result";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { assertFocusRingAtBothDensities } from "../../../test/assert-focus-ring";
+import { saveFailure } from "../../../test/failure-capture";
 import { withForcedColors } from "../../../test/media-emulation";
 import { differsFromCanvas, middleOf } from "../../../test/screenshot-pixels";
 import { consumerCss } from "../../../test/tailwind-consumer-build";
@@ -68,7 +69,8 @@ beforeEach(() => {
   restoreDocumentTheme = snapshotDocumentTheme();
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.style.removeProperty("font-size");
   restoreDocumentTheme();
 });

@@ -25,11 +25,13 @@ import {
   visibleOrders,
 } from "../../../test/data-table-filter-fixture";
 import type { OrdersProps } from "../../../test/data-table-filter-fixture";
+import { saveFailure } from "../../../test/failure-capture";
 import { roleNamed } from "../../../test/themed-browser-render";
 import type { FilterFieldMap } from "./filter-fields";
 import { DataTableFilter } from "./index";
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await page.viewport(414, 896);
 });
 

@@ -12,6 +12,7 @@ import {
   resetHashAroundEach,
 } from "../../../test/aria-disabled-activation";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
+import { saveFailure } from "../../../test/failure-capture";
 import {
   expectFocusInsideFill,
   expectStateFill,
@@ -63,7 +64,8 @@ beforeEach(() => {
   stubPlatform("MacIntel");
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   // SAFETY: deleting the own property restores the prototype getter that stubPlatform shadowed.
   Reflect.deleteProperty(navigator, "platform");
 });

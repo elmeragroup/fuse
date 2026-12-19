@@ -10,6 +10,7 @@ import { axFocused, axNodes, axProperty } from "../../../test/ax-tree";
 import { FALL_BACK_HOURS, S06_HOURS } from "../../../test/chart/elhub-rows";
 import type { HourRow } from "../../../test/chart/elhub-rows";
 import phrases from "../../../test/chart/pattern-phrases.json" with { type: "json" };
+import { saveFailure } from "../../../test/failure-capture";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
@@ -99,7 +100,8 @@ async function walk(host: HTMLElement) {
   }
 }
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await virtual.stop();
 });
 

@@ -10,6 +10,7 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import * as FuseColorScheme from "../src/color-scheme";
 import { ReadersPage, STORAGE_KEY, firstPaint, resetColorSchemeDocument } from "./color-scheme-fixtures";
 import { serveAndHydrate } from "./hydrate";
@@ -18,7 +19,8 @@ import { stopAll } from "./mount-core";
 const PROPS = { readers: [{ label: "page", value: "dark" as const }] };
 
 // Stops the layer before the reset, so no listener of the case's layer writes after it.
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await stopAll();
   resetColorSchemeDocument();
 });

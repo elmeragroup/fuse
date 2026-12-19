@@ -9,6 +9,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { expectInvalidFocusRing, expectInvalidRing } from "../../../test/assert-invalid-ring";
+import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
 import { whilePointerPressed } from "../../../test/pointer-press";
@@ -29,7 +30,8 @@ beforeEach(() => {
   document.documentElement.style.fontSize = "16px";
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.style.removeProperty("font-size");
 });
 

@@ -23,6 +23,7 @@ import { CHART_UPDATE_MS } from "@elmeragroup/fuse-core/components/chart/layout/
 
 import { nextFrames, pollFrames, recordFrames, useFakeFrames } from "../../fuse/test/animation-frames";
 import { centerText } from "../../fuse/test/chart/pie";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { emulateReducedMotion } from "../../fuse/test/reduced-motion.ts";
 import "../dist/chart.css";
 import "../dist/styles.css";
@@ -365,7 +366,8 @@ const frameAtCommit = (host: HTMLElement, value: string) =>
     () => readFrame(host)
   );
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await emulateReducedMotion("no-preference");
 });
 

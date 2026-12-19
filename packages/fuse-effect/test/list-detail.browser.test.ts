@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 import { page, userEvent } from "vitest/browser";
 
 import { pollFrames } from "../../fuse/test/animation-frames.ts";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { AlertDialog } from "../src/alert-dialog";
@@ -29,7 +30,8 @@ beforeEach(() => {
   document.documentElement.style.fontSize = "16px";
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.style.removeProperty("font-size");
 });
 

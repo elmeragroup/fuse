@@ -25,6 +25,7 @@ import {
 } from "../../../test/chart/marks";
 import { OCTOBER_FIRST_LOAD, OCTOBER_RELOAD, october, september } from "../../../test/chart/month-switch";
 import type { DayRow } from "../../../test/chart/month-switch";
+import { saveFailure } from "../../../test/failure-capture";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
@@ -35,7 +36,8 @@ const recordKey = (event: KeyboardEvent): void => {
   keys.push(`${event.key}${event.defaultPrevented ? " handled" : ""}`);
 };
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.removeEventListener("keydown", recordKey);
   keys.length = 0;
 });

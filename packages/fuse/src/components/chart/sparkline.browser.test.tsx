@@ -9,6 +9,7 @@ import { commands, page } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { hoverIn, imageNamed, placeIn, shownIn } from "../../../test/chart/sparkline";
+import { saveFailure } from "../../../test/failure-capture";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { rows } from "../../../test/screenshot-pixels";
 import { renderThemed } from "../../../test/themed-browser-render";
@@ -48,7 +49,8 @@ function renderSparkline(variant: SparklineProps["variant"], intro?: "none"): vo
 
 const opacity = (selector: string) => Number(getComputedStyle(part(selector)).opacity);
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await commands.parkPointer();
   await emulateReducedMotion("no-preference");
 });

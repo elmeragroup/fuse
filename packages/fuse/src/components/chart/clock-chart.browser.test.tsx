@@ -46,6 +46,7 @@ import {
 } from "../../../test/chart/marks";
 import type { PopupFrame } from "../../../test/chart/marks";
 import { clientPoint, dialPoint, hoverAt, polarFigure } from "../../../test/chart/pie";
+import { saveFailure } from "../../../test/failure-capture";
 import { fkasPrivate, renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { ThemeScope } from "../../theme/theme-scope";
@@ -653,7 +654,8 @@ describe("the tooltip under defaultActiveX", () => {
 });
 
 describe("a side lane beside a reference line's label", () => {
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     await page.viewport(414, 896);
   });
 
@@ -698,7 +700,8 @@ describe("a side lane beside a reference line's label", () => {
 });
 
 describe("the default item's popup while its dial is out of view", () => {
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     window.scrollTo(0, 0);
     await page.viewport(414, 896);
   });

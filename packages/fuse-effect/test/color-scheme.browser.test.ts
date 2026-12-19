@@ -3,6 +3,7 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { withForcedColors } from "../../fuse/test/media-emulation.ts";
 import * as FuseColorScheme from "../src/color-scheme";
 import {
@@ -59,7 +60,8 @@ const text = (name: string) => page.getByRole("status", { name, exact: true });
 const history = (label: string) => text(`${label} history`).element().textContent;
 
 // Stops the layer before the reset, so no listener of a case's layer writes after it.
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await stopAll();
   resetColorSchemeDocument();
   vi.restoreAllMocks();

@@ -6,6 +6,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { ringLayers, settleTransitions } from "../../../test/assert-invalid-ring";
+import { saveFailure } from "../../../test/failure-capture";
 import { cornerRadius } from "../../../test/inner-corner-specimens";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { PANEL, describePartPaint } from "../../../test/surface-paint";
@@ -32,7 +33,8 @@ function frameRoot(label: string): HTMLElement {
   return root;
 }
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await emulateReducedMotion("no-preference");
   document.documentElement.removeAttribute("data-density");
 });

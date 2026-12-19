@@ -19,6 +19,7 @@ import {
   THREE_PART_BILL_CONFIG,
   viewport,
 } from "../../../test/chart/polar-root";
+import { saveFailure } from "../../../test/failure-capture";
 import { shadowRoot } from "../../../test/shadow-root";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
@@ -32,7 +33,8 @@ const recordKey = (event: KeyboardEvent): void => {
   keys.push(`${event.key}${event.defaultPrevented ? " handled" : ""}`);
 };
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.removeEventListener("keydown", recordKey);
   keys.length = 0;
 });
