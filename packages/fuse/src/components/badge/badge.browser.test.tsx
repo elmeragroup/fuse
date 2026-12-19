@@ -79,6 +79,30 @@ describe("Badge", () => {
     expect(styles.color).toBe(cssVarColor(badge, role));
   });
 
+  it("draws nothing for an empty label, and draws a Badge that holds only an icon or a dot", () => {
+    renderThemed(
+      <div style={{ display: "flex", gap: 8 }}>
+        <Badge data-testid="empty">{""}</Badge>
+        <Badge data-testid="icon">
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
+            <rect width="16" height="16" />
+          </svg>
+        </Badge>
+        <Badge data-testid="dot">
+          <span
+            style={{ display: "block", width: 6, height: 6, borderRadius: 3, background: "currentcolor" }}
+          />
+        </Badge>
+      </div>
+    );
+    const box = (id: string) => page.getByTestId(id).element().getBoundingClientRect();
+
+    // An empty label leaves no pill behind; an icon or a dot is a label of its own.
+    expect([box("empty").width, box("empty").height]).toEqual([0, 0]);
+    expect(box("icon").width).toBeGreaterThan(0);
+    expect(box("dot").width).toBeGreaterThan(0);
+  });
+
   it("scales padding and type across the three decorative sizes", () => {
     renderThemed(
       <>

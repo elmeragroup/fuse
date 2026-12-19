@@ -11,6 +11,8 @@
  *   after the spread props.
  * - Focus: none. A badge has no role, no tab stop and no focus ring, so it can sit inside a
  *   sentence's `<p>`, such as `Item.Description`.
+ * - Empty label: a badge with no children draws nothing, as React Fuse's does. An icon or a dot
+ *   alone still draws.
  *
  * **Decided differences from React Fuse**
  *
@@ -60,6 +62,7 @@ export type BadgeOptions<Msg, R> = {
 
 /**
  * Fuse's Badge. It returns the `<span>` builder, so the consumer chains the label on the result.
+ * Without a label, the badge draws nothing.
  *
  * @template Msg - The message the element's handlers send.
  * @template R - The element's requirements.

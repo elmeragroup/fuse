@@ -11,9 +11,11 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
  * - Badge is not interactive. The recipe drops the reference's bare `:focus` ring and its
  *   `hover:` fills, so no state suggests an action a `<span>` does not have.
  * - `size` sets a decorative pill, not a control, so it reads no `--control-*` metric.
+ * - A Badge with no children, such as one given an empty label, draws nothing, so no bare pill
+ *   stands in for a missing status. A Badge that holds only an icon or a dot still draws.
  */
 export const badgeVariants = tv({
-  base: "font-medium inline-flex items-center rounded-lg border transition-colors",
+  base: "font-medium inline-flex items-center rounded-lg border transition-colors empty:hidden",
   variants: {
     variant: {
       default: "shadow-xs border-transparent bg-primary text-primary-foreground",
