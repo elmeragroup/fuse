@@ -134,11 +134,13 @@ import { logicalSidesOf } from "./logical-sides";
 import {
   adjoinsMargin,
   foldNegativeMargin,
+  foldSiblingMargins,
+  NO_FOLD,
   wrapFrameMargins,
   wrapIconMargins,
   wrapInstanceMargins,
 } from "./margin-box";
-import type { FoldingBox, IconMarginBox } from "./margin-box";
+import type { FoldedMargins, FoldingBox, IconMarginBox } from "./margin-box";
 import { boxOverflow } from "./overflow-axes";
 import { drawPaddingBoxFill, ownFill } from "./padding-box-fill";
 import { arrangePaint, inPaintOrder, readRaisedLevels } from "./paint-order";
@@ -470,6 +472,11 @@ export type MapScope = {
   readonly clipsAround?: true;
   /** Whether the box is a flex item in a row, where a negative margin across can fold. Absent for a root. */
   readonly inFlexRow?: true;
+  /**
+   * The box's margins a fold with the part before it settled, as {@link foldSiblingMargins} reads
+   * them, which the box's own fold leaves alone. Absent where nothing folded.
+   */
+  readonly siblingFolded?: FoldedMargins;
   /**
    * The plan of the frame above the box as the containing block a part inside the box centres itself
    * on, or why that frame has none, as `centringBlock` in `absolute-placement.ts` reads it. The frame
@@ -974,6 +981,7 @@ function mapBoxBeforeClip(
     unbounded: room.unbounded,
     widthKnown: known.horizontal,
     oneFlexLine: cascade.measured?.oneFlexLine === true && longhandValue(reader, "flex-wrap") === "wrap",
+    underMaxWidth: cascade.measured?.underMaxWidth === true,
   };
   const growth = readItemSizing(
     holder,
@@ -1015,7 +1023,13 @@ function mapBoxBeforeClip(
   );
   const lines = oneLine || (longhandValue(reader, "flex-wrap") ?? "nowrap") === "nowrap" ? "one" : "several";
   const flush = SIDE_PADDINGS.every((property) => evaluateLength(reader.resolved(property) ?? "0px") === 0);
-  const { clipsAround: _parent, inFlexRow: _row, centringBlock: _block, ...own } = scope;
+  const {
+    clipsAround: _parent,
+    inFlexRow: _row,
+    centringBlock: _block,
+    siblingFolded: _folded,
+    ...own
+  } = scope;
   const clipped: MapScope = clips && flush ? { ...own, clipsAround: true } : own;
   const partScope: MapScope =
     layout.flex && layout.direction === "HORIZONTAL" ? { ...clipped, inFlexRow: true } : clipped;
@@ -1225,6 +1239,15 @@ function mapBoxBeforeClip(
         : gate === undefined
           ? "unsettled"
           : "line";
+  // A part's negative start margin that pulls it into the end margin of the part before it folds
+  // into that margin, as a Breadcrumb separator sits after its item.
+  const folds = foldSiblingMargins(
+    flowingStyles,
+    layout.flex &&
+      layout.direction === "HORIZONTAL" &&
+      normalizeCss(reader.resolved("flex-direction") ?? "row") === "row",
+    context.variables
+  );
   const fitted = drawn.map((part): FittedPart => {
     const index = flowing.indexOf(part);
     const place =
@@ -1320,7 +1343,8 @@ function mapBoxBeforeClip(
       reader,
       // A fixed part sits out of the flow, so its place among the parts is where it shows.
       { index: drawn.indexOf(part), count: drawn.length },
-      keepsRoom
+      keepsRoom,
+      folds.get(part.cascade.style) ?? NO_FOLD
     );
     // The fill draws the part's fitted width only where nothing in it paints, moves or keeps it wider at the room's.
     const fit =
@@ -1553,6 +1577,7 @@ function mapBoxBeforeClip(
         !declaresHeight(reader),
     },
     inFlexRow: scope.inFlexRow === true,
+    siblingFolded: scope.siblingFolded ?? NO_FOLD,
     placesAbsolute: shown.some(
       (part) => normalizeCss(part.cascade.style.raw("position") ?? "") === "absolute"
     ),
@@ -2130,6 +2155,7 @@ function leadingAbsolute(parts: readonly ShownPart[]): ShownPart | undefined {
  * @param parent - The box's style, which a fixed instance part's place and its margins read.
  * @param among - Where the part sits among the parts the box draws.
  * @param keepsRoom - Whether the box keeps its size with the part hidden, as {@link readHidden} needs.
+ * @param folded - The part's margins a fold with a sibling settled, as {@link foldSiblingMargins} reads them.
  * @returns The part as mapped.
  */
 function mapPart(
@@ -2140,7 +2166,8 @@ function mapPart(
   collapses: boolean,
   parent: LayerStyle,
   among: DrawnAmong,
-  keepsRoom: KeptRoom
+  keepsRoom: KeptRoom,
+  folded: FoldedMargins
 ): MappedPart {
   // The row that sets a popup's width keeps the popup's minimum, which no class of its own sets.
   const minimum = part.cascade.measured?.widest === true ? room.rowMinimum : undefined;
@@ -2168,7 +2195,8 @@ function mapPart(
       layout,
       scope.context.variables,
       collapses,
-      scope.clipsAround === true
+      scope.clipsAround === true,
+      folded
     );
     // The stacking reads what the instance draws, its inner root as built in place.
     const mapped: MappedPart = {
@@ -2182,7 +2210,17 @@ function mapPart(
     };
     return instance === layer ? mapped : { ...mapped, wrapped: instance };
   }
-  const { box: frame, clip, borders } = mapBoxBeforeClip(part.child, part.cascade, scope, room, part.parts);
+  const {
+    box: frame,
+    clip,
+    borders,
+  } = mapBoxBeforeClip(
+    part.child,
+    part.cascade,
+    folded === NO_FOLD ? scope : { ...scope, siblingFolded: folded },
+    room,
+    part.parts
+  );
   const floored =
     minimum === undefined ? frame : { ...frame, limits: { ...frame.limits, minWidth: minimum } };
   const own =
@@ -2216,7 +2254,8 @@ function mapPart(
     layout,
     scope.context.variables,
     collapses,
-    scope.clipsAround === true
+    scope.clipsAround === true,
+    folded
   );
   // The layer its box holds hides, the frame that draws the part's margins where it has one, once
   // its size is known, since that is the size the box keeps.

@@ -48,8 +48,18 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 281,
-      "props": []
+      "forwardedCount": 280,
+      "props": [
+        {
+          "name": "className",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Classes merged after the item's own. The list sets the end margin of an item a `Breadcrumb.Separator` follows, so a wrapping trail never starts a line with a separator. An end margin class on such an item does not apply. Space a trail with a gap class on `Breadcrumb.List`. A width class, such as `max-w-40 truncate`, caps the item in place of the list's width less the 2rem room, so in a list narrower than that width and 2rem the separator after it can start a line. `max-w-[min(10rem,calc(100%-2rem))]` keeps both.",
+          "required": false
+        }
+      ]
     },
     {
       "name": "Breadcrumb.Link",
@@ -88,7 +98,7 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 280,
+      "forwardedCount": 279,
       "props": [
         {
           "name": "children",
@@ -96,7 +106,16 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The mark between two items. Unset, it is a caret. Pass an icon or a character such as `/`. An `<svg>` child draws at 14px. The separator is hidden from screen readers.",
+          "description": "The mark between two items. Unset, it is a caret. Pass an icon or a character such as `/`. An `<svg>` child draws at 14px. The separator is hidden from screen readers. The item before it keeps 2rem of room, 32px at the default text size, for the separator and the list's gap. The separator's width, its end margin and the gap together must be at most 2rem. The default caret is 14px beside a 6px gap, or 10px from the `sm` breakpoint. A wider separator, or a larger gap, can wrap alone to a line of its own and draw past the list's start edge.",
+          "required": false
+        },
+        {
+          "name": "className",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Classes merged after the separator's own. The list sets the start margin of a separator after a `Breadcrumb.Item`, which pulls it into that item's room, so a start margin class does not apply. Space a trail with a gap class on `Breadcrumb.List`.",
           "required": false
         }
       ]

@@ -32,7 +32,17 @@ export type BreadcrumbRootProps = ComponentProps<"nav"> & {
 };
 
 export type BreadcrumbListProps = ComponentProps<"ol">;
-export type BreadcrumbItemProps = ComponentProps<"li">;
+export type BreadcrumbItemProps = ComponentProps<"li"> & {
+  /**
+   * Classes merged after the item's own. The list sets the end margin of an item a
+   * `Breadcrumb.Separator` follows, so a wrapping trail never starts a line with a separator. An end
+   * margin class on such an item does not apply. Space a trail with a gap class on
+   * `Breadcrumb.List`. A width class, such as `max-w-40 truncate`, caps the item in place of the
+   * list's width less the 2rem room, so in a list narrower than that width and 2rem the separator
+   * after it can start a line. `max-w-[min(10rem,calc(100%-2rem))]` keeps both.
+   */
+  className?: ComponentProps<"li">["className"];
+};
 export type BreadcrumbLinkProps = Omit<useRender.ComponentProps<"a">, "render"> & {
   /**
    * The router's link element, with its own destination prop, such as `<NextLink href="/" />` or
@@ -45,9 +55,19 @@ export type BreadcrumbPageProps = ComponentProps<"span">;
 export type BreadcrumbSeparatorProps = Omit<ComponentProps<"li">, "children"> & {
   /**
    * The mark between two items. Unset, it is a caret. Pass an icon or a character such as `/`. An
-   * `<svg>` child draws at 14px. The separator is hidden from screen readers.
+   * `<svg>` child draws at 14px. The separator is hidden from screen readers. The item before it
+   * keeps 2rem of room, 32px at the default text size, for the separator and the list's gap. The
+   * separator's width, its end margin and the gap together must be at most 2rem. The default caret
+   * is 14px beside a 6px gap, or 10px from the `sm` breakpoint. A wider separator, or a larger gap,
+   * can wrap alone to a line of its own and draw past the list's start edge.
    */
   children?: ComponentProps<"li">["children"];
+  /**
+   * Classes merged after the separator's own. The list sets the start margin of a separator after a
+   * `Breadcrumb.Item`, which pulls it into that item's room, so a start margin class does not
+   * apply. Space a trail with a gap class on `Breadcrumb.List`.
+   */
+  className?: ComponentProps<"li">["className"];
 };
 
 export type BreadcrumbEllipsisProps = Omit<ComponentProps<"span">, "children"> & {

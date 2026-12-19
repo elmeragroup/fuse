@@ -6,8 +6,8 @@
  *   `breadcrumb-kit.ts` draws, in a `Breadcrumb.Item`.
  * - A `breadcrumb-page` cell renders `<Breadcrumb.Page>` around its text, in an item.
  * - A `breadcrumb-ellipsis` cell renders `<Breadcrumb.Ellipsis />` in an item.
- * - A `breadcrumb-separator` cell renders `<Breadcrumb.Separator />` in the list, which draws its
- *   default CaretRight.
+ * - A `breadcrumb-separator` cell renders `<Breadcrumb.Separator />` in the list after an empty
+ *   item, and the separator draws its default CaretRight.
  * - The `breadcrumb-trail` cell renders the docs Basic demo's trail, with the Ellipsis demo's
  *   ellipsis after `Home` where `Ellipsis` is on, and the page measures the list.
  * - The list sets the type and the muted text color each part inherits, and the item makes the
@@ -61,9 +61,13 @@ export const breadcrumbEllipsis: CellRendering = {
   element: () => inItem(createElement(Breadcrumb.Ellipsis)),
 };
 
-/** The `breadcrumb-separator` cell: the default chevron. */
+/**
+ * The `breadcrumb-separator` cell: the default chevron after an empty item. The separator's negative
+ * start margin pulls it into the end margin of the item before it, so the cell renders that item,
+ * and the separator lands the list's gap after it, on whole pixels, as the compare page needs.
+ */
 export const breadcrumbSeparator: CellRendering = {
-  element: () => inTrail(createElement(Breadcrumb.Separator)),
+  element: () => inTrail(createElement(Breadcrumb.Item), createElement(Breadcrumb.Separator)),
 };
 
 /** The `breadcrumb-trail` cell: the Basic demo's trail, with an ellipsis where `Ellipsis` is on. */
