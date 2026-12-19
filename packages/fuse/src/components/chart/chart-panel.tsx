@@ -14,6 +14,7 @@ import { createChartLabels } from "@elmeragroup/fuse-core/dom/chart/chart-labels
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
+import { useAxisSteps } from "./chart-axis-steps";
 import { assertKnownKey, useChartRoot } from "./chart-context";
 import type { ChartLayoutContextValue } from "./chart-context";
 import { usePanelPlot } from "./chart-plot";
@@ -117,9 +118,11 @@ export function ChartPanel({
   const keys = useSteady(series, sameItems);
   const include = useSteady(yInclude, sameItems);
   const { model, stackOffset, registerPanel } = context;
+  // Each YAxis in the Panel registers its step, so the domain leaves room for its labels.
+  const [axisStep, registerAxisStep] = useAxisSteps();
   const input = useMemo(
-    (): LayoutInput => ({ keys, baseline: yBaseline, include: include ?? [] }),
-    [keys, yBaseline, include]
+    (): LayoutInput => ({ keys, baseline: yBaseline, include: include ?? [], axisStep }),
+    [keys, yBaseline, include, axisStep]
   );
   // The domain comes from the model during render, so the server and the hydration render agree.
   const y = useMemo(() => layoutDomain({ ...model, stackOffset }, input), [model, stackOffset, input]);
@@ -138,8 +141,16 @@ export function ChartPanel({
   // The Panel's frame, which names its marks' tweens to Root's loop for the Panel's life.
   const [owner] = useState(() => createFrameOwner("panel"));
   const layout = useMemo(
-    (): ChartLayoutContextValue => ({ kind: "panel", keys, y, baseline: yBaseline, owner, labels }),
-    [keys, y, yBaseline, owner, labels]
+    (): ChartLayoutContextValue => ({
+      kind: "panel",
+      keys,
+      y,
+      baseline: yBaseline,
+      owner,
+      labels,
+      registerAxisStep,
+    }),
+    [keys, y, yBaseline, owner, labels, registerAxisStep]
   );
   const plotRef = useRef<HTMLDivElement>(null);
   const { plot, probe, reads } = usePanelPlot(plotRef);

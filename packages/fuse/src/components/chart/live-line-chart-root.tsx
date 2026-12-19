@@ -29,6 +29,7 @@ import { useReducedMotion } from "../../hooks/use-reduced-motion";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
+import { useAxisSteps } from "./chart-axis-steps";
 import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { createDrawGate, useOpenDrawing } from "./chart-draw-gate";
 import { useIssueWarnings } from "./chart-issue-warnings";
@@ -217,7 +218,12 @@ export function LiveLineChartRoot({
   useIssueWarnings(issues);
 
   const steadyValueFormat = useSteady(valueFormat ?? {}, sameShallow);
-  const finestStep = useMemo(() => valueTickStep(steadyValueFormat), [steadyValueFormat]);
+  // Each YAxis registers its own format's step, and the clock's domain leaves room for the coarsest.
+  const [axisStep, registerAxisStep] = useAxisSteps();
+  const finestStep = useMemo(
+    () => Math.max(valueTickStep(steadyValueFormat), axisStep),
+    [steadyValueFormat, axisStep]
+  );
   const feed = useMemo(
     (): LiveFeed => ({ points, tip, duration: windowMs, finestStep }),
     [points, tip, windowMs, finestStep]
@@ -287,8 +293,10 @@ export function LiveLineChartRoot({
       drawing,
       mode,
       announce,
+      registerAxisStep,
+      finestStep,
     }),
-    [text, clock, store, id, name, drawing, mode, announce]
+    [text, clock, store, id, name, drawing, mode, announce, registerAxisStep, finestStep]
   );
   // The description reads the feed the plot shows, as every readout does, so a paused chart's
   // description holds still with it.

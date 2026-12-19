@@ -68,6 +68,9 @@
  * - Before the plot is measured, the view writes an ActiveValue's rest position as styles, and
  *   from the first measured render on only DrawPlot writes them. React Fuse's render keeps the
  *   styles of its first measured render.
+ * - A YAxis whose `format` prints coarser steps than the series' widens its layout's value domain
+ *   from the render after the axis mounts, where React Fuse widens it in the commit the axis
+ *   mounts in, before paint.
  * - A ReferenceLine or ReferenceArea names its subject, the value or the slots it marks, in a
  *   private descriptor the runtime reads, where React Fuse registers it through context.
  * - `slotLabel` is a sibling part of `crosshair`, since the crosshair's layer is an `svg` that takes

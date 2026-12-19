@@ -322,7 +322,7 @@
           "type": "ValueFormat | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The tick label format. Defaults to Root's `valueFormat`.",
+          "description": "The tick label format. Defaults to Root's `valueFormat`. A format with coarser steps than Root's, such as whole øre over Root's tenths, widens the value domain to leave room for at least two of its ticks, from the commit the axis mounts in.",
           "required": false
         },
         {

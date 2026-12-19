@@ -20,6 +20,7 @@ import type {
   LiveValueAxisOptions,
 } from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
 
+import { useAxisStep } from "./chart-axis-steps";
 import { sameShallow, useSteady } from "./chart-steady";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
 import { useLiveFrame, useLivePlot, useLiveRoot } from "./live-line-chart-context";
@@ -54,7 +55,11 @@ export type LiveLineChartXAxisProps = ChartLayerProps & {
  * @public
  */
 export type LiveLineChartYAxisProps = ChartLayerProps & {
-  /** The tick label format. Defaults to Root's `valueFormat`. */
+  /**
+   * The tick label format. Defaults to Root's `valueFormat`. A format with coarser steps than Root's,
+   * such as whole øre over Root's tenths, widens the value domain to leave room for at least two of
+   * its ticks, from the commit the axis mounts in.
+   */
   format?: ValueFormat;
   /**
    * `"start"` draws the axis at the left edge and `"end"` at the right. With a `Badge`, keep it at
@@ -186,18 +191,16 @@ export function LiveLineChartYAxis({
   style,
 }: LiveLineChartYAxisProps): ReactElement {
   const context = useLiveRoot("LiveLineChart.YAxis");
+  useAxisStep(context.registerAxisStep, format);
   const plot = useLivePlot(context);
   const axis = useRef<HTMLDivElement>(null);
   const writer = useRef<LiveFrameWriter<LiveValueAxisOptions> | null>(null);
   // Root's format is steady already, and inline options that name the same fields are no change.
   const { locale, timeZone, valueFormat: rootFormat } = context.text;
   const valueFormat = useSteady(format, sameShallow) ?? rootFormat;
-  const { clock, mode } = context;
-  const labels = useMemo(
-    () => createLiveSizer(locale, valueFormat, rootFormat),
-    [locale, valueFormat, rootFormat]
-  );
-  const snapshot = () => labels(liveSizerFit(clock.get(), mode));
+  const { clock, mode, finestStep } = context;
+  const labels = useMemo(() => createLiveSizer(locale, valueFormat), [locale, valueFormat]);
+  const snapshot = () => labels(liveSizerFit(clock.get(), mode, finestStep));
   const sizer = useSyncExternalStore(clock.subscribe, snapshot, snapshot);
   useLiveFrame(context, plot, (frame, geometry) => {
     const node = axis.current;

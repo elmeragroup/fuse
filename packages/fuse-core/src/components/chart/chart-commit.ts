@@ -14,6 +14,7 @@ import { mountedSeries, relaysPlot } from "./layout/relay";
 import { windowSlots } from "./layout/series-path";
 import { pairSlotKeys } from "./layout/slot-keys";
 import type { SlotKeys } from "./layout/slot-keys";
+import type { ValueDomain } from "./layout/value-domain";
 
 /**
  * What produced Root's current model. "initial" is the first render, "range" a commit that changed
@@ -141,14 +142,16 @@ export type CommitInputs = {
  * @param model - Root's model.
  * @param stackOffset - Root's stack offset.
  * @param panels - The mounted Panels.
+ * @param root - Root's own layout domain, the model's until a coarser YAxis registers.
  * @returns Each key's domain.
  */
 export function keyDomains(
   model: CartesianModel,
   stackOffset: "diverging" | "expand",
-  panels: readonly PanelLayout[]
+  panels: readonly PanelLayout[],
+  root: ValueDomain = model.y
 ): KeyDomains {
-  if (panels.length === 0) return new Map(model.series.map(({ key }) => [key, model.y.domain]));
+  if (panels.length === 0) return new Map(model.series.map(({ key }) => [key, root.domain]));
   const stacked = { ...model, stackOffset };
   return new Map(
     panels.flatMap(({ layout }) => {

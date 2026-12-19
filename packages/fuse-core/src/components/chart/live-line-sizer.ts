@@ -68,61 +68,83 @@ export function liveSizerTexts(texts: readonly string[], widest: string | null):
   return [...new Set(widest === null ? texts : [...texts, widest])];
 }
 
-/** The server and the clock both end the initial window at the latest reading. */
-export function initialLiveFit(feed: LiveFeed): LiveFit {
-  return feed.tip === null
-    ? null
-    : {
-        kind: "readings",
-        range: liveExtent(feed.points, latestWindow(feed.points, feed.duration), feed.tip),
-      };
-}
+/**
+ * What a sizer sizes from: the reading fit, the step the clock's domain uses and, during a glide or
+ * a pause mid-glide, the domain the axis shows.
+ */
+export type LiveSizerFit = {
+  /** The readings' extent, or null before the first reading. */
+  readonly fit: LiveFit;
+  /** The feed's domain step: the coarsest of Root's step and the step of each YAxis on the chart. */
+  readonly step: number;
+  /** The domain the axis shows while it differs from the one the fit rests at. */
+  readonly drawing?: LiveTickDomain;
+};
 
-/** The reading fit and, during a glide or a pause mid-glide, the domain the axis shows. */
-export type LiveSizerFit = (NonNullable<LiveFit> & { readonly drawing?: LiveTickDomain }) | null;
+/** The server and the clock both end the initial window at the latest reading. */
+export function initialLiveFit(feed: LiveFeed): LiveSizerFit {
+  return {
+    fit:
+      feed.tip === null
+        ? null
+        : {
+            kind: "readings",
+            range: liveExtent(feed.points, latestWindow(feed.points, feed.duration), feed.tip),
+          },
+    step: feed.finestStep ?? 0,
+  };
+}
 
 /**
  * Keep the shown domain separate so a precision change can still refit the original readings.
  *
  * @param frame - The frame on screen.
  * @param mode - Only a running axis uses the target's tick step during a glide.
+ * @param step - The step of the feed the clock took last, which a running clock's frame takes only
+ *   from its next tick.
  * @returns The inputs for sizing both sets of labels.
  */
-export function liveSizerFit({ scale, domain }: LiveFrame, mode: LiveMode): LiveSizerFit {
-  if (scale.fit === null || sameItems(scale.domain, domain)) return scale.fit;
-  return { ...scale.fit, drawing: { shown: domain, gliding: mode === "live" } };
+export function liveSizerFit({ scale, domain }: LiveFrame, mode: LiveMode, step: number): LiveSizerFit {
+  const { fit } = scale;
+  if (fit === null || sameItems(scale.domain, domain)) return { fit, step };
+  return { fit, step, drawing: { shown: domain, gliding: mode === "live" } };
+}
+
+/** Whether two sizer fits size the same labels. */
+function sameSizerFit(a: LiveSizerFit, b: LiveSizerFit): boolean {
+  return (
+    a.step === b.step &&
+    (a.fit === b.fit ||
+      (a.fit !== null &&
+        b.fit !== null &&
+        a.fit.kind === b.fit.kind &&
+        sameItems(a.fit.range, b.fit.range))) &&
+    a.drawing?.gliding === b.drawing?.gliding &&
+    sameItems(a.drawing?.shown, b.drawing?.shown)
+  );
 }
 
 /**
  * A value axis's sizer. The fit can change every frame as readings leave the window.
  * Keep the same snapshot until the labels change, and format only a new set of ticks.
+ * The domain takes the step the fit carries, the one the clock's domain uses, so every axis on a
+ * chart sizes from the labels the plot draws.
  *
  * @param locale - The locale.
  * @param format - The axis's format.
- * @param rootFormat - Root's current format, which can change before the clock publishes a frame.
  * @returns The labels for a fit, including the initial domain before the first reading.
  */
-export function createLiveSizer(locale: SupportedLocale, format: ValueFormat, rootFormat: ValueFormat) {
-  const rootStep = valueTickStep(rootFormat);
-  const axisStep = format === rootFormat ? rootStep : valueTickStep(format);
+export function createLiveSizer(locale: SupportedLocale, format: ValueFormat) {
+  const axisStep = valueTickStep(format);
   let previous: LiveSizerFit | undefined;
   let ticks: readonly number[] = [];
   let labels: readonly string[] = [];
   return (fit: LiveSizerFit): readonly string[] => {
-    if (
-      previous === fit ||
-      (fit !== null &&
-        previous?.kind === fit.kind &&
-        sameItems(previous.range, fit.range) &&
-        previous.drawing?.gliding === fit.drawing?.gliding &&
-        sameItems(previous.drawing?.shown, fit.drawing?.shown))
-    ) {
-      return labels;
-    }
+    if (previous !== undefined && (previous === fit || sameSizerFit(previous, fit))) return labels;
     previous = fit;
-    const scale = liveValueScale(fit, rootStep);
+    const scale = liveValueScale(fit.fit, fit.step);
     const next = scale.ticks(axisStep);
-    if (fit?.drawing !== undefined) {
+    if (fit.drawing !== undefined) {
       for (const tick of scale.ticks(axisStep, fit.drawing)) {
         if (!next.includes(tick)) next.push(tick);
       }

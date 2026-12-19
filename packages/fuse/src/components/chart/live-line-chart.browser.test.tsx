@@ -45,6 +45,9 @@ const READINGS: readonly LiveLineChartPoint[] = [
 /** Values in whole numbers. */
 const WHOLE = { maximumFractionDigits: 0 } as const;
 
+/** Values in tenths, with the tenth always written. */
+const TENTHS = { minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
+
 /**
  * A chart with no axes in Oslo, so its plot is the whole 300 by 124 px frame showing 30 s, unless a
  * case sets the width, window or zone.
@@ -187,6 +190,28 @@ function staying(host: HTMLElement, slot: "chart-y-tick" | "chart-grid-line"): H
 /** The labels of the value ticks still in the axis's list. */
 function labelsOf(host: HTMLElement): string[] {
   return staying(host, "chart-y-tick").map((tick) => tick.textContent);
+}
+
+/** Each value axis's staying labels, in document order. */
+function axisLabels(host: HTMLElement): string[][] {
+  return [...host.querySelectorAll('[data-slot="chart-y-axis"]')].map((axis) =>
+    [...axis.querySelectorAll('[data-slot="chart-y-tick"]:not([data-leaving])')].map(
+      (tick) => tick.textContent
+    )
+  );
+}
+
+/** The staying value labels whose text reaches past either side of their axis's column. */
+function clippedLabels(host: HTMLElement): string[] {
+  return [...host.querySelectorAll('[data-slot="chart-y-axis"]')].flatMap((axis) => {
+    const column = axis.getBoundingClientRect();
+    return [...axis.querySelectorAll('[data-slot="chart-y-tick"]:not([data-leaving])')].flatMap((tick) => {
+      const range = document.createRange();
+      range.selectNodeContents(tick);
+      const text = range.getBoundingClientRect();
+      return text.left < column.left - 0.5 || text.right > column.right + 0.5 ? [tick.textContent] : [];
+    });
+  });
 }
 
 /** A chart of the value guides alone: the grid and the value axis. */
@@ -431,13 +456,67 @@ describe("the axes", () => {
     await expect.poll(() => axisSizer(host)).toEqual(["6,4", "6,6", "6,8", "7,0", "7,2", "7,4", "7,6"]);
   });
 
-  it("shows only the whole tick inside the decimal domain when the live axis overrides Root", async () => {
+  it("leaves whole ticks either side of a reading when the live axis prints coarser than Root", async () => {
+    // Root's tenths alone widen a flat 7 by a tenth of it, to 6.3 to 7.7, where 7 is the only whole
+    // tick. Two whole steps either side widen it to 5 to 9, whose ends sit in the fades.
     const { host } = renderThemed(
       <Live data={[{ time: NOON, value: 7 }]} valueFormat={{ maximumFractionDigits: 1 }}>
         <LiveLineChart.YAxis format={WHOLE} />
       </Live>
     );
-    await expect.poll(() => labelsOf(host)).toEqual(["7"]);
+    await expect.poll(() => labelsOf(host).toSorted()).toEqual(["6", "7", "8"]);
+  });
+
+  it("labels whole øre around a flat −0.5 øre when the live axis prints whole øre", async () => {
+    // Root's tenths of an øre alone leave no whole øre in the domain. Two whole steps either side
+    // widen it to −2.5 to 1.5, where −2 and 1 sit in the 16 px fades of the 124 px plot.
+    const ore = { preset: "unit-price", currency: "NOK", minor: true, vat: "included" } as const;
+    const { host } = renderThemed(
+      <Live data={[{ time: NOON, value: -0.5 }]} valueFormat={ore}>
+        <LiveLineChart.YAxis format={{ ...ore, maximumFractionDigits: 0 }} />
+      </Live>
+    );
+    await expect.poll(() => labelsOf(host).toSorted()).toEqual(["0\u00a0øre/kWh", "−1\u00a0øre/kWh"]);
+  });
+
+  it("sizes a tenths axis beside a whole-number axis from the labels the widened domain draws", async () => {
+    // A flat 0.2 with a whole-number axis widens the domain by two whole steps, to −1.8 to 2.2, so
+    // the tenths axis draws −1,0 to 1,0 and 2,0 rests in the fade. Its column fits −1,0.
+    const { host } = renderThemed(
+      <Live data={[{ time: NOON, value: 0.2 }]} valueFormat={TENTHS}>
+        <LiveLineChart.YAxis format={WHOLE} />
+        <LiveLineChart.YAxis side="end" />
+      </Live>
+    );
+    await expect
+      .poll(() => axisLabels(host))
+      .toEqual([
+        ["−1", "0", "1"],
+        ["−1,0", "0,0", "1,0"],
+      ]);
+    expect(clippedLabels(host)).toEqual([]);
+  });
+
+  it("returns a tenths axis to its own steps when the whole-number axis beside it unmounts", async () => {
+    // Alone, the tenths axis widens a flat 0.2 by two tenths either side, to 0 to 0.4, whose ends
+    // rest in the fades.
+    const chart = (whole: boolean) => (
+      <Live data={[{ time: NOON, value: 0.2 }]} valueFormat={TENTHS}>
+        {whole ? <LiveLineChart.YAxis format={WHOLE} /> : null}
+        <LiveLineChart.YAxis side="end" />
+      </Live>
+    );
+    const { host, rerender } = renderThemed(chart(true));
+    await expect
+      .poll(() => axisLabels(host))
+      .toEqual([
+        ["−1", "0", "1"],
+        ["−1,0", "0,0", "1,0"],
+      ]);
+    rerender(chart(false));
+    await expect.poll(() => axisLabels(host)).toEqual([["0,1", "0,2", "0,3"]]);
+    // The sizer keeps the widest label it printed, −1,0, so the column holds its width.
+    await expect.poll(() => axisSizer(host)).toEqual(["0,0", "0,1", "0,2", "0,3", "0,4", "−1,0"]);
   });
 
   it("leaves out a value tick that comes to rest in the fade, and keeps one the domain carries out until it leaves", () => {

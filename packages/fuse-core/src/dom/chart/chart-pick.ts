@@ -50,9 +50,11 @@ type PickedLayout = {
  */
 function layoutUnder(context: PickContext, box: DOMRect, clientY: number): PickedLayout {
   const { model, orientation, panels, domains } = context;
+  const first = model.series[0]?.key;
   const whole: PickedLayout = {
     keys: model.series.map(({ key }) => key),
-    domain: model.y.domain,
+    // The default layout's domain, which a YAxis that prints coarser than the series widens.
+    domain: (first === undefined ? undefined : domains.get(first)) ?? model.y.domain,
     start: orientation === "vertical" ? box.top : box.left,
     length: orientation === "vertical" ? box.height : box.width,
   };
@@ -64,10 +66,10 @@ function layoutUnder(context: PickContext, box: DOMRect, clientY: number): Picke
     const gap = clientY < rect.top ? rect.top - clientY : clientY > rect.bottom ? clientY - rect.bottom : 0;
     if (gap >= distance) continue;
     distance = gap;
-    const first = layout.keys[0];
+    const lead = layout.keys[0];
     best = {
       keys: layout.keys,
-      domain: (first === undefined ? undefined : domains.get(first)) ?? [0, 1],
+      domain: (lead === undefined ? undefined : domains.get(lead)) ?? [0, 1],
       start: rect.top,
       length: rect.height,
     };

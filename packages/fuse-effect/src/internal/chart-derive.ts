@@ -18,7 +18,9 @@ import type {
   XFormat,
 } from "@elmeragroup/fuse-core/components/chart/chart-types";
 import type { Interval } from "@elmeragroup/fuse-core/components/chart/format/time-format";
+import { coarsestAxisStep } from "@elmeragroup/fuse-core/components/chart/layout/axis-step";
 import {
+  axisLayoutDomain,
   buildCartesianModel,
   layoutDomain,
 } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
@@ -51,7 +53,8 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 
 import { createKept } from "./chart-kept";
 import type { KeptEntries } from "./chart-kept";
-import { panelOwner } from "./chart-parts";
+import { panelOwner, ROOT_OWNER } from "./chart-parts";
+import type { AxisPart } from "./chart-parts";
 
 /** One Panel as the consumer lists it: its key, its series and its value layout. */
 export type ChartPanelSpec = {
@@ -113,6 +116,8 @@ export type Derived = {
   readonly stackOffset: "diverging" | "expand";
   /** Root's own layout: every config key, Root's baseline and `yInclude`. */
   readonly root: LayoutInput;
+  /** Root's own layout's value domain: the model's, or wider for a YAxis that prints coarser. */
+  readonly y: ValueDomain;
   /** The Panels in the consumer's order, empty without Panels. */
   readonly panels: readonly PanelLayoutOf[];
   /** Each key's layout value domain. */
@@ -320,6 +325,7 @@ const build = (input: DeriveInput, configKey: string): Derived => {
     orientation,
     stackOffset,
     root: { keys: Object.keys(config), baseline, include: input.yInclude ?? [] },
+    y: model.y,
     panels: layouts,
     domains: keyDomains(model, stackOffset, layouts),
     colorRule: colorFamilyError("Chart.Root", config, Object.keys(config)),
@@ -347,4 +353,49 @@ export const deriveChart = (input: DeriveInput): Derived => {
   return kept(input.data, key, iconsOf(input.config), () =>
     Equal.byReferenceUnsafe(build(input, configKeyOf(input.config)))
   );
+};
+
+const withAxes = new WeakMap<Derived, Map<string, Derived>>();
+
+/**
+ * The chart with each layout's domain leaving room for the coarsest YAxis drawn in it, as React
+ * Fuse's YAxis registers its step with its layout. The model stays the same object, so the commit
+ * reads the new domains as the axes' registration, not as an update that moves the marks. With no
+ * axis coarser than its series it returns `derived` itself.
+ *
+ * @param derived - The chart its props derive.
+ * @param axes - The YAxes the figure's scan found, by layout and step.
+ * @returns The chart its axes print on.
+ */
+export const withAxisSteps = (derived: Derived, axes: readonly AxisPart[]): Derived => {
+  if (axes.length === 0) return derived;
+  const key = axes.map(({ owner, step }) => `${owner} ${String(step)}`).join("\n");
+  const known = withAxes.get(derived)?.get(key);
+  if (known !== undefined) return known;
+  const stepOf = (owner: string) =>
+    coarsestAxisStep(axes.filter((axis) => axis.owner === owner).map(({ step }) => step));
+  const drawn = { ...derived.model, stackOffset: derived.stackOffset };
+  const root = { ...derived.root, axisStep: stepOf(ROOT_OWNER) };
+  const y = axisLayoutDomain(drawn, root, derived.y);
+  let moved = y !== derived.y;
+  const panels = derived.panels.map((panel): PanelLayoutOf => {
+    const layout = { ...panel.layout, axisStep: stepOf(panel.owner) };
+    const next = axisLayoutDomain(drawn, layout, panel.y);
+    if (next === panel.y) return panel;
+    moved = true;
+    return { ...panel, layout, y: next };
+  });
+  const result = moved
+    ? Equal.byReferenceUnsafe({
+        ...derived,
+        root,
+        y,
+        panels,
+        domains: keyDomains(derived.model, derived.stackOffset, panels, y),
+      })
+    : derived;
+  const entries = withAxes.get(derived) ?? new Map<string, Derived>();
+  entries.set(key, result);
+  withAxes.set(derived, entries);
+  return result;
 };

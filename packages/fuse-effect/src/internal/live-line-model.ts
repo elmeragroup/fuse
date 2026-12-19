@@ -135,15 +135,18 @@ export const LiveOption = Schema.Struct({ n: Schema.Finite, entry: Schema.Boolea
 /** One option of the surface's listbox. */
 export type LiveOption = typeof LiveOption.Type;
 
-const SizerFit = Schema.NullOr(
-  Schema.Struct({
-    kind: Schema.Literals(["readings", "gap"]),
-    range: Schema.Tuple([Schema.Finite, Schema.Finite]),
-    drawing: Schema.optionalKey(
-      Schema.Struct({ shown: Schema.Tuple([Schema.Finite, Schema.Finite]), gliding: Schema.Boolean })
-    ),
-  })
-);
+const SizerFit = Schema.Struct({
+  fit: Schema.NullOr(
+    Schema.Struct({
+      kind: Schema.Literals(["readings", "gap"]),
+      range: Schema.Tuple([Schema.Finite, Schema.Finite]),
+    })
+  ),
+  step: Schema.Finite,
+  drawing: Schema.optionalKey(
+    Schema.Struct({ shown: Schema.Tuple([Schema.Finite, Schema.Finite]), gliding: Schema.Boolean })
+  ),
+});
 
 export const LiveCoreModel = Schema.Struct({
   /** The feed the plot shows, which the clock took last and a paused clock holds. */

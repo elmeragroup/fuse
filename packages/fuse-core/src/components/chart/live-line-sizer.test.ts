@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { ValueFormat } from "./chart-types";
-import { sameFormat } from "./format/value-format";
+import { formatValue, sameFormat, valueTickStep } from "./format/value-format";
+import { liveValueScale } from "./layout/live-window";
 import { createLiveSizer, initialLiveFit, liveSizerScope } from "./live-line-sizer";
 
 describe("liveSizerScope", () => {
@@ -61,17 +62,36 @@ describe("createLiveSizer", () => {
       finestStep: 0,
     };
     const format = { maximumSignificantDigits: 3 };
-    expect(createLiveSizer("en-US", format, format)(initialLiveFit(feed))).toEqual(["1.8", "1.9", "2"]);
+    expect(createLiveSizer("en-US", format)(initialLiveFit(feed))).toEqual(["1.8", "1.9", "2"]);
   });
 
-  it("sizes a whole-number axis inside Root's decimal domain around 7", () => {
-    const feed = { points: [{ time: 0, value: 7 }], tip: 7, duration: 30_000, finestStep: 0.1 };
-    expect(
-      createLiveSizer(
-        "en-US",
-        { maximumFractionDigits: 0 },
-        { maximumFractionDigits: 1 }
-      )(initialLiveFit(feed))
-    ).toEqual(["7"]);
+  it("sizes a whole-number axis two whole steps either side of a flat 7 once the clock takes its step", () => {
+    // Root's tenths alone leave 6.8 to 7.2, where the axis prints only 7. Once the axis registers,
+    // the clock's domain takes its whole step, two of them either side, to 5 to 9.
+    const feed = { points: [{ time: 0, value: 7 }], tip: 7, duration: 30_000, finestStep: 1 };
+    expect(createLiveSizer("en-US", { maximumFractionDigits: 0 })(initialLiveFit(feed))).toEqual([
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+    ]);
+  });
+
+  it("sizes the tenths axis from the labels the clock's widened domain draws", () => {
+    // A whole-number YAxis and a tenths YAxis on one chart over a flat 0.2. The clock's domain takes
+    // the whole axis's step, so the tenths axis draws −1.0 to 2.0, and its gutter must hold them.
+    const root = { minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
+    const whole = { maximumFractionDigits: 0 } as const;
+    const clockStep = Math.max(valueTickStep(root), valueTickStep(whole));
+    const feed = { points: [{ time: 0, value: 0.2 }], tip: 0.2, duration: 30_000, finestStep: clockStep };
+    const fit = initialLiveFit(feed);
+    const drawn = liveValueScale(fit.fit, clockStep)
+      .ticks(valueTickStep(root))
+      .map((value) => formatValue("en-US", value, root, "tick").text);
+    const sized = createLiveSizer("en-US", root)(fit);
+    // The gutter is as wide as the widest sized label, so every drawn label must be among the sized ones.
+    expect(sized).toEqual(expect.arrayContaining(drawn));
+    expect(drawn).toEqual(["\u22121.0", "0.0", "1.0", "2.0"]);
   });
 });

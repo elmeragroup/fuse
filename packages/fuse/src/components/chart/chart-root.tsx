@@ -13,7 +13,10 @@ import { chartDescription } from "@elmeragroup/fuse-core/components/chart/chart-
 import type { LinearXText, TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
-import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import {
+  axisLayoutDomain,
+  buildCartesianModel,
+} from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import type { CartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import {
   ChartCompositionError,
@@ -61,6 +64,7 @@ import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { createAxisRecord } from "./chart-axis-format";
+import { useAxisSteps } from "./chart-axis-steps";
 import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { useChartCommit } from "./chart-commit";
 import { partOutsidePanel, useChartRoot } from "./chart-context";
@@ -456,7 +460,23 @@ export function ChartRoot<
   // renders. A Panel rule breaks only once the whole current tree has registered.
   const [registry] = useState(() => new Set<PanelEntry>());
   const [panels, setPanels] = useState<readonly PanelEntry[]>([]);
-  const domains = useMemo(() => keyDomains(model, stackOffset, panels), [model, stackOffset, panels]);
+  // Each YAxis in the default layout registers its step. Root's own domain leaves room for the
+  // coarsest, and stays the model's while none prints coarser, so the commit reads the registration
+  // as no update.
+  const [axisStep, registerAxisStep] = useAxisSteps();
+  const rootY = useMemo(
+    () =>
+      axisLayoutDomain(
+        { ...model, stackOffset },
+        { keys: Object.keys(modelConfig), baseline: yBaseline, include: include ?? [], axisStep },
+        model.y
+      ),
+    [model, stackOffset, modelConfig, yBaseline, include, axisStep]
+  );
+  const domains = useMemo(
+    () => keyDomains(model, stackOffset, panels, rootY),
+    [model, stackOffset, panels, rootY]
+  );
   const colorRule = useMemo(
     () => colorFamilyError("Chart.Root", modelConfig, Object.keys(modelConfig)),
     [modelConfig]
@@ -848,12 +868,13 @@ export function ChartRoot<
     (): ChartLayoutContextValue => ({
       kind: "root",
       keys: Object.keys(modelConfig),
-      y: model.y,
+      y: rootY,
       baseline: yBaseline,
       owner,
       labels,
+      registerAxisStep,
     }),
-    [modelConfig, model.y, yBaseline, owner, labels]
+    [modelConfig, rootY, yBaseline, owner, labels, registerAxisStep]
   );
   const slots = model.window === null ? 0 : model.window.last - model.window.first + 1;
   // The description reads every series over the window, so it waits for a change of what it says.

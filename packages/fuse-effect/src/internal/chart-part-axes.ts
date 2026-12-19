@@ -1,9 +1,11 @@
 // The XAxis and YAxis parts, over the tick lists `chart-axes` keeps.
 import type { ValueFormat, XFormat } from "@elmeragroup/fuse-core/components/chart/chart-types";
+import { valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import { runMargins } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 
 import { xTickNodes, xTicksOf, yTickNodes, yTicksOf } from "./chart-axes";
 import type { MarkScope } from "./chart-mark-scope";
+import { AXIS_STEP, OWNER, PART, ROOT_OWNER } from "./chart-parts";
 import { underStyle } from "./chart-style";
 import type { TagBuilder } from "./styled";
 
@@ -30,7 +32,10 @@ export type ChartYAxisOptions<Msg, R> = {
   readonly element?: TagBuilder<Msg, R, "div"> | undefined;
   /**
    * The tick label format. Defaults to the layout's first series' `format`, or shares under
-   * `stackOffset="expand"`. Tick labels keep the format's unit and leave out a price's VAT basis.
+   * `stackOffset="expand"`. Tick labels keep the format's unit and leave out a price's VAT basis. A
+   * format with coarser steps than the series', such as whole øre over a series in tenths, widens the
+   * layout's value domain to leave room for at least two of its ticks, from the render after the
+   * axis mounts.
    */
   readonly format?: ValueFormat | undefined;
   /** The axis title. */
@@ -103,12 +108,18 @@ export const yAxisPart =
     scope.plotLayout("Chart.YAxis", owner);
     const { format, label, side = "start" } = options;
     const element = options.element ?? h.div;
+    // An axis with its own format names its step, which the figure's scan hands to its layout's
+    // domain, as React Fuse's YAxis registers it with its layout.
+    const step = format === undefined ? 0 : valueTickStep(format);
     return element
       .attrs({
         "data-slot": "chart-y-axis",
         "data-orientation": derived.orientation,
         "data-side": side,
         "aria-hidden": "true",
+        [PART]: step > 0 ? "y-axis" : undefined,
+        [OWNER]: step > 0 && owner !== ROOT_OWNER ? owner : undefined,
+        [AXIS_STEP]: step > 0 ? String(step) : undefined,
       })
       .children(
         ...yTickNodes(yTicksOf(derived, owner, format)),

@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -87,6 +87,30 @@ function Fixture({
   );
 }
 
+/** A flat −0.5 øre line, in øre with one fraction digit, under a YAxis in whole øre. */
+function CoarseAxis({ onHydrated }: { readonly onHydrated?: () => void }) {
+  const ore = { preset: "unit-price", currency: "NOK", minor: true, vat: "included" } as const;
+  const rows = Array.from({ length: 4 }, (_, index) => ({ name: `R${String(index)}`, price: -0.5 }));
+  return (
+    <ThemeScope theme={fkasPrivate}>
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 400 }}>
+          <Chart.Root
+            data={rows}
+            config={{ price: { label: "Pris", color: "chart-1", format: ore } }}
+            xKey="name"
+            yBaseline="none"
+            aria-label="Pris">
+            <Chart.YAxis format={{ ...ore, maximumFractionDigits: 0 }} />
+            <Chart.Line dataKey="price" />
+          </Chart.Root>
+          <CommitMarker onCommit={onHydrated} />
+        </div>
+      </LocaleProvider>
+    </ThemeScope>
+  );
+}
+
 /** Hydrates the server HTML of `server` with `client`, once the chart's hydration commit has run. */
 async function hydrate(server: ReactNode, client: (onHydrated: () => void) => ReactNode) {
   const host = document.createElement("div");
@@ -122,6 +146,23 @@ describe("hydration", () => {
       root.unmount();
       host.remove();
     }
+  });
+
+  it("hydrates a YAxis that prints coarser than its series, then labels whole øre", async () => {
+    // The server draws the series format's domain, where no whole øre prints; the axis registers its
+    // step once it hydrates.
+    const { host, root, recover } = await hydrate(<CoarseAxis />, (onHydrated) => (
+      <CoarseAxis onHydrated={onHydrated} />
+    ));
+    // After the failure capture, which a teardown in `finally` would run before.
+    onTestFinished(() => {
+      root.unmount();
+      host.remove();
+    });
+    await expect
+      .poll(() => [...host.querySelectorAll('[data-slot="chart-y-tick"]')].map((tick) => tick.textContent))
+      .toEqual(["−2", "−1", "0", "1"].map((value) => `${value}\u00a0øre/kWh`));
+    expect(recover).not.toHaveBeenCalled();
   });
 
   it("hydrates a series whose Suspense boundary resolves after the rest, with no recoverable error", async () => {
