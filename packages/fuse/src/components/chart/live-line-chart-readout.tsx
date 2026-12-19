@@ -11,7 +11,11 @@ import {
   liveValueText,
 } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
-import { drawLiveCrosshair, drawLiveTooltip } from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
+import {
+  drawLiveCrosshair,
+  drawLiveTooltip,
+  liveTooltipRoom,
+} from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
 
 import { useTooltipOpenedBy } from "./chart-tooltip-popup";
 import type { ChartLayerProps } from "./chart-types";
@@ -101,7 +105,8 @@ export function LiveLineChartTooltip({
     context,
     plot,
     (frame, geometry) => {
-      if (popup.current !== null) drawLiveTooltip(popup.current, frame, geometry, context.store);
+      const node = popup.current;
+      if (node !== null) drawLiveTooltip(node, frame, geometry, context.store, () => liveTooltipRoom(node));
     },
     "readout"
   );

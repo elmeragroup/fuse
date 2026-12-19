@@ -50,6 +50,7 @@ import {
   drawLiveOption,
   drawLivePath,
   drawLiveTooltip,
+  liveTooltipRoom,
   LIVE_ESTIMATE_PX,
   liveGeometryOf,
   liveTimeLabelWidths,
@@ -300,7 +301,8 @@ export const DrawLive = Mount.makeStream(
           const shown = clock.get();
           const geometry = liveGeometryOf(shown, plot);
           for (const nodes of scanned.crosshairs) drawLiveCrosshair(nodes, shown, geometry, store);
-          for (const popup of scanned.popups) drawLiveTooltip(popup, shown, geometry, store);
+          for (const popup of scanned.popups)
+            drawLiveTooltip(popup, shown, geometry, store, () => liveTooltipRoom(popup));
           if (scanned.option !== null) drawLiveOption(scanned.option, shown, geometry, store.active());
         };
 

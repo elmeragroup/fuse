@@ -14,6 +14,7 @@ import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { TOOLTIP_EDGE } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import "../../../dist/styles.css";
@@ -57,6 +58,7 @@ function Live({
   locale = "nb-NO",
   timeZone = "Europe/Oslo",
   valueFormat = WHOLE,
+  label = "Pris",
   children,
 }: {
   readonly data?: readonly LiveLineChartPoint[];
@@ -67,6 +69,7 @@ function Live({
   readonly locale?: SupportedLocale;
   readonly timeZone?: string;
   readonly valueFormat?: LiveLineChartRootProps["valueFormat"];
+  readonly label?: string;
   readonly children?: ReactNode;
 }): ReactNode {
   // Root's value is left out unless the case passes one.
@@ -80,7 +83,7 @@ function Live({
           data={data}
           {...latest}
           windowMs={windowMs}
-          label="Pris"
+          label={label}
           valueFormat={valueFormat}
           paused={paused}
           aria-label="Spotpris nå"
@@ -967,6 +970,52 @@ describe("the readout", () => {
     expect(origin()[0]).toBeCloseTo(wide - 6, 2);
     expect(origin()[1]).toBeCloseTo(tall, 2);
   });
+
+  // A phone at 200% text: the value axis leaves the plot narrower than the popup. Oracle: the
+  // viewport less the 8 px tooltip edge, which an anchored chart tooltip keeps.
+  const PHONE = { width: 375, height: 667 } as const;
+  it.each([
+    ["ltr", 0.02],
+    ["ltr", 0.98],
+    ["rtl", 0.02],
+    ["rtl", 0.98],
+  ] as const)(
+    "keeps a popup wider than the plot inside a 375 px viewport, %s at %s of the plot",
+    async (dir, at) => {
+      await page.viewport(PHONE.width, PHONE.height);
+      document.documentElement.style.fontSize = "200%";
+      document.documentElement.dir = dir;
+      onTestFinished(async () => {
+        document.documentElement.style.fontSize = "";
+        document.documentElement.dir = "";
+        await page.viewport(414, 896);
+      });
+      const { host } = renderThemed(
+        <Live width={343} label="Spotpris med nettleie og avgifter">
+          <LiveLineChart.YAxis />
+          <LiveLineChart.Line curve="linear" />
+          <LiveLineChart.Tooltip />
+        </Live>
+      );
+      await expect.poll(() => lineD(host)).not.toBeNull();
+      const box = plotBox(host);
+      await pointerAt(box.left + box.width * at, box.top + 60);
+      await expect.poll(() => tooltipPopup(host)).not.toBeNull();
+      const popup = tooltipPopup(host);
+      if (popup === null) throw new Error("the tooltip did not open");
+      // The entrance zoom ends before the popup is read at its own size.
+      await Promise.allSettled(popup.getAnimations().map((animation) => animation.finished));
+      await nextFrames(1);
+      const rect = popup.getBoundingClientRect();
+      expect(rect.width).toBeGreaterThan(box.width);
+      expect(rect.left).toBeGreaterThanOrEqual(TOOLTIP_EDGE);
+      expect(rect.right).toBeLessThanOrEqual(PHONE.width - TOOLTIP_EDGE);
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+      // The value keeps one line, and the popup shows all its rows.
+      expect(popup.querySelector('[data-slot="chart-tooltip-value"]')?.getClientRects()).toHaveLength(1);
+      expect(popup.scrollHeight).toBe(popup.clientHeight);
+    }
+  );
 
   it("names what a paused plot shows while the feed moves on and drops the shown readings", async () => {
     const { host, rerender } = renderThemed(
