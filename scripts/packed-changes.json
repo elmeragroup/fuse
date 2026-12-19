@@ -1,9 +1,3 @@
 {
-  "fuse types declaration core/components/chart/chart-commit.d.ts": "686ff793340d3384d334e8537cc64b419260dd4fb52120a4efc2259dbbb1452b -> 68f67b2485dcf41b6cd6698f1bc6e3f8f61f5d99ae82e143d7e4bd24405069d3",
-  "fuse types declaration core/components/chart/layout/cartesian-model.d.ts": "6879a47d58e9e54d9d08bdb45285fc1c574e83fe093f7d43a7e6e6ebc87a5b4a -> cddc92dfb0792a5bbef4f6178d776cf792bf8d0854880f7f344e882d5a745150",
-  "fuse-effect types declaration core/components/chart/chart-commit.d.ts": "686ff793340d3384d334e8537cc64b419260dd4fb52120a4efc2259dbbb1452b -> 68f67b2485dcf41b6cd6698f1bc6e3f8f61f5d99ae82e143d7e4bd24405069d3",
-  "fuse-effect types declaration core/components/chart/layout/cartesian-model.d.ts": "6879a47d58e9e54d9d08bdb45285fc1c574e83fe093f7d43a7e6e6ebc87a5b4a -> cddc92dfb0792a5bbef4f6178d776cf792bf8d0854880f7f344e882d5a745150",
-  "fuse-effect types declaration internal/chart-derive.d.ts": "634f2013268263a254c340c33f1dcacb702ddea99221591cf4ada79f146bff56 -> 88c604d5ae8490c7cf9c3bcd741daa5923c9f8e1688c44aa76c2c73b11367f93",
-  "fuse-effect types declaration internal/chart-parts.d.ts": "7565129001d9091ccdcae3e5643200e51e7c8dfb85565f8f260e1c9f142166a7 -> fb54cc2658057ed98f3aa81d65738dfd62ccf5177ff23f3f5b86bf0eb941c21a",
-  "fuse-effect types declaration internal/live-line-core.d.ts": "b352ef6cfe918fc2182959d32184b8616905d03fe9fbd315ea550a259ae0c45e -> 733ca51e60c857f064ff9c629a7d6c57f9afd01d38632ee9f69193865a0f037b"
+  "fuse-effect types declaration internal/tour-popup.d.ts": "6237eb163e3099e63fb2772e6370cfa20a8136ff49006c501e50fe71874c544a -> ed271c4f88a5da6c60fd9f3bb8e25cd2383b0a512bd53d06c36ef2caff04ca30"
 }

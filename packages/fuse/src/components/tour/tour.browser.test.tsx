@@ -4,7 +4,7 @@
 // the plain-HTML attribute's whole-entry match, and the re-render rule that only the parts whose
 // answer changes render during a run.
 import { Profiler, createRef, useLayoutEffect, useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactElement, ReactNode } from "react";
 
 import { createPortal } from "react-dom";
 import { renderToString } from "react-dom/server";
@@ -36,6 +36,7 @@ import {
   renderThemed as renderThemedTree,
   roleNamed,
 } from "../../../test/themed-browser-render";
+import { expectOnScreen, expectReachable, phoneAtLargeText } from "../../../test/tour-room";
 import { Button } from "../button/button";
 import { Tooltip } from "../tooltip";
 import type { TourEvent } from "./tour-controller";
@@ -1663,6 +1664,139 @@ describe("Tour glide", () => {
     });
     observer.disconnect();
     expect(pins.some((pin) => pin !== "")).toBe(true);
+  });
+});
+
+// Unit under test: where the popup goes when the step's element leaves no room beside it (#1570).
+// Oracles: the 375 by 667 viewport the popup must stay inside, and Base UI's placement contract for a
+// step that has room, the requested side or its opposite at the 12px `sideOffset`.
+describe("Tour beside an element with no room around it", () => {
+  const roomTour = defineTour({
+    id: "room",
+    steps: ["roomy", "full"],
+    content: {
+      roomy: { title: "Roomy card", description: "Your usage this month." },
+      full: { title: "Full card", description: "Every reading of the past month, day by day." },
+    },
+  });
+  const FULL = { position: "fixed", inset: "32px 12px" } as const;
+  function renderRoom(
+    roomy: CSSProperties,
+    popup: Pick<ComponentProps<typeof Tour.Popup>, "collisionAvoidance"> = {}
+  ): void {
+    renderThemed(
+      <Tour.Provider storage={memoryTourStorage()}>
+        <Starter tour={roomTour} />
+        <div data-tour-step="room.roomy" style={roomy}>
+          Roomy card
+        </div>
+        <div data-tour-step="room.full" style={FULL}>
+          Full card
+        </div>
+        <Tour.Popup tour={roomTour} {...popup}>
+          <Tour.Header>
+            <Tour.Progress />
+            <Tour.Close />
+          </Tour.Header>
+          <Tour.Title />
+          <Tour.Description />
+          <Tour.Footer>
+            <Tour.Skip />
+            <Tour.Prev />
+            <Tour.Next />
+          </Tour.Footer>
+        </Tour.Popup>
+      </Tour.Provider>
+    );
+  }
+
+  /** Presses Take the tour past the fixed elements that cover it. */
+  function start(): void {
+    roleNamed("button", "Take the tour").click();
+  }
+
+  it.each([
+    { room: "neither side has room", element: FULL },
+    // 64px above, less than the 114px that shows Close whole at rest.
+    { room: "the room above shows less than Close", element: { position: "fixed", inset: "81px 12px 32px" } },
+  ] as const)("overlaps the element and stays on screen when $room", async ({ element }) => {
+    await phoneAtLargeText();
+    const tour = defineTour({
+      id: "full",
+      steps: ["full"],
+      content: { full: { title: "Full card", description: "Every reading of the past month, day by day." } },
+    });
+    renderThemed(
+      <Tour.Provider storage={memoryTourStorage()}>
+        <Starter tour={tour} />
+        <div data-tour-step="full.full" style={element}>
+          Full card
+        </div>
+        <StepPopup tour={tour} />
+      </Tour.Provider>
+    );
+    start();
+    await expectReachable(await dialogNamed("Full card"));
+  });
+
+  it("keeps it on screen after the glide from a step with room", async () => {
+    await phoneAtLargeText();
+    renderRoom({ position: "fixed", top: 40, insetInline: 12 });
+    start();
+    await dialogNamed("Roomy card");
+    await userEvent.click(roleNamed("button", "Next"));
+    await expectReachable(await dialogNamed("Full card"));
+  });
+
+  it("keeps a consumer's own collisionAvoidance where neither side has room", async () => {
+    await phoneAtLargeText();
+    renderRoom({ position: "fixed", top: 40, insetInline: 12 }, { collisionAvoidance: { side: "flip" } });
+    start();
+    await dialogNamed("Roomy card");
+    await userEvent.click(roleNamed("button", "Next"));
+    const popup = await dialogNamed("Full card");
+    const full = page
+      .getByText("Full card", { exact: true })
+      .elements()
+      .find((node) => node.hasAttribute("data-tour-step"));
+    assert.isDefined(full);
+    await vi.waitFor(() => {
+      expect(popup.closest("[data-side]")).toHaveAttribute("data-side", "bottom");
+      expect(popup.getBoundingClientRect().top).toBeCloseTo(full.getBoundingClientRect().bottom + 12, 0);
+    });
+  });
+
+  it.each([
+    { room: "below", roomy: { position: "fixed", top: 40, insetInline: 12 }, side: "bottom" },
+    { room: "above", roomy: { position: "fixed", bottom: 40, insetInline: 12 }, side: "top" },
+    // A tall element with 133px above it, more than the 114px that shows Close whole at rest, where
+    // the popup scrolls.
+    {
+      room: "only for a scrolling popup above",
+      roomy: { position: "fixed", inset: "150px 12px 32px" },
+      side: "top",
+    },
+  ] as const)("leaves a step with room $room beside its element", async ({ roomy, side }) => {
+    await phoneAtLargeText();
+    renderRoom(roomy);
+    start();
+    const popup = await dialogNamed("Roomy card");
+    const element = page
+      .getByText("Roomy card", { exact: true })
+      .elements()
+      .find((node) => node.hasAttribute("data-tour-step"));
+    assert.isDefined(element);
+    await vi.waitFor(() => {
+      const box = popup.getBoundingClientRect();
+      const anchor = element.getBoundingClientRect();
+      expect(popup.closest("[data-side]")).toHaveAttribute("data-side", side);
+      if (side === "bottom") {
+        expect(box.top).toBeCloseTo(anchor.bottom + 12, 0);
+      } else {
+        expect(box.bottom).toBeCloseTo(anchor.top - 12, 0);
+      }
+      expectOnScreen(box);
+    });
   });
 });
 
