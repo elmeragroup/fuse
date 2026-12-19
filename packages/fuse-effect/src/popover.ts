@@ -10,9 +10,9 @@
  *   placed and drawn as Fuse's. `content`, which the kit does not have, draws the `portal`,
  *   `positioner`, `popup` and optional `arrow` parts at once, as React Fuse's `Popover.Content`
  *   does. `PopoverTrigger` wraps the kit's trigger for a popover drawn elsewhere on the page.
- * - Parts: `popover-trigger`, `popover-content`, `popover-header`, `popover-title` and
- *   `popover-description`, as React Fuse writes them. The portal, the positioner and the arrow carry
- *   no `data-slot`, as in React Fuse. There is no close button, as in React Fuse.
+ * - Parts: `popover-trigger`, `popover-content`, `popover-header`, `popover-title`,
+ *   `popover-description` and `popover-arrow`, as React Fuse writes them. The portal and the
+ *   positioner carry no `data-slot`, as in React Fuse. There is no close button, as in React Fuse.
  * - Placement: `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding` and
  *   `collisionAvoidance` go to the kit's `Positioning` through the popover's `props`. The defaults
  *   are React Fuse's: `bottom`, `center`, a 4px `sideOffset` (the kit's own is 0) and 0
@@ -20,9 +20,14 @@
  *   both axes and then the end of the other axis, match Base UI's. The popup flips and shifts to
  *   stay inside the viewport, and the arrow and the popup name the side and alignment they ended up
  *   on in `data-side` and `data-align`. The kit adds `sideOffset` as padding on the positioner's
- *   side facing the trigger, so the popup lands where Base UI's offset puts it. That padding would
- *   also move the arrow, which the recipe places from the positioner's edge, so the popup is
- *   `relative` here and the arrow is placed from the popup's edge, where React Fuse's lands.
+ *   side facing the trigger, so the popup lands where Base UI's offset puts it. The arrow is drawn
+ *   beside the popup, inside the positioner, as in React Fuse, and takes a margin the size of the
+ *   padding on its side, so it lands on the popup's edge, where React Fuse's does. A consumer who
+ *   composes the parts draws `parts.arrow` beside `parts.popup`, inside `parts.positioner`, to get
+ *   the popup's height cap. A popup that holds its arrow keeps the box it had before the cap: it
+ *   grows past the room on its side and does not scroll, so nothing clips the arrow on its edge.
+ *   The popup is `relative`, as in React Fuse, so an `absolute` element in it is placed from the
+ *   popup and scrolls with it.
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
  *   ancestor does not confine the popup, as in Fuse's Dialog for Effect UI. The positioner takes the
  *   shared overlay layer class, as in React Fuse. The portal is an empty box at the document's
@@ -31,7 +36,8 @@
  *   width is as wide as its content and no wider than that room. One that fills the room keeps the
  *   `sideOffset` gap to the trigger, as in React Fuse.
  * - Focus: a press on the trigger moves focus into the popup, to the kit's `initialFocus` part, else
- *   the first element Tab reaches, else the popup. Escape and a press outside on something that
+ *   the first element Tab reaches, else the popup. Once the popup has its height cap, it scrolls
+ *   that control into view, as React Fuse's does. Escape and a press outside on something that
  *   takes no focus return focus to the trigger. A press on an element outside that takes focus from
  *   the press leaves focus there. The page stays usable (`modal: false`), as in React Fuse.
  * - Dismissal: Escape, a press outside the popup, a press on the trigger and Tab leaving the popup
@@ -83,13 +89,15 @@ import type * as View from "effect/ui/View";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { popoverArrowClass } from "@elmeragroup/fuse-core/components/popover/popover-arrow-class";
 import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popover-variants";
+import { isElement, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { listenerMount, mountPart } from "./internal/element-mount";
 import { failureBoundary } from "./internal/failure-boundary";
 import { popoverFrame } from "./internal/kit-overlay-frame";
 import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
-import { styled } from "./internal/styled";
+import { styled, withOwnStyle } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Popover");
@@ -100,6 +108,65 @@ type KitPopoverParts = Component.Headless.Parts<typeof KitPopover>;
 const SIDE_OFFSET = 4;
 
 const slots = popoverVariants();
+
+/**
+ * Scrolls the control the kit focuses at open into the popup once the popup has its height cap.
+ * The kit focuses the control as the popup mounts, before the positioner reports the room on the
+ * popup's side, so the popup has no cap yet and nothing to scroll. `OpeningFocus`, which Dialog
+ * and Sheet take (#1557), reveals the control as it takes focus, which here is before the cap, so
+ * it cannot serve. Each frame of the opening, the watch checks for a cap and a focused control
+ * inside the popup, and scrolls the control into view once both hold. It stops then, or once the
+ * opening transition has ended and a frame later finds no cap, as on a popup with `max-h-none`.
+ * Remove it when the kit's popover focuses after its positioner has placed the popup.
+ */
+const RevealCappedFocus = listenerMount("Fuse.Popover.RevealCappedFocus", (popup) => {
+  const { ownerDocument } = popup;
+  const view = windowShowing(ownerDocument);
+  if (view === null) return () => undefined;
+  let settled = false;
+  const check = () => {
+    const capped = view.getComputedStyle(popup).maxHeight !== "none";
+    const control = ownerDocument.activeElement;
+    if (capped && isElement(control) && control !== popup && popup.contains(control)) {
+      control.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
+    }
+    if (popup.hasAttribute("data-starting-style") || !settled) {
+      settled = !popup.hasAttribute("data-starting-style");
+      frame = view.requestAnimationFrame(check);
+    }
+  };
+  let frame = view.requestAnimationFrame(check);
+  return () => {
+    windowShowing(ownerDocument)?.cancelAnimationFrame(frame);
+  };
+});
+
+/** The reveal as a part: `root` goes on the popup of an open popover that takes the opening focus. */
+const RevealFocus = mountPart("FusePopoverRevealFocus", RevealCappedFocus);
+
+/**
+ * The arrow's classes: the recipe's, and, on an arrow that follows the popup, a margin on the side
+ * that faces the trigger, which moves the arrow from the positioner's edge across the kit's
+ * `sideOffset` padding to the popup's edge. The arrow writes the padding's size as
+ * `--popover-arrow-gap`. A logical side takes the margin of its inline edge, so it follows the
+ * writing direction as the kit's padding does. An arrow a consumer draws inside the popup sits on
+ * the popup's edge as the kit places it, so it takes no margin.
+ */
+const arrowClass = cn(
+  popoverArrowClass,
+  "[[data-slot=popover-content]+&]:data-[side=bottom]:mt-(--popover-arrow-gap) [[data-slot=popover-content]+&]:data-[side=inline-end]:ms-(--popover-arrow-gap) [[data-slot=popover-content]+&]:data-[side=inline-start]:me-(--popover-arrow-gap) [[data-slot=popover-content]+&]:data-[side=left]:mr-(--popover-arrow-gap) [[data-slot=popover-content]+&]:data-[side=right]:ml-(--popover-arrow-gap) [[data-slot=popover-content]+&]:data-[side=top]:mb-(--popover-arrow-gap)"
+);
+
+/**
+ * The classes of a popup a consumer draws its arrow inside: the box the popup had before it took
+ * its height cap, with no cap and no scroll, so the arrow the kit places from the popup's edge is
+ * not clipped. Such a popup grows past the room on its side; one with the arrow beside it stops
+ * there and scrolls.
+ */
+const HOLDS_ARROW = cn(
+  "has-[>[data-slot=popover-arrow]]:max-h-none has-[>[data-slot=popover-arrow]]:overflow-visible"
+);
 
 /**
  * What the trigger part takes: the consumer's `h.button` and the kit trigger's hover options.
@@ -126,9 +193,21 @@ export type PopoverContentOptions = {
    * Classes for the popup, merged after its recipe, so a conflicting one wins. The default width
    * narrows to the room on the popup's side, and a width class replaces it. An auto width, such as
    * `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot narrow
-   * to that room, such as a table or a fixed-width image, runs past the popup's edge. Hold it in an
-   * element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it. A set width,
-   * such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`.
+   * to that room, such as a table or a fixed-width image, scrolls the whole popup sideways. Hold it
+   * in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it. A set
+   * width, such as `w-80`, does not narrow, so pair it with `max-w-(--available-width)`. The popup
+   * is at most as tall as the room on its side and scrolls its content past that. A `max-h-*` class
+   * replaces the cap, so fold the cap into it, as `max-h-[min(24rem,var(--available-height))]`
+   * does. A popup taller than the room above and below the trigger opens beside it, so pass
+   * `collisionAvoidance: { fallbackAxisSide: "none" }` in `props` to keep it above or below. The
+   * scroll cuts a child's shadow, ring or outline that lies past the popup's box. Add
+   * `overflow-visible` to keep it on a popup that never needs to scroll. The popup is `relative`,
+   * so an `absolute` element in it is placed from the popup and scrolls with it. A part in the
+   * popup keeps its own height, unless a class on it sets its `flex-shrink`. A direction class,
+   * such as `flex-row`, replaces the popup's stack, and the parts of that row shrink as in any row.
+   * A direction class under a breakpoint, such as `sm:flex-row`, keeps the parts of that row from
+   * shrinking, so they can scroll the popup sideways. Add `*:shrink` under the same breakpoint,
+   * such as `sm:*:shrink`, beside it.
    */
   readonly class?: string | undefined;
   /**
@@ -160,9 +239,9 @@ export type PopoverParts<Msg> = KitPopoverParts & {
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
   readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /**
-   * The portal, the positioner and the popup around `body`, with the arrow after it when
-   * `showArrow` is set, or `undefined` while the popover is closed. It draws the `portal`,
-   * `positioner`, `popup` and `arrow` parts.
+   * The portal, the positioner and the popup around `body`, with the arrow beside the popup in the
+   * positioner when `showArrow` is set, or `undefined` while the popover is closed. It draws the
+   * `portal`, `positioner`, `popup` and `arrow` parts.
    */
   readonly content: <const C extends ReadonlyArray<View.Input<Msg, unknown>>>(
     options: PopoverContentOptions,
@@ -188,12 +267,13 @@ export const Popover = <Msg, RV = never, RF = never>(
   }
 ) => {
   const { view, ...kit } = options;
+  const sideOffset = kit.props.sideOffset ?? SIDE_OFFSET;
   return OverlayExclusionReader(h, {
     key: kit.key,
     view: ({ excluded }): ReturnType<typeof KitPopover<Msg, RV, RF>> =>
       KitPopover(h, {
         ...kit,
-        props: { ...kit.props, sideOffset: kit.props.sideOffset ?? SIDE_OFFSET },
+        props: { ...kit.props, sideOffset },
         // Inside a SkeletonReveal's ghost or leaving content the popover draws no portal, as Dialog.
         view: (popover) =>
           popoverFrame(h, {
@@ -208,45 +288,59 @@ export const Popover = <Msg, RV = never, RF = never>(
             // `border-box` reset would take it out of the popup's room. The record's "Shifted
             // placement" covers the shifted case (#1604).
             positionerClass: cn(overlayPositionerClass, "box-content w-max max-w-(--available-width)"),
-            view: ({ positioner, portal }) => {
-              // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which
-              // the recipe measures from React Fuse's unpadded positioner, are measured from the popup
-              // here. It paints no border, so its box is the same.
-              const popup: KitPopoverParts["popup"] = (element) =>
-                popover.popup(
-                  styled(element, cn(slots.content(), "relative"), { "data-slot": "popover-content" })
-                );
-              const arrow: KitPopoverParts["arrow"] = (element) =>
-                popover.arrow(styled(element, popoverArrowClass));
-              const parts = { ...popover, portal, positioner, popup, arrow };
-              return view({
-                ...parts,
-                trigger: ({ element, ...hover }) =>
-                  popover.trigger({
-                    ...hover,
-                    element: styled(element, selfFocusRingClass, { "data-slot": "popover-trigger" }),
-                  }),
-                title: (element) =>
-                  popover.title(styled(element, slots.title(), { "data-slot": "popover-title" })),
-                description: (element) =>
-                  popover.description(
-                    styled(element, slots.description(), { "data-slot": "popover-description" })
-                  ),
-                header: (element) => styled(element.attrs({ "data-slot": "popover-header" }), slots.header()),
-                content: (contentOptions, ...body) =>
-                  parts
-                    .portal(h.div)
-                    ?.children(
+            view: ({ positioner, portal }) =>
+              RevealFocus(h, {
+                ...failureBoundary(kit),
+                view: (reveal) => {
+                  const popup: KitPopoverParts["popup"] = (element) => {
+                    const drawn = popover.popup(
+                      styled(element, cn(slots.content(), HOLDS_ARROW), { "data-slot": "popover-content" })
+                    );
+                    return kit.props.initialFocus === false ? drawn : reveal.root(drawn);
+                  };
+                  const arrow: KitPopoverParts["arrow"] = (element) =>
+                    // The kit writes no padding for a negative `sideOffset`.
+                    popover.arrow(
+                      styled(
+                        withOwnStyle(element, `--popover-arrow-gap:${String(Math.max(0, sideOffset))}px`),
+                        arrowClass,
+                        { "data-slot": "popover-arrow" }
+                      )
+                    );
+                  const parts = { ...popover, portal, positioner, popup, arrow };
+                  return view({
+                    ...parts,
+                    trigger: ({ element, ...hover }) =>
+                      popover.trigger({
+                        ...hover,
+                        element: styled(element, selfFocusRingClass, { "data-slot": "popover-trigger" }),
+                      }),
+                    title: (element) =>
+                      popover.title(styled(element, slots.title(), { "data-slot": "popover-title" })),
+                    description: (element) =>
+                      popover.description(
+                        styled(element, slots.description(), { "data-slot": "popover-description" })
+                      ),
+                    header: (element) =>
+                      styled(element.attrs({ "data-slot": "popover-header" }), slots.header()),
+                    content: (contentOptions, ...body) =>
                       parts
-                        .positioner(h.div)
-                        .children(
+                        .portal(h.div)
+                        ?.children(
                           parts
-                            .popup(h.div.attr("aria-label", contentOptions.label).class(contentOptions.class))
-                            .children(...body, contentOptions.showArrow === true ? parts.arrow(h.div) : null)
-                        )
-                    ),
-              });
-            },
+                            .positioner(h.div)
+                            .children(
+                              parts
+                                .popup(
+                                  h.div.attr("aria-label", contentOptions.label).class(contentOptions.class)
+                                )
+                                .children(...body),
+                              contentOptions.showArrow === true ? parts.arrow(h.div) : null
+                            )
+                        ),
+                  });
+                },
+              }),
           }),
       }),
   });

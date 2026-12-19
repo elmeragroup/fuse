@@ -151,13 +151,18 @@ const PHYSICAL_SIDE = {
  */
 const SLIDE_START_X = { left: 8, right: -8 } as const;
 
+/** The arrow, which the positioner draws beside the popup, or `null` without one. */
+function arrowOf(dialog: HTMLElement): Element | null {
+  return dialog.parentElement?.querySelector(":scope > [data-slot=popover-arrow]") ?? null;
+}
+
 /**
  * Where an open popup's arrow sits and how it turns: the popup's side of the trigger, the gap from
  * the popup's edge that faces the trigger to the arrow's far edge, the arrow's vertical center
  * against the trigger's, and its `rotate`.
  */
 function arrowFacing(dialog: HTMLElement) {
-  const arrow = dialog.querySelector("[data-side]");
+  const arrow = arrowOf(dialog);
   if (!(arrow instanceof HTMLElement)) throw new Error("Expected the arrow");
   const box = arrow.getBoundingClientRect();
   const popupBox = dialog.getBoundingClientRect();
@@ -318,12 +323,12 @@ describe("Popover", () => {
   it("omits the arrow by default, and draws it naming the popup's side with showArrow", async () => {
     const first = mount();
     const plain = await open();
-    expect(plain.querySelector("[data-side]")).toBeNull();
+    expect(arrowOf(plain)).toBeNull();
     await first.stop();
 
     mount({ showArrow: true, side: "top", at: "middle" });
     const dialog = await open();
-    const arrow = dialog.querySelector("[data-side]");
+    const arrow = arrowOf(dialog);
     expect(arrow?.getAttribute("aria-hidden")).toBe("true");
     expect(dialog.getAttribute("data-side")).toBe("top");
     expect(arrow?.getAttribute("data-side")).toBe("top");
@@ -665,5 +670,181 @@ describe("Popover in a label", () => {
     await userEvent.keyboard("{Enter}");
     expect(followed, "the link's click from Enter").toEqual([true]);
     expect(page.getByRole("dialog").query(), "the popover is still drawn").toBe(dialog);
+  });
+});
+
+const TallProps = Schema.Struct({
+  showArrow: Schema.Boolean,
+  popupClass: Schema.String,
+  lines: Schema.Finite,
+  /** Whether the view composes the parts by hand, with the arrow inside the popup. */
+  arrowInside: Schema.optional(Schema.Boolean),
+  /** Whether a "Save" button follows the lines, the one control that takes focus at open. */
+  save: Schema.optional(Schema.Boolean),
+  /** Whether the body is two long paragraphs and a button, in place of the lines. */
+  row: Schema.optional(Schema.Boolean),
+});
+
+/**
+ * A popover of `lines` short lines and an `sr-only` span, its popup open below a trigger in the
+ * flow, drawn by `content` or composed with its arrow inside the popup.
+ */
+const Tall = Html.component({
+  name: "Tall",
+  props: TallProps,
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: DetailsMessage,
+}).make({
+  init: () => ({ open: false }),
+  update: {
+    RequestedOpen: ($) => $.evolve({ open: () => true }),
+    RequestedClose: ($) => $.evolve({ open: () => false }),
+  },
+  view: (h, model) =>
+    h.div.attr("style", "padding: 240px 240px 0").children(
+      Popover(h, {
+        props: { open: model.open, side: "bottom", collisionAvoidance: { fallbackAxisSide: "none" } },
+        onEmit: {
+          RequestedOpen: () => DetailsMessage.RequestedOpen(),
+          RequestedClose: ({ reason }) => DetailsMessage.RequestedClose({ reason }),
+          Settled: () => undefined,
+        },
+        view: (parts) => {
+          const body =
+            h.props.row === true
+              ? [
+                  h.p.children("Invoice period and billing address for the customer"),
+                  h.p.children("Delivery point and metering identifier for the site"),
+                  h.button.attrs({ type: "button", class: "whitespace-nowrap" }).children("Save changes"),
+                ]
+              : [
+                  ...Array.from({ length: h.props.lines }, (_, index) =>
+                    h.p.children(`Line ${String(index + 1)}`)
+                  ),
+                  h.span.attr("class", "sr-only").children("Absolute in the popup"),
+                  h.props.save === true ? h.button.attr("type", "button").children("Save") : null,
+                ];
+          return h.div.children(
+            parts.trigger({ element: h.button }).children("Details"),
+            h.props.arrowInside === true
+              ? parts
+                  .portal(h.div)
+                  ?.children(
+                    parts
+                      .positioner(h.div)
+                      .children(
+                        parts
+                          .popup(h.div.attr("aria-label", "Tall").class(h.props.popupClass))
+                          .children(...body, parts.arrow(h.div))
+                      )
+                  )
+              : parts.content(
+                  { showArrow: h.props.showArrow, class: h.props.popupClass, label: "Tall" },
+                  ...body
+                )
+          );
+        },
+      })
+    ),
+});
+
+const mountTall = (props: typeof TallProps.Type) =>
+  mountEffect((container, key) => BrowserHost.mount(Tall, props, container, { key }));
+
+/** The tall popup once its enter transition has finished, opened by a press or by Enter. */
+async function openTall(by: "press" | "enter" = "press"): Promise<HTMLElement> {
+  if (by === "press") {
+    await userEvent.click(named("Details"));
+  } else {
+    elementOf(named("Details")).focus();
+    await userEvent.keyboard("{Enter}");
+  }
+  const dialog = page.getByRole("dialog", { name: "Tall" });
+  await expect.element(dialog).toBeInTheDocument();
+  const element = elementOf(dialog);
+  await vi.waitFor(() => {
+    expect(element.hasAttribute("data-starting-style")).toBe(false);
+  });
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+  return element;
+}
+
+describe("Popover taller than the room on its side", () => {
+  // Oracle: the popup's own box. Two paragraphs and a button in a 288px popup made a row wrap their
+  // text and stay inside it, so nothing scrolls sideways, as a row with no cap lays them out. The
+  // 800px viewport turns the `sm:` row on, and the consumer's classes come unlayered after Fuse's.
+  it.each(["flex-row", "flex-row flex-wrap", "sm:flex-row sm:*:shrink"])(
+    "keeps the parts of a %s popup inside it",
+    async (popupClass) => {
+      const style = document.createElement("style");
+      style.textContent =
+        "@media (min-width: 40rem) { .sm\\:flex-row { flex-direction: row } .sm\\:\\*\\:shrink > * { flex-shrink: 1 } }";
+      document.head.append(style);
+      await page.viewport(800, 896);
+      onTestFinished(async () => {
+        style.remove();
+        await page.viewport(414, 896);
+      });
+      mountTall({ showArrow: false, popupClass, lines: 0, row: true });
+      const dialog = await openTall();
+      const first = dialog.firstElementChild?.getBoundingClientRect();
+      expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+      expect(first?.left).toBeGreaterThanOrEqual(dialog.getBoundingClientRect().left);
+    }
+  );
+
+  // Oracle: the 896px viewport. Thirty lines below a trigger 240px down run past it, so a popup that
+  // stops at the room below its trigger must end inside it and scroll, and an absolute element in it
+  // must not grow the page.
+  it("stops inside the viewport and scrolls its last line into reach, without growing the page", async () => {
+    mountTall({ showArrow: false, popupClass: "", lines: 30 });
+    const pageHeight = document.scrollingElement?.scrollHeight ?? 0;
+    const dialog = await openTall();
+    expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(document.scrollingElement?.scrollHeight).toBe(pageHeight);
+    dialog.scrollTop = dialog.scrollHeight;
+    const last = page.getByText("Line 30").element().getBoundingClientRect();
+    expect(last.bottom).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom);
+  });
+
+  // Oracle: CSS paints the arrow where nothing clips it, so the point at its centre hits it, and it
+  // touches the popup's top edge, which faces the trigger above.
+  it("keeps the arrow on the popup's edge, unclipped, when the popup is relative", async () => {
+    mountTall({ showArrow: true, popupClass: "relative", lines: 2 });
+    const dialog = await openTall();
+    const arrow = arrowOf(dialog);
+    if (!(arrow instanceof HTMLElement)) throw new Error("Expected the arrow");
+    const box = arrow.getBoundingClientRect();
+    expect(Math.abs(box.bottom - dialog.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
+    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(arrow);
+  });
+
+  // Oracle: the popup's box before it took its height cap, which a popup that holds its arrow
+  // keeps. The kit places the arrow from the popup's edge that faces the trigger, so it touches
+  // that edge, and CSS paints it where nothing clips it, so the point at its centre hits it.
+  it("keeps an arrow composed inside the popup on its edge, unclipped", async () => {
+    mountTall({ showArrow: false, popupClass: "", lines: 2, arrowInside: true });
+    const dialog = await openTall();
+    const arrow = dialog.querySelector(":scope > [data-slot=popover-arrow]");
+    if (!(arrow instanceof HTMLElement)) throw new Error("Expected the arrow");
+    const box = arrow.getBoundingClientRect();
+    expect(Math.abs(box.bottom - dialog.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
+    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(arrow);
+  });
+
+  // Oracle: #1577, a focused control in the popup scrolls clear of its edge. Forty lines put the
+  // one button past the room below the trigger, and Enter on the trigger focuses it as the popup
+  // opens, so it must show inside the popup and the viewport.
+  it("shows the control that takes focus at open", async () => {
+    mountTall({ showArrow: false, popupClass: "", lines: 40, save: true });
+    const dialog = await openTall("enter");
+    const save = named("Save");
+    await expect.element(save).toHaveFocus();
+    await vi.waitFor(() => {
+      const control = elementOf(save).getBoundingClientRect();
+      const box = dialog.getBoundingClientRect();
+      expect(control.top).toBeGreaterThanOrEqual(box.top);
+      expect(control.bottom).toBeLessThanOrEqual(Math.min(box.bottom, window.innerHeight));
+    });
   });
 });

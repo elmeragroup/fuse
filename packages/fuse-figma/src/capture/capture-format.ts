@@ -1,6 +1,7 @@
 /**
  * The capture of a component set: what Chromium rendered for each cell of the set's matrix, as the
- * capture-backed cascade reads it. A capture holds the DOM below each cell's root, each element's
+ * capture-backed cascade reads it. A capture holds the DOM below each cell's root, and an element
+ * beside it that the renderer names as the root's last child (`beside`), each element's
  * winning authored declarations with where they came from, and where each custom property a
  * declaration reads is set. It holds no measured box, so a capture taken on macOS and one taken on
  * Linux agree, and the repository keeps it as a reviewed input under `captures/`.
@@ -328,6 +329,15 @@ export type CapturedElement = {
   readonly unmatched: readonly string[];
   /** What the capture measured of the element, absent where it recorded nothing. */
   readonly measured?: MeasuredFacts;
+  /**
+   * Set on an element the page draws after the root, in the root's parent, which the capture
+   * records as the root's last child, as Popover's arrow beside its scrolling popup: its rules and
+   * inherited values are its own, read where it sits, and the build lays it out against the root's
+   * box, outside the root's clip. Its `owner` and `variables` count the root as its parent, so a
+   * class or a variable on the element around the root reads one level off. The arrow's own classes
+   * style it and it reads only the theme's variables, so it reads none.
+   */
+  readonly beside?: true;
   readonly children: readonly CapturedElement[];
 };
 
@@ -344,6 +354,7 @@ const CapturedElementSchema: Schema.Codec<CapturedElement> = Schema.Struct({
   variables: Schema.Record(Schema.String, VariableSourceSchema),
   unmatched: Schema.Array(Schema.String),
   measured: Schema.optionalKey(MeasuredFactsSchema),
+  beside: Schema.optionalKey(Schema.Literal(true)),
   children: Schema.Array(Schema.suspend((): Schema.Codec<CapturedElement> => CapturedElementSchema)),
 });
 
@@ -474,6 +485,7 @@ function printElement(element: CapturedElement, indent: string): string {
       ["variables", JSON.stringify(element.variables)],
       ["unmatched", JSON.stringify(element.unmatched)],
       ...(element.measured === undefined ? [] : [["measured", JSON.stringify(element.measured)] as const]),
+      ...(element.beside === undefined ? [] : [["beside", "true"] as const]),
       [
         "children",
         list(

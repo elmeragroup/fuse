@@ -14,7 +14,9 @@
  *   layers unclipped, beside a sibling that clips for its own shadow.
  * - A root that clips only for its shadow, and whose last layers hang past its edges by their centre,
  *   as a Popover arrow 6px above its popup, draws its box as a clipping frame inside an unclipped
- *   root that holds those layers after it ({@link wrapHanging}).
+ *   root that holds those layers after it ({@link wrapHanging}). So does a root that clips in CSS,
+ *   where those layers are the ones the capture read beside it, outside its clip, as the arrow beside
+ *   a Popover popup that scrolls.
  */
 import { fixedLength, NO_LIMITS, ZERO } from "./kit-spec";
 import type {
@@ -134,23 +136,29 @@ function hangsPast(layer: FrameLayerSpec): boolean {
  * (https://github.com/elmeragroup/fuse/issues/844#issuecomment-7061135720). That probe resized a
  * fixed frame under a hugging root. No real file has resized an instance of this shape yet (#922).
  *
+ * A root whose CSS clips it, as a Popover popup that scrolls, clips its own layers in CSS too, so
+ * only the last layers the capture read beside it, which CSS paints outside its clip, come after the
+ * frame, and they all hang past its edges. The frame keeps the root's clip.
+ *
  * @param root - The variant's root, as mapped.
  * @param clippedInCss - Whether the root's CSS clips it.
  * @param key - The key and name of the frame that draws the box.
- * @returns The wrapped root, or undefined where the root does not clip only for its shadow or no
- *   last layer hangs past its edges.
+ * @param beside - How many of the root's last layers the capture read beside it, 0 by default.
+ * @returns The wrapped root, or undefined where the root clips neither for its shadow alone nor in
+ *   CSS with layers beside it, or where its last layers do not all hang past its edges.
  */
 export function wrapHanging(
   root: ComponentRootSpec,
   clippedInCss: boolean,
-  key: string
+  key: string,
+  beside = 0
 ): ComponentRootSpec | undefined {
-  if (!root.clips || clippedInCss) {
+  if (!root.clips || (clippedInCss && beside === 0)) {
     return undefined;
   }
   const hanging = (layer: ChildLayerSpec) => layer.kind === "frame" && hangsPast(layer);
-  const first = root.children.findIndex(hanging);
-  if (first === -1 || !root.children.slice(first).every(hanging)) {
+  const first = clippedInCss ? root.children.length - beside : root.children.findIndex(hanging);
+  if (first < 0 || first >= root.children.length || !root.children.slice(first).every(hanging)) {
     return undefined;
   }
   const { name, opacity, children, sizing, limits, ...box } = root;

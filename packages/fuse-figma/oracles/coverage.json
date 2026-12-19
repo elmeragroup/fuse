@@ -5025,6 +5025,14 @@
         "className": "data-[side=top]:rotate-180"
       },
       {
+        "part": "arrow",
+        "className": "peer-data-ending-style:opacity-0"
+      },
+      {
+        "part": "arrow",
+        "className": "peer-data-starting-style:opacity-0"
+      },
+      {
         "part": "field",
         "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
       },
@@ -9914,7 +9922,7 @@
     },
     {
       "set": "popover-content",
-      "part": "div",
+      "part": "popover-arrow",
       "className": "tailwind preflight",
       "property": "border",
       "reason": "Tailwind's preflight sets `border: 0 solid` on every element and pseudo-element, which here wins only the `border-image` longhands, each at its initial value, or a zero width that paints no border and takes no room.",

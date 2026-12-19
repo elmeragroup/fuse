@@ -145,6 +145,7 @@ export class CaptureCellCascade {
         ? percentHeightBasis(chain, this.#read.context.variables, lengthAsDeclared)
         : undefined;
       box.stretchedToHost = height === "auto" && stretchedToHost(chain, lengthAsDeclared);
+      box.beside = first.root.children.filter((child) => child.beside === true).length;
       return box;
     }
     if (open._tag === "anchored") {

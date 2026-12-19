@@ -73,6 +73,12 @@ export type CellRequest = {
    * union is the cell's box. The resting twin's slot uses the same ones.
    */
   readonly measured: readonly string[];
+  /**
+   * Selectors for the elements beside the measured root, as `besideSelectors` reads them: the page
+   * shows them with the root, the capture reads them as its last children, and the cell's box leaves
+   * them out. None when undefined.
+   */
+  readonly beside?: readonly string[];
   /** How many slots the cell spans across, as `cellRoom` gives them. */
   readonly span: number;
   /** The height of the viewport the cell's root sits in, or undefined, as `cellRoom` gives it. */
@@ -515,15 +521,16 @@ async function checkSlots(page: Page, slots: readonly CheckedSlot[], padding: nu
 /** The cells a page holds for its requests: each request's cell, then each resting twin. */
 function pageCellsOf(requests: readonly CellRequest[]): PageCell[] {
   return [
-    ...requests.map(({ id, content, measured, span, height, shows }) => ({
+    ...requests.map(({ id, content, measured, beside, span, height, shows }) => ({
       id,
       content,
       measured,
+      beside,
       span,
       height,
       shows,
     })),
-    ...requests.flatMap(({ id, resting, measured, span, height, shows }) =>
+    ...requests.flatMap(({ id, resting, measured, beside, span, height, shows }) =>
       resting === undefined
         ? []
         : [
@@ -531,6 +538,7 @@ function pageCellsOf(requests: readonly CellRequest[]): PageCell[] {
               id: `${REFERENCE_PREFIX}${id}`,
               content: resting,
               measured,
+              beside,
               span,
               height,
               shows,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useRef } from "react";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -87,13 +87,18 @@ async function openSettled(): Promise<HTMLElement> {
   return dialog;
 }
 
+/** The arrow, which the positioner draws beside the popup, or `null` without one. */
+function arrowOf(dialog: HTMLElement): Element | null {
+  return dialog.parentElement?.querySelector(":scope > [data-slot=popover-arrow]") ?? null;
+}
+
 /**
  * Where an open popup's arrow sits and how it turns: the popup's side of the trigger, the gap from
  * the popup's edge that faces the trigger to the arrow's far edge, the arrow's vertical center
  * against the trigger's, and its `rotate`.
  */
 function arrowFacing(dialog: HTMLElement) {
-  const arrow = dialog.querySelector("[data-side]");
+  const arrow = arrowOf(dialog);
   const trigger = page.getByRole("button", { name: "Details", exact: true }).element();
   if (!(arrow instanceof HTMLElement)) throw new Error("expected the arrow");
   const box = arrow.getBoundingClientRect();
@@ -180,7 +185,7 @@ describe("Popover", () => {
   it("omits the arrow by default and renders it with matching data-side when showArrow is set", async () => {
     const { rerender } = renderThemed(<BasicPopover />);
     const dialog = await openPopover();
-    expect(dialog.querySelector("[data-side]")).toBeNull();
+    expect(arrowOf(dialog)).toBeNull();
 
     rerender(
       <div style={{ padding: 240 }}>
@@ -188,7 +193,7 @@ describe("Popover", () => {
       </div>
     );
     const withArrow = await openPopover();
-    const arrow = withArrow.querySelector("[data-side]");
+    const arrow = arrowOf(withArrow);
     expect(arrow).not.toBeNull();
     expect(arrow?.getAttribute("data-side")).toBe(withArrow.getAttribute("data-side"));
     expect(withArrow.getAttribute("data-side")).toBe("top");
@@ -438,5 +443,99 @@ describe("Popover", () => {
     const scope = dialog.closest("[data-theme-identity=branded]");
     expect(scope).not.toBeNull();
     expect([...document.body.children].includes(dialog)).toBe(false);
+  });
+
+  // Oracle: the 896px viewport. Thirty lines run past it, so a popup that stops at the room below
+  // its trigger must end inside it and scroll, and an absolute element in it must not grow the page.
+  it("stops a popup taller than the room below its trigger inside the viewport and scrolls its last line into reach", async () => {
+    renderThemed(
+      <Popover.Root>
+        <Popover.Trigger>Details</Popover.Trigger>
+        <Popover.Content collisionAvoidance={{ fallbackAxisSide: "none" }}>
+          {Array.from({ length: 30 }, (_, index) => (
+            <p key={index}>Line {index + 1}</p>
+          ))}
+          <span className="sr-only">Absolute in the popup</span>
+        </Popover.Content>
+      </Popover.Root>
+    );
+    const pageHeight = document.scrollingElement?.scrollHeight ?? 0;
+    const dialog = await openSettled();
+    expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(document.scrollingElement?.scrollHeight).toBe(pageHeight);
+    dialog.scrollTop = dialog.scrollHeight;
+    const last = page.getByText("Line 30").element().getBoundingClientRect();
+    expect(last.bottom).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom);
+  });
+
+  // Oracle: the popup's own box. Two paragraphs and a button in a 288px popup made a row wrap their
+  // text and stay inside it, so nothing scrolls sideways, as a row with no cap lays them out. The
+  // 800px viewport turns the `sm:` row on, and the consumer's classes come unlayered after Fuse's.
+  it.each(["flex-row", "flex-row flex-wrap", "sm:flex-row sm:*:shrink"])(
+    "keeps the parts of a %s popup inside it",
+    async (className) => {
+      const style = document.createElement("style");
+      style.textContent =
+        "@media (min-width: 40rem) { .sm\\:flex-row { flex-direction: row } .sm\\:\\*\\:shrink > * { flex-shrink: 1 } }";
+      document.head.append(style);
+      await page.viewport(800, 896);
+      onTestFinished(async () => {
+        style.remove();
+        await page.viewport(414, 896);
+      });
+      renderThemed(
+        <Popover.Root>
+          <Popover.Trigger>Details</Popover.Trigger>
+          <Popover.Content aria-label="Row" className={className}>
+            <p>Invoice period and billing address for the customer</p>
+            <p>Delivery point and metering identifier for the site</p>
+            <button type="button" className="whitespace-nowrap">
+              Save changes
+            </button>
+          </Popover.Content>
+        </Popover.Root>
+      );
+      const dialog = await openSettled();
+      const first = dialog.firstElementChild?.getBoundingClientRect();
+      expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+      expect(first?.left).toBeGreaterThanOrEqual(dialog.getBoundingClientRect().left);
+    }
+  );
+
+  // Oracle: the title's own text. A title that truncates clips what overflows it, so a stack that
+  // shrank it under the height cap would cut its line, which must show whole above the scroll.
+  it("keeps a truncating title's line whole in a popup taller than the room below its trigger", async () => {
+    renderThemed(
+      <Popover.Root>
+        <Popover.Trigger>Details</Popover.Trigger>
+        <Popover.Content collisionAvoidance={{ fallbackAxisSide: "none" }}>
+          <Popover.Title className="truncate">Delivery point and metering identifier</Popover.Title>
+          {Array.from({ length: 30 }, (_, index) => (
+            <p key={index}>Line {index + 1}</p>
+          ))}
+        </Popover.Content>
+      </Popover.Root>
+    );
+    const dialog = await openSettled();
+    expect(dialog.scrollHeight).toBeGreaterThan(dialog.clientHeight);
+    const title = page.getByRole("heading").element();
+    expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight);
+  });
+
+  // Oracle: CSS paints the arrow where nothing clips it, so the point at its centre hits it, and it
+  // touches the popup's top edge, which faces the trigger above.
+  it("keeps the arrow on the popup's edge, unclipped, when the popup is relative and scrolls", async () => {
+    renderThemed(
+      <div style={{ padding: 240 }}>
+        <BasicPopover showArrow side="bottom" className="relative" />
+      </div>
+    );
+    const dialog = await openSettled();
+    const arrow = arrowOf(dialog);
+    if (!(arrow instanceof HTMLElement)) throw new Error("expected the arrow");
+    const box = arrow.getBoundingClientRect();
+    expect(Math.abs(box.bottom - dialog.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    expect(hit).toBe(arrow);
   });
 });
