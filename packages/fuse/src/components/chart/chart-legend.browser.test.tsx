@@ -17,11 +17,11 @@ afterEach(() => {
   document.documentElement.removeAttribute("data-density");
 });
 
-function legend() {
+function legend(side: "top" | "bottom" | "start" | "end" = "bottom") {
   return renderThemed(
     <S06Chart>
       <Chart.Bar dataKey="household" />
-      <Chart.LegendToggleGroup />
+      <Chart.LegendToggleGroup side={side} />
     </S06Chart>
   );
 }
@@ -55,6 +55,36 @@ describe("legend toggles", () => {
     expect(status?.textContent).toBe("Ingen serie valgt");
     // Root's data-selected attribute is its public paint contract.
     expect(host.querySelector('[data-slot="chart"]')?.hasAttribute("data-selected")).toBe(false);
+  });
+
+  // The column is the side legend's documented layout; the ToggleGroup recipe's row must not win it.
+  it.each(["start", "end"] as const)("stack in one column beside the plot at the %s side", (side) => {
+    legend(side);
+    const [first, second] = ["Husholdning", "Hytte"].map((name) =>
+      page.getByRole("button", { name }).element().getBoundingClientRect()
+    );
+    expect(second?.top).toBeGreaterThanOrEqual(first?.bottom ?? Number.POSITIVE_INFINITY);
+  });
+
+  // A side legend is a column, so Up and Down step it; a top or bottom one is a row, stepped by Left
+  // and Right. Its data-orientation, which Base UI writes for its group, says which.
+  it.each([
+    ["start", "vertical", "{ArrowDown}", "{ArrowUp}"],
+    ["end", "vertical", "{ArrowDown}", "{ArrowUp}"],
+    ["top", "horizontal", "{ArrowRight}", "{ArrowLeft}"],
+    ["bottom", "horizontal", "{ArrowRight}", "{ArrowLeft}"],
+  ] as const)("steps a %s legend %s with %s and %s", async (side, orientation, next, previous) => {
+    const { host } = legend(side);
+    const group = host.querySelector('[data-slot="chart-legend-toggle-group"]');
+    expect(group?.getAttribute("data-orientation")).toBe(orientation);
+    const first = page.getByRole("button", { name: "Husholdning" });
+    const second = page.getByRole("button", { name: "Hytte" });
+    await expect.element(first).toBeVisible();
+    first.element().focus();
+    await userEvent.keyboard(next);
+    await expect.element(second).toHaveFocus();
+    await userEvent.keyboard(previous);
+    await expect.element(first).toHaveFocus();
   });
 
   it("draws a 1 px outline on the pressed toggle, which survives forced colors", async () => {

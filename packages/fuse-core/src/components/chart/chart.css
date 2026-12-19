@@ -951,8 +951,9 @@
   /*
     While a layer's labels need more room past the dial than the default gutter, a start or end
     legend or toggle group moves under the dial at any width, so neither shares the dial's row with
-    that room. A toggle group there spans the dial's columns, as a legend does, so its toggles wrap
-    instead of widening the side columns.
+    that room. A legend or toggle group there spans the dial's columns, so its items wrap instead
+    of widening the side columns. A start or end toggle group stays the column its vertical arrow
+    keys step through, its toggles centered under the dial.
   */
   [data-slot="chart-polar-frame"]:has(> [data-room])
     > [data-slot="chart-legend"]:is([data-side="start"], [data-side="end"]) {
@@ -972,7 +973,12 @@
   [data-slot="chart-polar-frame"]:has(> [data-room])
     > [data-slot="chart-legend-toggle-group"]:is([data-side="start"], [data-side="end"]) {
     grid-area: toggles-bottom;
-    flex-direction: row;
+  }
+
+  [data-slot="chart-polar-frame"]:has(> [data-room])
+    > [data-slot="chart-legend-toggle-group"]:is([data-side="start"], [data-side="end"])
+    > [data-slot="chart-legend-toggle"] {
+    align-self: center;
   }
 
   /*

@@ -70,6 +70,35 @@ export function pieSvg(host: HTMLElement): SVGSVGElement {
   return svg;
 }
 
+/** Where each legend toggle sits against the dial, in toggle order. */
+export type ToggleColumn = {
+  /** Each toggle's top edge. */
+  readonly tops: readonly number[];
+  /** Each toggle's center minus the dial's center, along the row. */
+  readonly offsets: readonly number[];
+  /** Whether each toggle is narrower than the dial. */
+  readonly narrower: readonly boolean[];
+};
+
+/**
+ * Reads where the legend toggles sit against the dial.
+ *
+ * @param host - The rendered chart's host.
+ * @returns The toggles' tops, their centers' offsets from the dial's and whether each is narrower.
+ */
+export function toggleColumn(host: HTMLElement): ToggleColumn {
+  const dial = pieSvg(host).getBoundingClientRect();
+  const center = dial.left + dial.width / 2;
+  const toggles = [...host.querySelectorAll('[data-slot="chart-legend-toggle"]')].map((toggle) =>
+    toggle.getBoundingClientRect()
+  );
+  return {
+    tops: toggles.map((toggle) => toggle.top),
+    offsets: toggles.map((toggle) => toggle.left + toggle.width / 2 - center),
+    narrower: toggles.map((toggle) => toggle.width < dial.width),
+  };
+}
+
 /** Dispatch a mouse pointer move onto the listbox at a client point, at once. */
 function moveAt(x: number, y: number): void {
   page

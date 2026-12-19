@@ -29,6 +29,7 @@ import {
   hoverAt,
   pieSvg,
   sectors,
+  toggleColumn,
 } from "../../fuse/test/chart/pie";
 import { pointHeld } from "../../fuse/test/clock-neutral-input";
 import "../dist/chart.css";
@@ -124,8 +125,27 @@ const SEVEN_CONFIG = {
   g: { label: "G", color: "chart-7" },
 } as const satisfies ChartConfig;
 
-const DATA = { halves: HALVES, bill: BILL, fold: FOLD_BEFORE, foldAfter: FOLD_AFTER, seven: SEVEN } as const;
-const Data = Schema.Literals(["halves", "bill", "fold", "foldAfter", "seven"]);
+/** Six short categories, whose outside labels at 320 px need more room than the default gutter. */
+const SIX_CONFIG = {
+  a: { label: "Strøm", color: "chart-1" },
+  b: { label: "Nettleie", color: "chart-2" },
+  c: { label: "Avgifter", color: "chart-3" },
+  d: { label: "Fastledd", color: "chart-4" },
+  e: { label: "Påslag", color: "chart-5" },
+  f: { label: "Mva.", color: "chart-6" },
+} as const satisfies ChartConfig;
+
+const SIX = Object.keys(SIX_CONFIG).map((part, index) => ({ part, kr: 60 - index * 8 }));
+
+const DATA = {
+  halves: HALVES,
+  bill: BILL,
+  fold: FOLD_BEFORE,
+  foldAfter: FOLD_AFTER,
+  seven: SEVEN,
+  six: SIX,
+} as const;
+const Data = Schema.Literals(["halves", "bill", "fold", "foldAfter", "seven", "six"]);
 type Data = typeof Data.Type;
 
 /** The parts a scene draws in the chart's body. */
@@ -139,6 +159,7 @@ const Body = Schema.Literals([
   "tooltip",
   "short",
   "outside",
+  "sideToggles",
   "glow",
   "look",
 ]);
@@ -173,6 +194,8 @@ const body = <Msg>(pie: PieChartParts<Msg>, h: Html.H<Msg>, parts: Body, look: L
       return [pie.pie(), pie.labels({ content: (entry) => [entry.share()] })];
     case "outside":
       return [pie.pie(), pie.labels({ position: "outside" })];
+    case "sideToggles":
+      return [pie.pie(), pie.labels({ position: "outside" }), pie.legendToggleGroup({ side: "start" })];
     case "glow":
       return [pie.glow({ dataKey: "strom" }), pie.pie()];
     case "center":
@@ -254,7 +277,9 @@ const PieScene = Html.component({
       ? FOLD_CONFIG
       : model.data === "seven"
         ? SEVEN_CONFIG
-        : HALVES_CONFIG;
+        : model.data === "six"
+          ? SIX_CONFIG
+          : HALVES_CONFIG;
     const chart = PieChart(h, {
       label: "Regning",
       props: {
@@ -593,6 +618,18 @@ describe("the legend", () => {
       "0.45",
       "0.45",
     ]);
+  });
+
+  it("stacks a start group's toggles one per line under the dial, each centered on it", async () => {
+    // At 320 px the outside labels name a room, so the group moves under the dial and stays a
+    // column, one toggle per line, each centered under the dial at its own width.
+    const host = mountPie({ data: "six", body: "sideToggles" });
+    // The labels name their room after they measure, and the group moves under the dial then.
+    await expect.poll(() => host.querySelector("[data-room]")).not.toBeNull();
+    const { tops, offsets, narrower } = toggleColumn(host);
+    expect(tops.slice(1).map((top, index) => top > (tops[index] ?? top))).toEqual(Array(5).fill(true));
+    for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1);
+    expect(narrower).toEqual(Array(6).fill(true));
   });
 
   it("drops the highlight when the hovered toggle's category leaves the data", async () => {

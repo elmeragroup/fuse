@@ -13,6 +13,7 @@ import {
   dialPoint,
   hoverAt,
   pieSvg,
+  toggleColumn,
   polarFigure,
   sectors,
 } from "../../../test/chart/pie";
@@ -284,6 +285,16 @@ const LONG = {
 } as const satisfies ChartConfig;
 
 const LONG_ROWS = Object.keys(LONG).map((part, index) => ({ part, kr: 60 - index * 8 }));
+
+/** The same six slices with short labels, which at 320 px still need more than the default gutter. */
+const SHORT = {
+  a: { label: "Strøm", color: "chart-1" },
+  b: { label: "Nettleie", color: "chart-2" },
+  c: { label: "Avgifter", color: "chart-3" },
+  d: { label: "Fastledd", color: "chart-4" },
+  e: { label: "Påslag", color: "chart-5" },
+  f: { label: "Mva.", color: "chart-6" },
+} as const satisfies ChartConfig;
 
 /**
  * Twelve slices, one of nearly the whole bill and eleven small ones, whose labels bunch on one side
@@ -647,6 +658,30 @@ describe("a LegendToggleGroup beside long outside labels", () => {
       expect(toggle.left).toBeGreaterThanOrEqual(figure.left);
       expect(toggle.right).toBeLessThanOrEqual(figure.right);
     }
+  });
+});
+
+describe("a start LegendToggleGroup under the dial", () => {
+  // At 320 px the outside labels name a room, so the group moves under the dial and stays a column,
+  // one toggle per line, each centered under the dial at its own width.
+  it("stacks its toggles one per line, each centered on the dial", async () => {
+    const { host } = renderThemed(
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 320 }}>
+          <PieChart.Root data={LONG_ROWS} config={SHORT} nameKey="part" valueKey="kr" aria-label="Regning">
+            <PieChart.Pie />
+            <PieChart.Labels position="outside" />
+            <PieChart.LegendToggleGroup side="start" />
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+    // The labels name their room after they measure, and the group moves under the dial then.
+    await expect.poll(() => host.querySelector("[data-room]")).not.toBeNull();
+    const { tops, offsets, narrower } = toggleColumn(host);
+    expect(tops.slice(1).map((top, index) => top > (tops[index] ?? top))).toEqual(Array(5).fill(true));
+    for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1);
+    expect(narrower).toEqual(Array(6).fill(true));
   });
 });
 

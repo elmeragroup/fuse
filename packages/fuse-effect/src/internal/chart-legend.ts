@@ -114,9 +114,11 @@ export type ChartLegendToggleGroupOptions<Msg, R, K extends string> = {
   /** The group's name. Defaults to the dictionary's word for the series, such as `Series`. */
   readonly label?: string | undefined;
   /**
-   * Where the group sits around the plot. Defaults to `"bottom"`. In a pie or radar chart whose
-   * outside labels need more room than the default gutter, a `"start"` or `"end"` group moves
-   * under the dial.
+   * Where the group sits around the plot. Defaults to `"bottom"`. A `"start"` or `"end"` group is a
+   * vertical column, which ArrowDown and ArrowUp step through, and a `"top"` or `"bottom"` group a
+   * row, which ArrowRight and ArrowLeft step through. In a pie or radar chart whose outside labels
+   * need more room than the default gutter, a `"start"` or `"end"` group moves under the dial and
+   * stays a column there, one toggle per line, so each toggle adds a line to the chart's height.
    */
   readonly side?: ChartLegendSide | undefined;
   /**
@@ -287,7 +289,12 @@ export const legendParts = <Msg>(h: Html.H<Msg>, readout: ChartReadout, icons: C
         h.span.children(labelText(entry.key)),
       ]);
     return ToggleGroup<Msg, R>(h, {
-      props: { value: selected === null ? [] : [selected], items: toggles.map((value) => ({ value })) },
+      props: {
+        value: selected === null ? [] : [selected],
+        items: toggles.map((value) => ({ value })),
+        // A side legend is a column, so its arrow keys are Up and Down.
+        orientation: side === "start" || side === "end" ? "vertical" : "horizontal",
+      },
       // Each toggle's own layer asks for its series, so the kit's change event asks for nothing.
       onEmit: () => undefined,
       size: "xs",
