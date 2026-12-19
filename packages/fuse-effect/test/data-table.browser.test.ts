@@ -470,10 +470,11 @@ describe("DataTable pagination", () => {
     expect(page.getByText("Page 1 of 1", { exact: true }).elements()).toHaveLength(2);
   });
 
+  // The provider is en-US, so the table's own locale names the popup's hidden dismiss button too.
   it.each([
-    ["en-US", "Page 1,284 of 12,840", "Rows per page", "1,000"],
-    ["nb-NO", "Side 1\u00a0284 av 12\u00a0840", "Rader per side", "1\u00a0000"],
-  ] as const)("groups page numbers and page sizes in %s", async (locale, status, label, size) => {
+    ["en-US", "Page 1,284 of 12,840", "Rows per page", "1,000", "Close"],
+    ["nb-NO", "Side 1\u00a0284 av 12\u00a0840", "Rader per side", "1\u00a0000", "Lukk"],
+  ] as const)("groups page numbers and page sizes in %s", async (locale, status, label, size, dismiss) => {
     mount({ scenario: "serverLarge", provider: "en-US", locale });
     await expect.element(page.getByRole("status")).toBeVisible();
     expect.soft(statusRegion().textContent).toBe(status);
@@ -482,6 +483,7 @@ describe("DataTable pagination", () => {
     await userEvent.click(trigger);
     const option = page.getByRole("option").last();
     await expect.element(option).toBeVisible();
+    expect.soft(page.getByRole("button", { name: dismiss, exact: true }).elements()).toHaveLength(1);
     expect(option.element().textContent).toBe(size);
     await userEvent.click(option);
     await expect.poll(() => trigger.textContent).toBe(size);
