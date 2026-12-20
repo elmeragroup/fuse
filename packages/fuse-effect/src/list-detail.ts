@@ -30,6 +30,9 @@
  *   the pane, and the Sheet returns none; focus the user moves out of the detail before the pane
  *   takes it stays there. A Sheet the root opened on narrowing returns focus, when it closes, to
  *   the list item that last held focus. These hold inside a shadow root too.
+ * - Pane stop: the pane takes focus from script with `tabindex="-1"`, and while its content
+ *   overflows it takes `tabindex="0"`, so Tab reaches it and the browser's scrolling keys scroll
+ *   it, as in React Fuse.
  * - Dialogs in the detail: a Fuse Dialog, AlertDialog or Sheet open in the detail when the layout
  *   changes sends its `RequestedClose`, with the reason `focus-out`, as React Fuse's nested dialog
  *   closes with the Sheet or the pane it was in. The old detail stays drawn for one frame, departing.
@@ -66,14 +69,22 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { listenerMount } from "./internal/element-mount";
 import { DETAIL_MARK, LIST_MARK, ListDetailEvents, ListDetailLayout } from "./internal/list-detail-layout";
 import type { ListDetailLayoutName, ListDetailSplit } from "./internal/list-detail-layout";
 import { cornerCloseButton } from "./internal/overlay-close";
 import { OverlayExclusion } from "./internal/overlay-exclusion";
+import { scrollStop } from "./internal/scroll-stop";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 import { Sheet } from "./sheet";
 import type { SheetSize } from "./sheet";
+
+/**
+ * The pane's keyboard stop: `tabindex="0"` while the pane's content overflows, and the `-1` the
+ * pane takes focus from script with otherwise, as React Fuse's pane.
+ */
+const PaneScrollStop = listenerMount("Fuse.ListDetail.PaneScrollStop", scrollStop("-1"));
 
 export { ListDetailCloseReason, ListDetailEvents } from "./internal/list-detail-layout";
 export type { ListDetailLayoutName, ListDetailSplit } from "./internal/list-detail-layout";
@@ -225,7 +236,8 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
           },
           close: () => undefined,
         });
-        // The ring shows where a change of layout moved focus; the pane takes focus only from script.
+        // The ring shows where a change of layout moved focus. The pane takes focus from script, and
+        // from the keyboard only while it overflows.
         return scoped(
           state
             .pane(
@@ -234,7 +246,7 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
                 "data-layout": "split",
                 [DETAIL_MARK]: state.id,
                 tabindex: "-1",
-              })
+              }).onMount(PaneScrollStop())
             )
             .attr("aria-label", options["aria-label"])
             .forward((node) => node.attr("aria-labelledby", titleId))

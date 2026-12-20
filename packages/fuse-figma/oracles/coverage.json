@@ -2448,6 +2448,26 @@
         "className": "[[data-side=top]>&]:self-end"
       },
       {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:ring-2"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:ring-ring"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:outline-hidden"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:-outline-offset-2"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:ring-inset"
+      },
+      {
         "part": "sheet-title",
         "className": "[:where([data-slot=sheet-content-inner]:has(>[data-slot=sheet-close].absolute))>&]:pr-[calc(var(--control-h-sm)+1.5rem)]"
       },
@@ -8121,6 +8141,26 @@
       {
         "part": "sheet-content-inner",
         "className": "[[data-side=top]>&]:self-end"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:ring-2"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:ring-ring"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:outline-hidden"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:-outline-offset-2"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "focus-visible:ring-inset"
       },
       {
         "part": "list-detail-title",

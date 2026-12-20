@@ -29,6 +29,8 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useScrollStop } from "../../hooks/use-scroll-stop";
 import { definedProps } from "../../internal/defined-props";
 import { useOverlayRootOverride } from "../../internal/overlay-exclusion";
 import { OverlayCloseButton } from "../overlay/overlay-close-button";
@@ -138,7 +140,12 @@ export type SheetContentProps = ComponentProps<typeof SheetPrimitive.Popup> &
     closeLabel?: string;
   };
 
-/** The sheet panel, with its scrim and portal. */
+/**
+ * The sheet panel, with its scrim and portal.
+ *
+ * At a small snap point the panel's column can scroll. While it overflows, the column takes
+ * `tabIndex` 0, so a keyboard user can Tab to it and scroll it, as `Sheet.Body` does.
+ */
 export function SheetContent({
   className,
   children,
@@ -150,6 +157,7 @@ export function SheetContent({
   ...props
 }: SheetContentProps): ReactElement | null {
   const side = use(SheetSideContext);
+  const [column, scrolls] = useScrollStop<HTMLDivElement>();
 
   return (
     <OverlayPortal portal={SheetPortal} container={container}>
@@ -164,7 +172,11 @@ export function SheetContent({
           data-side={side}
           className={mergeClassName(className, sheetContentVariants({ size }))}
           {...definedProps(props)}>
-          <SheetPrimitive.Content data-slot="sheet-content-inner" className={sheetContentInnerClass}>
+          <SheetPrimitive.Content
+            ref={column}
+            data-slot="sheet-content-inner"
+            {...(scrolls && { tabIndex: 0 })}
+            className={sheetContentInnerClass}>
             {children}
             {showCloseButton ? (
               <SheetPrimitive.Close
@@ -192,9 +204,24 @@ export function SheetHeader({ className, ...props }: ComponentProps<"div">): Rea
 /**
  * The panel's scrolling region. The header and footer stay in place while the body scrolls.
  * At a small snap point, the whole column can scroll to keep focused controls in view.
+ *
+ * While its content overflows, the body takes `tabIndex` 0, so a keyboard user can Tab to it and
+ * scroll it with the browser's scrolling keys, as `Table.Root`'s viewport does. Overflow is the only
+ * condition, so a body holding a control keeps the stop. A body that fits writes no `tabIndex`. The
+ * server renders no stop, and the first measure after mount adds it.
  */
-export function SheetBody({ className, ...props }: ComponentProps<"div">): ReactElement {
-  return <div data-slot="sheet-body" className={cn(sheetBodyClass, className)} {...props} />;
+export function SheetBody({ className, ref, ...props }: ComponentProps<"div">): ReactElement {
+  const [region, scrolls] = useScrollStop<HTMLDivElement>();
+  const attach = useMergedRefs(ref, region);
+  return (
+    <div
+      ref={attach}
+      data-slot="sheet-body"
+      {...(scrolls && { tabIndex: 0 })}
+      className={cn(sheetBodyClass, className)}
+      {...definedProps(props)}
+    />
+  );
 }
 
 /** The sheet's actions, stacked at the bottom of the panel. */

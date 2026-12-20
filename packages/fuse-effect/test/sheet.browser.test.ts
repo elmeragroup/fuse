@@ -465,8 +465,13 @@ describe("Sheet", () => {
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       expect(hit?.closest("button")).toBe(close);
       dialog.focus();
-      for (const name of ["Edit", "History", "Done", "Close"]) {
+      // The body overflows its share of the panel, so it is a stop of its own after the header (#1567).
+      for (const name of ["Edit", "body", "History", "Done", "Close"]) {
         await userEvent.keyboard("{Tab}");
+        if (name === "body") {
+          expect(document.activeElement).toBe(dialog.querySelector('[data-slot="sheet-body"]'));
+          continue;
+        }
         const action = page.getByRole("button", { name, exact: true }).element();
         expect(document.activeElement).toBe(action);
         const bounds = action.getBoundingClientRect();

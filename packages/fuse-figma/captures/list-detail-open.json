@@ -372,13 +372,13 @@
             {
               "tag": "div",
               "attributes": {"data-drawer-content":"","data-slot":"sheet-content-inner"},
-              "classes": ["flex","h-full","w-full","flex-col","gap-(--surface-gap-lg)","overflow-y-auto","[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]","[[data-side=top]>&]:self-end"],
+              "classes": ["flex","h-full","w-full","flex-col","gap-(--surface-gap-lg)","overflow-y-auto","[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]","[[data-side=top]>&]:self-end","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","focus-visible:-outline-offset-2","focus-visible:ring-inset"],
               "text": "",
               "declarations": [87,88,6,89,90,91,92,93,163,171,172,169,173,174],
               "initial": [88,91,92,93],
               "pseudo": {},
               "variables": {"--border":{"_tag":"theme"},"--surface-gap-lg":{"_tag":"element","up":8}},
-              "unmatched": ["[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]","[[data-side=top]>&]:self-end"],
+              "unmatched": ["[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]","[[data-side=top]>&]:self-end","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","focus-visible:-outline-offset-2","focus-visible:ring-inset"],
               "children": [
                 {
                   "tag": "div",
