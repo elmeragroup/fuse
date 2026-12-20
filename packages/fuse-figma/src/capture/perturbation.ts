@@ -1,5 +1,5 @@
 /**
- * The perturbation probe's measurement: the sizing oracle of a set switched to its capture. Each
+ * The perturbation probe measures each kit set to check its sizing against the browser. Each
  * cell renders on a compare page as the capture renders it, and the probe measures every box of each
  * root it measures as rendered, with the element around the root 120px wider, and with the box's own
  * text longer and far longer. For an anchored composite it also measures the gap between the anchor

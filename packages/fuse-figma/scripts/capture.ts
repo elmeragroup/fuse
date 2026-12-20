@@ -1,12 +1,12 @@
 /**
- * `figma:capture`: capture the kit's capture-backed sets and the text style samples in Chromium, and
+ * `figma:capture`: capture the kit's sets and the text style samples in Chromium, and
  * write each capture to `captures/<key>.json`. With `--check`, the run writes nothing and fails
  * where a fresh capture differs from the kept file.
  *
  *     pnpm --filter @elmeragroup/fuse-figma figma:capture [<key>…] [--check] [--repeat <n>] [--shard <k>/<n>]
  *
- * With no key named, the run captures every set whose kit entry is switched to the capture, then the
- * text style samples, whose key is `text-styles`. `--repeat` takes each capture n times and fails
+ * With no key named, the run captures every kit set in order, then the text style samples under
+ * `text-styles`. `--repeat` takes each capture n times and fails
  * unless every run writes the same bytes. `--shard <k>/<n>` keeps every n-th of those targets,
  * starting at the k-th (`src/capture/capture-shard.ts`), so CI's figma-capture legs split the check.
  * Any value the flag is given, an empty one included, must be `<k>/<n>`. Omitting `--shard` keeps
