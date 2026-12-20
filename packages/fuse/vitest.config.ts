@@ -88,7 +88,11 @@ function browserProject(
     },
     test: {
       name,
-      setupFiles: ["./test/page-frame-setup.ts", "./test/failure-capture-setup.ts"],
+      setupFiles: [
+        "./test/page-frame-setup.ts",
+        "./test/pointer-setup.ts",
+        "./test/failure-capture-setup.ts",
+      ],
       // A WebKit hydration check ran past Vitest's 1 s `expect.poll` default on a saturated CI
       // runner.
       expect: { poll: { timeout: 10_000 } },

@@ -5,6 +5,7 @@ import type { ThemeInput } from "@elmeragroup/fuse/theme";
 import { LEGAL_THEMES, themeAxisAttributes, themeSlug } from "@elmeragroup/fuse/theme-catalog";
 
 import "../../../../packages/fuse/test/page-frame-setup";
+import "../../../../packages/fuse/test/pointer-setup";
 import { snapshotDocumentTheme } from "../../../../packages/fuse/test/themed-browser-render";
 import { documentAttributesOf, stampAttributes } from "../../src/document-theme";
 import type { Density } from "../../src/document-theme";
