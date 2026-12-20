@@ -16,7 +16,7 @@ const VIEWPORT = { width: 414, height: 896 } as const;
 const HANG_GUARD = 30_000;
 
 /**
- * What `page-frame-setup.ts` calls in both projects, the parity record's writer, and the app's
+ * The frame and pointer commands for both projects, the parity record's writer, and the app's
  * `index.html` served through its own config.
  */
 const browserCommands = {
@@ -98,7 +98,11 @@ export default mergeConfig(
           test: {
             name: "browser",
             include: ["test/**/*.browser.test.{ts,tsx}"],
-            setupFiles: ["../../packages/fuse/test/page-frame-setup.ts", "./test/teardown-setup.ts"],
+            setupFiles: [
+              "../../packages/fuse/test/page-frame-setup.ts",
+              "../../packages/fuse/test/pointer-setup.ts",
+              "./test/teardown-setup.ts",
+            ],
             browser: {
               enabled: true,
               headless: true,

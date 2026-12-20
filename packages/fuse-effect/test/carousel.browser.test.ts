@@ -5,7 +5,7 @@ import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as UiSchema from "effect/ui/UiSchema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { commands, page, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { nextFrames, pendingTimeout, pollFrames, useFakeTimeouts } from "../../fuse/test/animation-frames";
 import { settleTransitions } from "../../fuse/test/assert-invalid-ring.ts";
@@ -372,9 +372,6 @@ describe("Carousel roles and controls", () => {
 
   // Unit under test: the three controls' resting backgrounds. Oracle: the theme's --card color.
   it("rests Previous, Next and the rotation control on the card fill", async () => {
-    // A hovered outline button takes the muted fill, so the pointer rests off the page before
-    // the controls mount.
-    await commands.parkPointer();
     // Fake timeouts keep rotation on the first page.
     useFakeTimeouts();
     const { host } = mount({ count: 3, autoplay: true });

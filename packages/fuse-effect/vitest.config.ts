@@ -59,7 +59,7 @@ function browserProject(
       name,
       include: [...(files.include ?? ["test/**/*.browser.test.ts"])],
       exclude: [...(files.exclude ?? [])],
-      setupFiles: ["../fuse/test/failure-capture-setup.ts"],
+      setupFiles: ["../fuse/test/pointer-setup.ts", "../fuse/test/failure-capture-setup.ts"],
       browser: {
         enabled: true,
         headless: true,
