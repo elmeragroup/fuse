@@ -40,6 +40,8 @@ const FixtureProps = Schema.Struct({
   marks: Schema.Literals(["bar", "line", "both"]),
   /** Whether the chart draws a legend with values and the legend toggles. */
   legend: Schema.Boolean,
+  /** The side of the legend toggles. */
+  side: Schema.Literals(["top", "bottom", "start", "end"]),
 });
 
 const REORDERED = { b: TWO.b, a: TWO.a };
@@ -116,7 +118,7 @@ const Fixture = Html.component({
                   item: (li, entry) => li.children(entry.swatch(), entry.label(), entry.value()),
                 })
               : null,
-            h.props.legend ? chart.legendToggleGroup() : null
+            h.props.legend ? chart.legendToggleGroup({ side: h.props.side }) : null
           ),
       }),
       h.button
@@ -142,10 +144,11 @@ const mountChart = async (
   values: readonly number[],
   intro: "none" | "left" = "none",
   marks: "bar" | "line" | "both" = "bar",
-  legend = false
+  legend = false,
+  side: "top" | "bottom" | "start" | "end" = "bottom"
 ) => {
   mountEffect((container, key) =>
-    BrowserHost.mount(Fixture, { rows: rowsOf(values), intro, marks, legend }, container, { key })
+    BrowserHost.mount(Fixture, { rows: rowsOf(values), intro, marks, legend, side }, container, { key })
   );
   await nextFrames(2);
   return document.querySelector<HTMLElement>('[data-slot="chart"]');
@@ -432,6 +435,38 @@ describe("Chart legend", () => {
     await expect.poll(() => toggleA.element().getAttribute("aria-pressed")).toBe("false");
     expect(status?.textContent).toBe("No series selected");
     expect(figure?.hasAttribute("data-selected")).toBe(false);
+  });
+
+  // The column is the side legend's documented layout; the ToggleGroup recipe's row must not win it.
+  it.each(["start", "end"] as const)(
+    "stacks the toggles in one column beside the plot at the %s side",
+    async (side) => {
+      await mountChart([1, 3, 3, 2], "none", "bar", true, side);
+      const [first, second] = ["A", "B"].map((name) =>
+        page.getByRole("button", { name }).element().getBoundingClientRect()
+      );
+      expect(second?.top).toBeGreaterThanOrEqual(first?.bottom ?? Number.POSITIVE_INFINITY);
+    }
+  );
+
+  // A side legend is a column, so Up and Down step it; a top or bottom one is a row, stepped by Left
+  // and Right. Its data-orientation, which the kit writes for its group, says which.
+  it.each([
+    ["start", "vertical", "{ArrowDown}", "{ArrowUp}"],
+    ["end", "vertical", "{ArrowDown}", "{ArrowUp}"],
+    ["top", "horizontal", "{ArrowRight}", "{ArrowLeft}"],
+    ["bottom", "horizontal", "{ArrowRight}", "{ArrowLeft}"],
+  ] as const)("steps a %s legend %s with %s and %s", async (side, orientation, next, previous) => {
+    await mountChart([1, 3, 3, 2], "none", "bar", true, side);
+    const group = document.querySelector('[data-slot="chart-legend-toggle-group"]');
+    expect(group?.getAttribute("data-orientation")).toBe(orientation);
+    const first = page.getByRole("button", { name: "A" });
+    const second = page.getByRole("button", { name: "B" });
+    first.element().focus();
+    await userEvent.keyboard(next);
+    await expect.element(second).toHaveFocus();
+    await userEvent.keyboard(previous);
+    await expect.element(first).toHaveFocus();
   });
 
   it("dims the legend items of the series not selected", async () => {

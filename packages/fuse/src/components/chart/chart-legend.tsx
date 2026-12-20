@@ -91,8 +91,11 @@ export type ChartLegendToggleGroupProps = ChartLayerProps & {
   /** The group's name. Defaults to the dictionary's `Serier`. */
   "aria-label"?: string;
   /**
-   * Where the group sits around the plot. In a pie or radar chart whose outside labels need more
-   * room than the default gutter, a `"start"` or `"end"` group moves under the dial.
+   * Where the group sits around the plot. A `"start"` or `"end"` group is a vertical column, which
+   * ArrowDown and ArrowUp step through, and a `"top"` or `"bottom"` group a row, which ArrowRight
+   * and ArrowLeft step through. In a pie or radar chart whose outside labels need more room than the
+   * default gutter, a `"start"` or `"end"` group moves under the dial and stays a column there, one
+   * toggle per line, so each toggle adds a line to the chart's height.
    */
   side?: ChartLegendProps["side"];
   /**
@@ -317,6 +320,8 @@ export function ChartLegendToggleGroup({
       {...chartPart("legend-toggle-group")}
       data-side={side}
       aria-label={ariaLabel ?? readout.toggleGroupName}
+      // A side legend is a column, so its arrow keys are Up and Down.
+      orientation={side === "start" || side === "end" ? "vertical" : "horizontal"}
       size="xs"
       value={selectedKey === null ? [] : [selectedKey]}
       onValueChange={(value, details) => {

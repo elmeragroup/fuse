@@ -2068,7 +2068,7 @@
           "type": "\"bottom\" | \"end\" | \"start\" | \"top\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"bottom\"",
-          "description": "Where the group sits around the plot. In a pie or radar chart whose outside labels need more room than the default gutter, a `\"start\"` or `\"end\"` group moves under the dial.",
+          "description": "Where the group sits around the plot. A `\"start\"` or `\"end\"` group is a vertical column, which ArrowDown and ArrowUp step through, and a `\"top\"` or `\"bottom\"` group a row, which ArrowRight and ArrowLeft step through. In a pie or radar chart whose outside labels need more room than the default gutter, a `\"start\"` or `\"end\"` group moves under the dial and stays a column there, one toggle per line, so each toggle adds a line to the chart's height.",
           "required": false,
           "values": [
             "bottom",
