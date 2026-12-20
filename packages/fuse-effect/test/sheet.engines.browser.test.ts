@@ -6,10 +6,6 @@
 // scrolls the focused box; axe-core's `scrollable-region-focusable`; `Table.Root`'s documented rule
 // that overflow alone decides the stop, a control inside included; and the shared self ring in the
 // `--ring` role, drawn inset as the sheet panel draws it.
-//
-// Linux WebKit can render no frame for seconds while the page's timers run, after a viewport change
-// or before the page has focus. The stop, the scroll and the panel's starting style change only as
-// frames run, so each wait counts frames through `pollFrames`, not milliseconds.
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
@@ -26,6 +22,10 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { Sheet } from "../src/sheet";
 import { mountEffect } from "./mount";
+
+// Cold Linux WebKit stalls while painting the panel shadow and backdrop blur. Neither affects
+// the keyboard stops or the inset rings on the body and column.
+const panelOptions = { class: "shadow-none", backdropBlur: false } as const;
 
 const LongMessage = UiSchema.TaggedEnum({
   Requested: { open: Schema.Boolean },
@@ -61,7 +61,7 @@ const LongSheet = Html.component({
       view: (parts) =>
         h.div.children(
           parts.panel(
-            {},
+            panelOptions,
             parts
               .header(h.div)
               .children(
@@ -198,7 +198,7 @@ const SnappedSheet = Html.component({
       view: (parts) =>
         h.div.children(
           parts.panel(
-            {},
+            panelOptions,
             parts
               .header(h.div)
               .children(
