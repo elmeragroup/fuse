@@ -62,8 +62,8 @@
  *   `sideOffset` padding still sits beside the popup. A popup that fills it stays inside the
  *   collision padding. On the trigger's left in a left-to-right page, or its right in a
  *   right-to-left page, a `sideOffset` larger than `collisionPadding` puts the padding past the
- *   viewport's edge, and the page scrolls by the difference (#1604). React Fuse's popup stays
- *   inside the collision padding and does not scroll the page.
+ *   viewport's edge, and the page scrolls by the difference. Issue #1724 tracks this overflow.
+ *   React Fuse's popup stays inside the collision padding and does not scroll the page.
  * - The placement options are props of the popover, not of `content`, because the kit's `Popover`
  *   owns its `Positioning` and takes them as props.
  * - `anchor` is the `id` of an element or a `Rect` in the viewport, because the kit's
@@ -286,7 +286,7 @@ export const Popover = <Msg, RV = never, RF = never>(
             // the popup, its `--available-width` leaves out the `sideOffset` padding it writes on the
             // positioner, so `box-content` keeps that padding outside the cap, where a host's
             // `border-box` reset would take it out of the popup's room. The record's "Shifted
-            // placement" covers the shifted case (#1604).
+            // placement" covers the overflow that #1724 tracks.
             positionerClass: cn(overlayPositionerClass, "box-content w-max max-w-(--available-width)"),
             view: ({ positioner, portal }) =>
               RevealFocus(h, {
