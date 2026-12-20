@@ -171,6 +171,34 @@ describe("Action bar's cell", () => {
   });
 });
 
+// The list's `-ms-8` pulls a separator 32px back into the end margin of the item before it, so a cell
+// of the separator alone would put its crop 32px left of the slot. Its renderer gives it the item.
+describe("Breadcrumb separator's cell", () => {
+  const manifest = KIT.find((entry) => entry.manifest.key === "breadcrumb-separator");
+  const cell = manifest?.previewCells[0];
+  if (manifest === undefined || cell === undefined) {
+    throw new Error("the kit places no breadcrumb-separator cell");
+  }
+  const variant = variantKey(manifest.manifest, cell);
+
+  it("renders its 14px chevron inside its slot after the item it pulls back into", async () => {
+    const { renderers, assets } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const build = yield* locateFuseBuild();
+        const loaded = yield* loadRenderers(new Set(["breadcrumb-separator"]));
+        return { renderers: loaded, assets: yield* readPageAssets(build, loaded) };
+      }).pipe(Effect.provide(NodeServices.layer))
+    );
+    const instance = { key: variant, variant, box: { x: 0, y: 0, width: 0, height: 0 }, image: null };
+    const { planned } = planCells([instance], renderables(renderers), new Set(), PAGE_LAYOUT);
+    const rendered = await render(
+      assets,
+      planned.map((entry) => entry.request)
+    );
+    expect([...rendered.cells.values()].map((each) => each.box.width)).toEqual([14]);
+  });
+});
+
 describe("a cell's slot", () => {
   /**
    * A 20px root `margin` px past the slot's 8px padding, whose 36px crop starts at `margin` and so

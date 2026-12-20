@@ -61,7 +61,13 @@ export type BreadcrumbParts<Msg> = {
   readonly root: <R = never>(element: TagBuilder<Msg, R, "nav">) => TagBuilder<Msg, R, "nav">;
   /** The consumer's `h.ol`, drawn as the ordered list of items and separators. */
   readonly list: <R = never>(element: TagBuilder<Msg, R, "ol">) => TagBuilder<Msg, R, "ol">;
-  /** The consumer's `h.li`, drawn as one entry of the trail. */
+  /**
+   * The consumer's `h.li`, drawn as one entry of the trail. The list sets the end margin of an item
+   * a separator follows, so an end margin class on such an item does not apply. Space a trail with a
+   * gap class on the list. A width class, such as `max-w-40 truncate`, caps the item in place of the
+   * list's width less the 2rem room, so in a list narrower than that width and 2rem the separator
+   * after it can start a line. `max-w-[min(10rem,calc(100%-2rem))]` keeps both.
+   */
   readonly item: <R = never>(element: TagBuilder<Msg, R, "li">) => TagBuilder<Msg, R, "li">;
   /** The consumer's `h.a`, with its `href`, drawn as a link to an ancestor page. */
   readonly link: <R = never>(element: TagBuilder<Msg, R, "a">) => TagBuilder<Msg, R, "a">;
@@ -69,7 +75,11 @@ export type BreadcrumbParts<Msg> = {
   readonly page: <R = never>(element: TagBuilder<Msg, R, "span">) => TagBuilder<Msg, R, "span">;
   /**
    * The consumer's `h.li`, drawn as the mark between two items. Without children it draws a caret.
-   * An `<svg>` child draws at 14px.
+   * An `<svg>` child draws at 14px. The list sets the start margin of a separator after an item,
+   * which pulls it into 2rem of room the item keeps, so a start margin class does not apply. The
+   * separator's width, its end margin and the list's gap together must be at most 2rem, 32px at
+   * the default text size. A wider separator, or a larger gap, can wrap alone to a line of its own
+   * and draw past the list's start edge.
    */
   readonly separator: <R = never>(element: TagBuilder<Msg, R, "li">) => TagBuilder<Msg, R, "li">;
   /**

@@ -442,6 +442,7 @@ export function labelElementHolder(
     // The rule above decides the element's sizing.
     widthKnown: true,
     oneFlexLine: false,
+    underMaxWidth: false,
   };
   return { _tag: "Own", holder };
 }

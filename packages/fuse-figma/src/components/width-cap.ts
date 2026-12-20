@@ -7,7 +7,7 @@
 
 import { bordersOn, literalPixels } from "./box-insets";
 import type { Holder } from "./box-room";
-import { evaluatePercentage, normalizeCss } from "./css-values";
+import { evaluatePercentage, normalizeCss, shareLength } from "./css-values";
 import { gapReach } from "./gap-reach";
 import { gapPixels, winningLonghand } from "./winning-longhand";
 
@@ -104,7 +104,11 @@ const FLOW_DISPLAYS: ReadonlySet<string> = new Set([
  * - Its hug is one CSS gives it, as `widthKnown` says, and no `width` that does not map, such as
  *   `w-min`, which can make it narrower than what it holds.
  * - It sets no `max-width` but one of `100%` or more, which never binds there, since every box around
- *   it hugs what it holds.
+ *   it hugs what it holds, or the whole parent less a length, as `calc(100% - 2rem)` is, where the
+ *   capture measured the box under it (`underMaxWidth`). A Breadcrumb item's `calc(100% - 2rem)`
+ *   leaves out the room its row keeps for the separator after it, whatever the item's own text. A
+ *   maximum that stops growing with the parent, as `min(calc(100% - 2rem), 1200px)` does, binds once
+ *   the parent is wide enough, so it bounds the box whatever the capture measured.
  * - It lays what it holds out in a context the kit models as hugging it, flow or flex, as
  *   {@link FLOW_DISPLAYS} lists. A grid sizes each item against its track (CSS Grid 1 §6.2), which
  *   the kit does not read, and no other context is modeled.
@@ -118,8 +122,12 @@ const FLOW_DISPLAYS: ReadonlySet<string> = new Set([
  */
 export function hugsUncapped(holder: Holder): boolean {
   const maximum = holder.style.resolved("max-width");
+  const parentLess = maximum === undefined ? undefined : shareLength(maximum);
   const unlimited =
-    maximum === undefined || normalizeCss(maximum) === "none" || (evaluatePercentage(maximum) ?? 0) >= 1;
+    maximum === undefined ||
+    normalizeCss(maximum) === "none" ||
+    (evaluatePercentage(maximum) ?? 0) >= 1 ||
+    (holder.underMaxWidth && parentLess?.share === 1 && parentLess.constant <= 0);
   return (
     holder.sizing.horizontal.kind === "hug" &&
     holder.widthKnown &&

@@ -88,6 +88,57 @@ describe("a percentage maximum the capture measured", () => {
   });
 });
 
+// Oracle: CSS Sizing 3 §5.1 and CSS Text 3 §5.5. A box that hugs its width in a row that hugs its
+// own sets its text at its max-content width, so no line is narrower than a word and
+// `overflow-wrap` breaks none. A maximum of the whole row less a length grows with each pixel the
+// box adds to the row, so where the capture measured the box under it, a longer text in the box
+// stays under it too, as a Breadcrumb item's `calc(100% - 2rem)` does. A fixed maximum does not grow
+// with the text, so there a longer text can wrap inside a word, and so can one under a maximum that
+// stops growing past a fixed length, as `min(calc(100% - 2rem), 1200px)` does. With no measurement,
+// the build cannot tell that the box stays under its maximum, which can bind.
+describe("a text in a box under a maximum", () => {
+  const UNDER: MeasuredFacts = { underMaxWidth: true };
+
+  it.each([
+    ["max-w-[calc(100%-2rem)]", true, "dropped"],
+    ["max-w-[200px]", true, "unmapped"],
+    ["max-w-[min(calc(100%-2rem),1200px)]", true, "unmapped"],
+    ["max-w-[calc(100%-2rem)]", false, "unmapped"],
+  ])("reads its overflow-wrap under %s, measured under it: %s, as %s", async (maximum, under, outcome) => {
+    const { coverage } = await buildCaptured(
+      chip({
+        parts: [
+          part({
+            label: {
+              key: "label",
+              name: "label",
+              characters: "Home",
+              textProperty: "Label",
+              shownIn: () => true,
+            },
+          }),
+        ],
+      }),
+      rest({
+        slot: "chip",
+        classes: "flex wrap-anywhere",
+        children: [
+          {
+            slot: "chip-dot",
+            classes: `inline-flex font-sans text-[14px] leading-[20px] text-[#000000] ${maximum}`,
+            text: "Home",
+            measured: under ? UNDER : {},
+          },
+        ],
+      }),
+      FONT_SANS
+    );
+    expect(notesOf(coverage, "wrap-anywhere").map(([property, read]) => [property, read])).toEqual([
+      ["overflow-wrap", outcome],
+    ]);
+  });
+});
+
 // Oracle: CSS 2.1 §10.4 and CSS Flexbox 1 §9.2 step 3 and §9.7, with Chromium's layout of each
 // case. In a 320px column, `w-full min-w-full` is 320px, the minimum of the length's own basis,
 // which a fill with no minimum draws. A maximum below it loses to the minimum: `w-full min-w-full

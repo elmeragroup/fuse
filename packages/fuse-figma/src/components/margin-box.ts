@@ -81,6 +81,7 @@ export function adjoinsMargin(styles: readonly LayerStyle[], index: number): boo
  * @param variables - The synced variables a margin can bind.
  * @param collapses - Whether a vertical margin of the part adjoins another margin in a block parent.
  * @param clipped - Whether the parent clips what overflows it and pads nothing across.
+ * @param folded - The margins a fold with a sibling settled, as {@link foldSiblingMargins} reads them.
  * @returns The frame around the part, or the layer as it was where it has no margin that maps, and
  *   the layer that draws the part's border box inside it.
  */
@@ -90,9 +91,10 @@ export function wrapFrameMargins(
   parent: Pick<Layout, "flex" | "blocks" | "direction">,
   variables: VariableIndex,
   collapses: boolean,
-  clipped: boolean
+  clipped: boolean,
+  folded: FoldedMargins
 ): FrameMarginBox {
-  const frame = drawMargins(style, paddedBy(style), layer, parent, variables, collapses, clipped);
+  const frame = drawMargins(style, paddedBy(style), layer, parent, variables, collapses, clipped, folded);
   if (frame === undefined) {
     return { layer, box: layer };
   }
@@ -126,6 +128,7 @@ export type FrameMarginBox = {
  * @param variables - The synced variables a margin can bind.
  * @param collapses - Whether a vertical margin of the part adjoins another margin in a block parent.
  * @param clipped - Whether the parent clips what overflows it and pads nothing across.
+ * @param folded - The margins a fold with a sibling settled, as {@link foldSiblingMargins} reads them.
  * @returns The layer the parent holds and the instance layer inside it.
  */
 export function wrapInstanceMargins(
@@ -135,7 +138,8 @@ export function wrapInstanceMargins(
   parent: Pick<Layout, "flex" | "blocks" | "direction">,
   variables: VariableIndex,
   collapses: boolean,
-  clipped: boolean
+  clipped: boolean,
+  folded: FoldedMargins
 ): InstanceMarginBox {
   const at = [...holder.path, layer.key];
   const read: MarginRead = (property, map, describe) =>
@@ -143,7 +147,7 @@ export function wrapInstanceMargins(
       ...holder.feed("kind", at),
       ...holder.feed(PADDING_OF[property], at),
     ]);
-  const frame = drawMargins(style, read, layer, parent, variables, collapses, clipped);
+  const frame = drawMargins(style, read, layer, parent, variables, collapses, clipped, folded);
   if (frame === undefined) {
     return { layer, instance: layer };
   }
@@ -195,7 +199,8 @@ export function wrapIconMargins(
     { ...parent, blocks: false },
     variables,
     false,
-    false
+    false,
+    NO_FOLD
   );
   const across = frame === undefined ? [] : [frame.paddingLeft, frame.paddingRight];
   const share = [icon.size, ...across].reduce<RowShare>(
@@ -279,9 +284,15 @@ function drawMargins(
   parent: Pick<Layout, "flex" | "blocks" | "direction">,
   variables: VariableIndex,
   collapses: boolean,
-  clipped: boolean
+  clipped: boolean,
+  folded: FoldedMargins
 ): FrameLayerSpec | undefined {
-  const zero = dropZeroMargins(style);
+  const unfolded = dropZeroMargins(style);
+  dropFoldedMargins(style, folded);
+  const zero = (property: string): boolean => {
+    const left = folded.get(property);
+    return left === undefined ? unfolded(property) : left.value === 0;
+  };
   const { horizontal, vertical } = layer.sizing;
   // A flex item that its own `align-self`, `stretch` or `normal`, fills across its parent's direction.
   const stretched =
@@ -325,7 +336,13 @@ function drawMargins(
     const spec = readNumber(value, variables);
     return spec?.kind === "literal" && spec.value < 0 ? undefined : spec;
   };
-  const maps = set.every((property) => length(style.resolved(property) ?? "") !== undefined);
+  const lengthOf = (property: (typeof MARGINS)[number]): NumberSpec | undefined => {
+    const left = folded.get(property);
+    return left === undefined
+      ? length(style.resolved(property) ?? "")
+      : { kind: "literal", value: left.value };
+  };
+  const maps = set.every((property) => lengthOf(property) !== undefined);
   const flows = parent.flex || (parent.blocks && !collapses);
   if (
     set.length === 0 ||
@@ -346,18 +363,26 @@ function drawMargins(
   }
   const margin = (property: (typeof MARGINS)[number]): NumberSpec =>
     (set.includes(property)
-      ? read(property, length, (spec) =>
-          spec.kind !== "literal"
-            ? describeNumber(spec)
-            : overshoots && property === "margin-left"
-              ? {
-                  outcome: "literal",
-                  detail: `${spec.value}px of padding at the start of a frame around the part, which keeps its 100% width past the margin, so its column's clip cuts its end`,
-                }
-              : {
-                  outcome: "literal",
-                  detail: `${spec.value}px of padding on a frame around the part, the space the margin adds`,
-                }
+      ? read(
+          property,
+          () => lengthOf(property),
+          (spec) =>
+            spec.kind !== "literal"
+              ? describeNumber(spec)
+              : folded.has(property)
+                ? {
+                    outcome: "literal",
+                    detail: `${spec.value}px of padding on a frame around the part, the margin less the negative start margin of the part after it, which pulls back into it`,
+                  }
+                : overshoots && property === "margin-left"
+                  ? {
+                      outcome: "literal",
+                      detail: `${spec.value}px of padding at the start of a frame around the part, which keeps its 100% width past the margin, so its column's clip cuts its end`,
+                    }
+                  : {
+                      outcome: "literal",
+                      detail: `${spec.value}px of padding on a frame around the part, the space the margin adds`,
+                    }
         )
       : undefined) ?? ZERO;
   const frame: FrameLayerSpec = {
@@ -467,6 +492,11 @@ export type FoldingBox = {
   readonly hugs: { readonly horizontal: boolean; readonly vertical: boolean };
   /** Whether the box is a flex item in a row. */
   readonly inFlexRow: boolean;
+  /**
+   * The box's margins a fold with the part before it settled, as {@link foldSiblingMargins} reads
+   * them. That fold owns them, so this one leaves them alone.
+   */
+  readonly siblingFolded: FoldedMargins;
   /** Whether an absolute part takes the box as its containing block. */
   readonly placesAbsolute: boolean;
 };
@@ -487,7 +517,9 @@ export type FoldingBox = {
  * clips cuts what its layers draw past that edge, as the strip cuts its chip's `shadow-xs`, which the
  * padding left room for. Figma has no negative padding, so the fold holds only where the padding less
  * the margin is 0 or more in every mode, and where it reads a variable, only where a synced variable's
- * formula is that difference.
+ * formula is that difference. A start margin that {@link foldSiblingMargins} folds into the end margin
+ * of the part before it belongs to that fold, which already gives back the space the margin takes, so
+ * this one leaves it and the padding as they are.
  *
  * @param style - The box's style.
  * @param side - The side of the margin and the padding.
@@ -507,7 +539,15 @@ export function foldNegativeMargin(
   const margin = evaluateLength(style.resolved(marginProperty) ?? "");
   const padding = style.resolved(paddingProperty) ?? "0px";
   const hugs = across ? box.hugs.vertical : box.hugs.horizontal;
-  if (margin === undefined || margin >= 0 || box.paints || !hugs || !box.inFlexRow || box.placesAbsolute) {
+  if (
+    margin === undefined ||
+    margin >= 0 ||
+    box.paints ||
+    !hugs ||
+    !box.inFlexRow ||
+    box.placesAbsolute ||
+    box.siblingFolded.has(marginProperty)
+  ) {
     return undefined;
   }
   const held = readNumber(padding, variables);
@@ -541,4 +581,86 @@ export function foldNegativeMargin(
     style.feed(field)
   );
   return folded;
+}
+
+/** A margin that a fold with a sibling settled: the pixels it leaves on its side, and why. */
+export type FoldedMargin = { readonly value: number; readonly detail: string };
+
+/** The margins of one box that folds with a sibling settled, by property. */
+export type FoldedMargins = ReadonlyMap<string, FoldedMargin>;
+
+/** A box no fold with a sibling settles. */
+export const NO_FOLD: FoldedMargins = new Map();
+
+/**
+ * Fold a row item's negative start margin into the end margin of the item before it, as the
+ * `-ms-8` a Breadcrumb list gives a separator pulls back into the `me-8` it gives the item before
+ * it. A flex item's outer size along the row is its margin box (CSS Flexbox 1 §9.2), so the two
+ * margins together add their sum to the space between the items, the row's gap aside. Where that
+ * sum is 0 or more, the item before keeps it as its end margin and the item after keeps no start
+ * margin, which places both where the row draws them, and Figma needs no negative padding. The
+ * fold holds only for two literal margins next to each other in a row that runs from left to
+ * right, and the other margins of either item map as they would alone. This fold owns a start
+ * margin it settles, which {@link foldNegativeMargin} then leaves alone, so the margin's pull comes
+ * off the space once.
+ *
+ * @param styles - The styles of the row's parts in flow, in order.
+ * @param row - Whether the parts sit in a flex row that runs from left to right.
+ * @param variables - The synced variables a margin can read, which make it no literal.
+ * @returns The margins each item keeps after a fold, by its style, and none for an item that folds
+ *   nothing.
+ */
+export function foldSiblingMargins(
+  styles: readonly LayerStyle[],
+  row: boolean,
+  variables: VariableIndex
+): ReadonlyMap<LayerStyle, FoldedMargins> {
+  const folds = new Map<LayerStyle, Map<string, FoldedMargin>>();
+  if (!row) {
+    return folds;
+  }
+  const literal = (style: LayerStyle, property: string): number | undefined => {
+    const spec = readNumber(style.resolved(property) ?? "", variables);
+    return spec?.kind === "literal" ? spec.value : undefined;
+  };
+  styles.forEach((after, index) => {
+    const before = styles[index - 1];
+    const pull = literal(after, "margin-left");
+    const room = before === undefined ? undefined : literal(before, "margin-right");
+    if (before === undefined || pull === undefined || room === undefined || pull >= 0 || room + pull < 0) {
+      return;
+    }
+    const left = room + pull;
+    const add = (style: LayerStyle, property: string, margin: FoldedMargin) => {
+      folds.set(style, new Map([...(folds.get(style) ?? []), [property, margin]]));
+    };
+    add(before, "margin-right", {
+      value: left,
+      detail: `the part after it pulls back ${-pull}px into this margin with its negative start margin, which leaves ${left}px between them besides the row's gap`,
+    });
+    add(after, "margin-left", {
+      value: 0,
+      detail: `the part pulls back into the end margin of the part before it, which keeps the ${left}px the two margins add up to`,
+    });
+  });
+  return folds;
+}
+
+/**
+ * Read the margins a fold with a sibling left at zero, which add no space.
+ *
+ * @param style - The box's style.
+ * @param folded - The margins the fold settled.
+ */
+function dropFoldedMargins(style: LayerStyle, folded: FoldedMargins): void {
+  for (const [property, { value, detail }] of folded) {
+    if (value === 0) {
+      style.read(
+        property,
+        (written) => written,
+        () => ({ outcome: "dropped", detail }),
+        []
+      );
+    }
+  }
 }

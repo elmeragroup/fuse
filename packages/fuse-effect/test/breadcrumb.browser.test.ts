@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
@@ -168,4 +168,158 @@ describe("Breadcrumb", () => {
     await userEvent.keyboard("{Tab}");
     expect(document.activeElement).not.toBe(named("link", "Invoice 1042"));
   });
+});
+
+const LongTrailProps = Schema.Struct({
+  item: Schema.String,
+  separator: Schema.String,
+  dir: Schema.Literals(["ltr", "rtl"]),
+  long: Schema.Boolean,
+});
+
+/** React Fuse's long trail: five linked items and the page, a separator after each link. */
+const LongTrail = Html.component({
+  name: "LongTrail",
+  props: LongTrailProps,
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => {
+    const p = h.props;
+    return h.div
+      .attr("dir", p.dir)
+      .attr("data-testid", "frame")
+      .children(
+        Breadcrumb(h, {
+          view: (crumb) =>
+            crumb
+              .root(h.nav)
+              .children(
+                crumb
+                  .list(h.ol)
+                  .children(
+                    ...["Home", "Customers", "Nordic region", "Invoices", "Archive"].flatMap((label) => [
+                      crumb
+                        .item(h.li.class(p.item))
+                        .children(
+                          crumb
+                            .link(h.a.attr("href", `#${label}`))
+                            .children(
+                              p.long && label === "Customers"
+                                ? "Customers of the Nordic region with a long name"
+                                : label
+                            )
+                        ),
+                      crumb.separator(h.li.class(p.separator)),
+                    ]),
+                    crumb.item(h.li.class(p.item)).children(crumb.page(h.span).children("Invoice 1042"))
+                  )
+              ),
+        })
+      );
+  },
+});
+
+/**
+ * The classes a Tailwind host emits for a consumer, which the standalone sheet leaves out. They are
+ * unlayered and come after the Fuse sheet, as the standalone sheet's own utilities are, so only
+ * specificity decides between them and a Fuse rule.
+ */
+function addConsumerClasses(): void {
+  const style = document.createElement("style");
+  style.textContent =
+    ".me-2 { margin-inline-end: 0.5rem } .mx-2 { margin-inline: 0.5rem } .m-2 { margin: 0.5rem } .max-w-40 { max-width: 10rem } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }";
+  document.head.append(style);
+  onTestFinished(() => {
+    style.remove();
+  });
+}
+
+describe("Breadcrumb that wraps", () => {
+  // Oracle: a separator reads as the end of the entry before it, so it shares that entry's line at
+  // every width the trail wraps at, and no line starts with a separator, as in React Fuse's suite.
+  // A consumer's margin class on an item or a separator leaves the pair whole, and a consumer's
+  // width class on an item caps it.
+  it.each([
+    { text: "16px", dir: "ltr", margin: "no class", item: "", separator: "", long: false },
+    { text: "16px", dir: "rtl", margin: "no class", item: "", separator: "", long: false },
+    { text: "32px", dir: "ltr", margin: "no class", item: "", separator: "", long: false },
+    { text: "32px", dir: "rtl", margin: "no class", item: "", separator: "", long: false },
+    { text: "16px", dir: "ltr", margin: "item me-2", item: "me-2", separator: "", long: false },
+    { text: "16px", dir: "rtl", margin: "item m-2", item: "m-2", separator: "", long: false },
+    { text: "16px", dir: "ltr", margin: "separator mx-2", item: "", separator: "mx-2", long: false },
+    { text: "16px", dir: "rtl", margin: "separator m-2", item: "", separator: "m-2", long: false },
+    {
+      text: "16px",
+      dir: "ltr",
+      margin: "item max-w-40 truncate",
+      item: "max-w-40 truncate",
+      separator: "",
+      long: true,
+    },
+  ] as const)(
+    "keeps each separator on the line of the item before it, and off it, at a $text root, $dir, $margin",
+    async ({ text, dir, item, separator, long }) => {
+      addConsumerClasses();
+      document.documentElement.style.fontSize = text;
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      mountEffect((container, key) =>
+        BrowserHost.mount(LongTrail, { item, separator, dir, long }, container, { key })
+      );
+      await expect.element(page.getByTestId("frame")).toBeInTheDocument();
+      const frame = page.getByTestId("frame").element();
+      if (!(frame instanceof HTMLElement)) throw new Error("expected frame");
+      const list = frame.querySelector("ol");
+      if (!(list instanceof HTMLOListElement)) throw new Error("expected ol");
+      const entries = [...list.children];
+      const lines = new Set<number>();
+      for (let width = 120; width <= 720; width += 2) {
+        frame.style.width = `${width}px`;
+        entries.forEach((entry, index) => {
+          if (entry.getAttribute("data-slot") !== "breadcrumb-separator") {
+            // Oracle: the consumer's own `max-w-40`, which the item's computed maximum reads.
+            if (long) {
+              const { maxWidth } = getComputedStyle(entry);
+              expect(maxWidth, `item ${index}`).toBe("160px");
+              expect(entry.getBoundingClientRect().width, `item ${index} at ${width}px`).toBeLessThanOrEqual(
+                Number.parseFloat(maxWidth) + 0.5
+              );
+            }
+            return;
+          }
+          // The consumer's width class replaces the item's room, so the separator keeps its line only
+          // where the list holds the item's maximum and the 2rem room beside it.
+          const capped = entries[index - 1];
+          if (
+            long &&
+            capped !== undefined &&
+            list.clientWidth <
+              Number.parseFloat(getComputedStyle(capped).maxWidth) +
+                2 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+          ) {
+            return;
+          }
+          const before = entries[index - 1]?.getBoundingClientRect();
+          expect(before, `separator ${index}`).toBeDefined();
+          const mark = entry.getBoundingClientRect();
+          const center = mark.top + mark.height / 2;
+          lines.add(Math.round(center));
+          // The lines of a wrapped flex row do not overlap, so a separator on the next line centers
+          // below the item's bottom.
+          expect(center, `separator ${index} at ${width}px`).toBeGreaterThan(before?.top ?? Number.NaN);
+          expect(center, `separator ${index} at ${width}px`).toBeLessThan(before?.bottom ?? Number.NaN);
+          // The separator is drawn beside the item, never over it.
+          const beside =
+            before !== undefined && (mark.left >= before.right - 0.5 || mark.right <= before.left + 0.5);
+          expect(beside, `separator ${index} over its item at ${width}px`).toBe(true);
+        });
+      }
+      // The sweep reaches widths where the trail wraps.
+      expect(lines.size).toBeGreaterThan(2);
+    }
+  );
 });

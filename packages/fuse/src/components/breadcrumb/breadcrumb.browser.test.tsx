@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -63,6 +63,56 @@ function BasicTrail() {
       </Breadcrumb.List>
     </Breadcrumb.Root>
   );
+}
+
+/**
+ * A trail long enough to wrap at a phone's width, with the default separators, or none, and a
+ * consumer's class on each item and each separator.
+ */
+function LongTrail({
+  itemClass,
+  separatorClass,
+  separators = true,
+  long = false,
+}: {
+  readonly itemClass?: string;
+  readonly separatorClass?: string;
+  readonly separators?: boolean;
+  /** Whether the second item's label is wider than 160px. */
+  readonly long?: boolean;
+}) {
+  return (
+    <Breadcrumb.Root>
+      <Breadcrumb.List>
+        {["Home", "Customers", "Nordic region", "Invoices", "Archive"].map((label) => [
+          <Breadcrumb.Item key={label} className={itemClass}>
+            <Breadcrumb.Link href={`#${label}`}>
+              {long && label === "Customers" ? "Customers of the Nordic region with a long name" : label}
+            </Breadcrumb.Link>
+          </Breadcrumb.Item>,
+          separators ? <Breadcrumb.Separator key={`${label}-separator`} className={separatorClass} /> : null,
+        ])}
+        <Breadcrumb.Item className={itemClass}>
+          <Breadcrumb.Page>Invoice 1042</Breadcrumb.Page>
+        </Breadcrumb.Item>
+      </Breadcrumb.List>
+    </Breadcrumb.Root>
+  );
+}
+
+/**
+ * The classes a Tailwind host emits for a consumer, which the standalone sheet leaves out. They are
+ * unlayered and come after the Fuse sheet, as the standalone sheet's own utilities are, so only
+ * specificity decides between them and a Fuse rule.
+ */
+function addConsumerClasses(): void {
+  const style = document.createElement("style");
+  style.textContent =
+    ".me-2 { margin-inline-end: 0.5rem } .mx-2 { margin-inline: 0.5rem } .m-2 { margin: 0.5rem } .max-w-40 { max-width: 10rem } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }";
+  document.head.append(style);
+  onTestFinished(() => {
+    style.remove();
+  });
 }
 
 describe("Breadcrumb", () => {
@@ -176,6 +226,116 @@ describe("Breadcrumb", () => {
     const home = linkNamed("Home");
     await assertFocusRingOnKeyboardAbsentOnMouse(previous, home);
   });
+
+  // Oracle: a separator reads as the end of the entry before it, so it shares that entry's line at
+  // every width the trail wraps at, and no line starts with a separator.
+  // A consumer's margin class on an item or a separator leaves the pair whole, and a consumer's
+  // width class on an item caps it.
+  it.each([
+    { text: "16px", dir: "ltr", margin: "no class", item: undefined, separator: undefined, long: false },
+    { text: "16px", dir: "rtl", margin: "no class", item: undefined, separator: undefined, long: false },
+    { text: "32px", dir: "ltr", margin: "no class", item: undefined, separator: undefined, long: false },
+    { text: "32px", dir: "rtl", margin: "no class", item: undefined, separator: undefined, long: false },
+    { text: "16px", dir: "ltr", margin: "item me-2", item: "me-2", separator: undefined, long: false },
+    { text: "16px", dir: "rtl", margin: "item m-2", item: "m-2", separator: undefined, long: false },
+    { text: "16px", dir: "ltr", margin: "separator mx-2", item: undefined, separator: "mx-2", long: false },
+    { text: "16px", dir: "rtl", margin: "separator m-2", item: undefined, separator: "m-2", long: false },
+    {
+      text: "16px",
+      dir: "ltr",
+      margin: "item max-w-40 truncate",
+      item: "max-w-40 truncate",
+      separator: undefined,
+      long: true,
+    },
+  ] as const)(
+    "keeps each separator on the line of the item before it, and off it, at a $text root, $dir, $margin",
+    ({ text, dir, item, separator, long }) => {
+      addConsumerClasses();
+      document.documentElement.style.fontSize = text;
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      renderBreadcrumb(
+        <div dir={dir} data-testid="frame">
+          <LongTrail itemClass={item} separatorClass={separator} long={long} />
+        </div>
+      );
+      const frame = page.getByTestId("frame").element();
+      if (!(frame instanceof HTMLElement)) {
+        throw new Error("expected frame");
+      }
+      const list = frame.querySelector("ol");
+      if (!(list instanceof HTMLOListElement)) {
+        throw new Error("expected ol");
+      }
+      const entries = [...list.children];
+      const lines = new Set<number>();
+      for (let width = 120; width <= 720; width += 2) {
+        frame.style.width = `${width}px`;
+        entries.forEach((entry, index) => {
+          if (entry.getAttribute("data-slot") !== "breadcrumb-separator") {
+            // Oracle: the consumer's own `max-w-40`, which the item's computed maximum reads.
+            if (long) {
+              const { maxWidth } = getComputedStyle(entry);
+              expect(maxWidth, `item ${index}`).toBe("160px");
+              const maximum = Number.parseFloat(maxWidth);
+              expect(entry.getBoundingClientRect().width, `item ${index} at ${width}px`).toBeLessThanOrEqual(
+                maximum + 0.5
+              );
+            }
+            return;
+          }
+          // The consumer's width class replaces the item's room, so the separator keeps its line only
+          // where the list holds the item's maximum and the 2rem room beside it.
+          const capped = entries[index - 1];
+          if (
+            long &&
+            capped !== undefined &&
+            list.clientWidth <
+              Number.parseFloat(getComputedStyle(capped).maxWidth) +
+                2 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+          ) {
+            return;
+          }
+          const before = entries[index - 1];
+          expect(before, `separator ${index}`).toBeDefined();
+          const mark = entry.getBoundingClientRect();
+          const item = before?.getBoundingClientRect();
+          const center = mark.top + mark.height / 2;
+          lines.add(Math.round(center));
+          // The lines of a wrapped flex row do not overlap, so a separator on the next line centers
+          // below the item's bottom.
+          expect(center, `separator ${index} at ${width}px`).toBeGreaterThan(item?.top ?? Number.NaN);
+          expect(center, `separator ${index} at ${width}px`).toBeLessThan(item?.bottom ?? Number.NaN);
+          // The separator is drawn beside the item, never over it.
+          const beside =
+            item !== undefined && (mark.left >= item.right - 0.5 || mark.right <= item.left + 0.5);
+          expect(beside, `separator ${index} over its item at ${width}px`).toBe(true);
+        });
+      }
+      // The sweep reaches widths where the trail wraps.
+      expect(lines.size).toBeGreaterThan(2);
+    }
+  );
+
+  // Oracle: the list's computed column gap is all that separates two items with nothing between them.
+  it.each(["ltr", "rtl"] as const)(
+    "sets items with no separator between them the list's gap apart, %s",
+    (dir) => {
+      renderBreadcrumb(
+        <div dir={dir}>
+          <LongTrail separators={false} />
+        </div>
+      );
+      const list = page.getByRole("list").element();
+      const gap = Number.parseFloat(getComputedStyle(list).columnGap);
+      const [first, second] = [...list.children].map((entry) => entry.getBoundingClientRect());
+      const apart =
+        dir === "rtl" ? (first?.left ?? 0) - (second?.right ?? 0) : (second?.left ?? 0) - (first?.right ?? 0);
+      expect(apart).toBeCloseTo(gap, 1);
+    }
+  );
 });
 
 function elementByTestId(id: string): HTMLElement {

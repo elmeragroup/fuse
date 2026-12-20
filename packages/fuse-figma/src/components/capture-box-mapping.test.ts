@@ -31,7 +31,7 @@ import type { MeasuredFacts } from "../capture/capture-format";
 import type { PartManifest } from "../capture/manifest";
 import type { CoverageRow } from "./coverage";
 import { makeVariableIndex } from "./css-values";
-import type { BooleanPropertySpec, FrameLayerSpec } from "./kit-spec";
+import type { BooleanPropertySpec, ChildLayerSpec, FrameLayerSpec } from "./kit-spec";
 
 /** A build whose `font-sans` binds the synced family, as every kit label's does. */
 const FONT_SANS: FixtureOptions = {
@@ -720,6 +720,64 @@ describe("a box's margin", () => {
       notesOf(coverage, "-mt-0.5").map(([property, outcome]) => [property, outcome]),
     ]).toEqual([literal(2), [["margin-top", "unmapped"]]]);
   });
+
+  // A flex item's outer size along the row is its margin box (CSS Flexbox 1 §9.2), so an item's
+  // `me-[12px]` and the next item's `-ms-[12px]` add nothing between them, the gap aside: the next
+  // item sits 4px after the first, as a Breadcrumb separator sits after its item. A start margin
+  // that pulls back further than the end margin before it would need negative padding, so it stays.
+  // A mark that pads its own start by the 12px it pulls back draws its content 8 + 12 + 4 - 12 + 12
+  // = 24px from the row's start, 12px besides the gap, so only one of the two folds may take the pull.
+  it.each([
+    { room: "me-[12px]", mark: "size-[8px] -ms-[12px]", space: 0, outcomes: ["dropped", "dropped"] },
+    { room: "me-[16px]", mark: "size-[8px] -ms-[12px]", space: 4, outcomes: ["literal", "dropped"] },
+    { room: "me-[8px]", mark: "size-[8px] -ms-[12px]", space: 8, outcomes: ["literal", "unmapped"] },
+    {
+      room: "me-[12px]",
+      mark: "flex ps-[12px] -ms-[12px]",
+      space: 12,
+      outcomes: ["dropped", "dropped"],
+    },
+  ])(
+    "draws $space px between a $room part and a $mark part after it",
+    async ({ room, mark: classes, space, outcomes }) => {
+      const padded = classes.includes("ps-");
+      const { variant, coverage } = await buildChip(
+        "flex gap-[4px]",
+        [
+          { slot: "chip-dot", classes: `size-[8px] ${room}` },
+          {
+            slot: "chip-mark",
+            classes,
+            children: padded ? [{ slot: "chip-in", classes: "size-[8px]" }] : [],
+          },
+        ],
+        {
+          parts: [
+            part(),
+            part({
+              key: "mark",
+              slot: "chip-mark",
+              parts: padded ? [part({ key: "in", slot: "chip-in" })] : [],
+            }),
+          ],
+        }
+      );
+      // The padding a layer and its first or last layers in turn draw on one side.
+      const pad = (layer: ChildLayerSpec | undefined, side: "paddingLeft" | "paddingRight"): number => {
+        if (layer?.kind !== "frame") {
+          return 0;
+        }
+        const own = layer[side].kind === "literal" ? layer[side].value : 0;
+        return own + pad(side === "paddingLeft" ? layer.children[0] : layer.children.at(-1), side);
+      };
+      const [dot, after] = variant?.root.children ?? [];
+      expect([
+        pad(dot, "paddingRight") + pad(after, "paddingLeft"),
+        notesOf(coverage, room)[0]?.[1],
+        notesOf(coverage, "-ms-[12px]")[0]?.[1],
+      ]).toEqual([space, ...outcomes]);
+    }
+  );
 
   it("subtracts a margin that reads a variable holding one length in every mode", async () => {
     const variables = makeVariableIndex([

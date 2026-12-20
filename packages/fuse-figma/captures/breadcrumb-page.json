@@ -150,7 +150,7 @@
     {"property":"gap","value":".625rem","important":false,"longhands":["row-gap","column-gap"],"source":"fuse","layer":"","selector":".sm\\:gap-2\\.5","className":"sm:gap-2.5","owner":0},
     {"property":"unicode-bidi","value":"isolate","important":false,"longhands":["unicode-bidi"],"source":"user-agent","layer":"","selector":"li","className":"user agent","owner":0},
     {"property":"display","value":"inline-flex","important":false,"longhands":["display"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\:has\\(\\>\\*\\)\\)\\]\\:inline-flex:has( > *))","className":"[:where(&:has(>*))]:inline-flex","owner":0},
-    {"property":"max-width","value":"100%","important":false,"longhands":["max-width"],"source":"fuse","layer":"","selector":".max-w-full","className":"max-w-full","owner":0},
+    {"property":"max-width","value":"100%","important":false,"longhands":["max-width"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\:not\\(\\:has\\(\\+\\[data-slot\\=breadcrumb-separator\\]\\)\\)\\)\\]\\:max-w-full:not(:has( + [data-slot=\"breadcrumb-separator\"])))","className":"[:where(&:not(:has(+[data-slot=breadcrumb-separator])))]:max-w-full","owner":0},
     {"property":"gap","value":".375rem","important":false,"longhands":["row-gap","column-gap"],"source":"fuse","layer":"","selector":".gap-1\\.5","className":"gap-1.5","owner":0},
     {"property":"min-width","value":"0","important":false,"longhands":["min-width"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\>\\*\\)\\]\\:min-w-0 > *)","className":"[:where(&>*)]:min-w-0","owner":1},
     {"property":"--tw-font-weight","value":"var(--font-weight-normal)","important":false,"longhands":["--tw-font-weight"],"source":"fuse","layer":"","selector":".font-normal","className":"font-normal","owner":0},
@@ -179,7 +179,7 @@
           {
             "tag": "ol",
             "attributes": {"data-slot":"breadcrumb-list"},
-            "classes": ["text-sm","sm:gap-2.5","flex","flex-wrap","items-center","gap-1.5","wrap-break-word","text-muted-foreground"],
+            "classes": ["text-sm","sm:gap-2.5","flex","flex-wrap","items-center","gap-1.5","wrap-break-word","text-muted-foreground","[&>[data-slot=breadcrumb-item]:has(+[data-slot=breadcrumb-separator])]:me-8","[&>[data-slot=breadcrumb-item]+[data-slot=breadcrumb-separator]]:-ms-8"],
             "text": "",
             "declarations": [96,90,6,91,92,93,94,95,97,98,99,100,101,102,103,104,105],
             "initial": [90,93,94,95],
@@ -191,7 +191,7 @@
           {
             "tag": "li",
             "attributes": {"data-slot":"breadcrumb-item"},
-            "classes": ["max-w-full","items-center","gap-1.5","[:where(&:has(>*))]:inline-flex","[:where(&:not(:has(>*)))]:block","[:where(&>*)]:min-w-0","[:where(&>svg)]:shrink-0"],
+            "classes": ["[:where(&:has(+[data-slot=breadcrumb-separator]))]:max-w-[calc(100%-2rem)]","[:where(&:not(:has(+[data-slot=breadcrumb-separator])))]:max-w-full","items-center","gap-1.5","[:where(&:has(>*))]:inline-flex","[:where(&:not(:has(>*)))]:block","[:where(&>*)]:min-w-0","[:where(&>svg)]:shrink-0"],
             "text": "",
             "declarations": [106,90,6,91,92,93,94,95,107,108,100,109],
             "initial": [90,93,94,95],

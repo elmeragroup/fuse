@@ -143,6 +143,8 @@ export type Holder = {
   readonly widthKnown: boolean;
   /** The capture measured this wrapping box's items fitting on one flex line in every mode. */
   readonly oneFlexLine: boolean;
+  /** The capture measured the box as wide with its `max-width` lower, in every mode. */
+  readonly underMaxWidth: boolean;
 };
 
 /** A layer in a box's flow. */

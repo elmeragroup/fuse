@@ -13,7 +13,15 @@ import { selfFocusRingClass } from "../../styles/utils";
  *   word. In a flex row or a `1fr` or `auto` grid track, a sibling that can shrink gives up its room
  *   before a word that fits splits. Where the row or track is narrower than that word, the trail
  *   runs past it unless the consumer gives the root `min-w-0`.
- * - `item` lays out one entry of the trail, no wider than the list. An item with element children
+ * - `list` also sets both halves of each item-and-separator pair. An item a separator follows keeps
+ *   a 2rem end margin, and the separator's start margin of -2rem pulls it back into that room. A
+ *   wrapping trail then breaks after a separator and never before one, and a trail that fits one
+ *   line keeps its spacing. The room covers the separator's width, its end margin and the gap, 2rem
+ *   together. The rule's specificity is above a consumer's margin class on either part, so no such
+ *   class removes one half.
+ * - `item` lays out one entry of the trail. An item a separator follows is at most the list's width
+ *   less the 2rem room, and any other item at most the list's width. Both arms have zero
+ *   specificity, so a consumer's width class, such as `max-w-40`, wins. An item with element children
  *   is a row, and each child can shrink to the item's width, so a word wider than the list breaks
  *   inside the child. An `<svg>` child keeps its width. An item of text alone is a block, where its
  *   text breaks the same way. Each arm has zero specificity, so a consumer's plain class, such as
@@ -26,8 +34,15 @@ import { selfFocusRingClass } from "../../styles/utils";
  */
 export const breadcrumbVariants = tv({
   slots: {
-    list: "text-sm sm:gap-2.5 flex flex-wrap items-center gap-1.5 wrap-break-word text-muted-foreground",
-    item: "max-w-full items-center gap-1.5 [:where(&:has(>*))]:inline-flex [:where(&:not(:has(>*)))]:block [:where(&>*)]:min-w-0 [:where(&>svg)]:shrink-0",
+    list: cn(
+      "text-sm sm:gap-2.5 flex flex-wrap items-center gap-1.5 wrap-break-word text-muted-foreground",
+      "[&>[data-slot=breadcrumb-item]:has(+[data-slot=breadcrumb-separator])]:me-8",
+      "[&>[data-slot=breadcrumb-item]+[data-slot=breadcrumb-separator]]:-ms-8"
+    ),
+    item: cn(
+      "[:where(&:has(+[data-slot=breadcrumb-separator]))]:max-w-[calc(100%-2rem)] [:where(&:not(:has(+[data-slot=breadcrumb-separator])))]:max-w-full",
+      "items-center gap-1.5 [:where(&:has(>*))]:inline-flex [:where(&:not(:has(>*)))]:block [:where(&>*)]:min-w-0 [:where(&>svg)]:shrink-0"
+    ),
     // oxlint-disable-next-line fuse/state-face -- breadcrumb links have no disabled state
     link: cn("transition-colors hover:text-foreground", selfFocusRingClass),
     page: "font-normal text-foreground",
