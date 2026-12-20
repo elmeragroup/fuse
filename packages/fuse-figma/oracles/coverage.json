@@ -2169,6 +2169,10 @@
       },
       {
         "part": "button",
+        "className": "not-supports-[justify-content:safe_center]:[:where(&)]:justify-center"
+      },
+      {
+        "part": "button",
         "className": "in-data-[slot=button-group]:[--button-px-floor:0px]"
       },
       {
@@ -2640,6 +2644,10 @@
       {
         "part": "button",
         "className": "in-data-[slot=button-group]:rounded-md"
+      },
+      {
+        "part": "button",
+        "className": "not-supports-[justify-content:safe_center]:[:where(&)]:justify-center"
       },
       {
         "part": "button",
@@ -3180,6 +3188,10 @@
       {
         "part": "button",
         "className": "in-data-[slot=button-group]:rounded-md"
+      },
+      {
+        "part": "button",
+        "className": "not-supports-[justify-content:safe_center]:[:where(&)]:justify-center"
       },
       {
         "part": "button",
@@ -4183,6 +4195,10 @@
       },
       {
         "part": "pagination-edge",
+        "className": "not-supports-[justify-content:safe_center]:[:where(&)]:justify-center"
+      },
+      {
+        "part": "pagination-edge",
         "className": "in-data-[slot=button-group]:[--button-px-floor:0px]"
       },
       {
@@ -4350,6 +4366,10 @@
       {
         "part": "pagination-link",
         "className": "in-data-[slot=button-group]:rounded-md"
+      },
+      {
+        "part": "pagination-link",
+        "className": "not-supports-[justify-content:safe_center]:[:where(&)]:justify-center"
       },
       {
         "part": "pagination-link",

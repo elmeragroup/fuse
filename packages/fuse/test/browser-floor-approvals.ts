@@ -79,6 +79,7 @@ const TIMELINE_UNROUNDED =
   "Below Chrome 125 and Firefox 118 the unrounded value before it applies, as it did before rounding: at a 16px root every lane, gap, lead and inner dot is already a whole pixel, and at another root size a mark may draw off the pixel grid by a fraction of a pixel.";
 const TIMELINE_HORIZONTAL_ITEM = ':where([data-timeline-part="root"][data-layout="horizontal"])>';
 const SAFE_ALIGNMENT_MISSING = "@supports not (justify-content:safe flex-end)";
+const SAFE_CENTER_MISSING = "@supports not (justify-content:safe center)";
 const TAILWIND_SUPPORTS_TEST =
   "A @supports test in Tailwind's own output: an engine without a feature it tests reads that test false, which is the answer the condition selects on.";
 
@@ -619,6 +620,31 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
     fallback: { kind: "none" },
     reason:
       "An engine that doesn't parse `safe flex-end` matches this `@supports` test, and its block ends a Dialog or AlertDialog footer row at the popup's end. Chrome before 115 parses the value and reads it false.",
+  },
+  {
+    sheet: "styles.css",
+    where: ".justify-center-safe",
+    property: "justify-content",
+    value: "safe center",
+    features: ["css.properties.justify-content.safe"],
+    fallback: {
+      kind: "rule",
+      within: [SAFE_CENTER_MISSING],
+      where:
+        ":where(.not-supports-\\[justify-content\\:safe_center\\]\\:\\[\\:where\\(\\&\\)\\]\\:justify-center)",
+      property: "justify-content",
+      value: "center",
+    },
+    reason:
+      "Below Chrome 115 and Safari 17.6 a Button centers its label as before safe alignment, so a one-line label wider than the Button overflows both edges and its start is cut (#1569). Chrome parses safe center and centers, and an engine that doesn't parse it takes the companion. The companion has zero specificity, so a consumer's own justify-* class on the Button wins.",
+  },
+  {
+    sheet: "styles.css",
+    where: SAFE_CENTER_MISSING,
+    features: ["css.properties.justify-content.safe"],
+    fallback: { kind: "none" },
+    reason:
+      "An engine that doesn't parse `safe center` matches this `@supports` test, and its block centers a Button's label as before. Chrome before 115 parses the value and reads it false.",
   },
   // chart.css
   {

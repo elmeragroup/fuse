@@ -63,11 +63,13 @@ const COLUMN_ALIGNMENTS = new Map<string, { readonly align: CounterAlignSpec; re
  * first and last child flush with the ends and the spare room between the children. `safe flex-end`,
  * as `justify-end-safe` compiles, places them as `flex-end` does until they overflow the box, and
  * then at its start (CSS Box Alignment 3 §4.4). A Figma frame at MAX overflows at its start instead,
- * so the two draw alike only while the children fit.
+ * so the two draw alike only while the children fit. `safe center`, as `justify-center-safe`
+ * compiles, centers them in the same way, and a Figma frame at CENTER overflows both ends.
  */
 const PRIMARY_ALIGNMENTS = new Map<string, { readonly align: PrimaryAlignSpec; readonly where: string }>([
   ...ALIGNMENTS,
   ["safe flex-end", { align: "MAX", where: "while they fit, at the end of" }],
+  ["safe center", { align: "CENTER", where: "while they fit, centered on" }],
   ["space-between", { align: "SPACE_BETWEEN", where: "spaced out between the ends of" }],
 ]);
 

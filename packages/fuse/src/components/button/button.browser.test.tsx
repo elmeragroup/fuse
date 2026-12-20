@@ -491,3 +491,67 @@ describe("Button", () => {
     }
   );
 });
+
+/** The inline edges of a Button's content box, in viewport pixels. */
+type ContentEdges = { readonly left: number; readonly right: number };
+
+/** The Button's content box: its border box less its border and padding. */
+function contentBox(button: HTMLElement): ContentEdges {
+  const box = button.getBoundingClientRect();
+  const style = getComputedStyle(button);
+  return {
+    left: box.left + px(style.borderLeftWidth) + px(style.paddingLeft),
+    right: box.right - px(style.borderRightWidth) - px(style.paddingRight),
+  };
+}
+
+/** The box of the Button's label text. */
+function labelBox(button: HTMLElement): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(button);
+  return range.getBoundingClientRect();
+}
+
+// Unit under test: the alignment of a one-line label (#1569). Oracles: the Button's border box and
+// its content box, the border box less its border and padding. Each zone sets the Button's width
+// against the label's own width. At every width the label's start stays inside the Button. A label
+// wider than the content box starts at the content box's start edge and runs past the end, even
+// where it is narrower than the Button, and a label that fits the content box sits at its center.
+const ALIGNED_LABEL = "Download report";
+
+const ALIGNMENT_ZONES = [
+  { zone: "wider than its Button", extra: -40, fits: false },
+  { zone: "wider than its content box but not its Button", extra: 6, fits: false },
+  { zone: "that fits its content box", extra: 80, fits: true },
+] as const;
+
+describe("Button label alignment", () => {
+  it.each(ALIGNMENT_ZONES.flatMap((zone) => (["ltr", "rtl"] as const).map((dir) => ({ ...zone, dir }))))(
+    "keeps the start of a label $zone inside it, $dir",
+    ({ extra, fits, dir }) => {
+      renderThemed(
+        withLocale(
+          "en-US",
+          <div dir={dir}>
+            <Button>{ALIGNED_LABEL}</Button>
+          </div>
+        )
+      );
+      const button = roleNamed("button", ALIGNED_LABEL);
+      button.style.width = `${String(Math.ceil(labelBox(button).width) + extra)}px`;
+      const box = button.getBoundingClientRect();
+      const content = contentBox(button);
+      const label = labelBox(button);
+      if (dir === "ltr") expect(label.left).toBeGreaterThanOrEqual(box.left);
+      else expect(label.right).toBeLessThanOrEqual(box.right);
+      if (fits) {
+        expect(label.width).toBeLessThanOrEqual(content.right - content.left);
+        expect((label.left + label.right) / 2).toBeCloseTo((content.left + content.right) / 2, 0);
+        return;
+      }
+      expect(label.width).toBeGreaterThan(content.right - content.left);
+      if (dir === "ltr") expect(label.left).toBeCloseTo(content.left, 0);
+      else expect(label.right).toBeCloseTo(content.right, 0);
+    }
+  );
+});

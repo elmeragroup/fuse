@@ -252,3 +252,74 @@ describe("Button pending", () => {
     expect(save.querySelector('[data-slot="button-pending-indicator"]')).toBeNull();
   });
 });
+
+const ALIGNED_LABEL = "Download report";
+
+/** A Button labeled `ALIGNED_LABEL` in a block in `dir`. */
+const Aligned = Html.component({
+  name: "Aligned",
+  props: Schema.Struct({ dir: Schema.Literals(["ltr", "rtl"]) }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => h.div.attr("dir", h.props.dir).children(Button(h).children(ALIGNED_LABEL)),
+});
+
+/** The inline edges of a Button's content box, in viewport pixels. */
+type ContentEdges = { readonly left: number; readonly right: number };
+
+/** The Button's content box: its border box less its border and padding. */
+function contentBox(button: Element): ContentEdges {
+  const box = button.getBoundingClientRect();
+  const style = getComputedStyle(button);
+  return {
+    left: box.left + Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft),
+    right: box.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight),
+  };
+}
+
+/** The box of the Button's label text. */
+function labelBox(button: Element): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(button);
+  return range.getBoundingClientRect();
+}
+
+// Unit under test: the alignment of a one-line label (#1569). Oracles, from React Fuse's
+// button.browser.test.tsx: the Button's border box and its content box, the border box less its
+// border and padding. Each zone sets the Button's width against the label's own width. At every
+// width the label's start stays inside the Button. A label wider than the content box starts at
+// the content box's start edge and runs past the end, even where it is narrower than the Button,
+// and a label that fits the content box sits at its center.
+const ALIGNMENT_ZONES = [
+  { zone: "wider than its Button", extra: -40, fits: false },
+  { zone: "wider than its content box but not its Button", extra: 6, fits: false },
+  { zone: "that fits its content box", extra: 80, fits: true },
+] as const;
+
+describe("Button label alignment", () => {
+  it.each(ALIGNMENT_ZONES.flatMap((zone) => (["ltr", "rtl"] as const).map((dir) => ({ ...zone, dir }))))(
+    "keeps the start of a label $zone inside it, $dir",
+    async ({ extra, fits, dir }) => {
+      mountEffect((container, key) => BrowserHost.mount(Aligned, { dir }, container, { key }));
+      const button = await page.getByRole("button", { name: ALIGNED_LABEL }).findElement();
+      if (!(button instanceof HTMLElement)) throw new Error("Expected the Button");
+      button.style.width = `${String(Math.ceil(labelBox(button).width) + extra)}px`;
+      const box = button.getBoundingClientRect();
+      const content = contentBox(button);
+      const label = labelBox(button);
+      if (dir === "ltr") expect(label.left).toBeGreaterThanOrEqual(box.left);
+      else expect(label.right).toBeLessThanOrEqual(box.right);
+      if (fits) {
+        expect(label.width).toBeLessThanOrEqual(content.right - content.left);
+        expect((label.left + label.right) / 2).toBeCloseTo((content.left + content.right) / 2, 0);
+        return;
+      }
+      expect(label.width).toBeGreaterThan(content.right - content.left);
+      if (dir === "ltr") expect(label.left).toBeCloseTo(content.left, 0);
+      else expect(label.right).toBeCloseTo(content.right, 0);
+    }
+  );
+});
