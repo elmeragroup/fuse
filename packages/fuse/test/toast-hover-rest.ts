@@ -136,7 +136,9 @@ export function restingMouseChecks(scene: ToastScene, options: { readonly capped
         await windowAt(width, height, text);
         parkWhenFinished();
         await scene.mount([short("x"), tall("a")]);
-        await settle();
+        // A stack that opens under the mouse can settle expanded, above the collapsed peek.
+        await moveAway();
+        await collapsed();
         const front = rootOf("Tall a").getBoundingClientRect();
         const x = front.left + front.width / 2;
         expect(front.top - stackTop(), "the peek of Short x above Tall a").toBeGreaterThanOrEqual(STEP);
