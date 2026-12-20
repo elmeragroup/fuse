@@ -1,6 +1,9 @@
+import * as Layer from "effect/Layer";
+import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlScheduler from "effect/ui/html/HtmlScheduler";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -11,6 +14,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { AlertDialog } from "../src/alert-dialog";
 import { Button } from "../src/button";
+import { Dialog } from "../src/dialog";
 import { Form } from "../src/form";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
@@ -189,6 +193,62 @@ const Confirm = Html.component({
   },
 });
 
+const TransferMessage = UiSchema.TaggedEnum({ Started: {}, ClosedDetails: {}, ClosedAlert: {} });
+
+const Transfer = Html.component({
+  name: "Transfer",
+  model: Schema.Struct({ alert: Schema.Boolean, details: Schema.Boolean, pending: Schema.Boolean }),
+  message: TransferMessage,
+}).make({
+  init: () => ({ alert: true, details: true, pending: false }),
+  update: {
+    Started: ($) => $.evolve({ alert: () => true, pending: () => true }),
+    ClosedDetails: ($) => $.evolve({ details: () => false }),
+    ClosedAlert: ($) => $.evolve({ alert: () => false }),
+  },
+  view: (h, model) =>
+    h.div.children(
+      AlertDialog(h, {
+        props: { open: model.alert, holdExit: true },
+        isPerformingAction: model.pending,
+        onEmit: (event) => (event._tag === "RequestedClose" ? TransferMessage.ClosedAlert() : undefined),
+        view: (alert) =>
+          h.div.children(
+            alert
+              .portal(h.div)
+              ?.children(
+                alert.backdrop(h.div),
+                alert
+                  .popup(h.div.key(model.pending ? "pending" : "ready"))
+                  .children(
+                    alert.title(h.h2).children("Confirm transfer"),
+                    model.pending ? "Transferring" : "Ready"
+                  )
+              )
+          ),
+      }),
+      Dialog(h, {
+        props: { open: model.details },
+        onEmit: (event) => (event._tag === "RequestedClose" ? TransferMessage.ClosedDetails() : undefined),
+        view: (dialog) =>
+          h.div.children(
+            dialog.content(
+              {},
+              dialog.title(h.h2).children("Transfer details"),
+              h.button
+                .attr("type", "button")
+                .on("click", TransferMessage.ClosedAlert())
+                .children("Begin alert exit"),
+              h.button
+                .attr("type", "button")
+                .on("click", TransferMessage.Started())
+                .children("Authorize transfer")
+            )
+          ),
+      })
+    ),
+});
+
 const mount = (options: Partial<ConfirmOptions> = {}) =>
   mountEffect((container, key) =>
     BrowserHost.mount(Confirm, { ...DEFAULTS, ...options }, container, { key })
@@ -332,6 +392,54 @@ describe("AlertDialog", () => {
     await expect.element(named("Cancel")).toHaveFocus();
   });
 
+  it("closes the dialog above on Escape after the alert reopens with a new pending popup", async () => {
+    mountEffect((container, key) => BrowserHost.mount(Transfer, {}, container, { key }));
+    const details = page.getByRole("dialog", { name: "Transfer details" });
+    await expect.element(details).toHaveAttribute("data-open");
+    // The upper dialog keeps the alert out of the accessibility tree until it closes.
+    const alert = () => document.querySelector('[role="alertdialog"]');
+    await userEvent.click(named("Begin alert exit"));
+    await expect.poll(() => alert()?.hasAttribute("data-ending-style")).toBe(true);
+    const original = alert();
+    await userEvent.click(named("Authorize transfer"));
+    await expect.poll(() => alert()?.textContent).toContain("Transferring");
+    expect(original?.isConnected).toBe(false);
+    await expect.element(details).toHaveAttribute("data-open");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => details.query()?.hasAttribute("data-open") ?? false).toBe(false);
+    await expect
+      .element(page.getByRole("alertdialog", { name: "Confirm transfer" }))
+      .toHaveAttribute("data-open");
+  });
+
+  it("keeps the alert open when the action finishes before the kit delivers Escape", async () => {
+    // Yield during the kit's Escape delivery. Finish updates the consumer in the same turn,
+    // before the kit can ask it to close. Drain the scheduler before reading the result.
+    const scheduler = HtmlScheduler.make();
+    mountEffect((container, key) =>
+      BrowserHost.mount(Confirm, { ...DEFAULTS, runsAction: true }, container, { key }).pipe(
+        Layer.provide(Layer.succeed(Scheduler.Scheduler, scheduler)),
+        Layer.provide(Layer.succeed(Scheduler.MaxOpsBeforeYield, 2))
+      )
+    );
+    const dialog = await open();
+    await userEvent.click(named(ACTION));
+    await expect.element(named(ACTION)).toHaveAttribute("data-pending", "true");
+    const finish = named("Finish").element();
+    if (!(finish instanceof HTMLElement)) throw new Error("Expected Finish");
+    const dispatcher = scheduler.makeDispatcher();
+    dispatcher.flush();
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    dialog.dispatchEvent(escape);
+    finish.click();
+    dispatcher.flush();
+    await expect.element(named(ACTION)).not.toHaveAttribute("data-pending");
+    dispatcher.flush();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(dialog.isConnected).toBe(true);
+    expect(dialog.getAttribute("data-open"), "held open while the action ran").toBe("");
+  });
+
   it.each([
     ["Escape", () => userEvent.keyboard("{Escape}")],
     // Forced: Playwright waits for an aria-disabled button to enable, and the press must land.
@@ -346,7 +454,7 @@ describe("AlertDialog", () => {
       await dismiss();
       expect(dialog.isConnected && dialog.hasAttribute("data-open")).toBe(true);
       // A result that arrives ends the action without moving focus.
-      const finish = page.getByRole("button", { name: "Finish" }).element();
+      const finish = named("Finish").element();
       if (!(finish instanceof HTMLElement)) throw new Error("Expected Finish");
       finish.click();
       await expect.element(named(ACTION)).not.toHaveAttribute("data-pending");
