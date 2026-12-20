@@ -77,7 +77,8 @@ jobs:
             echo "mcp-test=$mcp_test"
           } >> "$GITHUB_OUTPUT"
 
-  deploy:
+  # Builds for different PRs run in parallel. Only deploy and teardown write the shared app.
+  build:
     needs: preview-opt-out
     if: >-
       github.event.action != 'closed' &&
@@ -89,14 +90,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      pull-requests: write
-    # The MCP image reference, set only when this run pushed it: the label asked for the push and the
-    # image step succeeded. Job outputs are evaluated on the runner at the end of the job, and the
-    # `steps` context is available to them
-    # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs,
-    # https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability),
-    # so the output is set even when a later step of this job, the docs rollout or the comment, fails.
     outputs:
+      image: ${{ steps.image.outputs.image }}
+      # The action computes both tags even when it pushes only the docs image.
       mcp-image: ${{ needs.preview-opt-out.outputs.mcp-test == 'true' && steps.image.outcome == 'success' && steps.image.outputs.mcp-image || '' }}
     steps:
       - name: Checkout
@@ -132,10 +128,42 @@ jobs:
           origin: ${{ steps.origin.outputs.origin }}
           push-mcp: ${{ needs.preview-opt-out.outputs.mcp-test == 'true' }}
 
+  # Azure accepts one change at a time across all PRs. Both writers use the same group.
+  # GitHub keeps up to 100 jobs waiting with queue: max, so closing a stack of 32 PRs
+  # preserves every teardown. The per-PR workflow group can still supersede an old deploy.
+  # Azure may finish a canceled run's write. The script waits out conflicts and the next
+  # deploy or teardown for that PR retires its old revisions.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: preview-docs-app
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+      revision: ${{ steps.deploy.outputs.revision }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_PREVIEW }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_PREVIEW }}
+
       - name: Deploy revision
         id: deploy
         env:
-          IMAGE: ${{ steps.image.outputs.image }}
+          IMAGE: ${{ needs.build.outputs.image }}
           ENVIRONMENT: ${{ vars.AZURE_CONTAINER_APPS_ENVIRONMENT_PREVIEW }}
           REGISTRY: ${{ vars.AZURE_ACR_NAME_PREVIEW }}
           MANAGED_IDENTITY_ID: ${{ vars.AZURE_MANAGED_IDENTITY_ID_PREVIEW }}
@@ -143,11 +171,18 @@ jobs:
           SUFFIX: ${{ format('pr-{0}-{1}-{2}', github.event.pull_request.number, github.run_id, github.run_attempt) }}
         run: bash .github/scripts/docs-container-app.sh preview
 
+  comment:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
       - name: Comment preview URL
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          URL: ${{ steps.deploy.outputs.url }}
-          REVISION: ${{ steps.deploy.outputs.revision }}
+          URL: ${{ needs.deploy.outputs.url }}
+          REVISION: ${{ needs.deploy.outputs.revision }}
           SHA: ${{ github.event.pull_request.head.sha }}
         with:
           script: |
@@ -171,30 +206,24 @@ jobs:
               }
             }
 
-  # A PR labelled `mcp-test` also deploys the MCP server image the deploy job pushed to the test MCP
-  # app, through the Effect deploy in tooling/deploy (#1172): it prints the plan, converges the app,
-  # waits until Azure reports the new revision healthy, and prints the app as read back. A PR with
-  # `no-preview` as well deploys nothing, because the deploy job that pushes the image is skipped.
-  #
-  # It waits for the docs deploy job to finish, and runs when that job pushed the image, even if a
-  # later docs step, the rollout or the comment, failed: `!cancelled()` replaces the default
-  # `success()` check on the jobs it needs
-  # (https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions),
-  # and the deploy job's `mcp-image` output is empty unless the push succeeded.
+  # For a PR labelled `mcp-test`, deploy the pushed MCP image through tooling/deploy (#1172).
+  # Wait for the docs rollout, even if it fails. The build sets mcp-image only after a successful
+  # push, so a skipped build (including `no-preview`) skips this deploy too. A comment failure
+  # cannot block it.
   #
   # Every labelled PR shares the one app, so runs queue on one group and never cancel each other
   # mid-write. The deploy assumes one writer per app, which this group provides. A newer push to the
   # same PR still cancels this run through the workflow's group; the next run converges from
   # whatever state that left. The app stays when the PR closes.
   mcp-test:
-    needs: [preview-opt-out, deploy]
+    needs: [preview-opt-out, build, deploy]
     if: >-
       !cancelled() &&
       github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       vars.AZURE_CLIENT_ID_PREVIEW != '' &&
       needs.preview-opt-out.outputs.mcp-test == 'true' &&
-      needs.deploy.outputs.mcp-image != ''
+      needs.build.outputs.mcp-image != ''
     runs-on: ubuntu-latest
     # The deploy bounds its own waits: 5 minutes for a write to land, 10 for its operation and 10 for
     # the app to serve, each ARM read within them.
@@ -234,7 +263,7 @@ jobs:
       # deploy's environment. A bare assignment keeps a failed fetch fatal.
       - name: Deploy the MCP server to the test app
         env:
-          IMAGE: ${{ needs.deploy.outputs.mcp-image }}
+          IMAGE: ${{ needs.build.outputs.mcp-image }}
           RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP_PREVIEW }}
           ENVIRONMENT: ${{ vars.AZURE_CONTAINER_APPS_ENVIRONMENT_PREVIEW }}
           REGISTRY: ${{ vars.AZURE_ACR_NAME_PREVIEW }}
@@ -258,7 +287,11 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      pull-requests: write
+    # Share deploy's queue even when many PRs close together.
+    concurrency:
+      group: preview-docs-app
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -275,6 +308,13 @@ jobs:
       - name: Deactivate revisions
         run: bash .github/scripts/docs-container-app.sh teardown
 
+  comment-removed:
+    needs: teardown
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
       - name: Mark preview comment removed
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
