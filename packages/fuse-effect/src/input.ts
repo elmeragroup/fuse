@@ -6,7 +6,9 @@
  * - Kit shape: a view function that returns the `<input>` builder; the value lives in the
  *   consumer's Model and `onUpdate` reports each edit. React Fuse's Input is uncontrolled unless
  *   given `value`.
- * - Parts: `input`, with `data-size` and `data-skeleton-part`, as React Fuse writes it.
+ * - Parts: `input`, with `data-size` and `data-skeleton-part`, as React Fuse writes it. An
+ *   `element` that has a `data-slot`, such as `toolbar.input`, keeps it, as React Fuse's Input keeps
+ *   the slot of a `render` parent.
  * - Forms: a disabled input is left out of its form's submission, as natively.
  * - Field: pass `field.control(h.input)` as `element`, and the field names and describes it.
  * - Filter: `filter: "numeric"` keeps digits only, as React Fuse's does. `onUpdate` reports the
@@ -88,9 +90,13 @@ export function Input<Msg, R = never>(
   // Each option is read by name, so options that inherit a field, such as a `filter` getter, keep it.
   const { element, props, onUpdate, key } = options;
   const size = options.size ?? "default";
+  // `input` is the slot of an element with none, so a part the consumer stacks it on, such as
+  // `toolbar.input`, keeps its own, as React Fuse's Input yields to a `render` parent's slot.
   const base: InputElement<Msg, R> = styled(
-    (element ?? h.input).attrs({ "data-slot": "input", "data-size": size, "data-skeleton-part": "input" }),
-    inputVariants({ size })
+    (element ?? h.input).attrs({ "data-size": size, "data-skeleton-part": "input" }),
+    inputVariants({ size }),
+    {},
+    { defaultSlot: "input" }
   );
   return filterableInput<Msg, R>(
     h,
