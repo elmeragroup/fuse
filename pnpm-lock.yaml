@@ -1363,6 +1363,9 @@ importers:
       '@shadcn/lint':
         specifier: 'catalog:'
         version: 0.1.1(eslint@10.8.1(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      css-tree:
+        specifier: 'catalog:'
+        version: 3.2.1
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0
@@ -1370,6 +1373,9 @@ importers:
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
+      '@types/css-tree':
+        specifier: 'catalog:'
+        version: 3.2.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
