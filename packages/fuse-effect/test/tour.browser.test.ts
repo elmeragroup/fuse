@@ -29,6 +29,16 @@ import {
 // the run with the statuses core's session writes, focus moves in and back, a step whose element
 // never appears is skipped, and the storage's records follow the run.
 
+// Playwright can measure Next at the popup's starting scale or between two passes of its
+// positioner. The entrance or the glide can then move Next out from under the pointer before release.
+async function clickNext(next = roleNamed("button", "Next")): Promise<void> {
+  const popup = next.closest<HTMLElement>('[role="dialog"]');
+  assert.isNotNull(popup, "Next belongs to a Tour dialog");
+  await pollFrames(() => popup.matches("[data-open]:not([data-starting-style])"), true);
+  await settle(popup);
+  await userEvent.click(next);
+}
+
 function expectCloseAtEnd(popup: HTMLElement, close: HTMLElement): void {
   // Unit under test: Close without Progress. Oracle: the header's inline end, on the right in LTR.
   const header = popup.querySelector('[data-slot="tour-header"]');
@@ -77,10 +87,10 @@ describe("Tour run", () => {
     expect(intro).toHaveAccessibleDescription("A short look around.");
     expect(page.getByText("Step 1 of 3").element()).toHaveAttribute("aria-live", "polite");
 
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Usage");
     expect(page.getByText("Usage card").element()).toHaveAttribute("data-active", "");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Price");
     await userEvent.click(roleNamed("button", "Done"));
     await expectNoDialog();
@@ -233,7 +243,7 @@ describe("Tour run", () => {
 
   it("opens a tour restarted during its closing fade at the top of its first step", async () => {
     const popup = await startScrollingTour(["monthly", "daily"]);
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Daily");
     popup.scrollTop = popup.scrollHeight;
     expect(popup.scrollTop).toBeGreaterThan(0);
@@ -298,9 +308,9 @@ describe("Tour run", () => {
     await emulateReducedMotion("reduce");
     onTestFinished(() => emulateReducedMotion("no-preference"));
     const popup = await startScrollingTour();
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Monthly");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Daily");
     popup.scrollTop = popup.scrollHeight;
     expect(popup.scrollTop).toBeGreaterThan(0);
@@ -362,9 +372,9 @@ describe("Tour run", () => {
     await userEvent.keyboard("{Enter}");
     await dialogNamed("Welcome");
 
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Usage");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Price");
     const skip = roleNamed("button", "Skip");
     expect(skip).toHaveAttribute("aria-disabled", "true");
@@ -541,7 +551,7 @@ describe("Tour targets", () => {
     });
     await userEvent.click(roleNamed("button", "Start sparse"));
     await dialogNamed("Here");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await expectNoDialog();
 
     const events = eventsOf();
@@ -642,7 +652,7 @@ describe("Tour beside an element with no room around it", () => {
     mountRoom("position: fixed; top: 40px; inset-inline: 12px");
     start("room");
     await dialogNamed("Roomy card");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await expectReachable(await dialogNamed("Full card"));
   });
 
@@ -665,7 +675,7 @@ describe("Tour beside an element with no room around it", () => {
     mountRoom("position: fixed; top: 40px; inset-inline: 12px", { collisionAvoidance: { side: "flip" } });
     start("room");
     await dialogNamed("Roomy card");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     const popup = await dialogNamed("Full card");
     const full = elementOf("room.full");
     await vi.waitFor(() => {
@@ -747,7 +757,7 @@ describe("Tour never throws", () => {
     await vi.waitFor(() => {
       expect(failedOperations()).toEqual(["write"]);
     });
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Usage");
   });
 
@@ -786,9 +796,9 @@ describe("Tour never throws", () => {
     mountTour({}, storage);
     await userEvent.click(roleNamed("button", "Start welcome"));
     await dialogNamed("Welcome");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Usage");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Price");
     await userEvent.click(roleNamed("button", "Done"));
     await expectNoDialog();
@@ -854,9 +864,9 @@ describe("Tour never throws", () => {
   async function runWelcome(): Promise<void> {
     await userEvent.click(roleNamed("button", "Start welcome"));
     await dialogNamed("Welcome");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Usage");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Price");
     await userEvent.click(roleNamed("button", "Done"));
     await expectNoDialog();
@@ -1052,7 +1062,7 @@ describe("Tour never throws", () => {
     mountTour({}, storage);
     await userEvent.click(roleNamed("button", "Start welcome"));
     await dialogNamed("Welcome");
-    await userEvent.click(roleNamed("button", "Next"));
+    await clickNext();
     await dialogNamed("Usage");
 
     const at = new Date("2030-06-15T12:00:00Z").getTime();
@@ -1238,7 +1248,7 @@ describe("Tour in a shadow root", () => {
     await vi.waitFor(() => byText(shadow, "button", "Start welcome"));
     await userEvent.click(byText(shadow, "button", "Start welcome"));
     await vi.waitFor(() => byText(shadow, "button", "Next"));
-    await userEvent.click(byText(shadow, "button", "Next"));
+    await clickNext(byText(shadow, "button", "Next"));
     await vi.waitFor(() => {
       expect(eventsOf().at(-1)).toMatchObject({ _tag: "Showed", stepId: "usage" });
     });
@@ -1249,7 +1259,7 @@ describe("Tour in a shadow root", () => {
         `${String(usage.getBoundingClientRect().width + 16)}px`
       );
     });
-    await userEvent.click(byText(shadow, "button", "Next"));
+    await clickNext(byText(shadow, "button", "Next"));
     await vi.waitFor(() => {
       expect(eventsOf().at(-1)).toMatchObject({ _tag: "Showed", stepId: "price" });
     });
