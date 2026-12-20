@@ -660,6 +660,7 @@ export const repository = defineConfig({
       files: ["packages/fuse/src/**/*.{ts,tsx}", "packages/fuse-core/src/**/*.ts"],
       rules: {
         "fuse/jsdoc-voice": "error",
+        "fuse/no-bare-has": "error",
         "elmera/no-primitive-colors": "error",
         "elmera/no-tailwind-dark-variant": "error",
         "elmera/enforce-variant-standard": "error",
@@ -715,6 +716,7 @@ export const repository = defineConfig({
       files: ["packages/fuse-effect/src/**/*.ts"],
       rules: {
         "fuse/jsdoc-voice": "error",
+        "fuse/no-bare-has": "error",
         "fuse/declared-density-role": [
           "error",
           {

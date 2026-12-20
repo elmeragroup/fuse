@@ -15,10 +15,12 @@
   "dependencies": {
     "@oxlint/plugins": "catalog:",
     "@shadcn/lint": "catalog:",
+    "css-tree": "catalog:",
     "oxc-parser": "catalog:"
   },
   "devDependencies": {
     "@elmeragroup/typescript-config": "workspace:*",
+    "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",
