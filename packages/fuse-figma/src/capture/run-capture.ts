@@ -31,6 +31,7 @@ import {
   cellRoom,
   cellSelector,
   forcedSelector,
+  besideSelectors,
   measuredSelectors,
   rootInCell,
   PAGE_LAYOUT,
@@ -42,6 +43,7 @@ import { possibleCells, variantKey } from "../components/component-spec.ts";
 import type { ImpossibleCells } from "../components/component-spec.ts";
 import type { Viewport } from "../components/css-values.ts";
 import type { AxisSpec } from "../components/kit-spec.ts";
+import { moveBesideIn } from "./beside.ts";
 import { ANCHOR_CENTRE, ANCHOR_WIDTH, CAPTURE_FORMAT, CAPTURE_VERSION } from "./capture-format.ts";
 import type {
   CapturedCell,
@@ -169,6 +171,7 @@ export function requestOf(
     name: variantKey(target, cell),
     content: content(cell),
     measured: measuredSelectors(root, target.union),
+    ...besideSelectors(isClientRenderer(renderer) ? renderer.beside : undefined),
     ...cellRoom(PAGE_LAYOUT, {
       hostWidth: renderer.hostWidth,
       rootWidth: target.previewWidthFor?.(cell),
@@ -462,7 +465,8 @@ function captureElement(
   const indexed = element.textIndex === undefined ? written : { ...written, textIndex: element.textIndex };
   const placed = element.texts === undefined ? indexed : { ...indexed, texts: element.texts };
   const measured = factsOfWinners(element.measured, kept);
-  return measured === undefined ? placed : { ...placed, measured };
+  const facts = measured === undefined ? placed : { ...placed, measured };
+  return element.beside === true ? { ...facts, beside: true } : facts;
 }
 
 /** The classes of an element a rule is written for, and no rule written for them matched through. */
@@ -788,14 +792,26 @@ function flowRelativeElements(element: RawElement, path: string): readonly FlowR
   ];
 }
 
-/** A cell root's elements with what the page measured of each, as `role` names the root. */
+/**
+ * A cell root's elements with what the page measured of each, as `role` names the root. The page
+ * measures an element beside the root (`readCell`) as the root's last child, where the capture lays
+ * it out, and puts it back where it was once it has measured.
+ */
 async function withMeasuredFacts(cdp: CDPSession, raw: RawCell, role: RootRole): Promise<RawCell> {
-  const facts = await measuredFacts(
+  const putBack = await moveBesideRoot(
     cdp,
     raw.root.nodeId,
-    role,
-    corneredPaths(raw.root, ""),
-    flowRelativeElements(raw.root, "")
+    raw.root.children.filter((child) => child.beside === true)
+  );
+  const facts = await afterwards(
+    measuredFacts(
+      cdp,
+      raw.root.nodeId,
+      role,
+      corneredPaths(raw.root, ""),
+      flowRelativeElements(raw.root, "")
+    ),
+    putBack
   );
   const attach = (element: RawElement, path: string): RawElement => {
     const children = element.children.map((child, index) =>
@@ -805,6 +821,68 @@ async function withMeasuredFacts(cdp: CDPSession, raw: RawCell, role: RootRole):
     return measured === undefined ? { ...element, children } : { ...element, children, measured };
   };
   return { ...raw, root: attach(raw.root, "") };
+}
+
+/**
+ * What a measurement resolves to, once `restore` has run, whether the measurement resolves or rejects.
+ *
+ * @param measurement - The measurement.
+ * @param restore - What undoes the page change the measurement needed.
+ * @returns The measurement's value.
+ */
+async function afterwards<A>(measurement: Promise<A>, restore: () => Promise<void>): Promise<A> {
+  try {
+    return await measurement;
+  } finally {
+    await restore();
+  }
+}
+
+/** What puts back the elements {@link moveBesideRoot} left where they were: nothing. */
+const stayPut = (): Promise<void> => Promise.resolve();
+
+/**
+ * Move the elements beside a root to the end of the root, where the capture lays them out, for the
+ * page to measure them there, and return what puts each back where it was, through
+ * {@link moveBesideIn}. The page holds each element and the undo by reference, since DevTools
+ * forgets the node ids of a subtree it saw removed.
+ *
+ * @param cdp - The page's DevTools session.
+ * @param rootId - The root's node.
+ * @param besides - The elements beside it, as `readCell` read them.
+ * @returns What moves them back.
+ */
+async function moveBesideRoot(
+  cdp: CDPSession,
+  rootId: number,
+  besides: readonly RawElement[]
+): Promise<() => Promise<void>> {
+  if (besides.length === 0) {
+    return stayPut;
+  }
+  const { object } = await cdp.send("DOM.resolveNode", { nodeId: rootId });
+  const moved = await Promise.all(besides.map(({ nodeId }) => cdp.send("DOM.resolveNode", { nodeId })));
+  const objectIds = moved.flatMap(({ object: each }) => (each.objectId === undefined ? [] : [each.objectId]));
+  const rootObject = object.objectId;
+  if (rootObject === undefined || objectIds.length < besides.length) {
+    return stayPut;
+  }
+  const { result } = await cdp.send("Runtime.callFunctionOn", {
+    objectId: rootObject,
+    arguments: objectIds.map((objectId) => ({ objectId })),
+    functionDeclaration: `function (...besides) { return (${moveBesideIn.toString()})(this, besides); }`,
+  });
+  const undo = result.objectId;
+  if (undo === undefined) {
+    return stayPut;
+  }
+  return async () => {
+    await cdp.send("Runtime.callFunctionOn", {
+      objectId: undo,
+      functionDeclaration: "function () { this(); }",
+    });
+    await cdp.send("Runtime.releaseObject", { objectId: undo });
+  };
 }
 
 /**
@@ -922,7 +1000,10 @@ async function readCells(
     counts.push(request.measured.length);
   }
   const selectors = cells.flatMap(({ request }) =>
-    request.measured.map((measured) => cellSelector(request.id, measured))
+    request.measured.map((measured) => ({
+      root: cellSelector(request.id, measured),
+      beside: (request.beside ?? []).map((each) => cellSelector(request.id, each)),
+    }))
   );
   // The first root reads the page's elements around every cell, which the others then share; the rest
   // read side by side, so DevTools answers one request while the run parses the last.
@@ -931,9 +1012,9 @@ async function readCells(
     first === undefined
       ? []
       : [
-          await readCell(opened.cdp, opened.sheets, index, first, page),
+          await readCell(opened.cdp, opened.sheets, index, first.root, page, first.beside),
           ...(await Promise.all(
-            rest.map((selector) => readCell(opened.cdp, opened.sheets, index, selector, page))
+            rest.map(({ root, beside }) => readCell(opened.cdp, opened.sheets, index, root, page, beside))
           )),
         ];
   for (const raw of reads) {

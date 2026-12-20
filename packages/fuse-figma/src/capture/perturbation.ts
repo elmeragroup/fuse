@@ -9,9 +9,10 @@
  * The measured boxes are oracle data only: the probe compares them and keeps none.
  */
 
-import type { Page } from "playwright";
+import type { JSHandle, Page } from "playwright";
 
 import { cellSelector } from "../compare/preview-page.ts";
+import { besidesOf, moveBesideIn } from "./beside.ts";
 
 /** How much wider the probe makes the element around each root, in CSS pixels. */
 export const WIDER_BY = 120;
@@ -93,17 +94,24 @@ export type ProbeRequest = {
   readonly measured: readonly string[];
   /** The selector of the row a nested popup opens beside, which its gap is measured from. */
   readonly anchor?: string;
+  /**
+   * The selectors of the elements the component draws after the first root, in its parent, which
+   * the capture reads as that root's last children, as a request's `beside` holds them.
+   */
+  readonly beside?: readonly string[];
 };
 
 /**
  * Measure the cells of an opened page in each run, restoring the page between runs. Before each run
  * reads the page, it waits until each anchored popup takes its anchor's width, as Base UI sets it a
  * frame or more after the anchor resizes, so a popup as wide as its anchor reads as filling. Where
- * the wider run stops, it puts each widened parent's style back before it rejects.
+ * the wider run stops, it puts each widened parent's style back before it rejects. An element beside
+ * a cell's root sits at the end of the root while the runs measure, where the capture places it, so
+ * its box takes the capture's place, and goes back where it was after them.
  *
  * @param page - The page.
- * @param cells - Each cell's id, the selectors of the roots it measures, and a nested popup's
- *   anchor row.
+ * @param cells - Each cell's id, the selectors of the roots it measures, a nested popup's anchor
+ *   row, and the elements beside its first root.
  * @returns Each cell's boxes.
  */
 export async function probeCells(page: Page, cells: readonly ProbeRequest[]): Promise<readonly ProbedCell[]> {
@@ -112,6 +120,42 @@ export async function probeCells(page: Page, cells: readonly ProbeRequest[]): Pr
     selectors: measured.map((selector) => cellSelector(id, selector)),
     anchor: anchor === undefined ? null : cellSelector(id, anchor),
   }));
+  const undos: JSHandle<() => void>[] = [];
+  const putBack = async (): Promise<void> => {
+    for (const undo of undos.toReversed()) {
+      await undo.evaluate((restore) => {
+        restore();
+      });
+      await undo.dispose();
+    }
+  };
+  try {
+    for (const { id, measured, beside = [] } of cells) {
+      const [first] = measured;
+      const root = first === undefined ? null : await page.$(cellSelector(id, first));
+      if (root !== null && beside.length > 0) {
+        const selectors = beside.map((selector) => cellSelector(id, selector));
+        const besides = await root.evaluateHandle(besidesOf, selectors);
+        undos.push(await root.evaluateHandle(moveBesideIn, besides));
+        await besides.dispose();
+      }
+      await root?.dispose();
+    }
+    return await measuredRuns(page, roots);
+  } finally {
+    await putBack();
+  }
+}
+
+/** The runs of {@link probeCells} over the roots of the cells, as the page holds them. */
+async function measuredRuns(
+  page: Page,
+  roots: readonly {
+    readonly id: string;
+    readonly selectors: readonly string[];
+    readonly anchor: string | null;
+  }[]
+): Promise<readonly ProbedCell[]> {
   return page.evaluate(
     async ({ roots, widerBy, longerBy, longestBy, settleFrames }) => {
       type Box = {

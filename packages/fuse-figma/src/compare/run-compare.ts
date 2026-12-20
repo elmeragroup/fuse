@@ -37,7 +37,7 @@ import type { CompareFileFailed } from "./compare-files.ts";
 import type { FontNotLoaded } from "./font-check.ts";
 import { locateFuseBuild, readPageAssets } from "./page-assets.ts";
 import type { FuseBuild, FuseBuildMissing, PageAssets } from "./page-assets.ts";
-import { cellRoom, forcedSelector, measuredSelectors, rootInCell } from "./preview-page.ts";
+import { besideSelectors, cellRoom, forcedSelector, measuredSelectors, rootInCell } from "./preview-page.ts";
 import type { CellContent, PageLayout } from "./preview-page.ts";
 import { parsePreviewTheme } from "./preview-theme.ts";
 import type { PreviewTheme } from "./preview-theme.ts";
@@ -270,6 +270,7 @@ export function planCells(
         name: instance.variant,
         content: content(cell),
         measured: measuredSelectors(root, isClientRenderer(renderer) ? renderer.union : undefined),
+        ...besideSelectors(isClientRenderer(renderer) ? renderer.beside : undefined),
         ...cellRoom(layout, {
           hostWidth: renderer.hostWidth,
           rootWidth: previewWidthIn(definition, cell),

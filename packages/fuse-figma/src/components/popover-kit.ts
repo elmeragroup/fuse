@@ -11,11 +11,13 @@
  * - `Popover (open)` is the outline Button trigger, `Details`, with the popup open below it, 1 cell.
  *   Base UI places the popup under the trigger, 4px below it and centered on it. The popup's shadow
  *   shows past the composite (PQ1).
- * - The arrow is Base UI's `<div aria-hidden="true">` after the Fields, at the popup's fourth place,
- *   drawn on the `bottom` side, the one the kit opens the popup on. Its 12 × 6 box clips its
- *   `::before`, a bordered square turned 45° whose upper half shows, and hangs wholly past the popup's
- *   top edge, 6px out. The popup casts `shadow-md` and its ring, so its box clips for their spreads
- *   (PR2), and the `showArrow=true` variant draws that box as a frame inside an unclipped root that
+ * - The arrow is Base UI's `<div aria-hidden="true">`, which the positioner holds after the popup,
+ *   outside the popup's scroll. The renderer names it `beside` (`compare/popover-cell.ts`), so the
+ *   capture reads it after the Fields, at the popup's fourth place. It is drawn on the `bottom` side,
+ *   the one the kit opens the popup on. Its 12 × 6 box clips its `::before`, a bordered square
+ *   turned 45° whose upper half shows, and hangs wholly past the popup's top edge, 6px out. The popup
+ *   casts `shadow-md` and its ring, so its box clips for their spreads (PR2), and it clips in CSS to
+ *   scroll. The `showArrow=true` variant draws that box as a frame inside an unclipped root that
  *   holds the arrow after it (`root-clip.ts`). The root takes the popup's 288px and the frame fills
  *   it, so a resized instance should keep the arrow on the popup (#922). The capture opens the popup
  *   below its trigger with `align="center"`. Base UI points the arrow at the trigger's centre.

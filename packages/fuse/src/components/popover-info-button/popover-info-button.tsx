@@ -49,8 +49,8 @@ export type PopoverInfoButtonProps = DistributiveOmit<ButtonProps, "children" | 
      * The popover body. Inline content, such as a sentence with a `<strong>` or a link, flows as
      * one paragraph, so translated rich text needs no wrapper. Consecutive blocks, such as two
      * `<p>` elements or a `Popover.Header` and a `<p>`, sit the small surface gap apart. Content
-     * that cannot narrow to the popover's width, such as a table or a fixed-width image, runs past
-     * its edge, so hold it in an element with `overflow-x-auto`.
+     * that cannot narrow to the popover's width, such as a table or a fixed-width image, scrolls
+     * the whole popover sideways, so hold it in an element with `overflow-x-auto`.
      */
     children: ReactNode;
     /**

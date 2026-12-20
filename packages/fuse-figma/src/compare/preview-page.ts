@@ -112,6 +112,11 @@ export type PageCell = {
    * it shows a client cell's. Undefined shows the whole slot.
    */
   readonly shows?: "measured" | undefined;
+  /**
+   * Selectors for the elements beside the measured root, which the page shows with it but leaves out
+   * of the cell's box, as a request's `beside` holds them.
+   */
+  readonly beside?: readonly string[] | undefined;
 };
 
 /** A point in CSS pixels. */
@@ -552,6 +557,19 @@ export function measuredSelectors(
 }
 
 /**
+ * The selectors of the elements a client renderer draws beside a cell's root, as its `beside` names
+ * them by `data-slot`, none where it names none.
+ *
+ * @param beside - The `data-slot` of each element beside the root, or undefined.
+ * @returns The request's `beside`, or nothing.
+ */
+export function besideSelectors(beside: readonly string[] | undefined): {
+  readonly beside?: readonly string[];
+} {
+  return beside === undefined ? {} : { beside: beside.map((slot) => `[data-slot=${cssString(slot)}]`) };
+}
+
+/**
  * A value as a quoted CSS string, as CSSOM's "serialize a string" writes it: NUL becomes U+FFFD, a
  * control character from U+0001 to U+001F and U+007F becomes a backslash, its code point in hex and
  * a space, and `"` and `\` take a backslash. A raw newline would end the string and void the
@@ -631,7 +649,9 @@ export function previewDocument(
   // neighbors, and `visibility` inherits, so the element's own parts stay shown.
   const isolated = cells.filter((cell) => cell.content._tag === "Static" && cell.shows === "measured");
   const shown = [...clients, ...isolated].flatMap((cell) =>
-    cell.measured.map((element) => `${cellSelector(cell.id, element)}{visibility:visible}`)
+    [...cell.measured, ...(cell.beside ?? [])].map(
+      (element) => `${cellSelector(cell.id, element)}{visibility:visible}`
+    )
   );
   const isolatedCss = isolated.map((cell) => `[data-compare-cell="${cell.id}"]{visibility:hidden}`);
   // A popup shrinks to fit the slot that holds its portal (CSS 2.1 §10.3.7), so a client slot takes the

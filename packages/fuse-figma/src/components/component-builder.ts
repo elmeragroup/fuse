@@ -206,7 +206,12 @@ function buildComponentSet(
       ),
     };
     placeRoot(rootCascade.style, room, context.variables, clipped.children, definition.viewport);
-    const wrapped = wrapHanging(clipped, clipsInCss(rootCascade.style), definition.slot);
+    const wrapped = wrapHanging(
+      clipped,
+      clipsInCss(rootCascade.style),
+      definition.slot,
+      rootCascade.beside ?? 0
+    );
     const root = wrapped ?? clipped;
     if (wrapped !== undefined) {
       wrappedRoots.add(variantKey(definition, cell));

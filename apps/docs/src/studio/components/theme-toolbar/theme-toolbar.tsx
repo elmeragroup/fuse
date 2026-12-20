@@ -52,8 +52,10 @@ const themeToolbar = tv({
     // are placed against the canvas's corner, and the canvas clips them. It hides, menus and all,
     // while the toolbar's anchor is out of the canvas.
     layer: "absolute top-0 left-0 z-30 data-[hidden=true]:invisible",
-    // Placement only: the toolbar paints the surface, so the popup drops the popover's own.
-    popup: "w-auto gap-0 rounded-lg bg-transparent p-0 shadow-none ring-0",
+    // Placement only: the toolbar paints the surface, so the popup drops the popover's own. It
+    // never needs to scroll, so it drops the popover's height cap, which would shorten its box under
+    // the bar pinned to the canvas's top, and shows the bar's shadow past its box instead of cutting it.
+    popup: "max-h-none w-auto gap-0 overflow-visible rounded-lg bg-transparent p-0 shadow-none ring-0",
     // As wide as its controls, up to the room inside the canvas, past which its groups wrap. Its
     // width is its own: the layer that holds it has none to fit into. The cap is the canvas's
     // width, as its query container, less Base UI's default 5px collision padding on each side,

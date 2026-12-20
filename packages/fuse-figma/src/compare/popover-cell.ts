@@ -73,6 +73,7 @@ export const popoverContent: ClientCellRendering = {
     cell.showArrow === "true"
       ? createElement("div", { className: HOST }, basicPopover(container, "center", true))
       : basicPopover(container, "start"),
+  beside: ["popover-arrow"],
 };
 
 /** The open Popover, its trigger and its popup. */

@@ -105,6 +105,13 @@ export type ClientCellRendering = Pick<CellRenderer, "hostClasses" | "highlight"
    * measures as any other root.
    */
   readonly union?: readonly string[];
+  /**
+   * The `data-slot` of an element the component draws after the measured root, in the root's
+   * parent, as Popover's arrow beside its scrolling popup. The page shows it with the root, and the
+   * capture reads it as the root's last child (`readCell` in `read-page.ts`). It adds nothing to the
+   * cell's box. Undefined for none.
+   */
+  readonly beside?: readonly string[];
 };
 
 /**

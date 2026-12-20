@@ -162,12 +162,58 @@ describe("the place of each box", () => {
   });
 });
 
+/** The `data-slot` of each element child of the element `selector` matches, in order. */
+const slotsIn = (selector: string): Promise<readonly (string | null)[]> =>
+  page
+    .locator(selector)
+    .evaluate((parent) => [...parent.children].map((each) => each.getAttribute("data-slot")));
+
+// Oracle: the page the test wrote. While the runs measure, the probe holds each element beside a
+// cell's first root at the root's end, where the capture lays it out, so the element's box takes the
+// root's next element child index. Once the runs end, each element is back in its parent, after the
+// root and before the sibling it had.
+describe("the elements beside a cell's root", () => {
+  it.each([
+    [["arrow"], ["popup", "arrow", "after"], ["popup 0/root", "arrow 0/root/0"]],
+    [
+      ["a", "b"],
+      ["popup", "a", "b", "after"],
+      ["popup 0/root", "a 0/root/0", "b 0/root/1"],
+    ],
+  ])("measures %j at the root's end and puts them back", async (slots, back, places) => {
+    await page.setContent(
+      `<div data-compare-cell="c0"><div id="positioner"><div data-slot="popup">Body</div>${slots.map((slot) => `<i data-slot="${slot}"></i>`).join("")}<b data-slot="after"></b></div></div>`
+    );
+    const [cell] = await probeCells(page, [
+      {
+        id: "c0",
+        measured: ['[data-slot="popup"]'],
+        beside: slots.map((slot) => `[data-slot="${slot}"]`),
+      },
+    ]);
+    expect(cell?.boxes.map(({ slot, place }) => `${slot} ${place}`)).toEqual(places);
+    expect(await slotsIn("#positioner")).toEqual(back);
+  });
+
+  it("leaves a sibling before the root where it is", async () => {
+    await page.setContent(
+      `<div data-compare-cell="c0"><div id="positioner"><i data-slot="arrow"></i><div data-slot="popup">Body</div></div></div>`
+    );
+    const [cell] = await probeCells(page, [
+      { id: "c0", measured: ['[data-slot="popup"]'], beside: ['[data-slot="arrow"]'] },
+    ]);
+    expect(cell?.boxes.map(({ slot, place }) => `${slot} ${place}`)).toEqual(["popup 0/root"]);
+    expect(await slotsIn("#positioner")).toEqual(["arrow", "popup"]);
+  });
+});
+
 describe("the probe's wait for a popup to take its anchor's width", () => {
   /**
    * Probe an anchor in a 200px host and a popup below it whose absolute positioner carries `style`,
-   * as Base UI's positioner, which names `data-side` as its popup does, holds it. Where `delay` is a number, the page sets
-   * the positioner's `--anchor-width` to the anchor's width in pixels once, that many frames after it
-   * loads, as Base UI writes it a frame or more after its anchor resizes.
+   * as Base UI's positioner, which names `data-side` as its popup does, holds it. An empty mark
+   * after the anchor sits beside it. Where `delay` is a number, the page sets the positioner's
+   * `--anchor-width` to the anchor's width in pixels once, that many frames after it loads, as Base
+   * UI writes it a frame or more after its anchor resizes.
    */
   const probeAnchored = async (options: {
     readonly anchor: string;
@@ -179,9 +225,15 @@ describe("the probe's wait for a popup to take its anchor's width", () => {
         ? ""
         : `<script>(() => { let frame = 0; const tick = () => { frame += 1; if (frame < ${String(options.delay)}) { requestAnimationFrame(tick); return; } document.querySelector("#positioner").style.setProperty("--anchor-width", document.querySelector('[data-slot="anchor"]').getBoundingClientRect().width + "px"); }; requestAnimationFrame(tick); })();</script>`;
     await page.setContent(
-      `<div data-compare-cell="c0"><div id="host" style="width:200px"><div data-slot="anchor" style="${options.anchor};height:24px"></div></div><div id="positioner" data-side="bottom" style="position:absolute;${options.style}"><div data-slot="popup" data-side="bottom" style="width:var(--anchor-width);height:24px"></div></div></div>${late}`
+      `<div data-compare-cell="c0"><div id="host" style="width:200px"><div data-slot="anchor" style="${options.anchor};height:24px"></div><i data-slot="mark"></i></div><div id="positioner" data-side="bottom" style="position:absolute;${options.style}"><div data-slot="popup" data-side="bottom" style="width:var(--anchor-width);height:24px"></div></div></div>${late}`
     );
-    return probeCells(page, [{ id: "c0", measured: ['[data-slot="anchor"]', '[data-slot="popup"]'] }]);
+    return probeCells(page, [
+      {
+        id: "c0",
+        measured: ['[data-slot="anchor"]', '[data-slot="popup"]'],
+        beside: ['[data-slot="mark"]'],
+      },
+    ]);
   };
 
   it("reads the page before and in the wider run once the positioner's --anchor-width is set late", async () => {
@@ -206,5 +258,6 @@ describe("the probe's wait for a popup to take its anchor's width", () => {
       "Base UI never set --anchor-width to the anchor's width in c0"
     );
     expect(await page.locator("#host").getAttribute("style")).toBe("width:200px");
+    expect(await slotsIn("#host")).toEqual(["anchor", "mark"]);
   });
 });

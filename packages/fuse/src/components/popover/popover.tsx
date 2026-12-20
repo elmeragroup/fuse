@@ -51,10 +51,19 @@ export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Popup> 
      * Classes for the popup, merged after its recipe, so a conflicting one wins. The default width
      * narrows to the room on the popup's side, and a width class replaces it. An auto width, such
      * as `w-auto`, sizes the popup to its content, no wider than that room. Content that cannot
-     * narrow to that room, such as a table or a fixed-width image, runs past the popup's edge. Hold
-     * it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows around it, as
-     * `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair it with
-     * `max-w-(--available-width)`.
+     * narrow to that room, such as a table or a fixed-width image, scrolls the whole popup
+     * sideways. Hold it in an element with `overflow-x-auto`, or add `min-w-min` so the popup grows
+     * around it, as `DatePicker.Popup` does. A set width, such as `w-80`, does not narrow, so pair
+     * it with `max-w-(--available-width)`. The popup is at most as tall as the room on its side and
+     * scrolls its content past that. A `max-h-*` class replaces the cap, so fold the cap into it, as
+     * `max-h-[min(24rem,var(--available-height))]` does. The scroll cuts a child's shadow, ring or
+     * outline that lies past the popup's box. Add `overflow-visible` to keep it on a popup that
+     * never needs to scroll. The popup is `relative`, so an `absolute` element in it is placed from
+     * the popup and scrolls with it. A part in the popup keeps its own height, unless a class on it
+     * sets its `flex-shrink`. A direction class, such as `flex-row`, replaces the popup's stack, and
+     * the parts of that row shrink as in any row. A direction class under a breakpoint, such as
+     * `sm:flex-row`, keeps the parts of that row from shrinking, so they can scroll the popup
+     * sideways. Add `*:shrink` under the same breakpoint, such as `sm:*:shrink`, beside it.
      */
     className?: ComponentProps<typeof PopoverPrimitive.Popup>["className"];
     /**
@@ -80,7 +89,9 @@ export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Popup> 
     /**
      * How the popup avoids the edge of the viewport or its clipping ancestor: whether it flips to
      * the other side or shifts along it, per axis. Defaults to Base UI's popover setting, which flips
-     * on both axes and then tries the side at the end of the other axis.
+     * on both axes and then tries the side at the end of the other axis. So a popup taller than the
+     * room above and below the trigger opens beside it. Pass `{ fallbackAxisSide: "none" }` to keep
+     * it above or below, where it scrolls.
      */
     collisionAvoidance?: ComponentProps<typeof PopoverPrimitive.Positioner>["collisionAvoidance"];
   } & OverlayContainerProps;
@@ -118,8 +129,10 @@ export function PopoverContent({
           className={mergeClassName(className, popoverSlots.content())}
           {...props}>
           {children}
-          {showArrow ? <PopoverPrimitive.Arrow className={popoverArrowClass} /> : null}
         </PopoverPrimitive.Popup>
+        {showArrow ? (
+          <PopoverPrimitive.Arrow data-slot="popover-arrow" className={popoverArrowClass} />
+        ) : null}
       </PopoverPrimitive.Positioner>
     </OverlayPortal>
   );

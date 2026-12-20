@@ -530,6 +530,7 @@ export const PART_DENSITY = {
   "popover-header": "layout",
   "popover-title": "fixed",
   "popover-description": "fixed",
+  "popover-arrow": "fixed",
   "popover-info-button-body": "layout",
   "radio-group": "surface",
   "radio-group[data-direction=vertical]:has(> [data-selection-item])": "layout",

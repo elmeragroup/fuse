@@ -213,6 +213,12 @@ export type BoxCascade = {
    */
   readonly drawnSlots?: readonly (string | undefined)[] | undefined;
   /**
+   * How many of a root's last children the capture read beside it, in its parent, and lays out as
+   * its children (`beside` in `capture-format.ts`), which `wrapHanging` draws outside the root's clip.
+   * Absent on any other box.
+   */
+  readonly beside?: number;
+  /**
    * The box's `::before` and `::after` the mapping draws as layers of their own, `::before` first:
    * each paints, and the capture measured it as an absolute box laid out against the box.
    */

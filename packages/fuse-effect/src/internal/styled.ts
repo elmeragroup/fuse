@@ -260,6 +260,24 @@ export const withForward = <B extends View.PartTarget<string>>(
     builder.forward((node) => patched(node, hook({ tag: node.tag, elementAttrs: node.elementAttrs })))
   );
 
+/** Writes `own` before the consumer's inline style, so a declaration of the consumer's wins. */
+export const underStyle = (own: string, consumer: string | undefined): string =>
+  consumer === undefined || consumer.trim() === "" ? own : `${own};${consumer}`;
+
+/**
+ * The consumer's element with a part's own inline style, such as its custom properties, under the
+ * consumer's style.
+ *
+ * @param element - The consumer's element.
+ * @param own - The part's own style.
+ * @returns The element, which writes both.
+ */
+export const withOwnStyle = <B extends View.PartTarget<string>>(
+  element: B,
+  own: string
+): ReturnType<B["attr"]> =>
+  withForward(element, (node) => ({ attrs: { style: underStyle(own, node.elementAttrs.style) } }));
+
 /**
  * Registers a `forward` hook that reads the finished element, after every other `forward` hook on
  * the builder has run, the consumer's included, and returns what to change, as `withForward`'s

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { BoxDefinition, ComponentDefinition } from "../components/component-spec.ts";
-import { MAX_PAGE_HEIGHT, PAGE_LAYOUT, pageBatches, shownParts } from "./preview-page.ts";
+import {
+  MAX_PAGE_HEIGHT,
+  PAGE_LAYOUT,
+  besideSelectors,
+  cellSelector,
+  pageBatches,
+  previewDocument,
+  shownParts,
+} from "./preview-page.ts";
+import { themeStamps } from "./preview-theme.ts";
 
 /** A cell of one slot with its resting twin, as a forced cell puts on its page. */
 const twinned = () => [{}, {}];
@@ -90,6 +99,40 @@ describe("shownParts", () => {
         foundBy: "element",
         text: "hover",
       },
+    ]);
+  });
+});
+
+// Unit under test: `previewDocument`'s rules for a client cell. Oracle: the page's contract that it
+// hides a client cell's slot and shows only the elements the cell compares, here the popup and the
+// arrow Popover draws beside it, which the Figma kit draws too.
+describe("previewDocument", () => {
+  it("shows a client cell's element beside its root, and nothing else of the slot", () => {
+    const stamps = themeStamps({
+      scheme: "light",
+      identity: "neutral",
+      brand: "fkas",
+      segment: "private",
+      density: "dense",
+    });
+    const measured = ['[data-slot="popover-content"]'];
+    const html = previewDocument(
+      stamps,
+      [
+        {
+          id: "c0",
+          content: { _tag: "Client", set: "popover-content", cell: {}, turnedOn: [] },
+          measured,
+          ...besideSelectors(["popover-arrow"]),
+        },
+      ],
+      PAGE_LAYOUT,
+      ""
+    );
+    const shown = [...html.matchAll(/([^{}\n]+)\{visibility:visible\}/g)].map(([, selector]) => selector);
+    expect(shown).toEqual([
+      cellSelector("c0", '[data-slot="popover-content"]'),
+      cellSelector("c0", '[data-slot="popover-arrow"]'),
     ]);
   });
 });

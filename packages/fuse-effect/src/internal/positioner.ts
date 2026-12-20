@@ -4,6 +4,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { elementMount } from "./element-mount";
 import { guardLabelPress } from "./label-press-guard";
+import { underStyle } from "./styled";
 
 /**
  * The box the browser gives a popover: a border, padding, a canvas background and
@@ -39,10 +40,6 @@ export type PositionerSettings = {
   /** Inline declarations the family adds after the reset, such as Select's pinned margins. */
   readonly style?: string | undefined;
 };
-
-/** Writes `own` before the consumer's inline style, so a declaration of the consumer's wins. */
-const underStyle = (own: string, consumer: string | undefined): string =>
-  consumer === undefined || consumer.trim() === "" ? own : `${own};${consumer}`;
 
 const GuardLabel = elementMount("Fuse.GuardLabel", (node) => guardLabelPress(node) ?? Function.constVoid);
 

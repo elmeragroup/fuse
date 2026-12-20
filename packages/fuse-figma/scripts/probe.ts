@@ -91,7 +91,8 @@ const main = Effect.fn("probe.main")(function* () {
           probeCells(
             opened.page,
             chunk.map(({ request }) => {
-              const cell = { id: request.id, measured: request.measured };
+              const own = { id: request.id, measured: request.measured };
+              const cell = request.beside === undefined ? own : { ...own, beside: request.beside };
               return anchor === undefined ? cell : { ...cell, anchor };
             })
           )

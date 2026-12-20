@@ -113,7 +113,8 @@ type Shown = {
   readonly popup: Box;
   readonly trigger: Box;
   readonly clientWidth: number;
-  readonly popupOverflow: string;
+  /** The `overflow` of the positioner, which holds the popup and the arrow beside it. */
+  readonly arrowParentOverflow: string;
   readonly popupShadow: string;
   readonly popupBackground: string;
   /** The arrow's border box, the frame Figma clips it to, and its `overflow`; undefined without one. */
@@ -147,7 +148,8 @@ async function readFrame(page: Page): Promise<readonly Frame[]> {
               reject(new Error("a slot lacks its popup or its trigger"));
               return;
             }
-            const arrow = popup.querySelector(':scope > [aria-hidden="true"]');
+            const arrow =
+              popup.parentElement?.querySelector(':scope > [aria-hidden="true"][data-side]') ?? null;
             const style = getComputedStyle(popup);
             let before: MeasuredBefore | undefined;
             if (arrow !== null) {
@@ -191,7 +193,7 @@ async function readFrame(page: Page): Promise<readonly Frame[]> {
               popup: boxOf(popup),
               trigger: boxOf(trigger),
               clientWidth: popup.clientWidth,
-              popupOverflow: style.overflow,
+              arrowParentOverflow: getComputedStyle(popup.parentElement ?? popup).overflow,
               popupShadow: style.boxShadow,
               popupBackground: style.backgroundColor,
               arrowBox: arrow === null ? undefined : boxOf(arrow),
@@ -322,10 +324,11 @@ describe("Popover content's arrow, as the kit builds it", () => {
     );
   });
 
-  // Chromium paints the arrow wholly above the popup's top edge, and nothing between them clips it.
+  // Chromium paints the arrow wholly above the popup's top edge, and the positioner that holds both
+  // does not clip it.
   it("leaves the arrow unclipped by every frame around it, as Chromium paints it past the popup", () => {
     for (const reading of measured.filter((each) => each.arrow)) {
-      expect(reading.popupOverflow).toBe("visible");
+      expect(reading.arrowParentOverflow).toBe("visible");
       const box = reading.arrowBox;
       expect((box?.top ?? Infinity) + (box?.height ?? Infinity)).toBeLessThanOrEqual(
         reading.popup.top + TOLERANCE_PX

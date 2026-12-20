@@ -7,6 +7,7 @@
 
 import type { CDPSession } from "playwright";
 
+import { besidesOf } from "./beside.ts";
 import type { MeasuredFacts } from "./capture-format.ts";
 import { lossyTexts, textsBelow } from "./element-content.ts";
 import { classWrittenFor, physicalLonghand, selectorsIn } from "./winners.ts";
@@ -35,6 +36,11 @@ export type RawElement = {
   readonly initial: ReadonlySet<string>;
   /** What the capture measured of the element, once `run-capture.ts` measured it. */
   readonly measured?: MeasuredFacts;
+  /**
+   * Set on an element the page draws after a cell's root, in the root's parent, which the read
+   * appends to the root's children, as a request's `beside` names it.
+   */
+  readonly beside?: true;
 };
 
 /** The page holds no element a cell names, so the capture has nothing to read. */
@@ -306,7 +312,13 @@ export type RawCell = {
 };
 
 /**
- * Read one cell's root, the elements around it and the elements below it.
+ * Read one cell's root, the elements around it and the elements below it. An element `beside` names
+ * that the page draws after the root, in the root's parent, joins the root's children after the
+ * last, marked `beside`, as Popover's arrow beside its scrolling popup, after Base UI's focus
+ * guard, where {@link besidesOf} finds it. It is read where it sits, so its rules and inherited
+ * values are its own, and the capture lays it out as the root's child, against the root's box
+ * rather than its parent's. A selector that matches no such element, as in a cell without the
+ * arrow, adds nothing.
  *
  * @param cdp - The page's DevTools session.
  * @param sheets - Each stylesheet's URL, by its DevTools id.
@@ -314,6 +326,7 @@ export type RawCell = {
  * @param selector - The root's selector from the document.
  * @param page - The page's elements read so far, which every cell shares: `<html>`, `<body>` and
  *   the first slot, whose rules every slot shares but for the `style` attribute that places it.
+ * @param beside - The selectors from the document of the elements beside the root, none by default.
  * @returns The cell, or `CellNotFound` where no element matches the selector.
  */
 export async function readCell(
@@ -321,7 +334,8 @@ export async function readCell(
   sheets: ReadonlyMap<string, string>,
   index: DocumentIndex,
   selector: string,
-  page: Map<string, RawElement>
+  page: Map<string, RawElement>,
+  beside: readonly string[] = []
 ): Promise<RawCell | CellNotFound> {
   const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: index.root.nodeId, selector });
   const node = index.nodes.get(nodeId);
@@ -351,8 +365,63 @@ export async function readCell(
     around.push(element);
     inside ||= slot;
   }
-  const root = await readElement(cdp, sheets, node, true);
-  return { around, root: withTexts(root, await textsOf(cdp, node.nodeId)) };
+  const root = withTexts(await readElement(cdp, sheets, node, true), await textsOf(cdp, node.nodeId));
+  const besides: RawElement[] = [];
+  for (const sibling of await besideNodes(cdp, index, nodeId, beside)) {
+    const read = await readElement(cdp, sheets, sibling, true);
+    besides.push({ ...withTexts(read, await textsOf(cdp, sibling.nodeId)), beside: true });
+  }
+  return { around, root: { ...root, children: [...root.children, ...besides] } };
+}
+
+/**
+ * The nodes beside a root, as the page finds them through {@link besidesOf}, so the read, the
+ * capture's measurement and the probe hold the same elements.
+ *
+ * @param cdp - The page's DevTools session.
+ * @param index - The page's DOM.
+ * @param rootId - The root's node.
+ * @param selectors - The selectors from the document of the elements beside the root.
+ * @returns The nodes beside the root, in the selectors' order.
+ */
+async function besideNodes(
+  cdp: CDPSession,
+  index: DocumentIndex,
+  rootId: number,
+  selectors: readonly string[]
+): Promise<readonly CdpNode[]> {
+  if (selectors.length === 0) {
+    return [];
+  }
+  const { object } = await cdp.send("DOM.resolveNode", { nodeId: rootId });
+  if (object.objectId === undefined) {
+    return [];
+  }
+  const { result } = await cdp.send("Runtime.callFunctionOn", {
+    objectId: object.objectId,
+    arguments: selectors.map((value) => ({ value })),
+    functionDeclaration: `function (...selectors) { return (${besidesOf.toString()})(this, selectors); }`,
+  });
+  if (result.objectId === undefined) {
+    return [];
+  }
+  const { result: entries } = await cdp.send("Runtime.getProperties", {
+    objectId: result.objectId,
+    ownProperties: true,
+  });
+  const found: (readonly [number, CdpNode])[] = [];
+  for (const entry of entries) {
+    const objectId = entry.value?.objectId;
+    if (/^\d+$/.test(entry.name) && objectId !== undefined) {
+      const { nodeId } = await cdp.send("DOM.requestNode", { objectId });
+      const each = index.nodes.get(nodeId);
+      if (each !== undefined) {
+        found.push([Number(entry.name), each]);
+      }
+    }
+  }
+  await cdp.send("Runtime.releaseObject", { objectId: result.objectId });
+  return found.sort(([a], [b]) => a - b).map(([, each]) => each);
 }
 
 /** The lossy texts of the element a node is and of each element below it, by element-ordinal path. */

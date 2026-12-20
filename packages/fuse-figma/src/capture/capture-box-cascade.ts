@@ -145,6 +145,8 @@ export class CaptureBoxCascade implements BoxCascade {
   stretchedToHost = false;
   /** The slots of an anchored composite's roots in drawn order, as `anchoredPlacement` in `anchored-placement.ts` orders them. */
   drawnSlots: readonly (string | undefined)[] | undefined = undefined;
+  /** How many of the root's last children the capture read beside it, as `beside` in `capture-format.ts` marks them. */
+  beside = 0;
   /** The box's pseudo-elements the mapping draws as layers, as `readPseudoElements` keeps them. */
   readonly pseudoElements: readonly PseudoCascade[];
 
