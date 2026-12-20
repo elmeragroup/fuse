@@ -64,10 +64,12 @@ export const dataTableFilterVariants = tv({
      * corner less the 1px border, a hairline before each, and raised while focused so its ring
      * paints over the neighbor. It replaces Button's corner, so it zeroes Button's branded label
      * floor and keeps the control inset. Under a coarse pointer each reaches 44px tall through
-     * `hit-area-*`, vertically only, so neighboring hit areas never overlap.
+     * `hit-area-*`, vertically only, so neighboring hit areas never overlap. In forced colors its
+     * focus outline sits at no offset, so it fits the strip's 2px ring room, which clips it on both
+     * axes.
      */
     segment:
-      "h-full rounded-none border-0 border-s border-s-border [--button-px-floor:0px] last:rounded-e-[calc(var(--radius-md)-1px)] focus-visible:relative focus-visible:z-10 pointer-coarse:hit-area-[max(0px,calc((44px_-_100%)/2))] pointer-coarse:[--hit-area-l:0px] pointer-coarse:[--hit-area-r:0px]",
+      "h-full rounded-none border-0 border-s border-s-border [--button-px-floor:0px] last:rounded-e-[calc(var(--radius-md)-1px)] focus-visible:relative focus-visible:z-10 forced-colors:focus-visible:outline-offset-0 pointer-coarse:hit-area-[max(0px,calc((44px_-_100%)/2))] pointer-coarse:[--hit-area-l:0px] pointer-coarse:[--hit-area-r:0px]",
     /**
      * control. Static text, the field's icon and name. It is not focusable. It caps at half the
      * bar or 12rem, whichever is wider, and the cap includes the icon and padding. A longer name

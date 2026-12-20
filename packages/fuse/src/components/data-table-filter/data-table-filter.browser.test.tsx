@@ -45,6 +45,7 @@ import { centerY, expectWholeOnFirstLine } from "../../../test/first-line";
 import { expectFocusInsideFill, expectStateFill } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
+import { outlineCut } from "../../../test/outline-cut";
 import { whilePointerPressed } from "../../../test/pointer-press";
 import { watchPressEndListeners } from "../../../test/press-end-listeners";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
@@ -1398,6 +1399,36 @@ describe("menu", () => {
       expect(page.elementLocator(chip()).getByRole("combobox").query()).toBeNull();
     });
   });
+});
+
+describe("DataTableFilter chip strip in forced-colors mode", () => {
+  it.each(["ltr", "rtl"] as const)(
+    "keeps a focused segment's outline inside the strip at both of its ends, %s",
+    async (dir) => {
+      document.documentElement.dir = dir;
+      onTestFinished(() => {
+        document.documentElement.removeAttribute("dir");
+      });
+      await withForcedColors("active", async () => {
+        const { host } = renderOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
+        // Narrower than the two chips, so the strip scrolls to each end segment as it takes focus.
+        host.style.width = "320px";
+        const strip = host.querySelector<HTMLElement>('[data-slot="data-table-filter-chips"]');
+        if (strip === null) throw new Error("expected the chip strip");
+        const segments = [...strip.querySelectorAll("button")];
+        const ends = [segments.at(0), segments.at(-1)];
+        await userEvent.keyboard("{Tab}");
+        for (const segment of ends) {
+          if (segment === undefined) throw new Error("expected a segment at each end");
+          segment.focus();
+          await nextFrames(2);
+          expect(segment.matches(":focus-visible")).toBe(true);
+          expect(outlineCut(segment, strip)).toEqual([0, 0, 0, 0]);
+        }
+        expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+      });
+    }
+  );
 });
 
 describe("DataTableFilter date presets beside a custom editor in forced-colors mode", () => {

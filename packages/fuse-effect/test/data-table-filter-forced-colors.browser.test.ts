@@ -3,15 +3,23 @@ import { page, userEvent } from "vitest/browser";
 
 import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
+import { nextFrames } from "../../fuse/test/animation-frames.ts";
 import { finishMotion } from "../../fuse/test/document-motion.ts";
 import { centerY } from "../../fuse/test/first-line.ts";
 import { expectFocusInsideFill, expectStateFill } from "../../fuse/test/forced-highlight.ts";
 import { withForcedColors } from "../../fuse/test/media-emulation.ts";
+import { outlineCut } from "../../fuse/test/outline-cut.ts";
 import { roleNamed } from "../../fuse/test/role-named.ts";
 import { differsFromCanvas } from "../../fuse/test/screenshot-pixels.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { mountSuiteOrders, openMenu, STATUS_PAID, STATUS_THREE } from "./data-table-filter-suite-fixture";
+import {
+  CUSTOMER_NORD,
+  mountSuiteOrders,
+  openMenu,
+  STATUS_PAID,
+  STATUS_THREE,
+} from "./data-table-filter-suite-fixture";
 import "./mount";
 
 // Ports of React Fuse's forced-colors and density cases for the add menu's rows and the date
@@ -184,4 +192,36 @@ describe("DataTableFilter date presets beside a custom editor in forced-colors m
       await expectFocusInsideFill(pressed, "focused pressed preset");
     });
   });
+});
+
+// Port of React Fuse's chip strip case: the strip clips on both axes inside its 2px ring room.
+describe("DataTableFilter chip strip in forced-colors mode", () => {
+  it.each(["ltr", "rtl"] as const)(
+    "keeps a focused segment's outline inside the strip at both of its ends, %s",
+    async (dir) => {
+      document.documentElement.dir = dir;
+      onTestFinished(() => {
+        document.documentElement.removeAttribute("dir");
+      });
+      await withForcedColors("active", async () => {
+        const { host } = mountSuiteOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
+        // Narrower than the two chips, so the strip scrolls to each end segment as it takes focus.
+        host.style.width = "320px";
+        const strip = host.querySelector<HTMLElement>('[data-slot="data-table-filter-chips"]');
+        if (strip === null) throw new Error("expected the chip strip");
+        await nextFrames(2);
+        const segments = [...strip.querySelectorAll("button")];
+        const ends = [segments.at(0), segments.at(-1)];
+        await userEvent.keyboard("{Tab}");
+        for (const segment of ends) {
+          if (segment === undefined) throw new Error("expected a segment at each end");
+          segment.focus();
+          await nextFrames(2);
+          expect(segment.matches(":focus-visible")).toBe(true);
+          expect(outlineCut(segment, strip)).toEqual([0, 0, 0, 0]);
+        }
+        expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+      });
+    }
+  );
 });
