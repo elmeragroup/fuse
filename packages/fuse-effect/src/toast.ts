@@ -56,6 +56,9 @@
  *   overflows, the content is a Tab stop with a focus ring and carries the kit's `data-swipe-ignore`,
  *   so a drag on it scrolls instead of swiping. Core's `watchToastOverflow` writes all three in both,
  *   Base UI's `data-base-ui-swipe-ignore` in React Fuse, and leaves any of them the consumer set.
+ * - Measured height: a toast shows a new measured height at once, whatever `height` transition the
+ *   root carries, as Base UI writes the height in the same task as its measure. The switch between
+ *   collapsed and expanded still glides.
  * - Dismissal: the close parts, Escape, a swipe toward a `swipeDirections` direction and the
  *   timeout close a toast, and the provider emits `Dismissed`. A `RequestedClose` emits nothing.
  * - Strings: the viewport's name is the consumer's `aria-label`, else `notifications` in the
@@ -106,8 +109,9 @@
  *   toast's polite announcement with `aria-live="off"`, since its assertive region announces it.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
+import * as Schema from "effect/Schema";
 import type * as Component from "effect/ui/Component";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 import { ToastProvider as KitToastProvider } from "effect/ui/kit";
 import type { ToastItem } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
@@ -144,7 +148,7 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 import type { ButtonVariant } from "./button";
 import type { SvgBuilder } from "./internal/bespoke-svg";
 import { ENABLED, drawButton, nativeButtonAttributes } from "./internal/button-surface";
-import { elementMount, mountPart } from "./internal/element-mount";
+import { elementMount } from "./internal/element-mount";
 import { failureBoundary } from "./internal/failure-boundary";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { cornerCloseLeaf } from "./internal/overlay-close";
@@ -191,17 +195,63 @@ const remeasure = (content: HTMLElement): void => {
 };
 
 /**
- * Core's `watchToastOverflow` on each toast's content, in a layer of its own, so a consumer's
- * `onMount` on the content keeps its slot. The content is a scroll box, a Tab stop and out of the
- * kit's swipe only while its text overflows the recipe's cap, and the kit measures the toast again
- * whenever the cap moves the content's height.
+ * Lets a toast take a new measured height at once. The recipe glides a toast's height with its
+ * move, so a toast behind the front one keeps a resting mouse covered while the stack expands or
+ * collapses; see #1715. The kit writes a new `--toast-height` in a later task than its measure, often
+ * a frame later, while the new text already shows, so a glide from the old height would draw the
+ * text outside the toast. Each time the kit writes a new `--toast-height` on a measured toast whose
+ * height follows it, the front one or any toast while the stack is expanded, this cancels the
+ * height transition the write starts, in the microtask before the frame draws it. The toast then
+ * takes its new height in that frame, as React Fuse's does. Expanding or collapsing the stack
+ * leaves `--toast-height` as it is, so that height still glides.
  */
-const ContentOverflow = mountPart(
-  "FuseToastContentOverflow",
-  elementMount("Fuse.Toast.ContentOverflow", (content) =>
-    watchToastOverflow(content, "data-swipe-ignore", () => remeasure(content))
-  )
+const snapMeasuredHeight = (root: HTMLElement): (() => void) => {
+  const measured = () => root.style.getPropertyValue("--toast-height");
+  let last = measured();
+  const observer = new MutationObserver(() => {
+    const next = measured();
+    const remeasured = last !== "" && next !== "" && next !== last;
+    last = next;
+    if (!remeasured) return;
+    // A collapsed toast behind the front one takes the front one's height, so its own measure
+    // changes nothing it draws, and its glide to the front one's height keeps the mouse covered.
+    if (!root.hasAttribute("data-expanded") && root.style.getPropertyValue("--toast-index") !== "0") return;
+    for (const animation of root.getAnimations()) {
+      if ("transitionProperty" in animation && animation.transitionProperty === "height") animation.cancel();
+    }
+  });
+  observer.observe(root, { attributes: true, attributeFilter: ["style"] });
+  return () => {
+    observer.disconnect();
+  };
+};
+
+/** Core's `watchToastOverflow` on a toast's content, which asks the kit to measure again. */
+const ContentOverflowMount = elementMount("Fuse.Toast.ContentOverflow", (content) =>
+  watchToastOverflow(content, "data-swipe-ignore", () => remeasure(content))
 );
+
+/** `snapMeasuredHeight` on a toast's root. */
+const MeasuredHeightMount = elementMount("Fuse.Toast.MeasuredHeight", snapMeasuredHeight);
+
+/**
+ * Fuse's behavior on each toast, a part adding it in a layer of its own, so a consumer's `onMount`
+ * on the same builder keeps its slot. `content` is a scroll box, a Tab stop and out of the kit's
+ * swipe only while its text overflows the recipe's cap, and the kit measures the toast again
+ * whenever the cap moves the content's height. `root` takes each new measured height at once.
+ */
+const ToastLayers = Html.component({
+  name: "FuseToastLayers",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  parts: (p) => ({
+    content: p.part((b) => b.onMount(ContentOverflowMount())),
+    root: p.part((b) => b.onMount(MeasuredHeightMount())),
+  }),
+});
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Toast");
 
@@ -351,9 +401,9 @@ export const Toast = <Msg, RV = never, RF = never>(
               swipeDirections: props?.swipeDirections ?? toastSwipeDirectionsFor(placement, true),
             },
             view: (provider) =>
-              ContentOverflow(h, {
+              ToastLayers(h, {
                 ...failureBoundary(kit),
-                view: (overflow) =>
+                view: (layers) =>
                   view(
                     toastParts(
                       h,
@@ -361,7 +411,7 @@ export const Toast = <Msg, RV = never, RF = never>(
                       placement,
                       locale ?? reader.locale ?? DEFAULT_LOCALE,
                       excluded,
-                      overflow.root
+                      layers
                     )
                   ),
               }),
@@ -390,14 +440,17 @@ const toastButton = <B extends View.PartTarget<"button">>(
     })
   );
 
-/** Fuse's parts over the kit provider's, with the strings in `locale`. */
+/** Fuse's parts over the kit provider's, with the strings in `locale` and `layers` on each toast. */
 const toastParts = <Msg>(
   h: Html.H<Msg>,
   provider: KitToastParts,
   placement: ToastPlacement,
   locale: SupportedLocale,
   excluded: boolean,
-  overflow: <B extends View.PartTarget<"div">>(element: B) => B
+  layers: {
+    readonly content: <B extends View.PartTarget<"div">>(element: B) => B;
+    readonly root: <B extends View.PartTarget<"div">>(element: B) => B;
+  }
 ): ToastParts<Msg> => {
   const viewport: ToastParts<Msg>["viewport"] = (element) => {
     if (excluded) return excludedLayer(element);
@@ -434,7 +487,7 @@ const toastParts = <Msg>(
     const status = toastStatusOf(toast.type);
     return provider.root({
       element: styled(
-        attributed(element, {
+        attributed(layers.root(element), {
           "data-slot": "toast-root",
           "data-status": status,
           "data-placement": placement,
@@ -446,7 +499,7 @@ const toastParts = <Msg>(
   };
   const content: ToastParts<Msg>["content"] = ({ element, toast }) =>
     provider.content({
-      element: styled(overflow(element), contentClass(), { "data-slot": "toast-content" }),
+      element: styled(layers.content(element), contentClass(), { "data-slot": "toast-content" }),
       toast,
     });
   const title: ToastParts<Msg>["title"] = ({ element, toast }) =>
