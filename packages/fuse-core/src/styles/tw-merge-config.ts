@@ -13,8 +13,11 @@ export const twMergeConfig = {
     // emits the class only for a `--color-*` theme name, so any value belongs to the group.
     // `h-button` and `whitespace-button` are Button's line-mode utilities in fuse.css, and
     // `h-toggle` and `whitespace-toggle` Toggle's. Filing them with `h-*` and `whitespace-*` lets a
-    // consumer's height, `size-*` or white space replace them.
+    // consumer's height, `size-*` or white space replace them. `items-alert` is Alert's row
+    // alignment, filed with `items-*` so it replaces Item's `items-center` and a consumer's
+    // `items-*` replaces it.
     classGroups: {
+      "align-items": [{ items: ["alert"] }],
       "bg-color": [{ "mark-fill": [(value: string) => value !== ""] }],
       h: [{ h: ["button", "toggle"] }],
       whitespace: [{ whitespace: ["button", "toggle"] }],

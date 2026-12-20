@@ -1429,6 +1429,335 @@
       "reason": "In wrap mode a Button pads its block axis by `--_button-py`, which `h-button` sets to `(var(--button-h) - 1lh) / 2` less the border width `--_button-border`. The first term is half of what `--button-h` leaves around one line. No Figma field reads `1lh`, so the kit draws no block padding. One line, both paddings and both borders add up to `--button-h` while the line is no taller than `--button-h` less both borders (CSS 2.1 §8.1), so the kit draws the Button fixed at its `min-height`, `--button-h`, which is the height Chromium draws. Each captured label sits on one line. A label that wraps onto more lines would draw taller in Chromium, and the kit draws only the one line."
     },
     {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-bottom-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-bottom-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-bottom-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-left-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-left-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-left-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-right-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-right-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-right-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-top-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-top-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "border-top-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "box-sizing",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "margin-bottom",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "margin-left",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "margin-right",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "margin-top",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "padding-bottom",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "padding-left",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "padding-right",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "className": "fuse.css base layer",
+      "property": "padding-top",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the media's `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-bottom-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-bottom-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-bottom-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-left-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-left-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-left-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-right-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-right-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-right-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-top-color",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-top-style",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "border-top-width",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "box-sizing",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "margin-bottom",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "margin-left",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "margin-right",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "margin-top",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "padding-bottom",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "padding-left",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "padding-right",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "className": "fuse.css base layer",
+      "property": "padding-top",
+      "reason": "Fuse's base layer resets the `::before` of every `[data-slot]` element: border color, style and width, box sizing, margins and paddings. On the actions' `::before`, the zero-width line `items-alert` draws, each value draws nothing and takes no room, and the kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item",
+      "className": "items-alert",
+      "property": "align-items",
+      "reason": "A title-only Alert's `items-alert` aligns the row's layers on their first baselines, and the `::before` line in the media and in the actions gives each the baseline of one title line, so the icon and the action center on the title's first line whatever the action's label holds (CSS Flexbox 1 §8.3). Beside a description the class centers the row, which the kit draws. Figma aligns a row's layers on a baseline only through their text, and the kit draws no line in the media or the actions, so it keeps the row's unset center. Each captured cell holds a one-line title, where the icon, the action and the title's line share their center to within a pixel in Chromium, so the centered row draws what Chromium draws. A title that wraps puts the icon and the action on its first line in Chromium and beside the title's middle in the kit."
+    },
+    {
+      "set": "alert",
+      "part": "item",
+      "className": "items-alert",
+      "property": "content",
+      "reason": "`items-alert` draws a `::before` in the media and in the actions: a zero-width line, one title line tall, holding a zero-width space that paints nothing. It only gives each box a baseline. Each box centers the line and its other content on one another, so the icon and the action keep their places, and the title beside them is at least that line tall, so the row keeps its height. The actions' `gap-0` keeps the line from adding a gap before the action. The kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item",
+      "className": "items-alert",
+      "property": "font-size",
+      "reason": "`items-alert` draws a `::before` in the media and in the actions: a zero-width line, one title line tall, holding a zero-width space that paints nothing. It only gives each box a baseline. Each box centers the line and its other content on one another, so the icon and the action keep their places, and the title beside them is at least that line tall, so the row keeps its height. The actions' `gap-0` keeps the line from adding a gap before the action. The kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item",
+      "className": "items-alert",
+      "property": "inline-size",
+      "reason": "`items-alert` draws a `::before` in the media and in the actions: a zero-width line, one title line tall, holding a zero-width space that paints nothing. It only gives each box a baseline. Each box centers the line and its other content on one another, so the icon and the action keep their places, and the title beside them is at least that line tall, so the row keeps its height. The actions' `gap-0` keeps the line from adding a gap before the action. The kit draws no layer for it."
+    },
+    {
+      "set": "alert",
+      "part": "item",
+      "className": "items-alert",
+      "property": "line-height",
+      "reason": "`items-alert` draws a `::before` in the media and in the actions: a zero-width line, one title line tall, holding a zero-width space that paints nothing. It only gives each box a baseline. Each box centers the line and its other content on one another, so the icon and the action keep their places, and the title beside them is at least that line tall, so the row keeps its height. The actions' `gap-0` keeps the line from adding a gap before the action. The kit draws no layer for it."
+    },
+    {
       "set": "alert-dialog-content",
       "part": "dialog-footer",
       "className": "flex",
@@ -11083,6 +11412,42 @@
         "alert-dialog-content/variant=neutral,isPerformingAction=true,size=lg 0/root/2/1/0",
         "alert-dialog-content/variant=neutral,isPerformingAction=true,size=sm 0/root/2/1/0",
         "alert-dialog-content/variant=neutral,isPerformingAction=true,size=xl 0/root/2/1/0"
+      ]
+    },
+    {
+      "set": "alert",
+      "part": "item-media",
+      "declarations": [
+        {
+          "className": "tailwind preflight",
+          "property": "border"
+        }
+      ],
+      "reason": "Preflight sets `border: 0 solid` on every pseudo-element, which on the media's `::before` wins only the `border-image` longhands, each at its initial value, and draws nothing.",
+      "at": [
+        "alert/variant=default,described=false 0/root/0::before",
+        "alert/variant=destructive,described=false 0/root/0::before",
+        "alert/variant=info,described=false 0/root/0::before",
+        "alert/variant=success,described=false 0/root/0::before",
+        "alert/variant=warning,described=false 0/root/0::before"
+      ]
+    },
+    {
+      "set": "alert",
+      "part": "item-actions",
+      "declarations": [
+        {
+          "className": "tailwind preflight",
+          "property": "border"
+        }
+      ],
+      "reason": "Preflight sets `border: 0 solid` on every pseudo-element, which on the actions' `::before` wins only the `border-image` longhands, each at its initial value, and draws nothing.",
+      "at": [
+        "alert/variant=default,described=false 0/root/2::before",
+        "alert/variant=destructive,described=false 0/root/2::before",
+        "alert/variant=info,described=false 0/root/2::before",
+        "alert/variant=success,described=false 0/root/2::before",
+        "alert/variant=warning,described=false 0/root/2::before"
       ]
     }
   ],

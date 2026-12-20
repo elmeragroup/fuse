@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import * as CssColor from "@elmeragroup/color/css-color";
@@ -11,7 +11,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
-import { HOSTS, centerY, hostCss } from "../../../test/first-line";
+import { HOSTS, centerY, firstLineCenterY, hostCss, titleLines } from "../../../test/first-line";
 import { MUTED, PANEL, describePartPaint } from "../../../test/surface-paint";
 import type { PartCase } from "../../../test/surface-paint";
 import {
@@ -52,6 +52,9 @@ function iconIn(root: HTMLElement): SVGSVGElement {
   }
   return icon;
 }
+
+/** A title long enough to wrap in a 320px row, and in a 640px row at a 32px root. */
+const WRAPPING_TITLE = "Your session expires in five minutes unless you save the open draft now";
 
 /** WCAG AA for body-size text, the size the sm action label renders at. */
 const AA_TEXT_CONTRAST = 4.5;
@@ -269,6 +272,103 @@ describe("Alert", () => {
       expect(Math.abs(offset), density).toBeLessThanOrEqual(0.5);
       unmount();
     }
+  });
+
+  // Oracle: the title's one line. A title-only Alert's icon and action center on it whatever the
+  // action's label holds, as base's centered row put them.
+  it.each([
+    { label: "text", actionLabel: "Retry", name: "Retry" },
+    {
+      label: "an icon before text",
+      actionLabel: (
+        <>
+          <svg aria-hidden="true" width="16" height="16" />
+          Retry
+        </>
+      ),
+      name: "Retry",
+    },
+    {
+      label: "an icon alone",
+      actionLabel: <svg aria-label="Dismiss" role="img" width="16" height="16" />,
+      name: "Dismiss",
+    },
+  ])("centers a one-line title and its icon on an action whose label is $label", ({ actionLabel, name }) => {
+    for (const density of DENSITIES) {
+      stampDensity(density);
+      const { unmount } = renderThemed(
+        <div style={{ width: "320px" }}>
+          <Alert.Root onAction={() => undefined} actionLabel={actionLabel}>
+            <Alert.Title>Saved</Alert.Title>
+          </Alert.Root>
+        </div>
+      );
+      const [line] = titleLines(headingNamed("Saved", 3));
+      const action = centerY(roleNamed("button", name));
+      const lineCenter = (line?.top ?? Number.NaN) + (line?.height ?? Number.NaN) / 2;
+      expect(Math.abs(lineCenter - action), density).toBeLessThanOrEqual(1);
+      expect(Math.abs(centerY(iconIn(alertNamed("default"))) - action), density).toBeLessThanOrEqual(1);
+      unmount();
+    }
+  });
+
+  it.each(HOSTS)(
+    "centers a title-only Alert's icon on its wrapping title's first line at 200% text, in a %s host",
+    (host) => {
+      // 200% text: a 32px root on a row twice a 320px phone's width.
+      document.documentElement.style.fontSize = "32px";
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      for (const density of DENSITIES) {
+        stampDensity(density);
+        const { unmount } = renderThemed(
+          <div style={{ width: "640px" }}>
+            <style>{hostCss(host)}</style>
+            <Alert.Root onAction={() => undefined} actionLabel="Save">
+              <Alert.Title>{WRAPPING_TITLE}</Alert.Title>
+            </Alert.Root>
+          </div>
+        );
+        const title = headingNamed(WRAPPING_TITLE, 3);
+        expect(titleLines(title).length, density).toBeGreaterThan(1);
+        // Oracle: the middle of the title's first line box, which holds on any font. The middle of
+        // its first text rect moved 0.75px with Linux Chromium's serif font.
+        expect(
+          Math.abs(centerY(iconIn(alertNamed("default"))) - firstLineCenterY(title)),
+          density
+        ).toBeLessThanOrEqual(0.5);
+        unmount();
+      }
+    }
+  );
+
+  it("lets a consumer's items-center class center a title-only Alert's icon across its wrapping title", () => {
+    renderThemed(
+      <div style={{ width: "320px" }}>
+        <Alert.Root className="items-center">
+          <Alert.Title>{WRAPPING_TITLE}</Alert.Title>
+        </Alert.Root>
+      </div>
+    );
+    const title = headingNamed(WRAPPING_TITLE, 3);
+    expect(titleLines(title).length).toBeGreaterThan(1);
+    expect(Math.abs(centerY(iconIn(alertNamed("default"))) - centerY(title))).toBeLessThanOrEqual(0.5);
+  });
+
+  // Oracle: Item's centered row, as base draws it. Content with no title has no text baseline to
+  // align on, so the icon centers beside it.
+  it("centers the icon beside content that holds no title", () => {
+    renderThemed(
+      <div style={{ width: "320px" }}>
+        <Alert.Root>
+          <div role="group" aria-label="Block" style={{ height: 80 }} />
+        </Alert.Root>
+      </div>
+    );
+    expect(
+      Math.abs(centerY(iconIn(alertNamed("default"))) - centerY(roleNamed("group", "Block")))
+    ).toBeLessThanOrEqual(0.5);
   });
 
   it("keeps the title flush with the content and 4px above the description without preflight", () => {

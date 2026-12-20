@@ -10,9 +10,10 @@ export const density: DensityRoleModule = {
     "item-group[data-direction=vertical]": "layout",
     "item-separator": "fixed",
     "item-listitem": "layout",
-    // Alert.Root's icon media beside a description is one line of its title tall, a line of the
-    // label text: the same described-row condition as Item.Media's own line rule.
-    "item-media:where([data-alert]:has(> [data-slot=item-content] > [data-slot=item-description]) > *)":
+    // Alert.Root's icon media beside a title or a description is one line of its title tall, a
+    // line of the label text: the described-row condition of Item.Media's own line rule, and the
+    // title-only row's strut from `items-alert` in fuse.css.
+    "item-media:where([data-alert]:has(> [data-slot=item-content] > :is([data-slot=item-title], [data-slot=item-description])) > *)":
       "label",
     "item-media": "fixed",
     "item-content": "layout",

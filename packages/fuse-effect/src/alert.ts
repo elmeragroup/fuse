@@ -101,7 +101,8 @@ export type AlertRootOptions<Msg, RV> = {
    * email address or URL can widen the track past its grid or make the row overflow. Pass
    * `h.div.class("min-w-0")` there to let the alert shrink below that word, and a title of text
    * alone then breaks the word inside the alert. Alerts with `min-w-0` that share a flex row shrink
-   * together.
+   * together. Without a description, the icon and the action sit on the title's first line, and an
+   * `items-*` class on the element replaces that alignment.
    */
   readonly element?: TagBuilder<Msg, RV, "div"> | undefined;
   /** The alert's text, an `Alert.Title` and an optional `Alert.Description`. */
@@ -119,7 +120,7 @@ export type AlertRootOptions<Msg, RV> = {
  */
 const Root = <Msg, RV = never>(h: Html.H<Msg>, options: AlertRootOptions<Msg, RV>) => {
   const variant = options.variant ?? "default";
-  const { base, media, button } = alertVariants({ variant });
+  const { base, media, actions, button } = alertVariants({ variant });
   const { action } = options;
   const label = action?.label;
   return itemRoot(options.element ?? h.div, { variant: "outline", size: "sm", extra: base() })
@@ -134,7 +135,7 @@ const Root = <Msg, RV = never>(h: Html.H<Msg>, options: AlertRootOptions<Msg, RV
         ? null
         : h.div
             .attr("data-slot", "item-actions")
-            .class(itemActionsClass)
+            .class(cn(itemActionsClass, actions()))
             .children(Button(h, { size: "sm", onPress: action.onAction }).class(button()).children(label))
     );
 };
