@@ -561,6 +561,6 @@ describe("tall toasts", () => {
   tallToastChecks(scene);
   // Base UI measures a capped toast behind the front one again while the close moves it, and the
   // measure sets the root's height to `auto` for a moment, so that height snaps instead of gliding.
-  // A mouse resting on its peek then never expands the stack; see #1715.
+  // A mouse resting on its peek then never expands the stack. Issue #1725 tracks this case.
   restingMouseChecks(scene, { cappedBehind: false });
 });

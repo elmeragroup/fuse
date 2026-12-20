@@ -97,13 +97,13 @@
  *   `data-scrolls` flip included, it appends an empty text node to the content and removes it, to
  *   ask for the measure Base UI takes on its own. React Fuse adds nothing. A `MutationObserver` on
  *   the content gets one added and one removed empty `#text` record for each such height. A
- *   selection, an input's value, caret and focus, and the content's children stay as they were. A
- *   kit measure on height changes would remove the need; see #1697.
+ *   selection, an input's value, caret and focus, and the content's children stay as they were.
+ *   Once the kit measures height changes, Fuse can drop these mutations. See #1724.
  * - A toast's timeout keeps running while a finger scrolls its overflowing content, so the toast can
  *   close under the finger. The swipe exclusion skips the kit's swipe pause, and the kit has no
- *   other pause for a touch that is not a tap, where React Fuse's toast stays. Measured with a
- *   3000 ms timeout: the toast started to close at 3038 ms with the finger still down. The kit
- *   gap is tracked in #1697.
+ *   other pause for a touch that is not a tap, where React Fuse's toast stays. With a 3,000 ms
+ *   timeout, the toast started to close at 3,038 ms with the finger still down.
+ *   Issue #1724 tracks the missing pause.
  * - Base UI hides a high-priority toast with `aria-hidden` until it has focus, and a close button
  *   while the stack is collapsed. The kit keeps both exposed and turns off the high-priority
  *   toast's polite announcement with `aria-live="off"`, since its assertive region announces it.
@@ -185,8 +185,8 @@ const LocaleReader = makeLocaleReader("Toast");
  * recipe's cap moves it when the window's height or the number of shown toasts changes, and the
  * `data-scrolls` flip moves it by the scroll box's padding. It adds an empty text node to the
  * content and takes it out in the same task: the kit's observer sees the change, and the content
- * is as it was. The kit skips a measure that finds the height it had. It stays until the kit
- * measures on a height change; see #1697.
+ * is as it was. The kit skips a measure that finds the height it had. Remove this workaround
+ * when the kit measures height changes. See #1724.
  */
 const remeasure = (content: HTMLElement): void => {
   const poke = content.ownerDocument.createTextNode("");
