@@ -45,6 +45,17 @@
  *   on them submits nothing. React Fuse portals the viewport out of any form.
  * - Focus: F6 moves focus into the viewport and back, Tab moves through the toasts and their
  *   buttons, and Escape closes the focused toast, as in Base UI.
+ * - Tall toasts: each toast's content is capped at its share of the window, so the toasts shown now
+ *   and their gaps fit it, and text taller than that scrolls in the content by touch, wheel or
+ *   keyboard. Core's `shownToastCount` counts the shown toasts in both. A lone toast has the whole
+ *   window, and a closing toast keeps its share until it is removed. The share never falls below a
+ *   title line and two description lines, 4rem; where the shown toasts at that floor are taller than
+ *   the window, the expanded stack passes its top edge, as it does with no cap. Three tall toasts do
+ *   so where their 4rem of text each, their padding and the two gaps between them are taller than
+ *   the window less one gutter, as React Fuse's `limit` gives in rem for each density. While it
+ *   overflows, the content is a Tab stop with a focus ring and carries the kit's `data-swipe-ignore`,
+ *   so a drag on it scrolls instead of swiping. Core's `watchToastOverflow` writes all three in both,
+ *   Base UI's `data-base-ui-swipe-ignore` in React Fuse, and leaves any of them the consumer set.
  * - Dismissal: the close parts, Escape, a swipe toward a `swipeDirections` direction and the
  *   timeout close a toast, and the provider emits `Dismissed`. A `RequestedClose` emits nothing.
  * - Strings: the viewport's name is the consumer's `aria-label`, else `notifications` in the
@@ -78,6 +89,18 @@
  *   own `props.swipeDirections` replaces the placement's.
  * - No `container`: the viewport stays where the view draws it, so it takes its theme from its own
  *   ancestors.
+ * - A content height change adds two text-node mutations. The kit measures a toast again only when
+ *   its width or subtree changes, so each time the watch measures a new height of the content, the
+ *   `data-scrolls` flip included, it appends an empty text node to the content and removes it, to
+ *   ask for the measure Base UI takes on its own. React Fuse adds nothing. A `MutationObserver` on
+ *   the content gets one added and one removed empty `#text` record for each such height. A
+ *   selection, an input's value, caret and focus, and the content's children stay as they were. A
+ *   kit measure on height changes would remove the need; see #1697.
+ * - A toast's timeout keeps running while a finger scrolls its overflowing content, so the toast can
+ *   close under the finger. The swipe exclusion skips the kit's swipe pause, and the kit has no
+ *   other pause for a touch that is not a tap, where React Fuse's toast stays. Measured with a
+ *   3000 ms timeout: the toast started to close at 3038 ms with the finger still down. The kit
+ *   gap is tracked in #1697.
  * - Base UI hides a high-priority toast with `aria-hidden` until it has focus, and a close button
  *   while the stack is collapsed. The kit keeps both exposed and turns off the high-priority
  *   toast's polite announcement with `aria-live="off"`, since its assertive region announces it.
@@ -106,7 +129,9 @@ import type {
   ToastRecipeStatus,
   ToastStatus,
 } from "@elmeragroup/fuse-core/components/toast/toast-classes";
+import { shownToastCount } from "@elmeragroup/fuse-core/components/toast/toast-count";
 import { toastVariants, toastViewportVariants } from "@elmeragroup/fuse-core/components/toast/toast-variants";
+import { watchToastOverflow } from "@elmeragroup/fuse-core/dom/toast/toast-overflow";
 import { CheckCircle } from "@elmeragroup/fuse-core/icons/phosphor/check-circle";
 import { Info } from "@elmeragroup/fuse-core/icons/phosphor/info";
 import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
@@ -119,6 +144,8 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 import type { ButtonVariant } from "./button";
 import type { SvgBuilder } from "./internal/bespoke-svg";
 import { ENABLED, drawButton, nativeButtonAttributes } from "./internal/button-surface";
+import { elementMount, mountPart } from "./internal/element-mount";
+import { failureBoundary } from "./internal/failure-boundary";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { cornerCloseLeaf } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
@@ -146,6 +173,35 @@ export type {
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 
 const LocaleReader = makeLocaleReader("Toast");
+
+/**
+ * Asks the kit to measure the toast again. The kit measures a toast when its width changes or its
+ * subtree's children or text change, and leaves a height-only change alone so a consumer's height
+ * transition runs on. The watch calls this on each new height of the content it measures: the
+ * recipe's cap moves it when the window's height or the number of shown toasts changes, and the
+ * `data-scrolls` flip moves it by the scroll box's padding. It adds an empty text node to the
+ * content and takes it out in the same task: the kit's observer sees the change, and the content
+ * is as it was. The kit skips a measure that finds the height it had. It stays until the kit
+ * measures on a height change; see #1697.
+ */
+const remeasure = (content: HTMLElement): void => {
+  const poke = content.ownerDocument.createTextNode("");
+  content.append(poke);
+  poke.remove();
+};
+
+/**
+ * Core's `watchToastOverflow` on each toast's content, in a layer of its own, so a consumer's
+ * `onMount` on the content keeps its slot. The content is a scroll box, a Tab stop and out of the
+ * kit's swipe only while its text overflows the recipe's cap, and the kit measures the toast again
+ * whenever the cap moves the content's height.
+ */
+const ContentOverflow = mountPart(
+  "FuseToastContentOverflow",
+  elementMount("Fuse.Toast.ContentOverflow", (content) =>
+    watchToastOverflow(content, "data-swipe-ignore", () => remeasure(content))
+  )
+);
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Toast");
 
@@ -227,7 +283,11 @@ export type ToastParts<Msg> = KitToastParts & {
   readonly viewport: KitToastParts["viewport"];
   /** The consumer's keyed `h.div`, drawn as one toast in its status's colors. */
   readonly root: KitToastParts["root"];
-  /** The consumer's `h.div`, drawn as the toast's body, which hides behind the front toast while the stack is collapsed. */
+  /**
+   * The consumer's `h.div`, drawn as the toast's body, which hides behind the front toast while the
+   * stack is collapsed. Inside the viewport it is capped at the toast's share of the window, and
+   * text taller than that scrolls in it.
+   */
   readonly content: KitToastParts["content"];
   /** The consumer's element, drawn as the title that names the toast. React Fuse's is an `h2`. */
   readonly title: KitToastParts["title"];
@@ -284,14 +344,27 @@ export const Toast = <Msg, RV = never, RF = never>(
       // stays hidden, so no second region shows the toasts.
       OverlayExclusionReader(h, {
         view: ({ excluded }) =>
-          KitToastProvider<Msg, RV, RF>(h, {
+          KitToastProvider<Msg, RV | NoInfer<RF>, RF>(h, {
             ...kit,
             props: {
               ...props,
               swipeDirections: props?.swipeDirections ?? toastSwipeDirectionsFor(placement, true),
             },
             view: (provider) =>
-              view(toastParts(h, provider, placement, locale ?? reader.locale ?? DEFAULT_LOCALE, excluded)),
+              ContentOverflow(h, {
+                ...failureBoundary(kit),
+                view: (overflow) =>
+                  view(
+                    toastParts(
+                      h,
+                      provider,
+                      placement,
+                      locale ?? reader.locale ?? DEFAULT_LOCALE,
+                      excluded,
+                      overflow.root
+                    )
+                  ),
+              }),
           }),
       }),
   });
@@ -323,7 +396,8 @@ const toastParts = <Msg>(
   provider: KitToastParts,
   placement: ToastPlacement,
   locale: SupportedLocale,
-  excluded: boolean
+  excluded: boolean,
+  overflow: <B extends View.PartTarget<"div">>(element: B) => B
 ): ToastParts<Msg> => {
   const viewport: ToastParts<Msg>["viewport"] = (element) => {
     if (excluded) return excludedLayer(element);
@@ -340,7 +414,12 @@ const toastParts = <Msg>(
       styled(
         withForward(named, (node) => ({
           attrs: {
-            style: [VIEWPORT_BOX_RESET, SWIPE_AT_REST, node.elementAttrs.style]
+            style: [
+              VIEWPORT_BOX_RESET,
+              SWIPE_AT_REST,
+              `--_toast-count:${shownToastCount(provider.toasts)}`,
+              node.elementAttrs.style,
+            ]
               .filter((part) => part !== undefined)
               .join(";"),
           },
@@ -367,7 +446,7 @@ const toastParts = <Msg>(
   };
   const content: ToastParts<Msg>["content"] = ({ element, toast }) =>
     provider.content({
-      element: styled(element, contentClass(), { "data-slot": "toast-content" }),
+      element: styled(overflow(element), contentClass(), { "data-slot": "toast-content" }),
       toast,
     });
   const title: ToastParts<Msg>["title"] = ({ element, toast }) =>

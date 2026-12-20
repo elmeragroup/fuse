@@ -5,6 +5,7 @@ import { toastShellClass } from "../../styles/inner-corner/toast";
  * and not a control size.
  */
 import { tv } from "../../styles/tv";
+import { selfFocusRingClass } from "../../styles/utils";
 import { overlayPopupFillClass } from "../overlay/overlay-classes";
 
 export const toastVariants = tv({
@@ -37,8 +38,23 @@ export const toastVariants = tv({
       // inset, the scale origin and the hover strip. Below `sm` they keep the bottom stack.
       "sm:data-[placement^=top]:top-0 sm:data-[placement^=top]:bottom-auto sm:data-[placement^=top]:origin-top sm:data-[placement^=top]:[--side:-1] sm:data-[placement^=top]:after:top-auto sm:data-[placement^=top]:after:bottom-full",
     ],
-    content:
+    content: [
       "isolate flex flex-col gap-1 transition-opacity [transition-duration:250ms] data-[behind]:pointer-events-none data-[behind]:opacity-0 data-[expanded]:pointer-events-auto data-[expanded]:opacity-100",
+      // A toast's share of the window: the viewport's `--_toast-count` shown toasts and their gaps
+      // fit between its gutters, less the toast's padding, so a lone toast has the whole window.
+      // The share never falls below 4rem, the title line, the gap and two description lines; where
+      // the shown toasts at that floor are taller than the window, the expanded stack passes it.
+      // Base UI and the kit measure the toast with the cap, so the stack's offsets hold it. Outside
+      // a Fuse viewport the count is unset and the cap is `none`. A toast that fits is untouched.
+      // Core's `watchToastOverflow` sets `data-scrolls` while the text overflows the cap, and only
+      // then is the content a scroll box with a focus ring, so a short toast's touch still reaches
+      // its swipe. The scroll box then pads 2px for a focused control's ring on every side, in its
+      // content box so the cap still sizes the text, and takes the 2px back in its margin, so the
+      // toast keeps its height. The gutter sits in parentheses because Tailwind reads `-var(--_`
+      // or `*var(--_` as an underscore to turn into a space.
+      "max-h-[max(4rem,calc((100dvh-(var(--_toast-gutter)*2)-(var(--_toast-count)-1)*var(--gap))/var(--_toast-count)-var(--surface-pad-md)*2))] data-scrolls:-m-[2px] data-scrolls:box-content data-scrolls:scroll-p-[2px] data-scrolls:overflow-y-auto data-scrolls:overscroll-y-contain data-scrolls:p-[2px]",
+      selfFocusRingClass,
+    ],
     // The title and description break a word too long for the line, such as an error code or a
     // URL, so it wraps inside the toast instead of running past it.
     title: "font-medium leading-5 wrap-anywhere",
@@ -94,7 +110,11 @@ export const toastVariants = tv({
  * vertical math for a top placement, as `toastVariants` describes.
  */
 export const toastViewportVariants = tv({
-  base: "sm:w-[min(21.25rem,100%-4rem)] fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)]",
+  // `--_toast-gutter` is the stack's distance from the window's edge, which the toast content's cap
+  // keeps on both ends, and `--_toast-count` the number of toasts the stack shows, a closing one
+  // until it is removed, which each renderer writes from core's `shownToastCount`. Before it does,
+  // one.
+  base: "sm:w-[min(21.25rem,100%-4rem)] sm:[--_toast-gutter:--spacing(8)] fixed top-auto right-4 bottom-4 isolate mx-auto flex w-[calc(100%-2rem)] [--_toast-count:1] [--_toast-gutter:--spacing(4)]",
   variants: {
     // With both horizontal insets set, `mx-auto` centers the fixed-width column. A left
     // placement frees the right inset that the narrow layout sets.

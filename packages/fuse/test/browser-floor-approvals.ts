@@ -430,6 +430,15 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   },
   {
     sheet: "styles.css",
+    where: ".data-scrolls\\:overscroll-y-contain[data-scrolls]",
+    property: "overscroll-behavior-y",
+    value: "contain",
+    features: ["css.properties.overscroll-behavior-y"],
+    fallback: { kind: "none" },
+    reason: OVERSCROLL,
+  },
+  {
+    sheet: "styles.css",
     where: ".box-decoration-clone",
     property: "box-decoration-break",
     value: "clone",
