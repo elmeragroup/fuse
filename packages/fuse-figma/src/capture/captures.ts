@@ -1,6 +1,6 @@
 /**
- * The captures the repository keeps under `captures/`, one per set switched to the capture and one
- * for the text style samples, parsed once when the build first reads them.
+ * The captures the repository keeps under `captures/`, one per kit set and one for the text style
+ * samples, parsed once when the build first reads them.
  */
 
 import type * as Result from "effect/Result";

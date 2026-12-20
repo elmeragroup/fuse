@@ -1,6 +1,6 @@
 /**
- * `figma:probe`: run the perturbation probe over the kit's capture-backed sets. Each set's cells
- * render as `figma:capture` renders them; the probe widens each root's container and lengthens its
+ * `figma:probe`: run the perturbation probe over every kit set unless given set keys. Each cell
+ * renders as it does in `figma:capture`. The probe widens each root's container and lengthens its
  * text, infers each box's horizontal sizing, and fails where the capture build maps a kind that
  * contradicts it, where a part the build drew has no box at its place, a box of another `data-slot`
  * or no layer at its recorded path, or where an anchored composite's measured gap differs from its

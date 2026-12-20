@@ -200,7 +200,7 @@ export const SAMPLE_HOST_WIDTHS: ReadonlySet<number> = new Set([768, 576, 512, 4
 
 /**
  * The fields each kind of manifest object may hold, as its type lists them. The oracle test walks
- * every object of every switched manifest and rejects any other field.
+ * every object of every kit manifest and rejects any other field.
  */
 export const MANIFEST_FIELDS = {
   set: [
