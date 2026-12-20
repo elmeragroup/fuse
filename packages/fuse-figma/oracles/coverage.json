@@ -6669,7 +6669,7 @@
       },
       {
         "part": "tabs-trigger",
-        "className": "data-vertical:after:-right-1"
+        "className": "data-vertical:after:-end-1"
       },
       {
         "part": "tabs-trigger",
