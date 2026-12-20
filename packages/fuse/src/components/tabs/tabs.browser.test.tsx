@@ -583,6 +583,30 @@ describe("Tabs wider than their box", () => {
     expect(getComputedStyle(list).overscrollBehaviorX).toBe("contain");
   });
 
+  it.each([
+    { layout: "a flex row's item", style: { display: "flex" } },
+    { layout: "a grid item in a 1fr track", style: { display: "grid", gridTemplateColumns: "1fr" } },
+  ] as const)("keeps a Root as $layout inside a 240px row and scrolls its list", async ({ style }) => {
+    renderThemed(
+      <div data-testid="box" style={{ ...style, width: 240 }}>
+        <Tabs.Root defaultValue="Overview">
+          <Tabs.List>
+            {LABELS.map((label) => (
+              <Tabs.Trigger key={label} value={label}>
+                {label}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        </Tabs.Root>
+      </div>
+    );
+    await nextTaskAfterFrame();
+    expectInside(htmlTablist(), box(), "the list in its row");
+    expect(htmlTablist().scrollWidth, "the list's tabs past its edge").toBeGreaterThan(
+      htmlTablist().clientWidth
+    );
+  });
+
   it.each(["ltr", "rtl"] as const)(
     "opens a %s tab pressed 2px inside the list's end edge, then scrolls it whole into view",
     async (dir) => {

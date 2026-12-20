@@ -24,12 +24,11 @@ type TabsRootPrimitiveProps = ComponentProps<typeof TabsPrimitive.Root>;
 type TabsRootProps = Omit<TabsRootPrimitiveProps, "className" | "defaultValue"> & {
   /**
    * Classes for the Root, or a function of its state that returns them. Stretched across a block, a
-   * flex column or a `minmax(0, 1fr)` grid track, the Root is as wide as its container, and a
-   * horizontal list wider than that scrolls. As a flex row's item, or a grid item in a `1fr` track,
-   * the Root is at least as wide as its tabs and runs past a narrower container. Add `min-w-0` to
-   * it there, and to a flex row's item or grid item that wraps it, such as a `Card`. A Root that
-   * does not stretch, under `items-start` or `justify-items-start`, is as wide as its tabs. Add
-   * `w-full` to it there.
+   * flex column or a grid track, or as a flex row's item, the Root stays inside its container, and a
+   * horizontal list wider than that scrolls. A flex row's item or grid item that wraps the Root,
+   * such as a `Card`, needs its own `min-w-0`. A `min-w-*` class on the Root sets a least width
+   * that wins over the Root's zero. A Root that does not stretch, under `items-start` or
+   * `justify-items-start`, is as wide as its tabs. Add `w-full` to it there.
    */
   className?: TabsRootPrimitiveProps["className"];
   /**

@@ -9,12 +9,13 @@ import { dataStateFaceClass, nativeStateFaceClass } from "@elmeragroup/fuse-core
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
- * The root: the list above the panels, or beside them when vertical, 8px apart. It keeps the
- * automatic minimum width. As a flex row's item, or a grid item in a `1fr` track, it is at least as
- * wide as a horizontal list's tabs and runs past a narrower container. A consumer's `min-w-0` on
- * the root, and on a flex row's item or grid item that wraps it, makes the list scroll there.
+ * The root: the list above the panels, or beside them when vertical, 8px apart. Its least width is
+ * zero, so as a flex row's item, or a grid item in a `1fr` track, it stays inside its room and a
+ * horizontal list wider than that scrolls. The least width weighs nothing, so a consumer's `min-w-*`
+ * wins. A flex row's item or grid item that wraps the root, such as a Card, keeps its own automatic
+ * least width and needs its own `min-w-0`.
  */
-export const tabsRootClass = cn("group/tabs flex gap-2 data-horizontal:flex-col");
+export const tabsRootClass = cn("group/tabs flex gap-2 data-horizontal:flex-col [:where(&)]:min-w-0");
 
 /**
  * One tab. An inactive tab reads `--muted-foreground`, the text role held to 4.5:1 on `muted` and

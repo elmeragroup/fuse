@@ -4,8 +4,8 @@ import { Tabs } from "@elmeragroup/fuse/tabs";
 
 export function TabsStates() {
   return (
-    <div className="max-w-xl sm:grid-cols-3 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
+    <div className="flex w-full flex-wrap gap-6 text-start">
+      <figure className="flex grow flex-col gap-3">
         <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
           <Tabs.Root defaultValue="account">
             <Tabs.List>
@@ -18,7 +18,7 @@ export function TabsStates() {
         </div>
         <figcaption className="text-sm">Selected</figcaption>
       </figure>
-      <figure className="flex flex-col gap-3">
+      <figure className="flex grow flex-col gap-3">
         <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
           <Tabs.Root defaultValue="account">
             <Tabs.List>
@@ -35,7 +35,7 @@ export function TabsStates() {
         </div>
         <figcaption className="text-sm">Unavailable</figcaption>
       </figure>
-      <figure className="flex flex-col gap-3">
+      <figure className="flex grow flex-col gap-3">
         <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
           <Tabs.Root defaultValue="account">
             <Tabs.List>

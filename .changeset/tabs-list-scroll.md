@@ -9,13 +9,12 @@ pane. A list that fits keeps its width. The list shows the browser's scrollbar, 
 to a hidden tab without a sideways wheel. A scrollbar that takes room, as on Windows or with a
 mouse on macOS, adds its height to the list while the list overflows, and the tabs keep theirs.
 
-The list scrolls where the Root is narrower than its tabs. Stretched across a block, a flex column
-or a `minmax(0, 1fr)` grid track, the Root is as wide as its container, so the list scrolls there.
-As a flex row's item, or a grid item in a `1fr` track, the Root is still at least as wide as its
-tabs and runs past a narrower container. Give it `min-w-0` there so the list scrolls, and give a
-flex row's item or grid item that wraps the Root, such as a `Card`, `min-w-0` too. A Root that does
-not stretch, under `items-start` or `justify-items-start`, is as wide as its tabs. Give it `w-full`
-there.
+The list scrolls where the Root is narrower than its tabs. The Root's least width is zero, so
+stretched across a block, a flex column or a grid track, or as a flex row's item, it stays inside
+its container and the list scrolls there. A flex row's item or grid item that wraps the Root, such
+as a `Card`, needs its own `min-w-0`. A `min-w-*` class on the Root wins over its zero. A Root that
+does not stretch, under `items-start` or `justify-items-start`, is as wide as its tabs. Give it
+`w-full` there.
 
 The list scrolls the selected tab into view at load and when another tab is selected, and a tab into
 view as it takes focus. When the list or a tab resizes, it scrolls the tab it last scrolled to back
