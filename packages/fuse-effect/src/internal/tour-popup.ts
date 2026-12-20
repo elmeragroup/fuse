@@ -16,11 +16,15 @@ import type * as View from "effect/ui/View";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import type { TourDefinitionStep } from "@elmeragroup/fuse-core/components/tour/tour-definition";
 import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
-import { CENTER_COLLISION_AVOIDANCE } from "@elmeragroup/fuse-core/components/tour/tour-popup";
+import {
+  CENTER_COLLISION_AVOIDANCE,
+  NO_ROOM_COLLISION_AVOIDANCE,
+} from "@elmeragroup/fuse-core/components/tour/tour-popup";
 import { keepTourFocusInView } from "@elmeragroup/fuse-core/dom/tour/tour-focus";
 import { glideTourPopup } from "@elmeragroup/fuse-core/dom/tour/tour-glide";
 import { followTourHighlight } from "@elmeragroup/fuse-core/dom/tour/tour-highlight";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
+import { watchTourRoom } from "@elmeragroup/fuse-core/dom/tour/tour-room";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
@@ -104,7 +108,9 @@ export const TourPopupProps = Schema.Struct({
   collisionPadding: Schema.optional(Positioning.CollisionPadding),
   /**
    * How the popup avoids the viewport edge, whether it flips or shifts on each axis.
-   * By default, a centered step shifts on both axes.
+   * By default, a centered step shifts on both axes, and a step whose element leaves the popup room
+   * on no side takes `side: "shift"`, so the popup overlaps the element and stays on screen. Passing
+   * it turns both defaults off.
    */
   collisionAvoidance: Schema.optional(Positioning.CollisionAvoidance),
   /**
@@ -133,9 +139,23 @@ const TourPopupMessage = UiSchema.TaggedEnum({
   RequestedClose: { reason: Schema.String },
   Pressed: { control: Schema.Literals(["next", "prev", "skip"]) },
   PressedArrow: { direction: Direction },
+  MeasuredRoom: { step: Schema.String, hasRoom: Schema.Boolean },
 });
 
 type TourPopupMessage = typeof TourPopupMessage.Type;
+
+/** What the popup measures its room with, or `null` while the step's placement is fixed. */
+const RoomArgs = Schema.NullOr(
+  Schema.Struct({
+    /** The `id` of the step's element. */
+    target: Schema.String,
+    sideOffset: Schema.Finite,
+    collisionPadding: Schema.optional(Positioning.CollisionPadding),
+  })
+);
+
+const sameRoom = (a: typeof RoomArgs.Type, b: typeof RoomArgs.Type): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 // The popup's own behavior, in one mount since an element takes one per layer. The Arrow keys move
 // between steps while focus is in the popup and not in a field that keeps them, and the forward key
@@ -143,15 +163,32 @@ type TourPopupMessage = typeof TourPopupMessage.Type;
 // popup glides to the next step's element. The mount reads the popup's box before the commit that
 // moves the anchor, so the glide starts from where the popup was. Each step opens scrolled to its
 // top. Core's `keepTourFocusInView` keeps keyboard focus in view until the step changes, the popup
-// unmounts or the user scrolls the popup.
+// unmounts or the user scrolls the popup. Core's `watchTourRoom` reports whether the step's element
+// leaves the popup room on any side, while `room` names the element.
 const PopupBehavior = Mount.makeStream(
   "FuseTourPopup",
-  { args: { showsDone: Schema.Boolean, step: Schema.String }, beforeCommit: true },
+  { args: { showsDone: Schema.Boolean, step: Schema.String, room: RoomArgs }, beforeCommit: true },
   (node: HTMLElement, args, changes) =>
     Stream.callback<TourPopupMessage>((queue) => {
       let current = args;
       let stopGlide: (() => void) | undefined;
       let stopKeeping = args.step === "" ? undefined : keepTourFocusInView(node);
+      let stopRoom: (() => void) | undefined;
+      const watchRoom = (next: typeof args): void => {
+        stopRoom?.();
+        stopRoom = undefined;
+        const { room, step } = next;
+        if (room === null) return;
+        stopRoom = watchTourRoom(
+          node,
+          () => treeOf(node).getElementById(room.target),
+          { gap: () => room.sideOffset, padding: () => room.collisionPadding },
+          (hasRoom) => {
+            Queue.offerUnsafe(queue, TourPopupMessage.MeasuredRoom({ step, hasRoom }));
+          }
+        );
+      };
+      watchRoom(args);
       const onKeyDown = (event: KeyboardEvent): void => {
         if (
           event.defaultPrevented ||
@@ -175,6 +212,7 @@ const PopupBehavior = Mount.makeStream(
       };
       const follow = (next: typeof args): void => {
         const previous = current.step;
+        if (previous !== next.step || !sameRoom(current.room, next.room)) watchRoom(next);
         current = next;
         if (previous === next.step) return;
         stopKeeping?.();
@@ -194,6 +232,7 @@ const PopupBehavior = Mount.makeStream(
           Effect.sync(() => {
             node.removeEventListener("keydown", onKeyDown);
             stopKeeping?.();
+            stopRoom?.();
             stopGlide?.();
           })
         ),
@@ -265,6 +304,11 @@ export const TourPopupReader = Html.component({
     anchor: Schema.NullOr(Schema.String),
     failed: Schema.Boolean,
     failures: Schema.Finite,
+    /**
+     * Whether the shown step's element leaves the popup room on any side. The closing popup keeps
+     * the last answer, so it fades where it was.
+     */
+    hasRoom: Schema.Boolean,
   }),
   message: TourPopupMessage,
   reads: {
@@ -279,7 +323,7 @@ export const TourPopupReader = Html.component({
   },
   restore: false,
 }).make({
-  init: () => ({ last: null, anchor: null, failed: false, failures: 0 }),
+  init: () => ({ last: null, anchor: null, failed: false, failures: 0, hasRoom: true }),
   update: {
     // The parts keep showing the last step while the popup closes. A step that shows after a part
     // failed draws the popup afresh under a new key.
@@ -326,6 +370,12 @@ export const TourPopupReader = Html.component({
         ? $.model
         : $.send(Tour, requestTour(TourRequest.End({ tour, reason: "skip-press" })));
     },
+    // An answer for a step that is no longer shown arrives late and changes nothing.
+    MeasuredRoom: ($, { step, hasRoom }) => {
+      const shown = $.reads.tour.session.shown;
+      const current = shown?.tourId === $.props.tour.id ? tourStepKey(shown.tourId, shown.stepId) : "";
+      return step !== current || hasRoom === $.model.hasRoom ? $.model : $.evolve({ hasRoom });
+    },
     PressedArrow: ($, { direction }) =>
       $.send(
         Tour,
@@ -356,11 +406,16 @@ export const TourPopupReader = Html.component({
           .on("mousedown", () => undefined, { preventDefault: inert ? "always" : false })
           .on("click", TourPopupMessage.Pressed({ control: name }))
       );
-    // The popup's own behavior: the Arrow keys, the glide between steps and the scroll.
+    const sideOffset = p.props.sideOffset ?? SIDE_OFFSET;
+    const room =
+      p.props.collisionAvoidance === undefined && !centered && target !== null && stepKey !== ""
+        ? { target, sideOffset, collisionPadding: p.props.collisionPadding }
+        : null;
+    // The popup's own behavior: the Arrow keys, the glide between steps, the scroll and the room.
     const popupPart = p.part("div", (b) =>
       b
         .attr("data-placement", centered ? "center" : "target")
-        .onMount(PopupBehavior({ showsDone, step: stepKey }))
+        .onMount(PopupBehavior({ showsDone, step: stepKey, room }))
     );
     const highlight = p.part("div", (b, padding: number) =>
       b
@@ -379,10 +434,12 @@ export const TourPopupReader = Html.component({
         finalFocus: p.props.finalFocus,
         side: p.props.side ?? "bottom",
         align: p.props.align ?? "center",
-        sideOffset: centered ? 0 : (p.props.sideOffset ?? SIDE_OFFSET),
+        sideOffset: centered ? 0 : sideOffset,
         alignOffset: p.props.alignOffset ?? 0,
         collisionPadding: p.props.collisionPadding,
-        collisionAvoidance: p.props.collisionAvoidance ?? (centered ? CENTER_COLLISION_AVOIDANCE : undefined),
+        collisionAvoidance:
+          p.props.collisionAvoidance ??
+          (centered ? CENTER_COLLISION_AVOIDANCE : model.hasRoom ? undefined : NO_ROOM_COLLISION_AVOIDANCE),
         anchor: view === null ? undefined : centered ? centerId : (target ?? undefined),
       },
       onEmit: {

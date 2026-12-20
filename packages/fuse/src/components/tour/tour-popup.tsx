@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, createContext, use, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Component, createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
@@ -12,11 +12,15 @@ import {
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
 import type { TourDefinition } from "@elmeragroup/fuse-core/components/tour/tour-definition";
-import { CENTER_COLLISION_AVOIDANCE } from "@elmeragroup/fuse-core/components/tour/tour-popup";
+import {
+  CENTER_COLLISION_AVOIDANCE,
+  NO_ROOM_COLLISION_AVOIDANCE,
+} from "@elmeragroup/fuse-core/components/tour/tour-popup";
 import type { TourShownStep } from "@elmeragroup/fuse-core/components/tour/tour-session";
 import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
 import { keepTourFocusInView } from "@elmeragroup/fuse-core/dom/tour/tour-focus";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
+import { watchTourRoom } from "@elmeragroup/fuse-core/dom/tour/tour-room";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
@@ -174,7 +178,9 @@ export type TourPopupProps = ComponentProps<typeof PopoverPrimitive.Popup> & {
   collisionPadding?: ComponentProps<typeof PopoverPrimitive.Positioner>["collisionPadding"];
   /**
    * How the popup avoids the viewport edge, whether it flips or shifts on each axis.
-   * By default, a centered step shifts on both axes.
+   * By default, a centered step shifts on both axes, and a step whose element leaves the popup room
+   * on no side takes `side: "shift"`, so the popup overlaps the element and stays on screen. Passing
+   * it turns both defaults off.
    */
   collisionAvoidance?: ComponentProps<typeof PopoverPrimitive.Positioner>["collisionAvoidance"];
   /** The popup's parts, such as `Tour.Title`, `Tour.Description` and `Tour.Footer`. */
@@ -266,6 +272,41 @@ function TourPopupRoot({
     () => (popup === null || stepKey === "" ? undefined : keepTourFocusInView(popup)),
     [popup, stepKey]
   );
+  // A step whose element leaves no room on any side shifts onto it. The closing popup keeps the
+  // last answer, so it fades where it was.
+  const [hasRoom, setHasRoom] = useState(true);
+  const watchesRoom = collisionAvoidance === undefined && target !== null && stepKey !== "";
+  // The watch reads the placement options every frame, so options written inline, a new object on
+  // each render, never restart it.
+  const placement = useRef({ sideOffset, align, collisionPadding });
+  useLayoutEffect(() => {
+    placement.current = { sideOffset, align, collisionPadding };
+  });
+  useLayoutEffect(() => {
+    if (popup === null || target === null || !watchesRoom) {
+      return undefined;
+    }
+    return watchTourRoom(
+      popup,
+      () => target,
+      {
+        gap: (placed, box) => {
+          const { sideOffset: offset, align: aligned } = placement.current;
+          // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Base UI's public `sideOffset` accepts a number or a function of the placement.
+          return typeof offset === "number"
+            ? offset
+            : offset({
+                side: placed,
+                align: aligned,
+                anchor: box,
+                positioner: { width: popup.offsetWidth, height: popup.offsetHeight },
+              });
+        },
+        padding: () => placement.current.collisionPadding,
+      },
+      setHasRoom
+    );
+  }, [popup, target, watchesRoom]);
 
   const onKeyDown: NonNullable<TourPopupProps["onKeyDown"]> = (event) => {
     consumerKeyDown?.(event);
@@ -357,7 +398,9 @@ function TourPopupRoot({
             anchor={anchor}
             {...definedProps({
               collisionPadding,
-              collisionAvoidance: collisionAvoidance ?? (centered ? CENTER_COLLISION_AVOIDANCE : undefined),
+              collisionAvoidance:
+                collisionAvoidance ??
+                (centered ? CENTER_COLLISION_AVOIDANCE : hasRoom ? undefined : NO_ROOM_COLLISION_AVOIDANCE),
             })}
             className={overlayPositionerClass}>
             <PopoverPrimitive.Popup

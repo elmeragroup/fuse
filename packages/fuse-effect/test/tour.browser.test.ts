@@ -1,8 +1,14 @@
 import { assert, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { nextTaskAfterFrame, pollFrames, recordFrames } from "../../fuse/test/animation-frames.ts";
+import {
+  nextFrames,
+  nextTaskAfterFrame,
+  pollFrames,
+  recordFrames,
+} from "../../fuse/test/animation-frames.ts";
 import { emulateReducedMotion } from "../../fuse/test/reduced-motion.ts";
+import { expectOnScreen, expectReachable, phoneAtLargeText, settle } from "../../fuse/test/tour-room.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { defineTour, localTourStorage, memoryTourStorage, remoteTourStorage } from "../src/tour";
@@ -571,6 +577,129 @@ describe("Tour targets", () => {
     // the requested bottom side and 8px offset; the longer key sits 120px away.
     await vi.waitFor(() => {
       expect(dialog.getBoundingClientRect().top).toBeCloseTo(target.getBoundingClientRect().bottom + 8, 0);
+    });
+  });
+});
+
+// Unit under test: where the popup goes when the step's element leaves no room beside it (#1570).
+// Oracles: the 375 by 667 viewport the popup must stay inside, and the kit's placement contract for a
+// step that has room, the requested side or its opposite at the 12px `sideOffset`.
+describe("Tour beside an element with no room around it", () => {
+  const roomTour = defineTour({
+    id: "room",
+    steps: ["roomy", "full"],
+    content: {
+      roomy: { title: "Roomy card", description: "Your usage this month." },
+      full: { title: "Full card", description: "Every reading of the past month, day by day." },
+    },
+  });
+  const FULL = "position: fixed; inset: 32px 12px";
+  function mountRoom(roomy: string, popup: { readonly collisionAvoidance?: { readonly side: "flip" } } = {}) {
+    mountTour({
+      tours: [roomTour],
+      welcomeTargets: false,
+      plain: [
+        { step: "room.roomy", text: "Roomy element", style: roomy },
+        { step: "room.full", text: "Full element", style: FULL },
+      ],
+      popup,
+    });
+  }
+
+  /** Presses the start button past the fixed elements that cover it. */
+  function start(id: string): void {
+    roleNamed("button", `Start ${id}`).click();
+  }
+
+  function elementOf(step: string): HTMLElement {
+    const element = document.querySelector<HTMLElement>(`[data-tour-step="${step}"]`);
+    assert.isNotNull(element);
+    return element;
+  }
+
+  it.each([
+    { room: "neither side has room", element: FULL },
+    // 64px above, less than the 114px that shows Close whole at rest.
+    { room: "the room above shows less than Close", element: "position: fixed; inset: 81px 12px 32px" },
+  ] as const)("overlaps the element and stays on screen when $room", async ({ element }) => {
+    await phoneAtLargeText();
+    const tour = defineTour({
+      id: "full",
+      steps: ["full"],
+      content: { full: { title: "Full card", description: "Every reading of the past month, day by day." } },
+    });
+    mountTour({
+      tours: [tour],
+      welcomeTargets: false,
+      plain: [{ step: "full.full", text: "Full element", style: element }],
+    });
+    start("full");
+    await expectReachable(await dialogNamed("Full card"));
+  });
+
+  it("keeps it on screen after the glide from a step with room", async () => {
+    await phoneAtLargeText();
+    mountRoom("position: fixed; top: 40px; inset-inline: 12px");
+    start("room");
+    await dialogNamed("Roomy card");
+    await userEvent.click(roleNamed("button", "Next"));
+    await expectReachable(await dialogNamed("Full card"));
+  });
+
+  it("keeps every frame of the glide from a step with room on screen", async () => {
+    await phoneAtLargeText();
+    mountRoom("position: fixed; top: 40px; inset-inline: 12px");
+    start("room");
+    await settle(await dialogNamed("Roomy card"));
+    roleNamed("button", "Next").click();
+    const popup = await dialogNamed("Full card");
+    // The glide runs for the overlay's slow duration, well inside 60 frames.
+    for (let frame = 0; frame < 60; frame += 1) {
+      expectOnScreen(popup.getBoundingClientRect(), `popup in frame ${String(frame)}`);
+      await nextFrames(1);
+    }
+  });
+
+  it("keeps a consumer's own collisionAvoidance where neither side has room", async () => {
+    await phoneAtLargeText();
+    mountRoom("position: fixed; top: 40px; inset-inline: 12px", { collisionAvoidance: { side: "flip" } });
+    start("room");
+    await dialogNamed("Roomy card");
+    await userEvent.click(roleNamed("button", "Next"));
+    const popup = await dialogNamed("Full card");
+    const full = elementOf("room.full");
+    await vi.waitFor(() => {
+      expect(popup).toHaveAttribute("data-side", "bottom");
+      expect(popup.getBoundingClientRect().top).toBeCloseTo(full.getBoundingClientRect().bottom + 12, 0);
+    });
+  });
+
+  it.each([
+    { room: "below", roomy: "position: fixed; top: 40px; inset-inline: 12px", side: "bottom" },
+    { room: "above", roomy: "position: fixed; bottom: 40px; inset-inline: 12px", side: "top" },
+    // A tall element with 133px above it, more than the 114px that shows Close whole at rest, where
+    // the popup scrolls.
+    {
+      room: "only for a scrolling popup above",
+      roomy: "position: fixed; inset: 150px 12px 32px",
+      side: "top",
+    },
+  ] as const)("leaves a step with room $room beside its element", async ({ roomy, side }) => {
+    await phoneAtLargeText();
+    mountRoom(roomy);
+    start("room");
+    const popup = await dialogNamed("Roomy card");
+    const element = elementOf("room.roomy");
+    await vi.waitFor(() => {
+      const box = popup.getBoundingClientRect();
+      const anchor = element.getBoundingClientRect();
+      expect(popup).toHaveAttribute("data-side", side);
+      if (side === "bottom") {
+        expect(box.top).toBeCloseTo(anchor.bottom + 12, 0);
+      } else {
+        expect(box.bottom).toBeCloseTo(anchor.top - 12, 0);
+      }
+      expectOnScreen(box);
     });
   });
 });

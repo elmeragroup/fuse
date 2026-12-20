@@ -1,6 +1,8 @@
 // The box a tour draws over a step's element: the lit hole of a spotlight or the outline of a ring.
 // Each renderer draws the box and calls `followTourHighlight` while it is mounted.
 
+import { followTourElement } from "./tour-frame";
+
 /**
  * Follows `element` with `node`, a box that ignores the pointer. It follows the element through
  * scrolling, resizing and layout shifts by reading the element's box every frame and writing it as
@@ -13,20 +15,17 @@
  * @returns A function that stops following.
  */
 export function followTourHighlight(node: HTMLElement, element: Element | null, padding: number): () => void {
-  let frame = 0;
   let written = "";
   // The element moves with scrolling, resizing and layout shifts that nothing announces, such as a
-  // late image or an opening banner, so every frame reads its box and writes it only when it changed.
-  const measure = (): void => {
+  // late image or an opening banner, so every frame of core's tour frame loop reads its box, and the
+  // highlight writes it only when it changed.
+  const measure = (read: DOMRect | null): void => {
     // An element that left the page, such as a Beacon that unmounts when its tip ends, keeps its last
     // box while the highlight fades, as the popup's anchor does.
-    if (element !== null && !element.isConnected && written !== "") {
+    if (element !== null && read === null && written !== "") {
       return;
     }
-    const box =
-      element === null || !element.isConnected
-        ? new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0)
-        : element.getBoundingClientRect();
+    const box = read ?? new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0);
     const grow = element === null ? 0 : padding;
     const geometry = `${box.left - grow} ${box.top - grow} ${box.width + grow * 2} ${box.height + grow * 2}`;
     if (geometry === written) {
@@ -40,12 +39,5 @@ export function followTourHighlight(node: HTMLElement, element: Element | null, 
     node.style.setProperty("--tour-highlight-h", `${box.height + grow * 2}px`);
     node.style.setProperty("--tour-highlight-r", `${(Number.isFinite(radius) ? radius : 0) + grow}px`);
   };
-  const follow = (): void => {
-    measure();
-    frame = requestAnimationFrame(follow);
-  };
-  follow();
-  return () => {
-    cancelAnimationFrame(frame);
-  };
+  return followTourElement(() => element, measure);
 }

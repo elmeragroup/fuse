@@ -25,7 +25,8 @@ const tourOutlineClass = cn("ring-2 ring-primary");
  *   That height is 64px dense and 72px comfortable at 200% text. Where a tall target leaves less
  *   room, each of them still shows whole once scrolled to. A floor that also fit the insets, 114px
  *   and 138px, would start the popup above the viewport where the positioner offers about 100px
- *   above a target.
+ *   above a target. Core's `watchTourRoom` counts a side as room only at that height, so a step
+ *   that leaves less on every side shifts the popup onto its element.
  * - `header` keeps the title or progress at the start and the close button at the end, even
  *   when a breakpoint hides a second close button.
  * - `progress` is the muted count, on one line, with its dots, which wrap when the count needs the

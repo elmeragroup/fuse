@@ -40,7 +40,10 @@
  *   popup's `title`, `description` and `close` keep the kit popover's signatures, and
  *   `closeButton` draws React Fuse's corner close button. The popup is the kit popover's labeled `dialog`, named by its title and described by its
  *   description, with React Fuse's 320px width, 12px `sideOffset`, and `bottom` and `center`
- *   placement. A centered step sits in the upper middle of the viewport.
+ *   placement. A centered step sits in the upper middle of the viewport. A step whose element
+ *   leaves the popup room on no side takes `side: "shift"` unless the consumer passes its own
+ *   `collisionAvoidance`, so the popup overlaps the element and stays on screen. Both renderers ask
+ *   core's `watchTourRoom`, which reads the element, the viewport and the popup every frame.
  * - Keys: Escape ends the run, unless another layer above takes it, as in React Fuse. The Arrow keys
  *   move between steps while focus is in the popup and not in a field that keeps them, and the
  *   forward key does nothing where the popup shows Done. A right-to-left popup swaps them.
