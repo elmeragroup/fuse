@@ -62,7 +62,9 @@ export type CarouselNextProps = CarouselIconButtonProps;
 export type CarouselIndicatorsProps = Omit<useRender.ComponentProps<"div">, "children"> & {
   /**
    * The indicators. Defaults to one `Carousel.Indicator` per page, so the dots follow the layout.
-   * Map custom `Carousel.Indicator`s here to pick slides by thumbnail.
+   * Map custom `Carousel.Indicator`s here to pick slides by thumbnail. In `Carousel.Controls` they
+   * sit between `Carousel.Previous` and `Carousel.Next` and wrap onto more rows when the row is too
+   * narrow for them all.
    */
   children?: useRender.ComponentProps<"div">["children"];
 };

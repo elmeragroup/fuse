@@ -744,3 +744,79 @@ describe("Carousel autoplay", () => {
     await turn(1);
   });
 });
+
+// Oracle: React Fuse's controls-row cases. Ten dots and a pill do not fit beside Previous and Next
+// in 320px, so the dots wrap between the buttons and each button's box overlaps the indicators' box
+// vertically. Indicators outside the controls row span the root under `justify-center`, so their
+// first dot sits as far from the root's start as their last sits from its end.
+const RowMessage = UiSchema.TaggedEnum({ Requested: { index: Schema.Finite } });
+
+const ControlsRow = Html.component({
+  name: "CarouselControlsRow",
+  props: Schema.Struct({ count: Schema.Finite, inControls: Schema.Boolean, width: Schema.Finite }),
+  model: Schema.Struct({ index: Schema.Finite }),
+  message: RowMessage,
+}).make({
+  init: () => ({ index: 0 }),
+  update: { Requested: ($, { index }) => $.evolve({ index }) },
+  view: (h, model) =>
+    Carousel(h, {
+      label: "Offers",
+      props: { index: model.index },
+      onEmit: { RequestedIndex: ({ index }) => RowMessage.Requested({ index }) },
+      view: (parts) =>
+        parts
+          .root(h.div.attr("style", `width:${String(h.props.width)}px`))
+          .children(
+            h.props.inControls
+              ? parts
+                  .controls(h.div)
+                  .children(
+                    parts.previous({ element: h.button }),
+                    parts.indicators(h.div),
+                    parts.next({ element: h.button })
+                  )
+              : null,
+            parts
+              .viewport(h.div)
+              .children(
+                Array.from({ length: h.props.count }, (_, place) =>
+                  parts
+                    .slide(h.div.key(String(place)))
+                    .children(h.div.attr("style", "height:80px").children(`Slide body ${String(place + 1)}`))
+                )
+              ),
+            h.props.inControls ? null : parts.indicators(h.div)
+          ),
+    }),
+});
+
+describe("Carousel controls row", () => {
+  it("keeps Previous, the indicators and Next on one row with ten slides in a 320px pane", async () => {
+    mountEffect((container, key) =>
+      BrowserHost.mount(ControlsRow, { count: 10, inControls: true, width: 320 }, container, { key })
+    );
+    await pollFrames(() => indicators().length, 10, 60);
+    const group = named("group", "Choose slide to display").getBoundingClientRect();
+    const sharesRow = ["Previous slide", "Next slide"].map((name) => {
+      const button = named("button", name).getBoundingClientRect();
+      return button.top < group.bottom && group.top < button.bottom;
+    });
+    expect(sharesRow).toEqual([true, true]);
+  });
+
+  it("keeps indicators outside the controls row centered under the viewport", async () => {
+    mountEffect((container, key) =>
+      BrowserHost.mount(ControlsRow, { count: 4, inControls: false, width: 400 }, container, { key })
+    );
+    await pollFrames(() => indicators().length, 4, 60);
+    const root = named("region", "Offers").getBoundingClientRect();
+    const dots = indicators().map((dot) => dot.getBoundingClientRect());
+    const first = dots[0];
+    const last = dots.at(-1);
+    if (first === undefined || last === undefined) throw new Error("expected the indicator dots");
+    const start = first.left - root.left;
+    const end = root.right - last.right;
+    expect(Math.abs(start - end)).toBeLessThan(1);
+  });
+});
