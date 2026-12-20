@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
 
 import "../../../dist/styles.css";
+import { pollFrames } from "../../../test/animation-frames";
 import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
@@ -142,6 +143,9 @@ describe("ActionBar", () => {
     await check("Order 1");
     const toolbar = roleNamed("toolbar", "Bulk actions");
     expect(unmoved(getComputedStyle(toolbar).translate), getComputedStyle(toolbar).translate).toBe(true);
+    // Wait for the entrance fade. A bar deselected while still transparent has no fade to run, so
+    // Base UI unmounts it before the read below.
+    await pollFrames(() => getComputedStyle(toolbar).opacity, "1");
     // Hold the exit open so the leaving bar can be read whatever the machine's load.
     toolbar.style.transitionDuration = "60s";
     await check("Order 1");
