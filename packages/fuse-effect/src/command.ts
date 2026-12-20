@@ -678,7 +678,7 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                       groupLabel,
                       item,
                       shortcut: (element) =>
-                        styled(KbdGroup(h, { element }), slots.trailing(), {
+                        styled(KbdGroup(h, { element }), slots.shortcut(), {
                           "data-slot": "command-shortcut",
                           "aria-hidden": "true",
                         }),

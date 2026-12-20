@@ -898,6 +898,20 @@
     },
     {
       "set": "command-item",
+      "part": "kbd-group",
+      "className": "justify-end",
+      "property": "justify-content",
+      "reason": "#1565: the shortcut sets its keys at its end, where they wrap onto more lines in a row narrower than they are. The kit's Kbd group draws its keys centered, and every captured shortcut hugs its keys on one line, where either alignment draws the same."
+    },
+    {
+      "set": "command-item",
+      "part": "kbd-group",
+      "className": "",
+      "property": "primaryAlign",
+      "reason": "#1565: the shortcut sets its keys at its end, where they wrap onto more lines in a row narrower than they are. The kit's Kbd group draws its keys centered, and every captured shortcut hugs its keys on one line, where either alignment draws the same."
+    },
+    {
+      "set": "command-item",
       "part": "command-item",
       "className": "has-[>[data-slot$=-shortcut]]:flex-wrap",
       "property": "flex-wrap",
@@ -909,6 +923,20 @@
       "className": "[:where(&>*)]:wrap-break-word",
       "property": "overflow-wrap",
       "reason": "CSS lets a word break inside a child without reducing its minimum content width. Figma has no setting for that distinction. No child in the captured row needs a word break."
+    },
+    {
+      "set": "command-list",
+      "part": "kbd-group",
+      "className": "justify-end",
+      "property": "justify-content",
+      "reason": "#1565: the shortcut sets its keys at its end, where they wrap onto more lines in a row narrower than they are. The kit's Kbd group draws its keys centered, and every captured shortcut hugs its keys on one line, where either alignment draws the same."
+    },
+    {
+      "set": "command-list",
+      "part": "kbd-group",
+      "className": "",
+      "property": "primaryAlign",
+      "reason": "#1565: the shortcut sets its keys at its end, where they wrap onto more lines in a row narrower than they are. The kit's Kbd group draws its keys centered, and every captured shortcut hugs its keys on one line, where either alignment draws the same."
     },
     {
       "set": "command-list",

@@ -2,6 +2,9 @@ import { cn } from "../../styles/cn";
 import { tv } from "../../styles/tv";
 import { menuItemClass } from "../overlay/menu-row-classes";
 
+/** The row-end placement that `trailing` and `shortcut` share. */
+const trailing = cn("ms-auto text-muted-foreground in-data-highlighted:text-accent-foreground");
+
 /**
  * The module-private recipe for the palette's parts. The palette box pads nothing. The input sits
  * the small surface gap, `--surface-gap-sm`, in from the box's edges. The list pads its rows with
@@ -11,6 +14,9 @@ import { menuItemClass } from "../overlay/menu-row-classes";
  * - `input` is the InputGroup field box, inset from the palette's edges.
  * - `list` scrolls. In a palette box it takes the room the input and footer leave.
  * - `item` is the shared menu row, highlighted by Base UI's `data-highlighted`.
+ * - `trailing` puts a part at the row's end, such as a page trigger's chevron.
+ * - `shortcut` is `trailing` for a row's keys. A shortcut wider than its row wraps its keys onto
+ *   more lines, each at the row's end.
  * - `empty` is a row-inset message that collapses while the list has matches.
  * - `status` is a line under the input, inset to the rows' text, that collapses while it is empty.
  * - `footer` and `hint` lay out the key hints under the list. A hint wider than the footer moves
@@ -25,7 +31,8 @@ export const commandVariants = tv({
     list: "max-h-80 min-h-0 flex-1 scroll-py-(--surface-gap-sm) overflow-y-auto overscroll-contain",
     // oxlint-disable-next-line fuse/forced-state-arm -- `menuItemClass` gives an enabled highlighted row its `forced-highlight` and a highlighted disabled row a CanvasText outline.
     item: cn(menuItemClass, "w-full data-highlighted:bg-accent data-highlighted:text-accent-foreground"),
-    trailing: "ms-auto text-muted-foreground in-data-highlighted:text-accent-foreground",
+    trailing,
+    shortcut: [trailing, "max-w-full flex-wrap justify-end"],
     empty: "text-sm px-(--row-px) py-6 text-center text-muted-foreground empty:p-0",
     status:
       "text-sm flex shrink-0 items-center gap-2 px-[calc(var(--surface-gap-sm)+var(--row-px))] py-(--surface-gap-sm) text-muted-foreground empty:p-0",

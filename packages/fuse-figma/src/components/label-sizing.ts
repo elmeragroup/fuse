@@ -130,7 +130,9 @@ function takesNoRoom(value: string | undefined): boolean {
  * label has, and an `auto` end margin sets the layer right after a short label (§8.1). A control or
  * replaced element must set a literal `width`, since it otherwise takes its own intrinsic width. A
  * part's `flex` that moves its size stays unmapped where the box reads its growth, so the label
- * does not fill beside it either.
+ * does not fill beside it either. In a row that does not hug its width, the label never moves the
+ * room a `max-width` reads, so a maximum the capture measured never narrowing the layer holds no
+ * width, as `readSizing` in `box-sizing.ts` reads it.
  *
  * @param row - The row holding both layers.
  * @param after - The layer after the label.
@@ -156,7 +158,8 @@ function heldAfter(
     (tag === undefined ||
       !INTRINSIC.has(tag) ||
       (width !== undefined && evaluateLength(width) !== undefined));
-  return fits ? widthHeldBy(style, drawn) : undefined;
+  const under = after.underMaxWidth && row.sizing.horizontal.kind !== "hug";
+  return fits ? widthHeldBy(style, drawn, under) : undefined;
 }
 
 /**

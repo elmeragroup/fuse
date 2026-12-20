@@ -53,7 +53,7 @@ export function CommandShortcut({ className, ...props }: CommandShortcutProps): 
     <KbdGroup
       data-slot="command-shortcut"
       aria-hidden
-      className={cn(styles.trailing(), className)}
+      className={cn(styles.shortcut(), className)}
       {...props}
     />
   );
