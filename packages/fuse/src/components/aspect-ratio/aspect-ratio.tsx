@@ -24,8 +24,13 @@ export type AspectRatioProps = Omit<ComponentProps<"div">, "className" | "childr
    */
   className?: ComponentProps<"div">["className"];
   /**
-   * The content, which fills the frame. Give an `img` or `video` `size-full object-cover`, so it
-   * crops to the frame instead of stretching. Round and fill the child, not the frame.
+   * The content, which fills the frame. Give an `img` or `video` `size-full`; it covers its box,
+   * cropped, unless an `object-*` class says otherwise. Round and fill the child, not the frame.
+   * Each direct child is at most the frame's height and clips what draws past its own box, and its
+   * own focus ring and shadow still show. The child also clips what its descendants draw past that
+   * box, a focus ring included. Give the child `overflow-visible` to show the ring of a control that
+   * fills it. Wrap text in an element, such as a `p`, because text with no element around it still
+   * grows the frame.
    */
   children?: ReactNode;
 };

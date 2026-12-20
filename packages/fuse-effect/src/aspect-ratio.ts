@@ -42,9 +42,13 @@ export type AspectRatioOptions = {
 };
 
 /**
- * Fuse's AspectRatio drawn on the consumer's `<div>`. Give an `img` or `video` child
- * `size-full object-cover`, so it crops to the frame instead of stretching, and round and fill the
- * child, not the frame.
+ * Fuse's AspectRatio drawn on the consumer's `<div>`. Give an `img` or `video` child `size-full`;
+ * it covers its box, cropped, unless an `object-*` class says otherwise. Round and fill the child,
+ * not the frame. Each direct child is at most the frame's height and clips what draws past its own
+ * box, and its own focus ring and shadow still show. The child also clips what its descendants draw
+ * past that box, a focus ring included. Give the child `overflow-visible` to show the ring of a
+ * control that fills it. Wrap text in an element, such as `h.p`, because text with no element
+ * around it still grows the frame.
  *
  * @template Msg - The message the frame's content sends.
  * @template R - The element's requirements.
