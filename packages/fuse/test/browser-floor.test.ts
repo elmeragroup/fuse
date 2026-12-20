@@ -82,6 +82,26 @@ describe("browser-floor reading", () => {
       features: ["css.properties.display.multi-keyword_values"],
     },
     {
+      syntax: "alternative text for a string",
+      css: 'a::after{content:"x" / "alt"}',
+      features: ["css.properties.content.alt_text"],
+    },
+    {
+      syntax: "alternative text in Tailwind's content utility",
+      css: 'a::after{--tw-content:"x" / "alt";content:var(--tw-content)}',
+      features: ["css.properties.content.alt_text"],
+    },
+    {
+      syntax: "empty alternative text",
+      css: 'a::after{content:"x" / ""}',
+      features: ["css.properties.content.alt_text"],
+    },
+    {
+      syntax: "alternative text for an image",
+      css: 'a::after{content:url(x) / "alt"}',
+      features: ["css.properties.content.alt_text"],
+    },
+    {
       syntax: "a unit inside a media condition",
       css: "@media (width >= 10cap){a{color:red}}",
       features: ["css.types.length.cap"],
@@ -101,6 +121,13 @@ describe("browser-floor reading", () => {
   });
 
   it.each([
+    { syntax: "a slash inside a string", css: 'a::after{content:"a/b"}' },
+    {
+      syntax: "a slash inside Tailwind's content string",
+      css: 'a::after{--tw-content:"a/b";content:var(--tw-content)}',
+    },
+    { syntax: "a slash inside a URL", css: "a::after{content:url(a/b)}" },
+    { syntax: "a string without alternative text", css: 'a::after{content:"x"}' },
     { syntax: "a bare attr()", css: "a::before{content:attr(data-label)}" },
     { syntax: "attr() of an attribute named from", css: "a::before{content:attr(from)}" },
     { syntax: "attr() of an attribute named raw-string", css: "a::before{content:attr(raw-string)}" },

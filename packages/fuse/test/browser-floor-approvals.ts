@@ -166,6 +166,17 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   {
     sheet: "styles.css",
     where:
+      ".has-\\[\\>\\[data-icon\\=inline-end\\]\\]\\:after\\:\\[content\\:\\'\\\\2060\\'_\\/_\\'\\'\\]:has(>[data-icon=\"inline-end\"]):after",
+    property: "content",
+    value: '"\u2060"/""',
+    features: ["css.properties.content.alt_text"],
+    fallback: { kind: "declaration", property: "content", value: "var(--tw-content)" },
+    reason:
+      "Safari before 17.4 drops the word joiner and keeps the empty space Link reserves for its end icon.",
+  },
+  {
+    sheet: "styles.css",
+    where:
       ':dir(rtl)>.\\[\\:dir\\(rtl\\)\\>\\&\\:dir\\(rtl\\)\\:not\\(\\[dir\\]\\)\\>\\[data-icon\\=inline-end\\]\\]\\:left-0:dir(rtl):not([dir])>[data-icon="inline-end"]',
     features: ["css.selectors.dir"],
     fallback: { kind: "none" },
