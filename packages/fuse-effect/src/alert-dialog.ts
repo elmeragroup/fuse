@@ -46,23 +46,27 @@
  * - No `isAutomaticallyCloseOnActionEnabled`, for the same reason. The action sends `onAction`, and the consumer's
  *   `update` sets `open` to `false` for it when the dialog should close.
  * - `isPerformingAction` is an option of `AlertDialog`, beside `locale`, where React Fuse has it on
- *   `AlertDialog.Content`. The hold drops the kit's `RequestedClose` events, which reach the
- *   consumer through the `onEmit` of the `AlertDialog` call, and `content` reads the same value.
+ *   `AlertDialog.Content`. The portal claims Escape and Android's back gesture while the alert is
+ *   open and the action runs. The `onEmit` guard drops the kit's other `RequestedClose` events.
  *   While it is set, the action is a pending Button and Cancel is disabled and stays focusable, as
  *   in React Fuse. Escape, Cancel and, on Android, the back gesture send nothing, so the dialog
  *   stays open until the consumer sets `open` to `false` or clears `isPerformingAction`. The kit's
- *   close part still hears a press on the disabled Cancel, which is why the hold sits on the events
- *   and not on the button.
+ *   close part still hears a press on the disabled Cancel, so the guard also covers that press.
  * - No `actionsRef`: the consumer closes the dialog by setting `open`.
  */
 import * as Predicate from "effect/Predicate";
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as Html from "effect/ui/html/Html";
 import { DialogEvents, AlertDialog as KitAlertDialog } from "effect/ui/kit";
+import * as Dismissal from "effect/ui/kit/Dismissal";
+import * as Mount from "effect/ui/Mount";
 import * as View from "effect/ui/View";
 
 import { alertDialogVariants } from "@elmeragroup/fuse-core/components/alert-dialog/alert-dialog-variants";
 import { alertDialogStrings } from "@elmeragroup/fuse-core/components/alert-dialog/intl/index";
 import { dialogVariants } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { Info } from "@elmeragroup/fuse-core/icons/phosphor/info";
 import { WarningOctagon } from "@elmeragroup/fuse-core/icons/phosphor/warning-octagon";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
@@ -71,7 +75,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { Button } from "./button";
 import type { DialogBackdropOptions, DialogParts, DialogPopupOptions } from "./dialog";
 import { decoratedDialogParts } from "./internal/dialog-parts";
-import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
+import { GuardRepeatedEnter } from "./internal/enter-repeat-guard";
 import { failureBoundary } from "./internal/failure-boundary";
 import { makeLocaleReader } from "./internal/locale-reader";
 import { localizedLabel } from "./internal/overlay-close";
@@ -85,6 +89,32 @@ const OverlayExclusionReader = makeOverlayExclusionReader("AlertDialog");
 
 const warningIcon = phosphorIcon(WarningOctagon);
 const infoIcon = phosphorIcon(Info);
+
+// The kit tracks dismissal on the portal while dialog.mounted is true, including a held exit.
+// Register right after the kit and update the reasons in place so replacing the popup or reopening
+// during exit keeps the alert below newer dialogs. While open and pending, claim Escape and Android
+// back before the kit can queue a close that arrives after the action finishes.
+const HoldDismissal = Mount.makeStream(
+  "Fuse.AlertDialog.HoldDismissal",
+  { args: Dismissal.TrackDismissalArgs, beforeCommit: true },
+  (portal, args, changes) =>
+    isHTMLElement(portal) ? Stream.drain(Dismissal.trackDismissal(portal, args, changes)) : Stream.empty
+);
+
+const AlertGuards = Html.component({
+  name: "FuseAlertDialogGuards",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  parts: (p) => ({
+    enter: p.part((b) => b.onMount(GuardRepeatedEnter())),
+    hold: p.part((b, active: boolean) =>
+      b.onMount(HoldDismissal({ reasons: active ? ["escape-key", "close-watcher"] : [] }))
+    ),
+  }),
+});
 
 /** The kind of confirmation, which sets the action's style, the fallback icon and the first focus. */
 export type AlertDialogVariant = "destructive" | "neutral";
@@ -217,18 +247,24 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
             ...kit,
             onEmit: performing ? holdingClose<Msg>(kit.onEmit) : kit.onEmit,
             view: (dialog) =>
-              EnterRepeatGuard(h, {
+              AlertGuards(h, {
                 ...failureBoundary(kit),
                 view: (guard) => {
-                  // The popup carries the guard, so a dialog composed from `portal` and `popup`
-                  // ignores the held Enter too.
                   const parts = decoratedDialogParts(
                     {
                       ...dialog,
+                      portal: View.wrapPart(
+                        dialog.portal,
+                        <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> | undefined => {
+                          const portal = dialog.portal(element);
+                          if (portal === undefined || !dialog.mounted) return portal;
+                          return guard.hold(portal, dialog.open && performing);
+                        }
+                      ),
                       popup: View.wrapPart(
                         dialog.popup,
                         <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                          guard.root(dialog.popup(element))
+                          guard.enter(dialog.popup(element))
                       ),
                     },
                     { excluded, triggerSlot: "alert-dialog-trigger" }
