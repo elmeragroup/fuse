@@ -11,8 +11,10 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+
+import { TOOLTIP_EDGE } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
 
 import { nextFrames, pollFrames, useFakeFramesAt } from "../../fuse/test/animation-frames";
 import { pointerAt } from "../../fuse/test/chart/marks";
@@ -73,6 +75,7 @@ const Body = Schema.Literals([
   "formatted",
   "badge",
   "observed",
+  "phone",
 ]);
 type Body = typeof Body.Type;
 
@@ -177,7 +180,8 @@ const LiveScene = Html.component({
               props: {
                 data: feeds.get(model.data) ?? [],
                 value: model.value ?? undefined,
-                label: model.name,
+                // A phone's chart names a long series, so its tooltip is wider than its plot.
+                label: h.props.body === "phone" ? "Spotpris med nettleie og avgifter" : model.name,
                 valueFormat: { minimumFractionDigits: model.digits, maximumFractionDigits: model.digits },
                 paused: model.paused,
                 windowMs: h.props.windowMs,
@@ -224,6 +228,8 @@ const LiveScene = Html.component({
                     return live.root(root, live.yAxis({ format: { maximumFractionDigits: 1 } }));
                   case "badge":
                     return live.root(root, live.badge());
+                  case "phone":
+                    return live.root(root, live.yAxis(), live.line({ curve: "linear" }), live.tooltip());
                   case "observed":
                     return live.root(
                       root,
@@ -582,6 +588,50 @@ describe("the readout", () => {
     await userEvent.hover(page.getByRole("button", { name: "før" }));
     await expect.poll(() => tooltipText(host)).toBeNull();
   });
+
+  // A phone at 200% text: the value axis leaves the plot narrower than the popup. Oracle: the
+  // viewport less the 8 px tooltip edge, which an anchored chart tooltip keeps.
+  const PHONE = { width: 375, height: 667 } as const;
+  it.each([
+    ["ltr", 0.02],
+    ["ltr", 0.98],
+    ["rtl", 0.02],
+    ["rtl", 0.98],
+  ] as const)(
+    "keeps a popup wider than the plot inside a 375 px viewport, %s at %s of the plot",
+    async (dir, at) => {
+      await page.viewport(PHONE.width, PHONE.height);
+      document.documentElement.style.fontSize = "200%";
+      document.documentElement.dir = dir;
+      onTestFinished(async () => {
+        document.documentElement.style.fontSize = "";
+        document.documentElement.dir = "";
+        await page.viewport(414, 896);
+      });
+      const host = mountLive({ body: "phone", width: 343 });
+      await expect.poll(() => lineD(host)).not.toBeNull();
+      const plot = host.querySelector('[data-slot="chart-plot"]');
+      if (plot === null) throw new Error("the plot is missing");
+      const box = plot.getBoundingClientRect();
+      await pointerAt(box.left + box.width * at, box.top + 60);
+      await expect.poll(() => tooltipText(host)).not.toBeNull();
+      const popup = host.querySelector<HTMLElement>(
+        '[data-slot="live-line-chart-tooltip"] [data-slot="chart-tooltip"]'
+      );
+      if (popup === null) throw new Error("the tooltip did not open");
+      // The entrance zoom ends before the popup is read at its own size.
+      await Promise.allSettled(popup.getAnimations().map((animation) => animation.finished));
+      await nextFrames(1);
+      const rect = popup.getBoundingClientRect();
+      expect(rect.width).toBeGreaterThan(box.width);
+      expect(rect.left).toBeGreaterThanOrEqual(TOOLTIP_EDGE);
+      expect(rect.right).toBeLessThanOrEqual(PHONE.width - TOOLTIP_EDGE);
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+      // The value keeps one line, and the popup shows all its rows.
+      expect(popup.querySelector('[data-slot="chart-tooltip-value"]')?.getClientRects()).toHaveLength(1);
+      expect(popup.scrollHeight).toBe(popup.clientHeight);
+    }
+  );
 
   it("names what a paused plot shows while the feed moves on and drops the shown readings", async () => {
     const host = mountLive({ body: "readout" });

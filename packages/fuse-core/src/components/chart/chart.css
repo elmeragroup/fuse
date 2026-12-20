@@ -4941,8 +4941,8 @@
   /*
     The tooltip rides the crosshair along the top of the plot and stays inside the plot at either
     edge, by the translation and the origin the clock writes on it. It takes no pointer, so the
-    pointer keeps scrubbing the plot under it. It has no positioner to measure its room, so it drops
-    any --available-width an ancestor's positioner writes, and the popup's cap reads the viewport.
+    pointer keeps scrubbing the plot under it. The clock writes the popup's --available-width from
+    the viewport, and the layer's initial only drops one an ancestor's positioner writes.
   */
   [data-slot="live-line-chart-tooltip"] {
     --available-width: initial;

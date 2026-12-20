@@ -25,6 +25,7 @@ import {
 } from "../../components/chart/layout/live-window";
 import type { LiveGeometry, LiveLineChartCurve, LiveWindow } from "../../components/chart/layout/live-window";
 import type { ChartPlot } from "../../components/chart/layout/plot-frame";
+import { TOOLTIP_EDGE } from "../../components/chart/layout/tooltip-place";
 import { liveTimeText } from "../../components/chart/live-line-chart-text";
 import type { LiveLineChartTimeFormat, LiveText } from "../../components/chart/live-line-chart-text";
 import { liveNamedIndex, livePlaceOf, liveReadoutOf } from "../../components/chart/live-line-store";
@@ -433,25 +434,55 @@ export function drawLiveCrosshair(
 }
 
 /**
+ * The span the tooltip's popup keeps inside, in CSS pixels from the left edge of the plot's tooltip
+ * layer: the viewport's width less `TOOLTIP_EDGE` at each side, as an anchored chart tooltip's
+ * positioner keeps it.
+ */
+export type LiveTooltipRoom = { readonly start: number; readonly end: number };
+
+/**
+ * Reads the room the tooltip's popup keeps inside from its layer's place in the viewport.
+ *
+ * @param popup - The popup, a child of the plot's tooltip layer.
+ * @returns The room, in CSS pixels from the layer's left edge.
+ */
+export function liveTooltipRoom(popup: Element): LiveTooltipRoom {
+  const left = (popup.parentElement ?? popup).getBoundingClientRect().left;
+  const width = popup.ownerDocument.documentElement.clientWidth;
+  return { start: TOOLTIP_EDGE - left, end: width - TOOLTIP_EDGE - left };
+}
+
+/**
  * Centers the tooltip's popup on the crosshair inside the plot, its container, and zooms it from the
  * crosshair's x at its bottom edge. Both are its own properties, so no descendant restyles as it
- * moves.
+ * moves. A popup that fits the plot stays inside it. One wider than the plot, such as at 200% text
+ * in a phone's narrow plot, moves past the plot's edges but stays inside `room` or the plot,
+ * whichever reaches further, so the page does not scroll sideways. Its width is capped at that span
+ * through `--available-width`, so it always fits inside it.
  *
  * @param popup - The popup.
  * @param frame - The frame.
  * @param geometry - The frame in the plot's pixels.
  * @param store - Root's store.
+ * @param readRoom - Reads the span the popup keeps inside, such as `liveTooltipRoom`. It runs only
+ *   when the tooltip is drawn, since it reads layout.
  */
 export function drawLiveTooltip(
   popup: StyleNode,
   frame: LiveFrame,
   geometry: LiveGeometry,
-  store: LiveStore
+  store: LiveStore,
+  readRoom: () => LiveTooltipRoom
 ): void {
   const at = liveReadoutOf(frame, geometry, store);
   if (at === null) return;
+  const room = readRoom();
   const x = `${livePixel(at.x)}px`;
-  const left = `clamp(0px, calc(${x} - 50%), calc(100cqw - 100%))`;
+  const inPlot = `clamp(0px, calc(${x} - 50%), calc(100cqw - 100%))`;
+  const start = Math.min(0, room.start);
+  const end = Math.max(geometry.width, room.end);
+  const left = `clamp(${livePixel(start)}px, ${inPlot}, calc(${livePixel(end)}px - 100%))`;
+  writeStyle(popup, "--available-width", `${livePixel(end - start)}px`);
   writeStyle(popup, "translate", `${left} 0`);
   writeStyle(popup, "transform-origin", `calc(${x} - ${left}) 100%`);
 }
