@@ -149,9 +149,11 @@ const drawLink = <B extends View.PartTarget<LinkTag>>(
  * for a link with one icon that does not truncate. A truncated link's icon moves to the card's
  * edge. On a link with icons on both sides, the icon whose pseudo-element stretches loses its room
  * and draws outside the link. Give a sticky header that comes before icon links a `z-index`,
- * because a positioned link later in the document can paint over a header without one. Right to
- * left, in a scroll container that is not positioned, the icon does not scroll or clip with its
- * text, so give the container `relative`.
+ * because a positioned link later in the document can paint over a header without one. A
+ * left-to-right link whose parent is right to left stays static, so in a scroll container that is
+ * not positioned its icon does not scroll or clip with its text. Give that container `relative`.
+ * Right to left, `static` places the icon against the nearest positioned ancestor, so a stretched
+ * link's icon moves to the card's edge.
  *
  * In text that mixes directions, an icon can draw over the text beside it. Give the link its
  * label's own direction with `dir` on the link's element itself, such as `dir="ltr"` for an English

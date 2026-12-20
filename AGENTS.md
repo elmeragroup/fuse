@@ -217,7 +217,7 @@ Each test lands in one project; reach for the cheapest that can go red:
 
 - `unit` (Node, Europe/Oslo): pure logic, property tests, recipe cross-checks.
 - `browser` (Chromium): one file per component for roles, names, keys, value, Field wiring and focus, through the shared role/label helpers.
-- `browser-engines` (`*.engines.browser.test.*`, Chromium and WebKit): only formatted text, hydration, and input events whose shape differs by engine, such as Safari's IME-ending Enter.
+- `browser-engines` (`*.engines.browser.test.*`, Chromium and WebKit): only formatted text, hydration, input events whose shape differs by engine, such as Safari's IME-ending Enter, and placement an engine resolves on its own, such as WebKit's static position for an absolutely placed icon right to left.
 - `browser-clipboard` (`*.clipboard.browser.test.tsx`): real-clipboard files, one at a time.
 - `*.test-d.tsx` (`test:types`): public type constraints.
 - Docs `server` (against the production build): name a docs test that makes requests to the docs app or reads its production build `*.server.test.ts`. Docs `unit` runs without a Next.js build.

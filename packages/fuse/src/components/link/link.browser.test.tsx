@@ -16,6 +16,7 @@ import {
 import { assertFocusRingAtBothDensities } from "../../../test/assert-focus-ring";
 import { toSrgb } from "../../../test/computed-srgb";
 import { flightLazyElement } from "../../../test/flight-lazy-element";
+import { expectIconBesideTextAsBoxScrolls } from "../../../test/link-scroll-icon";
 import { paintedFill } from "../../../test/surface-paint";
 import { fkasBranded, fkasPrivate, fkseBranded } from "../../../test/theme-fixtures";
 import {
@@ -455,5 +456,19 @@ describe("an icon Link with its own dir", () => {
       .flatMap(({ rects }) => rects)
       .map((rect) => Math.max(0, paragraph.left - rect.left, rect.right - paragraph.right));
     expect(Math.max(0, ...outside)).toBeLessThanOrEqual(1);
+  });
+});
+
+// Left to right, Chromium alone can place the icon wrong. The right-to-left rows run in both engines,
+// in link.engines.browser.test.tsx.
+describe("Link icon in a scroll container", () => {
+  it("keeps an inline-end icon beside its text as a left-to-right box scrolls", async () => {
+    await expectIconBesideTextAsBoxScrolls({
+      page: "ltr",
+      paragraph: "inherited",
+      side: "inline-end",
+      before: "Read the",
+      label: "help articles",
+    });
   });
 });
