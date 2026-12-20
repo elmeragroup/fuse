@@ -19,7 +19,8 @@
  *   height on the root caps the viewport and scrolls it, as on React Fuse's root.
  * - Orientation: `orientation` picks the axis `area` scrolls on and the scrollbar it draws. A
  *   vertical area holds its content to the viewport's width, so a `truncate` line ellipsizes at the
- *   edge. For two axes, draw the parts with a scrollbar per orientation.
+ *   edge. For two axes, draw the parts with a scrollbar per orientation. A viewport scrolls sideways
+ *   only beside a horizontal `scrollbar`, so a vertical area clips a child wider than it.
  * - Scrollbar `type`: `hover` shows the scrollbar while the pointer is over the area or it scrolls,
  *   `always` keeps it mounted and shown, and `auto` mounts it only while the content overflows, as
  *   in React Fuse, where `type` sets Base UI's `keepMounted`. A `keepMounted` given wins.
@@ -237,7 +238,11 @@ export const ScrollArea = <Msg, RV = never, RF = never>(
             viewport(h.div).children(
               // The kit's inline `min-width: fit-content` grows the content to its widest line, which
               // only a horizontal area needs. The important modifier outranks the inline style.
-              content(areaOrientation === "vertical" ? h.div.class("min-w-0!") : h.div).children(...children)
+              // `overflow-x-clip` clips a child wider than the content, so the viewport has no
+              // sideways range for a focused child to scroll it into, as React Fuse's area does.
+              content(
+                areaOrientation === "vertical" ? h.div.class("min-w-0! overflow-x-clip") : h.div
+              ).children(...children)
             ),
             scrollbar({ element: h.div, thumb: h.div }),
             scrollArea.corner(h.div),
