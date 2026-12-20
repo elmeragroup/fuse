@@ -6,6 +6,7 @@ import "../../../dist/themes.css";
 import { expectActivationCanceled, resetHashAroundEach } from "../../../test/aria-disabled-activation";
 import { ringLayers, settleTransitions } from "../../../test/assert-invalid-ring";
 import { RADIUS_LG } from "../../../test/inner-corner-specimens";
+import { expectTargets } from "../../../test/target-size";
 import {
   headingNamed,
   renderThemed,
@@ -13,8 +14,10 @@ import {
   cssVarColor,
   px,
   roleNamed,
+  stampDensity,
 } from "../../../test/themed-browser-render";
 import { wordLineCount } from "../../../test/word-lines";
+import { Button } from "../button/button";
 import { Card } from "./card";
 
 describe("Card", () => {
@@ -261,6 +264,23 @@ describe("Card layout", () => {
     const title = headingNamed("Usage", 3).getBoundingClientRect();
     const action = textNamed("Edit").getBoundingClientRect();
     expect(placement(title, action)).toBe(place);
+  });
+
+  it("keeps the first invoice's footer action clickable beside the next invoice", () => {
+    stampDensity("comfortable");
+    renderThemed(
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", width: 320 }}>
+        {["Update payment method", "Download invoice", "View payment history"].map((action) => (
+          <Card.Root key={action}>
+            <Card.Footer>
+              <Button>{action}</Button>
+            </Card.Footer>
+          </Card.Root>
+        ))}
+      </div>
+    );
+
+    expectTargets([roleNamed("button", "Update payment method")], "First invoice");
   });
 
   it("keeps a word whole in a consumer's flex row in Card.Content", () => {

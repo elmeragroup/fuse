@@ -232,7 +232,7 @@
     {"property":"--shell-corner","value":"initial","important":false,"longhands":["--shell-corner"],"source":"fuse","layer":"","selector":".\\[--shell-corner\\:initial\\]","className":"[--shell-corner:initial]","owner":0},
     {"property":"--shell-inner","value":"max(0px, var(--radius) - 1px - var(--card-pad, var(--surface-pad-md)))","important":false,"longhands":["--shell-inner"],"source":"fuse","layer":"","selector":".\\[--shell-inner\\:max\\(0px\\,--theme\\(--radius-lg\\)-1px-var\\(--card-pad\\,var\\(--surface-pad-md\\)\\)\\)\\]","className":"[--shell-inner:max(0px,--theme(--radius-lg)-1px-var(--card-pad,var(--surface-pad-md)))]","owner":0},
     {"property":"--card-section-corner","value":"max(0px, var(--radius) - 1px)","important":false,"longhands":["--card-section-corner"],"source":"fuse","layer":"","selector":":is(.\\*\\:\\[--card-section-corner\\:max\\(0px\\,--theme\\(--radius-lg\\)-1px\\)\\] > *)","className":"*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","owner":1},
-    {"property":"min-width","value":"0","important":false,"longhands":["min-width"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\)\\]\\:min-w-0)","className":"[:where(&)]:min-w-0","owner":0},
+    {"property":"min-width","value":"0","important":false,"longhands":["min-width"],"source":"fuse","layer":"","selector":":where(.\\[\\:where\\(\\&\\:not\\(\\:has\\(\\>\\[data-slot\\=card-footer\\]_\\[data-slot\\=button\\]\\:not\\(\\[data-wrap\\]\\)\\)\\)\\)\\]\\:min-w-0:not(:has( > [data-slot=\"card-footer\"] [data-slot=\"button\"]:not([data-wrap]))))","className":"[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","owner":0},
     {"property":"border-radius","value":"var(--radius)","important":false,"longhands":["border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius"],"source":"fuse","layer":"","selector":".rounded-lg","className":"rounded-lg","owner":0},
     {"property":"border-style","value":"var(--tw-border-style)","important":false,"longhands":["border-top-style","border-right-style","border-bottom-style","border-left-style"],"source":"fuse","layer":"","selector":".border","className":"border","owner":0},
     {"property":"border-width","value":"1px","important":false,"longhands":["border-top-width","border-right-width","border-bottom-width","border-left-width"],"source":"fuse","layer":"","selector":".border","className":"border","owner":0},
@@ -330,7 +330,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,195,196,197,198,199,186,187,200,201,202],
           "initial": [88,92,93,190],
@@ -541,7 +541,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,195,196,197,198,199,186,187,200,201,202],
           "initial": [88,92,93,190],
@@ -752,7 +752,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","cursor-not-allowed","opacity-50"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","cursor-not-allowed","opacity-50"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,212,96,191,192,193,194,195,196,213,197,198,199,186,187,200,201,202],
           "initial": [88,92,93,190],
@@ -963,7 +963,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,195,196,197,198,199,186,187,200,201,202],
           "initial": [88,92,93,190],
@@ -1174,7 +1174,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,195,196,197,198,199,186,187,200,201,202],
           "initial": [88,92,93,190],
@@ -1385,7 +1385,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","cursor-not-allowed","opacity-50"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","bg-card","text-card-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-card)]","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","cursor-not-allowed","opacity-50"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,212,96,191,192,193,194,195,196,213,197,198,199,186,187,200,201,202],
           "initial": [88,92,93,190],
@@ -1596,7 +1596,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,214,115,197,198,199,186,187,200,201,215],
           "initial": [88,92,93,190],
@@ -1807,7 +1807,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,214,115,197,198,199,186,187,200,201,215],
           "initial": [88,92,93,190],
@@ -2018,7 +2018,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]","cursor-not-allowed","opacity-50"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]","cursor-not-allowed","opacity-50"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,212,96,191,192,193,194,214,115,213,197,198,199,186,187,200,201,215],
           "initial": [88,92,93,190],
@@ -2229,7 +2229,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,214,115,197,198,199,186,187,200,201,215],
           "initial": [88,92,93,190],
@@ -2440,7 +2440,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,96,191,192,193,194,214,115,197,198,199,186,187,200,201,215],
           "initial": [88,92,93,190],
@@ -2651,7 +2651,7 @@
         "root": {
           "tag": "div",
           "attributes": {"data-direction":"vertical","data-size":"default","data-slot":"card"},
-          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&)]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]","cursor-not-allowed","opacity-50"],
+          "classes": ["rounded-lg","border","[--shell-inner:max(0px,--theme(--radius-lg)-1px)]","*:[--card-section-corner:max(0px,--theme(--radius-lg)-1px)]","[--shell-corner:initial]","[--inner-corner:var(--shell-inner)]","flex","flex-col","[--card-pad:var(--surface-pad-md)]","[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0","shadow-xs","border-border","bg-muted","text-foreground","[--surface-muted-foreground:--theme(--color-muted-foreground)]","[--surface:--theme(--color-muted)]","cursor-not-allowed","opacity-50"],
           "text": "",
           "declarations": [87,88,89,92,93,190,94,212,96,191,192,193,194,214,115,213,197,198,199,186,187,200,201,215],
           "initial": [88,92,93,190],

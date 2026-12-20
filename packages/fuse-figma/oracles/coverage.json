@@ -2665,6 +2665,10 @@
         "className": "[:where([data-slot=card-section])>&]:p-0"
       },
       {
+        "part": "card-footer",
+        "className": "has-[[data-slot=button]:not([data-wrap])]:[--_card-footer-end:clamp(--spacing(0.5),100%,var(--card-pad,var(--surface-pad-md)))]"
+      },
+      {
         "part": "card-header",
         "className": "has-[>[data-slot=card-action]:not([hidden])]:@max-[16rem]/card-header:*:col-span-full"
       },
