@@ -88,6 +88,12 @@ describe("Tour run", () => {
 
   const longDescription = "Your electricity usage for the past year. ".repeat(100);
 
+  /**
+   * An animation the closing popup runs for longer than the 30 s hang guard. The kit keeps a closing
+   * popup until the animations on it end, so the popup stays while the test runs.
+   */
+  const HELD_EXIT = "fuse-test-held-exit";
+
   /** Starts a tour whose steps after the short `intro` scroll in the capped popup. */
   async function startScrollingTour(
     steps: ReadonlyArray<"intro" | "monthly" | "daily"> = ["intro", "monthly", "daily"]
@@ -226,23 +232,60 @@ describe("Tour run", () => {
     popup.scrollTop = popup.scrollHeight;
     expect(popup.scrollTop).toBeGreaterThan(0);
 
+    // The kit unmounts the closing popup once the animations on it end, and Start reaches the popup
+    // a few tasks after the click. The fade's opacity and scale transitions replace the ones the step
+    // change left running, so their length depends on timing. On a loaded runner they were cancelled
+    // with none in their place, and the popup was gone before Start reached it, even with a 60 s
+    // transition rule. A CSS animation starts whenever its rule matches, so one that outlasts the
+    // test keeps the popup.
+    const heldExit = document.createElement("style");
+    heldExit.textContent = `@keyframes ${HELD_EXIT} { to { --held-exit: 1; } } [data-slot="tour-popup"][data-ending-style] { animation: ${HELD_EXIT} 60s; }`;
+    document.head.append(heldExit);
+    onTestFinished(() => heldExit.remove());
+
     const start = roleNamed("button", "Start details");
-    const restarted = new Promise<void>((resolve) => {
+    // Settles once the closing popup opens again, and fails if the kit removes it first.
+    const reopening = () =>
+      new Promise<void>((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+          if (!popup.isConnected) {
+            observer.disconnect();
+            reject(new Error("The kit removed the closing popup before the restart reached it."));
+          } else if (popup.hasAttribute("data-open")) {
+            observer.disconnect();
+            resolve();
+          }
+        });
+        observer.observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["data-open"],
+        });
+        onTestFinished(() => observer.disconnect());
+      });
+    const restarted = new Promise<{ held: boolean; reopened: Promise<void> }>((resolve) => {
       const observer = new MutationObserver(() => {
         if (popup.hasAttribute("data-ending-style")) {
           observer.disconnect();
+          const held = popup
+            .getAnimations()
+            .some((animation) => animation instanceof CSSAnimation && animation.animationName === HELD_EXIT);
+          const reopened = reopening();
           start.click();
-          resolve();
+          resolve({ held, reopened });
         }
       });
       observer.observe(popup, { attributes: true, attributeFilter: ["data-ending-style"] });
     });
     roleNamed("button", "Done").click();
-    await restarted;
+    const { held, reopened } = await restarted;
+    expect(held).toBe(true);
 
-    // The restart reuses the fading popup, which kept the last step's scroll.
-    await expect.poll(() => roleNamed("dialog", "Monthly")).toBe(popup);
-    await expect.poll(() => popup.scrollTop).toBe(0);
+    // The restart reuses the closing popup, which kept the last step's scroll.
+    await reopened;
+    expect(roleNamed("dialog", "Monthly")).toBe(popup);
+    await pollFrames(() => popup.scrollTop, 0);
   });
 
   it("shows the top of the previous step after a click on Back in a scrolled popup with reduced motion", async () => {
