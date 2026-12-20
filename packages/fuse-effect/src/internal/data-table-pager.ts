@@ -3,13 +3,14 @@
  * page buttons. Each pager has its own `key`, which names its Field and owns its rows-per-page list,
  * so a table can draw one above its rows and one below.
  */
-import type { LocalizedStringFormatter } from "@internationalized/string";
+import { LocalizedStringFormatter } from "@internationalized/string";
 import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
 
 import { formatNumberCell } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
 import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { Button } from "../button";
@@ -107,6 +108,8 @@ export const drawPager = <Msg, R>(
             open: input.pageSizeOpen === key,
             value: String(pageSize),
             items: sizes.map((size) => ({ value: String(size), label: String(size) })),
+            // Select reads the provider's locale, so the table's own names the hidden dismiss button.
+            dismissLabel: new LocalizedStringFormatter(locale, overlayCloseStrings).format("close"),
           },
           onEmit: {
             RequestedOpen: () => input.pageSizeOpenChanged(key, true),
