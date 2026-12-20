@@ -24,6 +24,7 @@ import type { PanelEntry } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
 import type { ChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
 
 import type { AxisRecord } from "./chart-axis-format";
+import type { RegisterAxisStep } from "./chart-axis-steps";
 import { ChartLayoutContext, ChartRootContext } from "./chart-scope-contexts";
 import type { ChartStore } from "./chart-store";
 import type { ChartIntro, ChartRow, ChartSelectionChangeReason } from "./chart-types";
@@ -144,6 +145,8 @@ export type ChartLayoutContextValue = {
   readonly owner: FrameOwner;
   /** The layout's reference labels, which stack against its own plot and no other. */
   readonly labels: ChartLabels;
+  /** Registers the step a YAxis's own format prints, which the layout's domain leaves room for. */
+  readonly registerAxisStep: RegisterAxisStep;
 };
 
 /**

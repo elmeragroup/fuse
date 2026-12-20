@@ -688,7 +688,7 @@
           "type": "ValueFormat | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The tick label format. Defaults to the layout's first series' `format`. Tick labels keep the format's unit, such as `2 kWh` and `142 øre/kWh`, and leave out a price's VAT basis, which the tooltip and the table print.",
+          "description": "The tick label format. Defaults to the layout's first series' `format`. Tick labels keep the format's unit, such as `2 kWh` and `142 øre/kWh`, and leave out a price's VAT basis, which the tooltip and the table print. A format with coarser steps than the series', such as whole øre over a series in tenths, widens the layout's value domain to leave room for at least two of its ticks, from the commit the axis mounts in.",
           "required": false
         },
         {

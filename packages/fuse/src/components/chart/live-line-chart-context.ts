@@ -22,6 +22,7 @@ import type { LiveText } from "@elmeragroup/fuse-core/components/chart/live-line
 import type { LiveActive, LiveStore } from "@elmeragroup/fuse-core/components/chart/live-line-store";
 import { liveGeometryOf } from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
 
+import type { RegisterAxisStep } from "./chart-axis-steps";
 import { useDrawGateOpen } from "./chart-draw-gate";
 import type { DrawGate } from "./chart-draw-gate";
 import { LiveLinePlotContext, LiveLineRootContext } from "./chart-scope-contexts";
@@ -43,6 +44,13 @@ export type LiveLineRootContextValue = {
   readonly mode: LiveMode;
   /** Says a message through Root's status region, such as the table's page. */
   readonly announce: (text: string) => void;
+  /** Registers the step a YAxis's own format prints, which the clock's domain leaves room for. */
+  readonly registerAxisStep: RegisterAxisStep;
+  /**
+   * The domain step of the feed Root gives the clock: the coarsest of Root's step and each YAxis's.
+   * A running clock's frame takes it only from its next tick, so the sizers read it here.
+   */
+  readonly finestStep: number;
 };
 
 /**

@@ -34,6 +34,7 @@ import {
   toggledTable,
   viewGate,
 } from "./chart-core-steps";
+import { withAxisSteps } from "./chart-derive";
 import type { Derived } from "./chart-derive";
 import { DrawPlot } from "./chart-draw-plot";
 import { FocusTable, Measure } from "./chart-measure";
@@ -473,7 +474,8 @@ export const ChartCore = Html.component({
   },
   parts: (p, model) => {
     const props = p.props;
-    const { derived } = props;
+    // The scan reports each YAxis's step, so the parts draw on the domains that leave its labels room.
+    const derived = withAxisSteps(props.derived, model.parts.axes);
     const id = p.id(CHART_ID);
     const point = activePoint(model, derived);
     const shown = tooltipPoint(model, derived);

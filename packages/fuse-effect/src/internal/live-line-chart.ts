@@ -37,6 +37,8 @@
  *   widest label, since they print the same labels.
  * - A thrown `ChartCompositionError` fails the chart's core, which Effect UI logs, and the chart
  *   shows the fallback its caller gives, where React Fuse's reaches the nearest error boundary.
+ * - A YAxis whose `format` prints coarser steps than Root's widens the live domain from the draw
+ *   after the axis mounts, where React Fuse widens it in the commit the axis mounts in.
  *
  * @module
  */
@@ -205,7 +207,11 @@ export type LiveLineChartXAxisOptions<Msg, R> = {
 export type LiveLineChartYAxisOptions<Msg, R> = {
   /** The axis element, a `div`. */
   readonly element?: TagBuilder<Msg, R, "div"> | undefined;
-  /** The tick label format. Defaults to Root's `valueFormat`. */
+  /**
+   * The tick label format. Defaults to Root's `valueFormat`. A format with coarser steps than Root's,
+   * such as whole øre over Root's tenths, widens the value domain to leave room for at least two of
+   * its ticks, from the draw after the axis mounts.
+   */
   readonly format?: ValueFormat | undefined;
   /**
    * `"start"` draws the axis at the left edge and `"end"` at the right. With a `badge`, keep it at
@@ -606,7 +612,7 @@ export const LiveLineChart = <Msg, RV = never>(h: Html.H<Msg>, options: LiveLine
                 .children(
                   sizer(
                     `y-axis-${side}`,
-                    createLiveSizer(locale, valueFormat, text.valueFormat)(core.model.sizerFit),
+                    createLiveSizer(locale, valueFormat)(core.model.sizerFit),
                     valueFormat
                   ),
                   h.div.attr("data-part", "ticks")

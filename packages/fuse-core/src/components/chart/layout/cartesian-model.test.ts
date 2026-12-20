@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { yTicks } from "../chart-axis-ticks";
 import type { ChartRow } from "../chart-types";
-import { buildCartesianModel, layoutDomain } from "./cartesian-model";
+import { axisLayoutDomain, buildCartesianModel, layoutDomain } from "./cartesian-model";
 import type { ModelInput } from "./cartesian-model";
 
 // Every expectation below is written by hand.
@@ -321,6 +321,50 @@ describe("value ticks at the series format's precision", () => {
       { keys: ["b", "a"], baseline: "none", include: [] }
     );
     expect(panel.ticks).toEqual([-0.6, -0.5, -0.4]);
+  });
+});
+
+describe("room for a YAxis coarser than the series", () => {
+  const price = { preset: "unit-price", currency: "NOK", minor: true, vat: "included" } as const;
+  const flat = buildCartesianModel(
+    base([{ x: day(1), a: -0.5 }], { baseline: "none", series: [["a", { format: price }]] })
+  );
+  const drawn = { ...flat, stackOffset: "diverging" } as const;
+  const root = { keys: ["a"], baseline: "none", include: [] } as const;
+
+  it("leaves whole øre either side of a flat −0.5 øre for a whole-øre axis", () => {
+    // A tenth of an øre gives [−0.6, −0.4], where no whole øre prints. A whole-øre step keeps one
+    // whole step past −0.5's neighbours, from −2 to 1.
+    expect(flat.y.ticks).toEqual([-0.6, -0.5, -0.4]);
+    const y = layoutDomain(drawn, { ...root, axisStep: 1 });
+    expect(y.domain).toEqual([-2, 1]);
+    expect(y.ticks).toEqual([-2, -1, 0, 1]);
+  });
+
+  it.each([0.1, 0.01])("keeps the domain and its identity for an axis step of %s", (axisStep) => {
+    expect(layoutDomain(drawn, { ...root, axisStep })).toEqual({
+      domain: [-0.6, -0.4],
+      ticks: [-0.6, -0.5, -0.4],
+    });
+    expect(axisLayoutDomain(drawn, { ...root, axisStep }, flat.y)).toBe(flat.y);
+  });
+
+  it("keeps an ordinary whole-kWh range for a whole-kWh axis", () => {
+    const energy = { preset: "energy", unit: "kWh", maximumFractionDigits: 0 } as const;
+    const model = buildCartesianModel(
+      base(
+        [
+          { x: day(1), a: 12 },
+          { x: day(2), a: 87 },
+        ],
+        { series: [["a", { format: energy }]] }
+      )
+    );
+    const y = layoutDomain(
+      { ...model, stackOffset: "diverging" },
+      { ...root, baseline: "zero", axisStep: 1 }
+    );
+    expect(y.ticks).toEqual([0, 20, 40, 60, 80, 100]);
   });
 });
 

@@ -9,6 +9,7 @@ import { runMargins } from "@elmeragroup/fuse-core/components/chart/layout/plot-
 import { sameValueDomain } from "@elmeragroup/fuse-core/components/chart/layout/value-domain";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
+import { useAxisStep } from "./chart-axis-steps";
 import { usePlotLayout, useChartRoot } from "./chart-context";
 import { useRootFrame } from "./chart-plot";
 import { sameShallow, useSteady } from "./chart-steady";
@@ -44,7 +45,9 @@ export type ChartYAxisProps = ChartLayerProps & {
   /**
    * The tick label format. Defaults to the layout's first series' `format`. Tick labels keep the
    * format's unit, such as `2 kWh` and `142 øre/kWh`, and leave out a price's VAT basis, which the
-   * tooltip and the table print.
+   * tooltip and the table print. A format with coarser steps than the series', such as whole øre over
+   * a series in tenths, widens the layout's value domain to leave room for at least two of its
+   * ticks, from the commit the axis mounts in.
    */
   format?: ValueFormat;
   /** The axis title. */
@@ -177,7 +180,8 @@ export function ChartYAxis({
   style,
 }: ChartYAxisProps): ReactElement {
   const context = useChartRoot("Chart.YAxis");
-  const { y, keys } = usePlotLayout("Chart.YAxis");
+  const { y, keys, registerAxisStep } = usePlotLayout("Chart.YAxis");
+  useAxisStep(registerAxisStep, format);
   const { labels, ticks } = yTicks(
     {
       locale: context.locale,

@@ -40,6 +40,8 @@ export const EMPHASIS_LABEL = "data-chart-emphasis-label";
 export const MARKER_AT = "data-chart-at";
 /** The curve a Line or an Area draws through its readings. */
 export const CURVE = "data-chart-curve";
+/** The step a YAxis's format prints, which its layout's domain leaves room for. */
+export const AXIS_STEP = "data-chart-axis-step";
 /** A reference's subject, as JSON: a line's `y` or `x`, or a band's two. */
 export const REFERENCE = "data-chart-ref";
 /** Marks a reference with a visible label, which its layout's label registry places. */
@@ -88,6 +90,9 @@ export type ReferencePart = {
  */
 export type CrosshairPart = { readonly owner: string; readonly look: "line" | "band"; readonly node: number };
 
+/** A YAxis whose format prints coarser steps than a series may: its layout and its step. */
+export type AxisPart = { readonly owner: string; readonly step: number };
+
 /** What the figure holds. */
 export type ChartParts = {
   /** Whether the scan has run, so the view tells a first render from a chart with no parts. */
@@ -106,6 +111,8 @@ export type ChartParts = {
   readonly rootParts: readonly string[];
   /** The Panels drawn, by key, in page order. */
   readonly panels: readonly string[];
+  /** Each YAxis with its own format, by its layout and its step, in page order. */
+  readonly axes: readonly AxisPart[];
   /**
    * Each follower part, such as an ActiveDot, a SlotLabel or a Reveal, by its part, Panel and key,
    * the descriptors its drawer reads, an ActiveDot's variant and the node's own number, in page
@@ -153,6 +160,7 @@ export const NO_PARTS: ChartParts = {
   toggleGroups: 0,
   rootParts: [],
   panels: [],
+  axes: [],
   followers: [],
   tooltip: null,
 };
@@ -202,6 +210,11 @@ export const sameParts = (a: ChartParts, b: ChartParts): boolean =>
     a.toggleGroups === b.toggleGroups &&
     sameItems(a.rootParts, b.rootParts) &&
     sameItems(a.panels, b.panels) &&
+    a.axes.length === b.axes.length &&
+    a.axes.every((axis, index) => {
+      const other = b.axes[index];
+      return other !== undefined && axis.owner === other.owner && axis.step === other.step;
+    }) &&
     sameItems(a.followers, b.followers) &&
     a.crosshairs.length === b.crosshairs.length &&
     a.crosshairs.every((cross, index) => {
@@ -331,6 +344,7 @@ export const scanParts = (figure: Element): ChartParts => {
   const crosshairs: CrosshairPart[] = [];
   const rootParts: string[] = [];
   const panels: string[] = [];
+  const axes: AxisPart[] = [];
   const followers: string[] = [];
   let toggleGroups = 0;
   for (const element of describedElements(figure)) {
@@ -348,6 +362,7 @@ export const scanParts = (figure: Element): ChartParts => {
         ].join(" ")
       );
     else if (part === "panel") panels.push(key);
+    else if (part === "y-axis") axes.push({ owner, step: Number(element.getAttribute(AXIS_STEP)) || 0 });
     else if (part === "crosshair")
       crosshairs.push({ owner, look: key === "band" ? "band" : "line", node: nodeNumber(element) });
     else if (part === "legend-toggle-group") toggleGroups += 1;
@@ -399,6 +414,7 @@ export const scanParts = (figure: Element): ChartParts => {
     toggleGroups,
     rootParts,
     panels,
+    axes,
     followers,
     tooltip: popup === null ? null : nodeNumber(popup),
   };

@@ -84,16 +84,14 @@ export const plotOf = (plots: Plots, owner: string): ChartPlot | null => {
 };
 
 /**
- * The value domain an owner lays out in: Root's model's, or a Panel's.
+ * The value domain an owner lays out in: Root's own layout's, or a Panel's.
  *
  * @param derived - The chart.
  * @param owner - `ROOT_OWNER` or a Panel's `panelOwner`.
  * @returns The domain.
  */
 export const valueDomainOf = (derived: Derived, owner: string): ValueDomain =>
-  owner === ROOT_OWNER
-    ? derived.model.y
-    : (derived.panels.find((panel) => panel.owner === owner)?.y ?? derived.model.y);
+  owner === ROOT_OWNER ? derived.y : (derived.panels.find((panel) => panel.owner === owner)?.y ?? derived.y);
 
 /**
  * The layout an owner draws: Root's own, or a Panel's.

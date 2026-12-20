@@ -11,6 +11,8 @@ import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
 import * as Mount from "effect/ui/Mount";
 
 import type { ValueFormat } from "@elmeragroup/fuse-core/components/chart/chart-types";
+import { valueTickStep } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { coarsestAxisStep } from "@elmeragroup/fuse-core/components/chart/layout/axis-step";
 import { createLiveClock } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import type { LiveClockHost, LiveFeed } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import type { LiveMode } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
@@ -191,7 +193,10 @@ export const DrawLive = Mount.makeStream(
         let observed: LayoutSize | null = null;
         // What the core last heard about the feed, the sizers and the active reading.
         let sentFeed: LiveFeed = args.feed;
-        let sentFit = liveSizerFit(clock.get(), current.mode);
+        // The domain step of the feed the clock took last, which a running clock's frame takes only
+        // from its next tick, so the sizers read it here.
+        let fedStep = args.feed.finestStep ?? 0;
+        let sentFit = liveSizerFit(clock.get(), current.mode, fedStep);
         let sentActive: LiveActive | null = null;
         // Each part's frame writer, which keeps its ticks between frames, by its element.
         const grids = new WeakMap<Element, LiveFrameWriter<LiveMode>>();
@@ -237,7 +242,7 @@ export const DrawLive = Mount.makeStream(
             const { text } = current;
             const id = ticks.parentElement?.getAttribute(LIVE_FORMAT) ?? null;
             const format = keptFormat(valueFormats, id, valueFormatOf) ?? text.valueFormat;
-            const size = createLiveSizer(text.locale, format, text.valueFormat);
+            const size = createLiveSizer(text.locale, format);
             let labels = size(sentFit);
             const resized = (fit: LiveSizerFit) => {
               const next = size(fit);
@@ -275,6 +280,18 @@ export const DrawLive = Mount.makeStream(
           return isHTMLElement(plane) ? plane : null;
         };
         let scanned = scan();
+        // The clock's domain leaves room for the coarsest value axis drawn, as React Fuse's YAxis
+        // registers its step with Root. It takes a feed again when Root's feed or that step changes.
+        let fedFeed: LiveFeed | null = null;
+        let fedAxisStep = 0;
+        const feedClock = (feed: LiveFeed) => {
+          const axisStep = coarsestAxisStep(scanned.valueAxes.map(({ format }) => valueTickStep(format)));
+          if (feed === fedFeed && axisStep === fedAxisStep) return;
+          fedFeed = feed;
+          fedAxisStep = axisStep;
+          fedStep = Math.max(feed.finestStep ?? 0, axisStep);
+          clock.feed(fedStep === feed.finestStep ? feed : { ...feed, finestStep: fedStep });
+        };
 
         const widthsOf = (text: LiveText, format: LiveLineChartTimeFormat | undefined) => {
           const byFormat = widths.get(text) ?? new Map<LiveLineChartTimeFormat | null, LiveTimeLabelWidths>();
@@ -330,7 +347,7 @@ export const DrawLive = Mount.makeStream(
               scale: scales.get(axis) ?? 1,
             });
           }
-          const fit = scanned.valueAxes.length === 0 ? null : liveSizerFit(shown, mode);
+          const fit = scanned.valueAxes.length === 0 ? sentFit : liveSizerFit(shown, mode, fedStep);
           let resize = false;
           for (const { ticks, format, resized } of scanned.valueAxes) {
             if (resized(fit)) resize = true;
@@ -382,7 +399,7 @@ export const DrawLive = Mount.makeStream(
          */
         const scanSizers = () => {
           const drawn = new Set<string>();
-          const fit = liveSizerFit(clock.get(), current.mode);
+          const fit = liveSizerFit(clock.get(), current.mode, fedStep);
           for (const sizer of own(`[${LIVE_SIZER}]`)) {
             const name = sizer.getAttribute(LIVE_SIZER) ?? "";
             // Two axes on one side in one format share a name and print the same labels.
@@ -437,9 +454,9 @@ export const DrawLive = Mount.makeStream(
           if (first || next.issues !== previous.issues) warn(next);
           // The mode goes first, so a Root that mounts paused holds the first frame, at the latest reading.
           if (first || next.mode !== previous.mode) clock.setMode(next.mode);
-          if (first || next.feed !== previous.feed) clock.feed(next.feed);
           writeAttribute(figure, "data-chart-depth", depthOf(figure));
           scanned = scan();
+          feedClock(next.feed);
           measure();
           readScales();
           scanSizers();

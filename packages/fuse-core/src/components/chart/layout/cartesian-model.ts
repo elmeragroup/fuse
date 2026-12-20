@@ -17,7 +17,7 @@ import { effectiveWindow } from "./slot-window";
 import type { SlotWindow } from "./slot-window";
 import { stackSeries } from "./stack";
 import type { Extent, StackOffset } from "./stack";
-import { X_TICK_COUNT, valueDomain } from "./value-domain";
+import { X_TICK_COUNT, sameValueDomain, valueDomain } from "./value-domain";
 import type { Baseline, ValueDomain } from "./value-domain";
 import { LINEAR_AXIS, placeRows, projectedSlot } from "./x-domain";
 import type { RowIssue, RowPlacer, XDomain } from "./x-domain";
@@ -273,11 +273,19 @@ function readCoarse(
   };
 }
 
-/** What a layout covers: its config keys, its baseline and the values it must reach. */
+/**
+ * What a layout covers: its config keys, its baseline and the values it must reach, with the step of
+ * the coarsest YAxis format mounted in it.
+ */
 export type LayoutInput = {
   readonly keys: readonly string[];
   readonly baseline: Baseline;
   readonly include: readonly number[];
+  /**
+   * The smallest step the coarsest mounted YAxis prints, from `valueTickStep`, or 0 or absent for
+   * none. The domain leaves room for that axis's printable ticks as it does for the series format's.
+   */
+  readonly axisStep?: number;
 };
 
 /**
@@ -287,8 +295,8 @@ export type LayoutInput = {
  * It reads the model alone, so a Panel computes it during render and the server agrees.
  *
  * @param model - The model's window, series, emptiness and stack offset.
- * @param layout - The layout's keys, baseline and `yInclude`.
- * @returns The niced domain and its ticks at the layout's precision.
+ * @param layout - The layout's keys, baseline, `yInclude` and coarsest axis step.
+ * @returns The niced domain and its ticks at the layout's precision, or its coarsest axis's.
  */
 export function layoutDomain(
   model: Pick<CartesianModel, "window" | "series" | "empty"> & { readonly stackOffset: StackOffset },
@@ -300,7 +308,8 @@ export function layoutDomain(
   const format = first === undefined ? undefined : seriesOf(model, first)?.format;
   const axis = model.stackOffset === "expand" ? ({ style: "percent" } as const) : format;
   // With no format, yTicks prints with Intl's defaults, so the domain leaves room for those ticks too.
-  const finestStep = valueTickStep(axis ?? {});
+  // A YAxis that prints coarser than the series leaves room for its own printable ticks instead.
+  const finestStep = Math.max(valueTickStep(axis ?? {}), layout.axisStep ?? 0);
   const baseline = layout.baseline;
   if (model.empty || window === null) return valueDomain({ values: [], baseline, finestStep });
   const keys = new Set(layout.keys);
@@ -330,6 +339,25 @@ export function layoutDomain(
   }
   const values = low > high ? [] : [low, high];
   return valueDomain({ values, baseline, include: layout.include, finestStep });
+}
+
+/**
+ * Root's own layout domain once its YAxes have registered their steps: `drawn`, the model's domain,
+ * itself while no axis prints coarser than the series, so the commit sees no change.
+ *
+ * @param model - The model's window, series, emptiness and stack offset.
+ * @param layout - Root's own layout with its coarsest axis step.
+ * @param drawn - The model's domain, computed without an axis step.
+ * @returns The domain.
+ */
+export function axisLayoutDomain(
+  model: Pick<CartesianModel, "window" | "series" | "empty"> & { readonly stackOffset: StackOffset },
+  layout: LayoutInput,
+  drawn: ValueDomain
+): ValueDomain {
+  if ((layout.axisStep ?? 0) <= 0) return drawn;
+  const y = layoutDomain(model, layout);
+  return sameValueDomain(y, drawn) ? drawn : y;
 }
 
 /**
