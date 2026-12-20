@@ -97,7 +97,7 @@ async function emulateForcedColors(page: Page, forcedColors: ForcedColors): Prom
  */
 async function focusByKeyboard(control: Locator): Promise<void> {
   await control.page().keyboard.press("Shift");
-  await control.focus();
+  await focusInView(control);
   expect(await control.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
 }
 
@@ -287,7 +287,7 @@ async function stageInBarRoom(
   }
   const target = searchOpener(page, stage.target);
   // Script focus does not match `:focus-visible` in WebKit. Every caller moves focus on with a key.
-  await searchOpener(page, stage.from).focus();
+  await focusInView(searchOpener(page, stage.from));
   // The rows sit on half pixels down the table and a scroller moves by whole ones.
   const shown = await hiddenBehind(target, "bottom", -BAR_OFFSET_PX);
   expect(Math.abs(shown + BAR_OFFSET_PX)).toBeLessThan(1);
@@ -984,7 +984,7 @@ async function stageQueueInBarRoom(
 ): Promise<{ readonly target: Locator; readonly shown: number }> {
   const app = dashboard(page);
   const target = row(app, "Ida Hagen");
-  await row(app, "Maja Johansen").focus();
+  await focusInView(row(app, "Maja Johansen"));
   // The rows sit on quarter pixels at a smaller root font size, and the queue scrolls by whole ones.
   const shown = await hiddenBehind(target, "bottom", -BAR_OFFSET_PX);
   expect(Math.abs(shown + BAR_OFFSET_PX)).toBeLessThan(1);
@@ -1008,7 +1008,7 @@ describe.each([
     const second = row(app, GROUP_SECOND);
     const checkbox = rowCheckbox(second);
     const header = groupHeader(second);
-    await row(app, GROUP_THIRD).focus();
+    await focusInView(row(app, GROUP_THIRD));
     // The row starts at the queue's top edge, so the header stuck there covers the row's checkbox
     // whole.
     await hiddenBehind(second, "top", 0);
@@ -1038,7 +1038,7 @@ describe.each([
       const second = row(app, GROUP_SECOND);
       const checkbox = rowCheckbox(second);
       const header = groupHeader(second);
-      await second.focus();
+      await focusInView(second);
       // The checkbox sits partway down the row, so with the row this far below the queue's top
       // edge the header covers the top 4px of the checkbox.
       const inRow = (await box(checkbox)).y - (await box(second)).y;
@@ -1207,7 +1207,7 @@ describe.each([
     expect(clipped.x).toBeLessThan(railEnd);
     expect(clipped.x + clipped.width).toBeGreaterThan(railEnd);
 
-    await before.focus();
+    await focusInView(before);
     await page.keyboard.press("Tab");
     expect(await isFocused(target)).toBe(true);
     // The trigger draws a 2px focus ring outside its box, which the row clips at its end.
@@ -1246,6 +1246,46 @@ async function scrollWindow(page: Page, top: number): Promise<void> {
   await page.evaluate((by) => {
     window.scrollBy(0, by);
   }, top);
+}
+
+/**
+ * Focuses `control` from a script and waits until it shows whole, top to bottom, inside the window
+ * and the scrollers around it. WebKit scrolls a focused element into view a task after `focus()`
+ * returns, so a box read before then finds it where it was, and a scroll from that read misses.
+ */
+async function focusInView(control: Locator): Promise<void> {
+  await control.focus();
+  await expect
+    .poll(async () =>
+      control.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        let view = { top: 0, bottom: window.innerHeight };
+        for (let scroller = element.parentElement; scroller !== null; scroller = scroller.parentElement) {
+          if (
+            scroller.scrollHeight > scroller.clientHeight &&
+            getComputedStyle(scroller).overflowY !== "visible"
+          ) {
+            const clip = scroller.getBoundingClientRect();
+            view = { top: Math.max(view.top, clip.top), bottom: Math.min(view.bottom, clip.bottom) };
+          }
+        }
+        // Rows sit on fractional pixels, and a scroller stops on whole ones.
+        return bounds.top >= view.top - 1 && bounds.bottom <= view.bottom + 1;
+      })
+    )
+    .toBe(true);
+}
+
+/**
+ * Scrolls the window until `control` sits 3px below `shown`, the bar's room, and checks that it
+ * shows whole there.
+ */
+async function stageBelowBarRoom(control: Locator, shown: number): Promise<void> {
+  const page = control.page();
+  await scrollWindow(page, (await box(control)).y - shown - 3);
+  const staged = await box(control);
+  expect(Math.abs(staged.y - shown - 3)).toBeLessThanOrEqual(1);
+  expect(staged.y + staged.height).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight));
 }
 
 /**
@@ -1292,7 +1332,7 @@ async function coverWithBar(control: Locator): Promise<Box> {
  */
 async function coverOpener(page: Page): Promise<Locator> {
   const opener = searchOpener(page, CLIPPED_TOP.order);
-  await tableRow(searchOpener(page, CLIPPED_TOP.from)).getByRole("checkbox").focus();
+  await focusInView(tableRow(searchOpener(page, CLIPPED_TOP.from)).getByRole("checkbox"));
   await coverWithBar(opener);
   return opener;
 }
@@ -1498,7 +1538,7 @@ describe.each([
       const page = await openLanding(DESKTOP_VIEWPORT, { search });
       await prepare?.(page);
       const control = target(page);
-      await from(page).focus();
+      await focusInView(from(page));
       // The control shows whole below the bar, so only the scroll to the end leaves it out of view.
       await scrollWindow(page, (await box(control)).y - 300);
       const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
@@ -1576,7 +1616,7 @@ describe.each([
       const page = await openLanding(DESKTOP_VIEWPORT, { search });
       await prepare?.(page);
       const control = target(page);
-      await from(page).focus();
+      await focusInView(from(page));
       // The control shows in its own scroller, as the Comment field does only once the order
       // detail scrolls to it, so only the sticky bar hides it.
       await control.evaluate((element) => {
@@ -1609,9 +1649,9 @@ describe.each([
       stage: async (page) => {
         await openOrderSearch(page);
         const trigger = dashboard(page).getByRole("combobox", { name: "Rows per page" });
-        await trigger.focus();
-        // The trigger shows whole just below the bar's room, and the popup opens over it.
-        await scrollWindow(page, (await box(trigger)).y - (await shownFrom(page)) - 3);
+        await focusInView(trigger);
+        // The trigger shows whole 3px below the bar's room, and the popup opens over it.
+        await stageBelowBarRoom(trigger, await shownFrom(page));
         await afterMotion(trigger);
         await page.keyboard.press("Enter");
         return page.getByRole("option", { name: "10", exact: true });
@@ -1622,7 +1662,7 @@ describe.each([
       action: "j reaches it",
       stage: async (page) => {
         const app = dashboard(page);
-        await row(app, "Maja Johansen").focus();
+        await focusInView(row(app, "Maja Johansen"));
         const target = row(app, "Ida Hagen");
         await coverWithBar(target);
         await page.keyboard.press("j");
@@ -1651,15 +1691,20 @@ describe.each([
     const page = await openLanding(SHORT_VIEWPORT, { search: DASHBOARD_FIRST });
     await showRows(page, "25");
     const start = searchOpener(page, "284130");
-    await start.focus();
+    const next = searchOpener(page, "284129");
+    await focusInView(start);
     // The start row sits just above the window, and the next row starts at the window's top
     // edge, where the browser's scroll to it stops behind the bar.
     const above = await box(start);
     await scrollWindow(page, above.y + above.height + 10);
+    const bar = await box(page.getByRole("banner"));
+    const behind = await box(next);
+    expect((await box(start)).y + above.height).toBeLessThanOrEqual(0);
+    expect(behind.y).toBeGreaterThanOrEqual(0);
+    expect(behind.y).toBeLessThan(bar.y + bar.height);
     const shown = await shownFrom(page);
 
     await page.keyboard.press("j");
-    const next = searchOpener(page, "284129");
     expect(await isFocused(next)).toBe(true);
     await expect.poll(async () => offsetFromShown(next, shown)).toBeLessThanOrEqual(1);
     await page.context().close();
@@ -1669,7 +1714,7 @@ describe.each([
     const page = await openLanding(SHORT_VIEWPORT, { search: DASHBOARD_FIRST });
     await showRows(page, "25");
     const start = searchOpener(page, "284121");
-    await start.focus();
+    await focusInView(start);
     // Measured: with the start row this high, the rows pane's top edge sits above the window's,
     // and Chromium scrolls the pane on the fourth `j` until the row lands behind the bar.
     await scrollWindow(page, (await box(start)).y - 188);
@@ -1734,11 +1779,13 @@ describe.each([
     const invoker = row(dashboard(page), "Ida Hagen");
     const bar = await box(page.getByRole("banner"));
     const shown = await shownFrom(page);
-    await invoker.focus();
+    await focusInView(invoker);
     const resting = await box(invoker);
     await scrollWindow(page, resting.y + resting.height - viewport.height);
     const scrolled = await windowTop(page);
     const staged = await box(invoker);
+    expect(Math.abs(staged.y + staged.height - viewport.height)).toBeLessThanOrEqual(1);
+    expect((await box(dashboard(page))).y).toBeLessThan(0);
 
     await page.keyboard.press("/");
     const field = page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox");
@@ -1773,11 +1820,13 @@ describe.each([
     });
     const invoker = row(dashboard(page), "Ida Hagen");
     const shown = await shownFrom(page);
-    await invoker.focus();
+    await focusInView(invoker);
     // From a row at the window's bottom edge, the palette's field opens in view below the bar and
     // its entry animation lifts it behind the bar.
     const resting = await box(invoker);
     await scrollWindow(page, resting.y + resting.height - DESKTOP_VIEWPORT.height);
+    const staged = await box(invoker);
+    expect(Math.abs(staged.y + staged.height - DESKTOP_VIEWPORT.height)).toBeLessThanOrEqual(1);
     // The entry runs for an hour rather than a tenth of a second, so the typing below lands in it
     // however slow the runner, and the case ends it after the typing.
     const longEntry = await page.addStyleTag({
@@ -1854,12 +1903,13 @@ describe.each([
       await page.setViewportSize(viewport);
       const app = dashboard(page);
       const trigger = app.getByRole("combobox", { name: "Rows per page" });
-      await app.getByRole("button", { name: "Next page" }).focus();
+      const next = app.getByRole("button", { name: "Next page" });
+      await focusInView(next);
       // The trigger shows whole 3px below the bar's room. The popup opens over it with the window's
       // top edge as its limit, so the option opens behind the bar, and the list holds back the rows
       // the limit leaves no room for.
       const shown = await shownFrom(page);
-      await scrollWindow(page, (await box(trigger)).y - shown - 3);
+      await stageBelowBarRoom(trigger, shown);
       const scrolled = await windowTop(page);
 
       await page.keyboard.press("Shift+Tab");
@@ -1894,18 +1944,25 @@ describe.each([
     const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
     const app = dashboard(page);
     const copy = app.getByRole("button", { name: "Copy meter point ID" });
-    await copy.focus();
+    await focusInView(copy);
     // From here Tab reaches two controls below the bottom edge of the detail's scroller. WebKit
     // scrolls the detail to the second a frame after focus reaches it, and until then it sits
     // below the window. The scroller ends 72px above the window's bottom edge, so the field shows
     // whole in the window even where WebKit scrolls only its caret into view, as it does in Linux.
     await scrollWindow(page, (await box(copy)).y - 340);
     const scrolled = await windowTop(page);
-
-    for (const control of [
+    const controls = [
       app.getByRole("button", { name: "Retry Elhub" }),
       app.getByRole("textbox", { name: "Comment" }),
-    ]) {
+    ];
+    const scroller = await box(copy.locator("xpath=ancestor::*[@data-slot='scroll-area-viewport'][1]"));
+    const scrollerEnd = scroller.y + scroller.height;
+    expect(Math.abs(scrollerEnd - (DESKTOP_VIEWPORT.height - 72))).toBeLessThanOrEqual(1);
+    for (const control of controls) {
+      expect((await box(control)).y).toBeGreaterThanOrEqual(scrollerEnd);
+    }
+
+    for (const control of controls) {
       await page.keyboard.press("Tab");
       expect(await isFocused(control)).toBe(true);
       await afterMotion(control);
@@ -1954,7 +2011,7 @@ describe.each([
     const linkTop = (await box(firstInContent)).y;
     const barBox = await box(bar);
     await scrollWindow(page, (linkTop - barBox.y - barBox.height) / 2);
-    await firstInContent.focus();
+    await focusInView(firstInContent);
     const scrolled = await windowTop(page);
     expect(scrolled).toBeGreaterThan(0);
 
@@ -1974,7 +2031,7 @@ describe.each([
     const bar = await box(page.getByRole("banner"));
     // A key before the focus makes it keyboard focus, which the landing then shows.
     await page.keyboard.press("Shift");
-    await focused.focus();
+    await focusInView(focused);
     await afterMotion(focused);
     // The reader scrolls on until the bar covers the row.
     await scrollWindow(page, (await box(focused)).y - bar.y);
@@ -1986,6 +2043,7 @@ describe.each([
     // moved it.
     await page.evaluate(() => window.dispatchEvent(new Event("blur")));
     await focused.blur();
+    // The case checks this return of focus with the row under the bar, so no wait for it to show.
     await focused.focus();
     expect(await isFocused(focused)).toBe(true);
     await afterMotion(focused);
@@ -2004,7 +2062,7 @@ describe.each([
     // then covers.
     await scrollWindow(page, resting.y - viewport.height / 2);
     const shown = await shownFrom(page);
-    await tab.focus();
+    await focusInView(tab);
 
     await page.keyboard.press("Tab");
     expect(await isFocused(panel)).toBe(true);
@@ -2039,7 +2097,7 @@ describe.each([
     await openOrderSearch(page);
     const app = dashboard(page);
     const opener = searchOpener(page, "284133");
-    await opener.focus();
+    await focusInView(opener);
     // The Sheet opens at the Dashboard's top edge, which sits in view well below the bar.
     await scrollWindow(page, (await box(app)).y - 200);
     const scrolled = await windowTop(page);
