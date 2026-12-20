@@ -6,6 +6,8 @@ import type { Root } from "react-dom/client";
 import { renderToReadableStream } from "react-dom/server";
 import { afterEach } from "vitest";
 
+import { saveFailure } from "./failure-capture";
+
 /** The server's fallback for the streamed boundary, which hydration must leave in place. */
 const STREAMED_FALLBACK_TEXT = "Streaming";
 
@@ -23,7 +25,8 @@ type StreamedPage = {
 
 const cleanups: Array<() => void> = [];
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   for (const cleanup of cleanups.splice(0)) {
     cleanup();
   }

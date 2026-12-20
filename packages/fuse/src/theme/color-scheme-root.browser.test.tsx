@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { render, settleScheduledWork } from "../../test/browser-render";
 import { DEFAULT_BOOTSTRAP_MANIFEST } from "../../test/color-scheme-contract";
+import { saveFailure } from "../../test/failure-capture";
 import { distinctSteps, hydrateStreamedPage, serverBoundaryNodes } from "../../test/streamed-hydration";
 import {
   ColorSchemeOutput,
@@ -28,7 +29,8 @@ beforeEach(() => {
   writeManifest(DEFAULT_BOOTSTRAP_MANIFEST);
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("data-theme-identity");
   document.documentElement.removeAttribute("data-theme-brand");

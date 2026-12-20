@@ -6,6 +6,7 @@ import "../../../dist/themes.css";
 import { expectActivationCanceled, resetHashAroundEach } from "../../../test/aria-disabled-activation";
 import { settleTransitions } from "../../../test/assert-invalid-ring";
 import { assertNoAxeViolations } from "../../../test/axe";
+import { saveFailure } from "../../../test/failure-capture";
 import { MUTED, PANEL, describePartPaint } from "../../../test/surface-paint";
 import type { PartCase } from "../../../test/surface-paint";
 import { cssVarColor, renderThemed, roleNamed, textNamed } from "../../../test/themed-browser-render";
@@ -43,7 +44,8 @@ function FooterTree({ mode, inert }: { mode: "hidden" | "visible" | "default"; i
 }
 
 describe("Item", () => {
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     document.documentElement.removeAttribute("data-density");
   });
 
@@ -364,7 +366,8 @@ describe("aria-disabled Item rows", () => {
 });
 
 describe("Item", () => {
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     document.documentElement.removeAttribute("data-density");
   });
 

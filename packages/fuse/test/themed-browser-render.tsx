@@ -17,6 +17,7 @@ import type { DensityMetricName } from "@elmeragroup/fuse-core/theme/tokens/dens
 import type { ResolvedColorScheme } from "../src/theme/color-scheme";
 import { ThemeScope } from "../src/theme/theme-scope";
 import { render } from "./browser-render";
+import { saveFailure } from "./failure-capture";
 import { roleNamed } from "./role-named";
 import { fkasPrivate, stampTheme } from "./theme-fixtures";
 
@@ -98,7 +99,8 @@ export const LABEL = {
   },
 } as const;
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-density");
 });
 

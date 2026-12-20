@@ -9,6 +9,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { expectTargetBoxes } from "../../fuse/test/target-size.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
@@ -92,7 +93,8 @@ describe("Tabs in a preflight consumer", () => {
     document.head.append(style);
   });
 
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     for (const [index, name] of DOCUMENT_ATTRIBUTES.entries()) {
       const value = saved[index];
       if (value === null || value === undefined) document.documentElement.removeAttribute(name);

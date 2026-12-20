@@ -2,6 +2,7 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import type { TestProjectInlineConfiguration } from "vitest/config";
 
+import { failureTraceCommands } from "./test/failure-trace-commands.ts";
 import { keyCommands } from "./test/key-commands.ts";
 import { mediaCommands } from "./test/media-commands.ts";
 import { pageSizeCommands } from "./test/page-size-commands.ts";
@@ -87,7 +88,7 @@ function browserProject(
     },
     test: {
       name,
-      setupFiles: ["./test/page-frame-setup.ts"],
+      setupFiles: ["./test/page-frame-setup.ts", "./test/failure-capture-setup.ts"],
       // A WebKit hydration check ran past Vitest's 1 s `expect.poll` default on a saturated CI
       // runner.
       expect: { poll: { timeout: 10_000 } },
@@ -103,6 +104,7 @@ function browserProject(
         // instance's workers to one after reading the variable, so only here does `false` hold.
         instances: browsers.map((browser) => ({ browser, fileParallelism: options.fileParallelism ?? true })),
         commands: {
+          ...failureTraceCommands,
           ...pointerCommands,
           ...keyCommands,
           ...mediaCommands,

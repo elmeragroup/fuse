@@ -6,6 +6,7 @@ import { page, userEvent } from "vitest/browser";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { S06Chart } from "../../../test/chart/bar-charts";
+import { saveFailure } from "../../../test/failure-capture";
 import { expectTargetBoxes } from "../../../test/target-size";
 import { renderThemed, stampDensity } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
@@ -13,7 +14,8 @@ import { DENSITIES } from "../../theme";
 import { Chart } from "./chart-namespace";
 import "./chart.css";
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-density");
 });
 

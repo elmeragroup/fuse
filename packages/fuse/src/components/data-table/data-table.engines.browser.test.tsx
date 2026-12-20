@@ -28,13 +28,15 @@ import { formatDateCell } from "@elmeragroup/fuse-core/components/data-table/dat
 
 import "../../../dist/styles.css";
 import { WeightedTicketTable } from "../../../test/data-table-fixtures";
+import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { whilePointerPressed } from "../../../test/pointer-press";
 import { DataTable } from "./index";
 
 const cleanups: Array<() => void> = [];
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 

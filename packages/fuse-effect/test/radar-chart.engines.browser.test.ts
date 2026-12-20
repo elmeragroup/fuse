@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { pollFrames } from "../../fuse/test/animation-frames";
 import { layerPath, radarLayer } from "../../fuse/test/chart/radar";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import "../dist/chart.css";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -69,7 +70,8 @@ const Page = Html.component({
 
 const render = (key: string) => HtmlServer.renderToHtml(Page, {}, { key });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.querySelector("#served")?.remove();
 });
 

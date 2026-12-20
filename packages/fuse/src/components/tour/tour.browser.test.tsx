@@ -25,6 +25,7 @@ import type { TourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, nextTaskAfterFrame, pollFrames, recordFrames } from "../../../test/animation-frames";
+import { saveFailure } from "../../../test/failure-capture";
 import { expectStateFill } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
@@ -125,7 +126,8 @@ async function recordsOf(storage: TourStorage): Promise<TourRecords> {
   return storage.read();
 }
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   localStorage.clear();
 });
 

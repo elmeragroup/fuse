@@ -2,6 +2,7 @@ import { playwright } from "@vitest/browser-playwright";
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 
+import { failureTraceCommands } from "../fuse/test/failure-trace-commands.ts";
 import { keyCommands } from "../fuse/test/key-commands.ts";
 import { mediaCommands } from "../fuse/test/media-commands.ts";
 import { pointerCommands } from "../fuse/test/pointer-commands.ts";
@@ -58,6 +59,7 @@ function browserProject(
       name,
       include: [...(files.include ?? ["test/**/*.browser.test.ts"])],
       exclude: [...(files.exclude ?? [])],
+      setupFiles: ["../fuse/test/failure-capture-setup.ts"],
       browser: {
         enabled: true,
         headless: true,
@@ -67,7 +69,7 @@ function browserProject(
         // Holds a key across calls, for the held-Enter guard, turns the wheel where the pointer
         // rests, for Select's scroll arrows, and emulates forced colors, as in Fuse's browser
         // projects.
-        commands: { ...keyCommands, ...pointerCommands, ...mediaCommands },
+        commands: { ...failureTraceCommands, ...keyCommands, ...pointerCommands, ...mediaCommands },
       },
     },
   };

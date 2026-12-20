@@ -8,6 +8,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { renderInHost, surfaceHostsNamed } from "../../../test/surface-hosts";
 import { THEMED, restoreDocumentThemeAroundEach, srgb } from "../../../test/surface-paint";
@@ -759,7 +760,8 @@ describe("Field", () => {
 });
 
 describe("Field text follows density", () => {
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     document.documentElement.removeAttribute("data-density");
   });
 

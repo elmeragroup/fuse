@@ -14,6 +14,7 @@ import type { TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-re
 import { memoryTourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
 
 import "../../../dist/styles.css";
+import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { Tour } from "./tour-namespace";
 import { useTour } from "./tour-provider";
@@ -22,7 +23,8 @@ const welcome = defineTour({ id: "welcome", steps: ["intro"], content: { intro: 
 
 const cleanups: Array<() => void> = [];
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 

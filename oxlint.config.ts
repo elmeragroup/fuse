@@ -1319,6 +1319,24 @@ export const repository = defineConfig({
         "fuse/no-clock-moving-input": "error",
       },
     },
+    {
+      // A failed browser test's capture reads the page, so every `afterEach` saves it first.
+      files: [
+        "packages/fuse/src/**/*.browser.test.{ts,tsx}",
+        "packages/fuse-effect/test/**/*.browser.test.ts",
+      ],
+      rules: {
+        "fuse/save-failure-first": "error",
+      },
+    },
+    {
+      // The shared helpers those tests import. The unit tests beside them run in Node, with no page.
+      files: ["packages/fuse/test/**/*.{ts,tsx}", "packages/fuse-effect/test/**/*.ts"],
+      excludeFiles: ["**/*.test.ts"],
+      rules: {
+        "fuse/save-failure-first": "error",
+      },
+    },
   ],
 });
 

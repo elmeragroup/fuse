@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 
 import { hoverIn, placeIn, shownIn } from "../../fuse/test/chart/sparkline.ts";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import "../dist/chart.css";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -73,7 +74,8 @@ const named = (root: ParentNode, label: string) => {
   return svg;
 };
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await commands.parkPointer();
   document.querySelector("#served")?.remove();
 });

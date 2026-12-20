@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { colorSchemeScriptSource } from "../src/theme";
 
 // Unit under test: the first-paint color scheme script a host inlines from `fuse-effect/theme`.
@@ -17,7 +18,8 @@ function run(source: string): string | null {
   return document.documentElement.getAttribute("data-theme");
 }
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   localStorage.removeItem(STORAGE_KEY);
   document.documentElement.removeAttribute("data-theme");
   Reflect.deleteProperty(globalThis, "__ELMERA_COLOR_SCHEME_BOOTSTRAP__");

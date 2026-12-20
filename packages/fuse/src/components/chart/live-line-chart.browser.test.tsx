@@ -24,6 +24,7 @@ import { axFocused, axNodes, axProperty } from "../../../test/ax-tree";
 import { settleScheduledWork } from "../../../test/browser-render";
 import { CaughtError, caughtError } from "../../../test/caught-error";
 import { pointerAt } from "../../../test/chart/marks";
+import { saveFailure } from "../../../test/failure-capture";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
@@ -239,7 +240,8 @@ function NarrowTimeAxis({ end }: { readonly end: number }): ReactNode {
   );
 }
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await emulateReducedMotion("no-preference");
 });
 

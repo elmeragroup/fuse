@@ -25,6 +25,7 @@ import {
   shareIn,
   shownIn,
 } from "../../fuse/test/chart/sparkline.ts";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { emulateReducedMotion } from "../../fuse/test/reduced-motion.ts";
 import { rows } from "../../fuse/test/screenshot-pixels.ts";
 import "../dist/chart.css";
@@ -205,7 +206,8 @@ const PairFixture = Html.component({
     ),
 });
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await commands.parkPointer();
   await emulateReducedMotion("no-preference");
 });

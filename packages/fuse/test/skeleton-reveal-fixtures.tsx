@@ -7,6 +7,7 @@ import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { Button } from "../src/components/button/button";
 import { SkeletonReveal } from "../src/components/skeleton/skeleton-reveal";
+import { saveFailure } from "./failure-capture";
 import { renderThemed } from "./themed-browser-render";
 
 /** An invoice: a title and its lines. */
@@ -169,7 +170,8 @@ export function failOnResizeObserverLoop(): void {
     loops = [];
     window.addEventListener("error", listen);
   });
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     window.removeEventListener("error", listen);
     // Soft, so the test fails without throwing out of the hooks: hooks run as a stack, and a throw
     // here would skip the render cleanup registered before it, leaving this test's tree mounted.

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { saveFailure } from "./failure-capture";
+
 /**
  * Clears the location hash around each test. A hash link is the navigation probe for an
  * `aria-disabled` row: following it changes `location.hash` without unloading the test page.
@@ -10,7 +12,10 @@ export function resetHashAroundEach(): void {
     history.replaceState(null, "", `${location.pathname}${location.search}`);
   };
   beforeEach(clear);
-  afterEach(clear);
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
+    clear();
+  });
 }
 
 /**

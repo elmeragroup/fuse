@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
 
 import { hoverIn, placeIn, settleStylesheet, shownIn } from "../../../test/chart/sparkline";
+import { saveFailure } from "../../../test/failure-capture";
 import "./chart.css";
 import { Sparkline } from "./sparkline";
 import { SparklineHover } from "./sparkline-hover";
@@ -138,7 +139,8 @@ const taken = (svg: SVGSVGElement) =>
 const crosshairX = (svg: SVGSVGElement) => placeIn(svg, shownIn(svg, '[data-slot="sparkline-crosshair"]')).x;
 
 describe("SparklineHover hydration", () => {
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     await commands.parkPointer();
   });
 

@@ -25,6 +25,7 @@ import {
   surfaceBox,
   visible,
 } from "../../../test/chart/marks";
+import { saveFailure } from "../../../test/failure-capture";
 import {
   adoptPageStyles,
   CROSS_ORIGIN,
@@ -42,7 +43,8 @@ import type { ChartConfig } from "./chart-types";
 import "./chart.css";
 import { useChartPoint } from "./use-chart-point";
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await page.viewport(1024, 768);
 });
 
@@ -751,7 +753,8 @@ describe.each([
   ["at 1280 px", 1280],
   ["at 320 px", 320],
 ])("a pointer sweep %s", (_, width) => {
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     await page.viewport(414, 896);
   });
 

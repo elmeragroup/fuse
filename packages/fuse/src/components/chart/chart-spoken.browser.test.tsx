@@ -14,6 +14,7 @@ import lastOctober from "../../../../fuse-core/src/components/chart/format/fixtu
 import thisOctober from "../../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-daily-2025-10.json" with { type: "json" };
 import "../../../dist/styles.css";
 import { phrasesAfter, startReader as start } from "../../../test/chart/spoken";
+import { saveFailure } from "../../../test/failure-capture";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
@@ -87,7 +88,8 @@ function osloMidnight(day: string): Date {
 
 const energy = { preset: "energy", unit: "kWh", maximumFractionDigits: 1 } as const;
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await virtual.stop();
 });
 

@@ -213,6 +213,11 @@ and the oracle its output must reproduce (the CSS emitter's rules against the
 composed theme map, a recipe's slots against the upstream recipe it forwards).
 
 A test that flakes is made deterministic or deleted in the same change, never rerun or retried.
+When a browser test in `fuse` or `fuse-effect` fails, `packages/fuse/test/failure-capture.ts`
+saves its page's DOM and a Playwright trace beside Vitest's screenshot, and CI uploads all three.
+Every `afterEach` there starts with `await saveFailure(task)` unless it calls only `vi.*`, as
+`fuse/save-failure-first` checks, and a test tears down in one or in `onTestFinished`, never in a
+`finally`.
 Each test lands in one project; reach for the cheapest that can go red:
 
 - `unit` (Node, Europe/Oslo): pure logic, property tests, recipe cross-checks.

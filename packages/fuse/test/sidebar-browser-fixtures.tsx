@@ -14,6 +14,7 @@ import type {
 } from "../src/components/sidebar/sidebar";
 import { Span } from "../src/components/span/span";
 import type { SupportedLocale } from "../src/intl/locale-context";
+import { saveFailure } from "./failure-capture";
 import { withLocale } from "./locale-matrix";
 import { emulateReducedMotion } from "./reduced-motion";
 import { finishAnimations, pixelsAt } from "./screenshot-pixels";
@@ -31,7 +32,8 @@ export function setupSidebarBrowser(): void {
     await page.viewport(DESKTOP.width, DESKTOP.height);
   });
 
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     document.cookie = "sidebar:state=; path=/; max-age=0";
     await page.viewport(DESKTOP.width, DESKTOP.height);
     await emulateReducedMotion("no-preference");

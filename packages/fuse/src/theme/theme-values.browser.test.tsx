@@ -9,6 +9,7 @@ import "../../dist/styles.css";
 import "../../dist/themes.css";
 import { render } from "../../test/browser-render";
 import { toSrgb } from "../../test/computed-srgb";
+import { saveFailure } from "../../test/failure-capture";
 import { layoutPx, roleNamed, snapshotDocumentTheme } from "../../test/themed-browser-render";
 import { Button } from "../components/button/button";
 import { Heading } from "../components/heading/heading";
@@ -40,7 +41,8 @@ describe("theme-values in the browser", () => {
   beforeEach(() => {
     restoreTheme = snapshotDocumentTheme();
   });
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     restoreTheme();
     document.documentElement.removeAttribute("data-density");
   });

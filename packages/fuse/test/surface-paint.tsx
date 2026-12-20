@@ -26,6 +26,7 @@ import { LocaleProvider } from "../src/intl/locale-context";
 import { ThemeScope } from "../src/theme/theme-scope";
 import { render } from "./browser-render";
 import { toSrgb } from "./computed-srgb";
+import { saveFailure } from "./failure-capture";
 import { fkasBranded, fkasPrivate } from "./theme-fixtures";
 import { cssVarColor, roleNamed, snapshotDocumentTheme, stampDensity } from "./themed-browser-render";
 
@@ -43,7 +44,8 @@ export function restoreDocumentThemeAroundEach(): void {
   beforeEach(() => {
     restore = snapshotDocumentTheme();
   });
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     restore();
   });
 }

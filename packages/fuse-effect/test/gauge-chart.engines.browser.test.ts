@@ -11,6 +11,7 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { pollFrames } from "../../fuse/test/animation-frames";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import "../dist/chart.css";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -67,7 +68,8 @@ const needle = (root: ParentNode) =>
     )?.[1] ?? Number.NaN
   );
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.querySelector("#served")?.remove();
 });
 

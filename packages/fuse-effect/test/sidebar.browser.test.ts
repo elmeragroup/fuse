@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 import { expectActivationCanceled, resetHashAroundEach } from "../../fuse/test/aria-disabled-activation.ts";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import {
   expectFocusInsideFill,
   expectStateFill,
@@ -47,7 +48,8 @@ beforeEach(async () => {
   Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
 });
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   // SAFETY: deleting the own property restores the prototype getter the test shadowed.
   Reflect.deleteProperty(navigator, "platform");
   document.cookie = "sidebar:state=; path=/; max-age=0";

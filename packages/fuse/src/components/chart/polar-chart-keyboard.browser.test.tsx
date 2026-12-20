@@ -15,6 +15,7 @@ import { animatedWhile, keyOpen, popup, popupFade, popupOpen } from "../../../te
 import { BILL, BILL_CONFIG, SPOKE_CONFIG, SPOKES } from "../../../test/chart/polar-fixtures";
 import { phrasesAfter, startReader as start } from "../../../test/chart/spoken";
 import { pointHeld } from "../../../test/clock-neutral-input";
+import { saveFailure } from "../../../test/failure-capture";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import "./chart.css";
@@ -23,7 +24,8 @@ import { PieChart } from "./pie-chart-namespace";
 import { RadarChart } from "./radar-chart-namespace";
 import { RadialChart } from "./radial-chart-namespace";
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   await virtual.stop();
 });
 

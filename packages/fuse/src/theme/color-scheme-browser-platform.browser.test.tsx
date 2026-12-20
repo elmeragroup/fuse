@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createBrowserColorSchemePlatform } from "@elmeragroup/fuse-core/dom/color-scheme-browser-platform";
 
+import { saveFailure } from "../../test/failure-capture";
 import { resetThemeDocument } from "../../test/theme-browser-fixtures";
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   resetThemeDocument();
 });
 

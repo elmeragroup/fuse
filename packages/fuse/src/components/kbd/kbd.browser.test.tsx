@@ -3,10 +3,12 @@ import { page } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import { saveFailure } from "../../../test/failure-capture";
 import { cssVarColor, renderThemed, textNamed } from "../../../test/themed-browser-render";
 import { Kbd, KbdGroup } from "./kbd";
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-density");
 });
 

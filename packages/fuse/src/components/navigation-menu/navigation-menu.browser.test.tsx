@@ -9,6 +9,7 @@ import "../../../dist/themes.css";
 import { nextTaskAfterFrame } from "../../../test/animation-frames";
 import { render } from "../../../test/browser-render";
 import { expectInside } from "../../../test/date-row-reach";
+import { saveFailure } from "../../../test/failure-capture";
 import {
   expectFocusInsideFill,
   expectStateFill,
@@ -34,7 +35,8 @@ beforeEach(() => {
   document.documentElement.style.fontSize = "16px";
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.style.removeProperty("font-size");
 });
 
@@ -208,7 +210,8 @@ describe("nested NavigationMenu", () => {
     await emulateReducedMotion("reduce");
   });
 
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     await emulateReducedMotion("no-preference");
   });
 
@@ -419,7 +422,8 @@ describe("nested NavigationMenu", () => {
       stampDocumentTheme(fkasBranded, "dark");
     });
 
-    afterEach(() => {
+    afterEach(async ({ task }) => {
+      await saveFailure(task);
       restoreDocumentTheme();
     });
 

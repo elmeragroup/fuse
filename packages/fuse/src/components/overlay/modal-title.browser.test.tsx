@@ -8,6 +8,7 @@ import type { Density } from "@elmeragroup/fuse-core/theme/density";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
+import { saveFailure } from "../../../test/failure-capture";
 import {
   fkasBranded,
   guenBranded,
@@ -30,7 +31,8 @@ beforeEach(() => {
   restoreDocumentTheme = snapshotDocumentTheme();
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   restoreDocumentTheme();
   document.documentElement.removeAttribute("data-density");
 });

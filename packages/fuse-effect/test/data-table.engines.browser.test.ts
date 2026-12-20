@@ -16,6 +16,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, page } from "vitest/browser";
 
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { whilePointerPressed } from "../../fuse/test/pointer-press.ts";
 import "../dist/styles.css";
 import * as DataTable from "../src/data-table";
@@ -244,7 +245,8 @@ const CAPPED_PROPS: WeightedProps = { ...BOUNDS_PROPS, subjectMax: 400, channelM
 
 const cleanups: Array<() => void> = [];
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 

@@ -6,6 +6,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 import { DENSITY_METRICS } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import { expectTargetBoxes } from "../../fuse/test/target-size.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -507,7 +508,8 @@ const onLineOf = (inner: DOMRect, outer: DOMRect): boolean => {
 describe("DateRangePicker in a narrow box", () => {
   const FLOOR = 208;
 
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     document.documentElement.removeAttribute("data-density");
   });
 

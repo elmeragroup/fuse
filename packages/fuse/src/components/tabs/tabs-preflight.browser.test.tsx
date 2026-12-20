@@ -10,6 +10,7 @@ import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
+import { saveFailure } from "../../../test/failure-capture";
 import { edgeInset } from "../../../test/inner-corner-specimens";
 import { expectTargetBoxes } from "../../../test/target-size";
 import { fkasPrivate } from "../../../test/theme-fixtures";
@@ -54,7 +55,8 @@ describe("Tabs in a preflight consumer", () => {
     document.head.append(style);
   });
 
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     restoreDocumentTheme();
     document.documentElement.style.removeProperty("font-size");
   });

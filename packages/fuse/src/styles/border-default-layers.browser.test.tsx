@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import "../../dist/themes.css";
 import { render } from "../../test/browser-render";
+import { saveFailure } from "../../test/failure-capture";
 import { consumerCss } from "../../test/tailwind-consumer-build";
 import { fkasPrivate } from "../../test/theme-fixtures";
 import { cssVarColor, roleNamed } from "../../test/themed-browser-render";
@@ -29,7 +30,8 @@ const CANDIDATES = ["border", "border-primary"];
 describe("the base-layer border default in a layered consumer build", () => {
   let style: HTMLStyleElement | undefined;
 
-  afterEach(() => {
+  afterEach(async ({ task }) => {
+    await saveFailure(task);
     style?.remove();
   });
 

@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
 
 import "../../../dist/styles.css";
+import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { expectTargets } from "../../../test/target-size";
@@ -95,7 +96,8 @@ async function check(row: string): Promise<void> {
   await userEvent.click(page.getByRole("checkbox", { name: row }));
 }
 
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.removeAttribute("data-density");
   await emulateReducedMotion("no-preference");
 });

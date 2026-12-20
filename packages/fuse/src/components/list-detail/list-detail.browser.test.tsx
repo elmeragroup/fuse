@@ -15,6 +15,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { nextFrames } from "../../../test/animation-frames";
+import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { popupFocusRestored } from "../../../test/popup-focus";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
@@ -30,7 +31,8 @@ beforeEach(() => {
   document.documentElement.style.fontSize = "16px";
 });
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   document.documentElement.style.removeProperty("font-size");
 });
 

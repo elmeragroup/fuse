@@ -26,13 +26,15 @@ import "../../../dist/themes.css";
 import { nextFrames, pollFrames } from "../../../test/animation-frames";
 import { expectFocusRing } from "../../../test/assert-focus-ring";
 import { assertNoAxeViolations } from "../../../test/axe";
+import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { ListDetail } from "./index";
 
 const cleanups: Array<() => void> = [];
 
-afterEach(() => {
+afterEach(async ({ task }) => {
+  await saveFailure(task);
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
