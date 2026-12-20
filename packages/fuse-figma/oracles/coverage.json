@@ -6740,6 +6740,10 @@
       {
         "part": "tabs-list",
         "className": "group-data-vertical/tabs:[&:not([data-orientation])]:h-fit"
+      },
+      {
+        "part": "tabs-list",
+        "className": "not-tabs-list-horizontal:[:where(&)]:items-center"
       }
     ],
     "tabs-content": [],

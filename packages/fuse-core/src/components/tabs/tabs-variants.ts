@@ -20,9 +20,9 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
  * takes room no space, and the scrollbar clips the tabs.
  *
  * Every arm that depends on the orientation reads the list's own `data-orientation`, so a list
- * nested in another orientation's panel keeps its own. A list with no `data-orientation` takes its
- * root's direction and height. The width, overflow, alignment and least height weigh nothing, so a
- * consumer's class wins.
+ * nested in another orientation's panel keeps its own. A list with no `data-orientation` draws as
+ * its Tabs root's orientation, and as a horizontal list outside a root. The width, overflow,
+ * alignment and least height weigh nothing, so a consumer's class wins.
  *
  * A vertical list is at most the larger of 128px and half the root's width, so the panel beside it
  * keeps the rest, and its labels wrap.
@@ -34,7 +34,7 @@ export const tabsListVariants = tv({
     // `watchTabList` scrolls the selected tab into view. A sideways swipe past the end of any list
     // that scrolls sideways stays in it.
     "group/tabs-list relative inline-flex w-fit overscroll-x-contain text-muted-foreground",
-    "data-[variant=line]:data-horizontal:[:where(&)]:items-end [:where(&:not([data-variant=line][data-orientation=horizontal]))]:items-center",
+    "not-tabs-list-horizontal:[:where(&)]:items-center data-[variant=line]:tabs-list-horizontal:[:where(&)]:items-end [:where(&:not([data-variant=line]))]:items-center",
     // The watch marks an overflowing list `data-has-overflow-x`, and `overflow-x: scroll` there
     // makes WebKit add a classic scrollbar's height in right-to-left text, where under `auto` the
     // list keeps its height and the scrollbar cuts off the top of its tabs.

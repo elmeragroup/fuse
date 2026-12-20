@@ -28,6 +28,7 @@ import {
   guenBranded,
   renderThemed,
 } from "../../../test/themed-browser-render";
+import { tabsListVariants } from "../../tabs";
 import { ThemeScope } from "../../theme";
 import { Tabs } from "./index";
 
@@ -377,6 +378,48 @@ describe("Tabs", () => {
       ).toEqual([true, false]);
     });
   });
+
+  // Oracle: the recipe's JSDoc, "A list with no `data-orientation` draws as its Tabs root's
+  // orientation". A consumer may rename the root's `data-slot`.
+  it.each([
+    { slot: "tabs", variant: "default" },
+    { slot: "settings-tabs", variant: "default" },
+    { slot: "tabs", variant: "line" },
+    { slot: "settings-tabs", variant: "line" },
+  ] as const)(
+    "draws a $variant list with no orientation in a vertical root whose slot is $slot as a vertical list",
+    async ({ slot, variant }) => {
+      renderThemed(
+        <Tabs.Root defaultValue="account" orientation="vertical" data-slot={slot}>
+          {(["none", "vertical"] as const).map((own) => (
+            <div
+              key={own}
+              data-testid={own}
+              data-slot="tabs-list"
+              data-variant={variant}
+              data-orientation={own === "vertical" ? own : undefined}
+              className={tabsListVariants({ variant })}>
+              <span>Account</span>
+            </div>
+          ))}
+        </Tabs.Root>
+      );
+      await nextTaskAfterFrame();
+      const metrics = (id: string) => {
+        const style = getComputedStyle(page.getByTestId(id).element());
+        return [
+          style.minHeight,
+          style.paddingBottom,
+          style.marginBottom,
+          style.alignItems,
+          style.flexDirection,
+        ];
+      };
+      expect(metrics("none"), "the list with no orientation, against its vertical twin").toEqual(
+        metrics("vertical")
+      );
+    }
+  );
 });
 
 describe("Tabs wider than their box", () => {

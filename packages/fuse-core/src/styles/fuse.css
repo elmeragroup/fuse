@@ -723,6 +723,17 @@
     @slot;
   }
 }
+/* A horizontal tab list: one with its own `data-orientation="horizontal"`, or one with none outside
+   a vertical Tabs root. The root is found by its `group/tabs` class, as `tabsListVariants` finds it
+   for a list's direction. `&` sits outside :where(), so the variant adds no weight. */
+@custom-variant tabs-list-horizontal {
+  &:where(
+    [data-orientation="horizontal"],
+    :not([data-orientation]):not(:where(.group\/tabs)[data-orientation="vertical"] *)
+  ) {
+    @slot;
+  }
+}
 /* A date box while one of its segments matches `:focus-visible`; see `dateBoxFocusRingClass` in
    `utils.ts`. Each segment but a literal carries `data-focus-ring-control="date-segment"`, and the
    variant matches that value at any depth, since a `DateInput.Root` children callback may wrap the
