@@ -483,4 +483,39 @@ describe("Tabs wider than their box", () => {
       expect([box().scrollTop, box().scrollLeft]).toEqual([0, 0]);
     }
   );
+
+  it("drops its overflow mark when tabs in a display: contents wrapper leave and the rest fit its full width", async () => {
+    function ShrinkingTabs() {
+      const [count, setCount] = useState(LABELS.length);
+      return (
+        <>
+          <button type="button" onClick={() => setCount(1)}>
+            Keep one tab
+          </button>
+          <div style={{ width: 240 }}>
+            <Tabs.Root defaultValue="Overview">
+              <Tabs.List className="w-full">
+                <div role="presentation" style={{ display: "contents" }}>
+                  {LABELS.slice(0, count).map((label) => (
+                    <Tabs.Trigger key={label} value={label}>
+                      {label}
+                    </Tabs.Trigger>
+                  ))}
+                </div>
+              </Tabs.List>
+            </Tabs.Root>
+          </div>
+        </>
+      );
+    }
+    renderThemed(<ShrinkingTabs />);
+    await nextTaskAfterFrame();
+    expect(htmlTablist().hasAttribute("data-has-overflow-x"), "five tabs overflow 240px").toBe(true);
+    htmlControl("Keep one tab").click();
+    await expect.poll(() => page.getByRole("tab").all().length).toBe(1);
+    await nextTaskAfterFrame();
+    expect(htmlTablist().scrollWidth).toBe(htmlTablist().clientWidth);
+    expect(htmlTablist().hasAttribute("data-has-overflow-x")).toBe(false);
+    expect(getComputedStyle(htmlTablist()).overflowX).toBe("auto");
+  });
 });

@@ -113,13 +113,13 @@ function itemHolding(strip: HTMLElement, target: Node): Element | undefined {
  *   item turns active. A change that leaves the same item active leaves the strip alone.
  * - It scrolls the item that takes focus into view, from Tab, the arrow keys or a call to `focus`.
  * - It scrolls the item it last scrolled into view back into view when the strip or one of its items
- *   resizes or an item leaves, while the user has not scrolled the strip since. A strip that starts with no box, such
- *   as one under `display: none` until a wider window shows it, then scrolls its active item into
- *   view once it shows, and so does one that starts to overflow after a resize or a font swap. A
- *   strip the user scrolled stays where the user left it until the next item turns active or takes
- *   focus. The browser's clamp of the scroll position when the strip widens or its items shrink or
- *   leave is not a scroll of the user's. WebKit fires the clamp's `scroll` before the resize
- *   callback, and Chromium can too.
+ *   resizes, an item leaves or an element inside an item comes or goes, while the user has not
+ *   scrolled the strip since. A strip that starts with no box, such as one under `display: none`
+ *   until a wider window shows it, then scrolls its active item into view once it shows, and so does
+ *   one that starts to overflow after a resize or a font swap. A strip the user scrolled stays where
+ *   the user left it until the next item turns active or takes focus. The browser's clamp of the
+ *   scroll position when the strip widens or its items shrink or leave is not a scroll of the
+ *   user's. WebKit fires the clamp's `scroll` before the resize callback, and Chromium can too.
  *
  * Each renderer calls the watch when the strip attaches and calls the result when it detaches.
  *
@@ -221,11 +221,14 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
     resize.observe(item, { box: "border-box" });
   }
   // An added item's first resize report scrolls the shown item back into view or records the new
-  // range. A removed item sends no report, so the watch does the same after a removal.
+  // range. A removed item sends no report, so the watch does the same after a removal. Neither does
+  // an element added to or removed from inside an item, such as a tab in a `display: contents`
+  // wrapper, which has no box to report and can change the range of a strip whose width is fixed.
   const mutations = new MutationObserver((records) => {
-    let removed = false;
+    let changed = false;
     for (const record of records) {
       if (record.target !== strip) {
+        changed ||= [...record.addedNodes, ...record.removedNodes].some(isElement);
         continue;
       }
       for (const node of record.addedNodes) {
@@ -236,11 +239,11 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
       for (const node of record.removedNodes) {
         if (isElement(node)) {
           resize.unobserve(node);
-          removed = true;
+          changed = true;
         }
       }
     }
-    if (removed) {
+    if (changed) {
       resized();
     }
     revealActive();
