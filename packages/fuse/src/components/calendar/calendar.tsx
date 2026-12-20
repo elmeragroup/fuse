@@ -101,6 +101,11 @@ type CalendarState = CalendarSharedState & {
  * It is a `group`. It reads `globalThis.Temporal`, so a host without native Temporal imports
  * `@elmeragroup/fuse/temporal-polyfill` once.
  *
+ * Each day column is at most a seventh of the window, less the calendar's padding and border and
+ * 5px at each screen edge, so at large text a calendar fits a phone when it spans the screen edge
+ * to edge, as in a picker's popup. The cap reads the window, not the calendar's parent: inside a
+ * page gutter at 200% text the calendar runs past the gutter, and the page scrolls sideways.
+ *
  * @throws TypeError naming the prop and the fix when `value`, `defaultValue`, `minValue` or
  *   `maxValue` is a string rather than a Temporal object, a host defect.
  */

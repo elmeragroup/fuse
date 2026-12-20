@@ -19,7 +19,7 @@ export const calendarVariants = tv({
       "text-sm shadow-md w-fit border border-border bg-card bg-clip-padding text-card-foreground [--surface-muted-foreground:--theme(--color-muted-foreground)] [--surface:--theme(--color-card)]",
       calendarShellClass
     ),
-    header: "flex w-full items-center gap-1 px-1 pb-4",
+    header: "flex w-full flex-wrap items-center gap-1 px-1 pb-4",
     nav: "shrink-0",
     visibleRangeHeading: "text-lg font-medium mx-2 flex-1 text-center",
     months: "flex flex-wrap justify-center gap-6",
@@ -28,7 +28,8 @@ export const calendarVariants = tv({
     dayGrid: "border-collapse",
     dayGridHeader: "",
     dayGridHeaderRow: "",
-    dayGridHeaderCell: "text-sm font-medium size-9 p-0 text-muted-foreground",
+    dayGridHeaderCell:
+      "text-sm font-medium size-9 max-w-[calc((100vw-2*var(--surface-pad-sm)-12px)/7)] p-0 text-muted-foreground",
     dayGridBody: "",
     dayGridRow: "",
     // A range's band: the cells from its start to its end take a translucent fill, rounded at the
@@ -41,9 +42,13 @@ export const calendarVariants = tv({
       "data-selection-end:rounded-e-full data-selection-start:rounded-s-full",
       "data-in-range:first:rounded-s-full data-in-range:last:rounded-e-full"
     ),
-    // A day is a 36px circle at both densities, above the 24px target-size floor.
+    // A day is a 36px circle at both densities, above the 24px target-size floor. Its width stops at
+    // a seventh of the window less the shell's padding, its 1px border and the 5px a popup keeps from
+    // each edge, so at 200% text on a phone the seven columns fit and each day, an upright pill there,
+    // stays above 24px wide (#1574). The weekday cells take the same cap, and the header moves the
+    // next-month button to a line of its own when it no longer fits beside the heading.
     day: cn(
-      "text-sm flex size-9 cursor-default items-center justify-center rounded-full text-foreground",
+      "text-sm flex size-9 max-w-[calc((100vw-2*var(--surface-pad-sm)-12px)/7)] cursor-default items-center justify-center rounded-full text-foreground",
       selfFocusRingClass,
       // Only a day the user can select takes the hover face.
       "enabled-hover:not-aria-disabled:not-data-selected:bg-muted",

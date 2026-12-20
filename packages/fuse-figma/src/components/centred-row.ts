@@ -18,6 +18,7 @@ import { ZERO } from "./kit-spec";
 import type { ChildLayerSpec, FrameLayerSpec, InstanceLayerSpec, NumberSpec, SizeSpec } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
 import type { Layout } from "./placement";
+import { hugsUncapped } from "./width-cap";
 import { gapPixels, longhandValue, readLonghand, winningLonghand } from "./winning-longhand";
 
 /**
@@ -66,6 +67,9 @@ export function holdsOnlyLabel(part: {
  * draws SPACE_BETWEEN with no item spacing, and the frame around the middle layer pads it by its
  * margin and the gap.
  *
+ * A row that wraps reads the same where it hugs its layers with nothing bounding it, as
+ * {@link keepsOneLine} says, since it then never breaks a line.
+ *
  * The middle layer paints nothing of its own, no background, border, outline or shadow, since CSS
  * paints those across the whole width it grows to, which the hugging layer does not draw. Where the
  * row is no such row, the middle layer's `flex` stays unread. So does a `flex` that a later
@@ -102,7 +106,7 @@ export function readCentredGrowth(
     !keepsWidth(last) ||
     labelOnly[1] !== true ||
     !paintsNothing(middle) ||
-    (longhandValue(style, "flex-wrap") ?? "nowrap") !== "nowrap" ||
+    !keepsOneLine(holder) ||
     normalizeCss(middle.resolved("flex") ?? "") !== "1" ||
     normalizeCss(middle.resolved("text-align") ?? "") !== "center" ||
     ["width", "min-width", "max-width", "flex-basis", "flex-grow", "flex-shrink"].some((property) =>
@@ -130,6 +134,26 @@ export function readCentredGrowth(
     middle.feed("sizing")
   );
   return { kind: "centred", place: 1, padding: margin + gap };
+}
+
+/**
+ * Whether a row sets its three layers on one line: it does not wrap, or it wraps and hugs its layers
+ * with nothing bounding the width CSS gives it, as `hugsUncapped` in `width-cap.ts` says, so it never
+ * runs out of room to break one (CSS Flexbox 1 §9.3 step 1). This is the rule `readWraps` in
+ * `box-mapping.ts` reads for a wrapping row beside a layer that grows, and the middle layer grows.
+ * The capture's measured one line (`oneFlexLine`), which `setsOneFlexLine` there counts to lay a
+ * wrapping row out on one line, does not count here: CSS sets a growing layer on a line at its flex
+ * base size clamped by its minimum (§9.2), and no measurement rules out a minimum that breaks the
+ * line, so `readWraps` keeps such a row's `flex-wrap` unmapped. Calendar's header wraps only where a
+ * narrow window leaves its heading and month buttons less than their width, as at 200% text on a
+ * phone, a window the kit does not draw.
+ *
+ * @param holder - The row.
+ * @returns True where the row keeps its layers on one line.
+ */
+function keepsOneLine(holder: Holder): boolean {
+  const wrap = longhandValue(holder.style, "flex-wrap") ?? "nowrap";
+  return wrap === "nowrap" || (wrap === "wrap" && hugsUncapped(holder));
 }
 
 /**
