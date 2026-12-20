@@ -150,9 +150,13 @@ const drawRoot = <B extends View.PartTarget<string>>(
  * The Card surface. Its 1px edge is the theme's `--card-border`, and it casts Tailwind's
  * `shadow-xs` in the theme's `--card-shadow`. It states its `card` fill as `--surface`. A class
  * chained on it wins: set `--card-border` or `--card-shadow` around many cards to recolor them.
- * The card takes `min-w-0`, so as a grid or flex item it can shrink below its content's width, and
- * a long word in its parts breaks to fit. Content of a fixed width, such as a canvas in
- * `Card.Content`, then overflows the card, so chain `min-w-min` on a card that holds it.
+ *
+ * A card with a one-line `Button` in `Card.Footer` keeps its automatic minimum width in a flex
+ * row or a grid track with an `auto` minimum. A track with a zero minimum, such as the ones
+ * Tailwind's `grid-cols-*` utilities make, can shrink below the button's width. Pass `wrap` to
+ * the button there so its label can break onto more lines. Other cards take `min-w-0` so long
+ * words break to fit in a grid or flex row. Chain `min-w-min` on a card that holds
+ * fixed-width content such as a canvas.
  *
  * @template Msg - The message the card's children send.
  * @template B - The consumer's builder.

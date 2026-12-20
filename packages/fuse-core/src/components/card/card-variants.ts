@@ -34,9 +34,8 @@ import {
  * then breaks anywhere, and a nested component keeps its words whole unless one is wider than its
  * line, so a nested Item still moves its actions below a title that does not fit beside them. The
  * footer is a row that wraps its items, and its children also take `min-w-0`, so a note shrinks to
- * the footer's width. `Card.Root` adds `cardRootClass`, so as a grid or flex item it can shrink
- * below its content's width. `base` leaves it out, so a composer's root, such as TextField's card,
- * keeps the automatic minimum.
+ * the footer's width. `Card.Root` adds `cardRootClass` to set its minimum width. `base` leaves it
+ * out, so a composer's root, such as TextField's card, keeps the automatic minimum.
  * A header with a `Card.Action` child that has no `hidden` attribute puts the text in a
  * `minmax(0,1fr)` column beside the action. An action that a class hides keeps the two columns,
  * and the part after the title takes the action's column.
@@ -83,6 +82,11 @@ export const cardVariants = tv({
         cardFooter: [
           cardSectionShellClass,
           "not-first:pt-0",
+          // The percentage resolves to zero during intrinsic sizing, so a one-line action can
+          // use the end padding before it widens the card. Once the width is known, the footer
+          // lays out its rows with the full padding. A consumer's padding replaces the plain pe.
+          "pe-(--_card-footer-end) [--_card-footer-end:var(--card-pad,var(--surface-pad-md))]",
+          "has-[[data-slot=button]:not([data-wrap])]:[--_card-footer-end:clamp(--spacing(0.5),100%,var(--card-pad,var(--surface-pad-md)))]",
           "wrap-anywhere [:where(&>*)]:min-w-0 [:where(&>*)]:wrap-break-word",
         ],
       },
@@ -109,12 +113,13 @@ export const cardVariants = tv({
 });
 
 /**
- * Module-private class for the two `Card.Root` implementations: `min-w-0` at zero specificity, so
- * a consumer's `min-w-min` wins. It stays off `cardVariants`' `base`, because TextField's card
- * variant composes `base` and its field keeps the automatic minimum, so its input never runs under
- * a sibling. It needs no `data-slot`, so a root that a consumer renames keeps it.
+ * Both renderers let a grid or flex item shrink past a long word. A one-line Button in the
+ * card's own footer needs the automatic minimum instead, or the next card can cover its target.
+ * The rule has zero specificity so a consumer's minimum width wins.
  */
-export const cardRootClass = cn("[:where(&)]:min-w-0");
+export const cardRootClass = cn(
+  "[:where(&:not(:has(>[data-slot=card-footer]_[data-slot=button]:not([data-wrap]))))]:min-w-0"
+);
 
 // A `Card.SectionMedia` child makes a section a two-column grid, the media centered beside the
 // content. The media's column is at most 40% of the row, so a wide image narrows to it, and the

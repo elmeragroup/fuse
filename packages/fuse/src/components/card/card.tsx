@@ -54,10 +54,14 @@ type CardRootProps = CardDivProps & {
    * `--card-shadow` on the `ThemeScope` or another element around them. A `bg-*` class that
    * changes the fill should set `--surface` and `--surface-muted-foreground` to match, as in
    * `className="bg-muted [--surface:var(--muted)] [--surface-muted-foreground:var(--muted-foreground)]"`,
-   * so a chart inside cuts its seams out of the new fill. The card takes `min-w-0`, so as a grid
-   * or flex item it can shrink below its content's width, and a long word in its parts breaks to
-   * fit. Content of a fixed width, such as a canvas in `Card.Content`, then overflows the card,
-   * so add `min-w-min` to a card that holds it.
+   * so a chart inside cuts its seams out of the new fill.
+   *
+   * A card with a one-line `Button` in `Card.Footer` keeps its automatic minimum width in a flex
+   * row or a grid track with an `auto` minimum. A track with a zero minimum, such as the ones
+   * Tailwind's `grid-cols-*` utilities make, can shrink below the button's width. Pass `wrap` to
+   * the button there so its label can break onto more lines. Other cards take `min-w-0` so long
+   * words break to fit in a grid or flex row. Add `min-w-min` to a card that holds
+   * fixed-width content such as a canvas.
    */
   className?: HTMLAttributes<HTMLDivElement>["className"];
 };
