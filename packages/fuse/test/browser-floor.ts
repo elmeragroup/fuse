@@ -160,6 +160,8 @@ const SYNTAX_ROWS = {
   attrFallback: "css.types.attr.fallback",
   /** The `raw-string` type in `attr()`. */
   attrRawString: "css.types.attr.raw-string",
+  /** Alternative text after a slash in `content`. */
+  contentAltText: "css.properties.content.alt_text",
   /** A `display` value with more than one keyword, as `block grid`. */
   multiKeywordDisplay: "css.properties.display.multi-keyword_values",
   /** A rule nested in a style rule, or `&`. */
@@ -751,6 +753,14 @@ function readDeclaration(declaration: Declaration, descriptorOf: string | undefi
   if (row !== undefined) reading.keys.add(row);
   const valueProperty = property.startsWith("--") || descriptorOf !== undefined ? undefined : property;
   readValue(declaration.value, valueProperty, reading);
+  // Tailwind writes the value of a content utility to `--tw-content`. Check the slash where
+  // it appears, since the `content` declaration itself reads only `var(--tw-content)`.
+  if (
+    (valueProperty === "content" || declaration.property === "--tw-content") &&
+    childrenOf(declaration.value).some((node) => node.type === "Operator" && node.value === "/")
+  ) {
+    reading.keys.add(SYNTAX_ROWS.contentAltText);
+  }
   if (
     valueProperty === "display" &&
     childrenOf(declaration.value).filter((node) => node.type === "Identifier").length > 1
