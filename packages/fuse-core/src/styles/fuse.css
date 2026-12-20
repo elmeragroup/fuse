@@ -970,6 +970,47 @@
     white-space: normal;
   }
 }
+/* The two line modes of a Toggle, which `toggleVariants` in components/toggle/toggle-variants.ts
+   draws. `toggle-wrap` matches a Toggle with `data-wrap`, which the `wrap` prop writes, and
+   nothing else, so a Toggle in a footer that wraps a Button keeps one line. `toggle-wrap` puts `&`
+   inside :where(), so its rules weigh nothing and a consumer's class wins. `toggle-one-line` is
+   its exact complement and keeps the class's weight, (0,1,0), as `button-one-line` does. */
+@custom-variant toggle-wrap {
+  :where(&[data-wrap]) {
+    @slot;
+  }
+}
+@custom-variant toggle-one-line {
+  &:where(:not([data-wrap])) {
+    @slot;
+  }
+}
+/* A Toggle's height, as `h-button` is a Button's: `--toggle-h` in one-line mode, and in wrap mode
+   the lines, with `--toggle-h` as the minimum and `--_toggle-py` half the gap between `--toggle-h`
+   and one line, less the border `--_toggle-border`. `heldAtMinimum`, in
+   packages/fuse-figma/src/components/box-mapping.ts, matches this padding formula, so the Figma
+   kit draws such a Toggle at its minimum; change both together. tailwind-merge files the class
+   with `h-*`, so a consumer's unprefixed `h-*` or `size-*` replaces it and the minimum and the
+   padding go with it. */
+@utility h-toggle {
+  @variant toggle-one-line {
+    height: var(--toggle-h);
+  }
+  @variant toggle-wrap {
+    min-height: var(--toggle-h);
+    --_toggle-py: calc((var(--toggle-h) - 1lh) / 2 - var(--_toggle-border, 0px));
+  }
+}
+/* A Toggle's white space, `nowrap` in one-line mode and `normal` in wrap mode. tailwind-merge files
+   the class with `whitespace-*`, so a consumer's `whitespace-*` replaces it. */
+@utility whitespace-toggle {
+  @variant toggle-one-line {
+    white-space: nowrap;
+  }
+  @variant toggle-wrap {
+    white-space: normal;
+  }
+}
 
 @utility hit-area-* {
   position: relative;

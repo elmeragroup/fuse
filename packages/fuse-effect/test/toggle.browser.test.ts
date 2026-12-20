@@ -63,6 +63,53 @@ function element(name: string): HTMLElement {
   return found;
 }
 
+// Oracle: the `wrap` JSDoc, as React Fuse's toggle test reads it. With `wrap`, a long label wraps:
+// the toggle grows taller than one line and its right edge stays inside the 160px container.
+// Without it the label keeps one line and runs past the edge.
+const WrapScene = Html.component({
+  name: "ToggleWrapScene",
+  props: Schema.Struct({ wrap: Schema.Boolean }),
+  model: Schema.Struct({}),
+  message: ToggleMessage,
+}).make({
+  init: () => ({}),
+  update: {
+    ToggledBold: ($) => $.model,
+    AskedHeld: ($) => $.model,
+  },
+  view: (h) =>
+    h.div.children(
+      Toggle(h, {
+        props: { pressed: false },
+        onToggle: ({ pressed }) => ToggleMessage.ToggledBold({ pressed }),
+      }).children("Bold"),
+      h.div.attr("style", "width: 160px").children(
+        Toggle(h, {
+          props: { pressed: false },
+          onToggle: ({ pressed }) => ToggleMessage.AskedHeld({ pressed }),
+          wrap: h.props.wrap,
+        }).children("Show the annual consumption report")
+      )
+    ),
+});
+
+describe("Toggle wrap", () => {
+  it.each([
+    ["with wrap", true],
+    ["without wrap", false],
+  ] as const)("lays out a long label in a 160px container %s", async (_label, wrap) => {
+    mountEffect((container, key) => BrowserHost.mount(WrapScene, { wrap }, container, { key }));
+    await expect
+      .element(page.getByRole("button", { name: "Show the annual consumption report" }))
+      .toBeInTheDocument();
+    const oneLine = element("Bold").getBoundingClientRect().height;
+    const toggle = element("Show the annual consumption report");
+    const box = toggle.getBoundingClientRect();
+    const container = toggle.parentElement?.getBoundingClientRect();
+    expect([box.height > oneLine, box.right <= (container?.right ?? 0) + 0.5]).toEqual([wrap, wrap]);
+  });
+});
+
 describe("Toggle", () => {
   it("reports the value a press asks for and shows only what its owner stores", async () => {
     const { host } = mount({ disabled: false });
