@@ -103,7 +103,7 @@ export const dataTableVariants = tv({
     pagination: "flex flex-wrap items-center justify-end gap-x-6 gap-y-2",
     pageSize: "w-auto",
     // The status takes the label type pair, as the rows-per-page label beside it does.
-    pageStatus: [labelTypeClass, "font-medium whitespace-nowrap tabular-nums"],
+    pageStatus: [labelTypeClass, "font-medium wrap-anywhere whitespace-normal tabular-nums"],
     pageControls: "flex items-center gap-1",
     cellNumber: "tabular-nums",
     sizedTable: "table-fixed",
