@@ -88,4 +88,48 @@ describe("Badge", () => {
     expect(paragraph?.tagName).toBe("P");
     expect(paragraph?.querySelector('[data-slot="badge"]')?.textContent).toBe("soon");
   });
+
+  it("draws nothing for an empty label, and draws a Badge that holds only an icon or a dot", async () => {
+    const Labels = Html.component({
+      name: "BadgeLabels",
+      model: Schema.Struct({}),
+      message: Schema.Never,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) =>
+        h.div.attr("style", "display: flex; gap: 8px").children(
+          Badge(h).attr("data-testid", "empty"),
+          Badge(h).attr("data-testid", "empty-string").children(""),
+          Badge(h)
+            .attr("data-testid", "icon")
+            .children(
+              h.svg
+                .attrs({ "aria-hidden": "true", viewBox: "0 0 16 16", width: "12", height: "12" })
+                .children(h.rect.attrs({ width: "16", height: "16" }))
+            ),
+          Badge(h)
+            .attr("data-testid", "dot")
+            .children(
+              h.span.attr(
+                "style",
+                "display: block; width: 6px; height: 6px; border-radius: 3px; background: currentcolor"
+              )
+            )
+        ),
+    });
+    const scope = document.createElement("div");
+    stampTheme(scope, fkasPrivate);
+    document.body.append(scope);
+    onTestFinished(() => scope.remove());
+    mountEffect((container, key) => BrowserHost.mount(Labels, {}, container, { key }), scope);
+    await expect.element(page.getByTestId("dot")).toBeInTheDocument();
+    const box = (id: string) => page.getByTestId(id).element().getBoundingClientRect();
+
+    // An empty label leaves no pill behind; an icon or a dot is a label of its own.
+    expect([box("empty").width, box("empty").height]).toEqual([0, 0]);
+    expect([box("empty-string").width, box("empty-string").height]).toEqual([0, 0]);
+    expect(box("icon").width).toBeGreaterThan(0);
+    expect(box("dot").width).toBeGreaterThan(0);
+  });
 });

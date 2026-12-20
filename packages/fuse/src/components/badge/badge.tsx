@@ -20,7 +20,8 @@ export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
   /**
    * The label. Badge is a `<span>` and takes no focus or hover state, so it can sit inside a
    * sentence's `<p>`, such as `Item.Description`. Name the status in words or pair a count with
-   * its noun. For an action, use a button.
+   * its noun. For an action, use a button. An empty label draws nothing; an icon or a dot alone
+   * still draws.
    */
   children?: ReactNode;
 };
