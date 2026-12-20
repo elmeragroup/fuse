@@ -685,6 +685,34 @@ describe("NavigationMenu bar wider than its box", () => {
     await scrolled;
   }
 
+  it.each([
+    { fits: true, room: 1200 },
+    { fits: false, room: 200 },
+  ] as const)(
+    "under a sideways wheel, scrolls the box around a bar that fits ($fits) or the bar first",
+    async ({ fits, room }) => {
+      renderThemed(
+        <div data-testid="box" style={{ width: 300, overflowX: "auto" }}>
+          <div style={{ width: 1200 }}>
+            <div style={{ width: room }}>
+              <Bar active="Overview" />
+            </div>
+          </div>
+        </div>
+      );
+      await nextTaskAfterFrame();
+      expect(list().hasAttribute("data-has-overflow-x"), "the watch's overflow mark").toBe(!fits);
+      expect(list().hasAttribute("data-fits"), "the watch's fit mark").toBe(fits);
+      await userEvent.wheel(roleNamed("link", "Overview"), { delta: { x: 60 } });
+      if (fits) {
+        await expect.poll(() => box().scrollLeft).toBe(60);
+      } else {
+        await expect.poll(() => list().scrollLeft).toBe(60);
+        expect(box().scrollLeft).toBe(0);
+      }
+    }
+  );
+
   it.each(["ltr", "rtl"] as const)(
     "scrolls the active link of a %s bar into view at load, and only the bar",
     async (dir) => {

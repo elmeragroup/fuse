@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ComponentProps } from "react";
 
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -483,6 +484,62 @@ describe("Tabs wider than their box", () => {
       expect([box().scrollTop, box().scrollLeft]).toEqual([0, 0]);
     }
   );
+
+  it.each([
+    { fits: true, room: 1200 },
+    { fits: false, room: 200 },
+  ] as const)(
+    "under a sideways wheel, scrolls the box around a list that fits ($fits) or the list first",
+    async ({ fits, room }) => {
+      renderThemed(
+        <div data-testid="box" style={{ width: 300, overflowX: "auto" }}>
+          <div style={{ width: 1200 }}>
+            <div style={{ width: room }}>
+              <Tabs.Root defaultValue="Overview">
+                <Tabs.List>
+                  {LABELS.map((label) => (
+                    <Tabs.Trigger key={label} value={label}>
+                      {label}
+                    </Tabs.Trigger>
+                  ))}
+                </Tabs.List>
+              </Tabs.Root>
+            </div>
+          </div>
+        </div>
+      );
+      await nextTaskAfterFrame();
+      expect(htmlTablist().hasAttribute("data-has-overflow-x"), "the watch's overflow mark").toBe(!fits);
+      expect(htmlTablist().hasAttribute("data-fits"), "the watch's fit mark").toBe(fits);
+      await userEvent.wheel(htmlTab("Overview"), { delta: { x: 60 } });
+      if (fits) {
+        await expect.poll(() => box().scrollLeft).toBe(60);
+      } else {
+        await expect.poll(() => htmlTablist().scrollLeft).toBe(60);
+        expect(box().scrollLeft).toBe(0);
+      }
+    }
+  );
+
+  it("keeps a sideways swipe in an overflowing Base UI list drawn from the public recipe", async () => {
+    renderThemed(
+      <div style={{ width: 240 }}>
+        <BaseTabs.Root defaultValue="Overview">
+          <BaseTabs.List className={tabsListVariants()}>
+            {LABELS.map((label) => (
+              <BaseTabs.Tab key={label} value={label} style={{ whiteSpace: "nowrap", padding: "0 16px" }}>
+                {label}
+              </BaseTabs.Tab>
+            ))}
+          </BaseTabs.List>
+        </BaseTabs.Root>
+      </div>
+    );
+    await nextTaskAfterFrame();
+    const list = htmlTablist();
+    expect(list.scrollWidth, "five tabs overflow 240px").toBeGreaterThan(list.clientWidth);
+    expect(getComputedStyle(list).overscrollBehaviorX).toBe("contain");
+  });
 
   it("drops its overflow mark when tabs in a display: contents wrapper leave and the rest fit its full width", async () => {
     function ShrinkingTabs() {

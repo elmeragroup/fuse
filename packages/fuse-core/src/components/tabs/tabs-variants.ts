@@ -14,10 +14,11 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
  * because the scrollbar is the only pointer path to a hidden tab without a sideways wheel. A
  * scrollbar that takes room, as on Windows or with a mouse on macOS, adds its height while the
  * list overflows, and the tabs keep theirs. Overscroll stays in the list, so a sideways swipe past
- * its end does not scroll the page or go back in history. A taller list centers its tabs, and a
- * horizontal `line` list sets them on its bottom edge, so the underline of its active tab stays
- * there. Size the track with `min-h-*`, not `h-*`, because a fixed height leaves a scrollbar that
- * takes room no space, and the scrollbar clips the tabs.
+ * its end does not scroll the page or go back in history, except in a list its watch marks
+ * `data-fits`, which passes a sideways wheel or swipe to the box that scrolls around it. A taller
+ * list centers its tabs, and a horizontal `line` list sets them on its bottom edge, so the
+ * underline of its active tab stays there. Size the track with `min-h-*`, not `h-*`, because a
+ * fixed height leaves a scrollbar that takes room no space, and the scrollbar clips the tabs.
  *
  * Every arm that depends on the orientation reads the list's own `data-orientation`, so a list
  * nested in another orientation's panel keeps its own. A list with no `data-orientation` draws as
@@ -31,9 +32,10 @@ export const tabsListVariants = tv({
   base: [
     tabsListShellClass,
     // Base UI and the kit read tab offsets from the list to place their indicator, and Fuse's
-    // `watchTabList` scrolls the selected tab into view. A sideways swipe past the end of any list
-    // that scrolls sideways stays in it.
-    "group/tabs-list relative inline-flex w-fit overscroll-x-contain text-muted-foreground",
+    // `watchTabList` scrolls the selected tab into view. A sideways swipe past the end of a list
+    // stays in it. A list the watch marks `data-fits` passes the swipe on, because Chromium holds
+    // every scroll in a box that contains its overscroll, even one with nothing to scroll.
+    "group/tabs-list relative inline-flex w-fit text-muted-foreground [:where(&:not([data-fits]))]:overscroll-x-contain",
     "not-tabs-list-horizontal:[:where(&)]:items-center data-[variant=line]:tabs-list-horizontal:[:where(&)]:items-end [:where(&:not([data-variant=line]))]:items-center",
     // The watch marks an overflowing list `data-has-overflow-x`, and `overflow-x: scroll` there
     // makes WebKit add a classic scrollbar's height in right-to-left text, where under `auto` the

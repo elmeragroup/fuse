@@ -49,6 +49,8 @@ export const FORCED_COLORS = "Forced colors only: Safari has no forced-colors mo
 const TEXT_WRAP = "Below the floor the text wraps greedily, as text-wrap: wrap does.";
 const OVERSCROLL =
   "Below Chrome 144 and in Safari the property does not hold a container whose content fits, which is always at its scroll boundary, so a scroll there, as in a short Command or Combobox list, can move the page behind it.";
+const OVERSCROLL_UNLESS_FITS =
+  "Where the engine drops it, a sideways scroll past the strip's end moves the page behind it. A strip the watch marks data-fits has no such rule, so it passes the scroll on in every engine.";
 const SVG_MASK =
   "The value is url(#…) to an SVG <mask> on an SVG element, which engines at the floor apply; MDN's partial rows cover CSS masks on HTML.";
 const WEBKIT_MASK_COMPOSITE =
@@ -362,6 +364,16 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
     features: ["css.properties.overscroll-behavior-x"],
     fallback: { kind: "none" },
     reason: OVERSCROLL,
+  },
+  {
+    sheet: "styles.css",
+    where:
+      ":where(.\\[\\:where\\(\\&\\:not\\(\\[data-fits\\]\\)\\)\\]\\:overscroll-x-contain:not([data-fits]))",
+    property: "overscroll-behavior-x",
+    value: "contain",
+    features: ["css.properties.overscroll-behavior-x"],
+    fallback: { kind: "none" },
+    reason: OVERSCROLL_UNLESS_FITS,
   },
   {
     sheet: "styles.css",
