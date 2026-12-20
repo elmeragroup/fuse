@@ -26,8 +26,8 @@ const EXPECTED_MISSING = ["/this-avatar-does-not-exist.png"];
 
 /**
  * The selectors each listed rule skips, in groups. Each group's comment names what keeps it out:
- * an open issue, a WCAG exemption or a reason axe's check does not apply. A listed rule runs in a
- * scan of its own that skips the whole subtree of each node one of its selectors matches. The skip
+ * an open issue, a WCAG exemption or a reason axe's check does not apply. When a selector matches,
+ * its rule runs in a scan of its own that skips the whole subtree of each match. The skip
  * holds for that rule only. Every other rule still checks the subtree, and a node outside every
  * subtree still fails the route.
  */
@@ -126,14 +126,17 @@ async function waitForSettledReveals(page: Page): Promise<void> {
 }
 
 /**
- * An axe scan of the page with no rules picked yet. Frames stay out of the scan: the only framed
+ * An axe scan of the page. Frames stay out of the scan: the only framed
  * content, the block previews under /blocks/<block>/preview, is in ROUTES and checked as a route of
  * its own. Legacy mode runs one axe.run in the page, which honours iframes: false; the partial
  * runner descends into every frame whatever the options say. The frame element itself is still
- * checked. `options` replaces the whole option object, so it comes before the tags and the rules.
+ * checked. Keep every violating node. Generating selectors for thousands of passing nodes on the
+ * chart page costs over a second locally, and the assertions read only violations.
  */
-function axeScan(page: Page): AxeBuilder {
-  return new AxeBuilder({ page }).options({ iframes: false }).setLegacyMode();
+function axeScan(page: Page, rules: Record<string, { enabled: boolean }> = {}): AxeBuilder {
+  return new AxeBuilder({ page })
+    .options({ iframes: false, rules, resultTypes: ["violations"] })
+    .setLegacyMode();
 }
 
 describe("every docs route", () => {
@@ -163,12 +166,28 @@ describe("every docs route", () => {
       expect(response?.status(), route).toBeLessThan(400);
       await waitForHydration(page, route);
       await waitForSettledReveals(page);
-      const scans = [
-        axeScan(page).withTags(AXE_TAGS).disableRules(Object.keys(AXE_EXCLUSIONS_BY_RULE)),
-        ...Object.entries(AXE_EXCLUSIONS_BY_RULE).map(([rule, selectors]) =>
-          selectors.reduce((builder, selector) => builder.exclude(selector), axeScan(page).withRules(rule))
-        ),
-      ];
+      // Each scan walks the whole page. Run a rule separately only where it has a subtree to
+      // skip. Explicitly enabling the others includes landmark-unique despite its best-practice tag.
+      const exclusions = await page.evaluate(
+        (entries) =>
+          entries.map(([rule, selectors]) => ({
+            rule,
+            selectors,
+            separate: document.querySelector(selectors.join(",")) !== null,
+          })),
+        Object.entries(AXE_EXCLUSIONS_BY_RULE)
+      );
+      const rules = Object.fromEntries(
+        exclusions.map(({ rule, separate }) => [rule, { enabled: !separate }])
+      );
+      const scans = [axeScan(page, rules).withTags(AXE_TAGS)];
+      for (const { rule, selectors, separate } of exclusions) {
+        if (separate) {
+          scans.push(
+            selectors.reduce((builder, selector) => builder.exclude(selector), axeScan(page).withRules(rule))
+          );
+        }
+      }
       // The scans run one after another, because axe-core refuses to start a run while another is
       // in progress.
       const violations = [];
