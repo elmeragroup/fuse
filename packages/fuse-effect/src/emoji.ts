@@ -8,6 +8,9 @@
  * - No kit module: each face draws on the caller's `<svg>` builder, `h.svg` by default.
  * - Naming: `label` names the face as an image; without it the face is hidden and unfocusable.
  *   React Fuse's `className` is the builder's `class`.
+ * - Size: Fuse's stylesheet makes the face `1em` square at zero specificity until a `size-*` class
+ *   or a `width` or `height` attribute sizes it, and keeps its width in a flex row, as it does React
+ *   Fuse's face.
  */
 import type * as Html from "effect/ui/html/Html";
 
@@ -26,7 +29,10 @@ import { artChildren, drawOn, svgText } from "./internal/svg-art";
 export type EmojiOptions<Msg, R = never> = {
   /** The face's accessible name. With it, the face is `role="img"` with this `aria-label`; without it, decorative. */
   readonly label?: string | undefined;
-  /** The `<svg>` to draw on, such as `h.svg.class("size-5")`. `h.svg` when left out. */
+  /**
+   * The `<svg>` to draw on, such as `h.svg.class("size-5")`. `h.svg` when left out. Without a size
+   * class or a `width` or `height` attribute, the face is `1em` square.
+   */
   readonly element?: SvgBuilder<Msg, R> | undefined;
 };
 

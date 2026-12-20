@@ -24,10 +24,16 @@ export type EmojiProps = Omit<ComponentProps<"svg">, "className"> & {
    * it, the face is decorative and hidden from screen readers.
    */
   label?: string;
-  /** Extra classes. Size the face with a `size-*` class, such as `size-5`. */
+  /**
+   * Extra classes. Size the face with a `size-*` class, such as `size-5`. Without one or a `width`
+   * or `height` attribute, the face is `1em` square. It keeps its width in a flex row, and a
+   * `shrink` class lets it shrink.
+   */
   className?: ComponentProps<"svg">["className"];
 };
 
+// fuse.css sizes the face through its `data-slot`, at zero specificity, so this entry loads no class
+// merging and passes the consumer's `className` through as it came.
 function EmojiSvg({ art, label, ...props }: EmojiProps & { art: SvgArt }): ReactElement {
   return createElement(
     "svg",
