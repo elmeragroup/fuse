@@ -8,6 +8,8 @@
  */
 
 import { isElement, isNode } from "./dom-node";
+import type { TrackedPress } from "./press-release";
+import { trackPress } from "./press-release";
 
 /** How a strip marks its active item, such as the link to the current page, and finds its items. */
 export type StripActive = {
@@ -111,6 +113,9 @@ function itemHolding(strip: HTMLElement, target: Node): Element | undefined {
  * - It scrolls the active item into view at the start of the watch, and again each time another
  *   item turns active. A change that leaves the same item active leaves the strip alone.
  * - It scrolls the item that takes focus into view, from Tab, the arrow keys or a call to `focus`.
+ *   An item a pointer press focuses or makes active scrolls into view after the press's click, or
+ *   once the press ends without one, so an item pressed or tapped near the strip's edge stays under
+ *   the pointer until the click lands on it.
  * - It scrolls the item it last scrolled into view back into view when the strip or one of its items
  *   resizes, an item leaves or an element inside an item comes or goes, while the user has not
  *   scrolled the strip since. A strip that starts with no box, such as one under `display: none`
@@ -137,6 +142,7 @@ function itemHolding(strip: HTMLElement, target: Node): Element | undefined {
  */
 export function watchScrollStrip(strip: HTMLElement, active: StripActive): () => void {
   const itemOf = active.item ?? itemHolding;
+  const view = strip.ownerDocument.defaultView;
   // The active item at the last check, so a change elsewhere in the strip moves nothing.
   let activeItem: Element | null = null;
   // The item the watch last scrolled into view, and the strip's `scrollLeft` and scroll range where
@@ -174,7 +180,15 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
     following = true;
   };
 
+  // The primary press that began in the strip, while it is down or waits for its click, and the
+  // item that took focus meanwhile.
+  let press: TrackedPress | undefined;
+  let pressFocused: Element | undefined;
+
   const revealActive = (): void => {
+    if (press !== undefined) {
+      return;
+    }
     const found = active.find(strip);
     const item = found === null ? null : (itemOf(strip, found) ?? null);
     if (item !== null && item !== activeItem) {
@@ -185,9 +199,45 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
 
   const revealFocused = (event: FocusEvent): void => {
     const item = isNode(event.target) ? itemOf(strip, event.target) : undefined;
-    if (item !== undefined) {
+    if (item === undefined) {
+      return;
+    }
+    if (press === undefined) {
+      reveal(item);
+    } else {
+      pressFocused = item;
+    }
+  };
+
+  // Ends the press and scrolls the item that took focus during it, and then the active item.
+  const settle = (): void => {
+    press?.stop();
+    press = undefined;
+    const item = pressFocused;
+    pressFocused = undefined;
+    if (item?.isConnected === true && strip.contains(item)) {
       reveal(item);
     }
+    revealActive();
+  };
+
+  // A press focuses its item before the pointer comes up. Scrolling then would move the item from
+  // under the pointer, so a press near the strip's edge would release over another element and its
+  // click would miss. The watch scrolls the item that took focus, and then the active item, in the
+  // task after the press ends, as `trackPress` reads its ends: after its click, or after the event
+  // that ends it with no click. A second press before then takes that reveal over. Only a trusted
+  // primary press counts: a secondary one, such as a right click, can open a context menu and never
+  // come up, and a scripted one moves no focus. The press's listeners capture on the window, ahead
+  // of the document's.
+  const pressed = (event: PointerEvent): void => {
+    if (!event.isTrusted || event.button !== 0 || !event.isPrimary || view === null) {
+      return;
+    }
+    if (press?.yieldsTo(event) === false) {
+      return;
+    }
+    press?.stop();
+    press = trackPress(view, event, settle, "next-task");
   };
 
   // The watch's own scroll fires `scroll` too, after it has recorded where the strip rests. So does
@@ -253,11 +303,14 @@ export function watchScrollStrip(strip: HTMLElement, active: StripActive): () =>
     revealActive();
   });
   mutations.observe(strip, { subtree: true, childList: true, attributeFilter: [...active.attributes] });
+  strip.addEventListener("pointerdown", pressed);
   strip.addEventListener("focusin", revealFocused);
   strip.addEventListener("scroll", scrolled, { passive: true });
   return () => {
     resize.disconnect();
     mutations.disconnect();
+    press?.stop();
+    strip.removeEventListener("pointerdown", pressed);
     strip.removeEventListener("focusin", revealFocused);
     strip.removeEventListener("scroll", scrolled);
     strip.removeAttribute(OVERFLOW_MARK);

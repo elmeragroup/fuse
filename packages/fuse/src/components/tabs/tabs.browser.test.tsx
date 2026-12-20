@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, commands, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 // Role tokens live in themes.css only; the tinted-page fills below read them per theme.
@@ -21,6 +21,7 @@ import {
   stateShare,
 } from "../../../test/forced-highlight";
 import { withForcedColors } from "../../../test/media-emulation";
+import "../../../test/pointer-press";
 import { differsFromCanvas } from "../../../test/screenshot-pixels";
 import {
   cssVarColor,
@@ -32,6 +33,24 @@ import {
 import { tabsListVariants } from "../../tabs";
 import { ThemeScope } from "../../theme";
 import { Tabs } from "./index";
+
+/** The CDP calls the touch tap makes. */
+type TouchCdp = {
+  send: ((
+    method: "Emulation.setTouchEmulationEnabled",
+    params: { readonly enabled: boolean; readonly maxTouchPoints?: number }
+  ) => Promise<void>) &
+    ((
+      method: "Input.dispatchTouchEvent",
+      params: {
+        readonly type: "touchStart" | "touchEnd";
+        readonly touchPoints: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+      }
+    ) => Promise<void>);
+};
+
+// SAFETY: vitest types CDPSession as {}; Playwright's session implements send.
+const touchSession = (): TouchCdp => cdp() as TouchCdp;
 
 function htmlTab(name: string): HTMLElement {
   const element = page.getByRole("tab", { name, exact: true }).element();
@@ -467,6 +486,29 @@ describe("Tabs wider than their box", () => {
     return element;
   }
 
+  /** Five tabs in a 240px box that opens them on a click, not on focus. */
+  function EdgeTabs() {
+    return (
+      <div style={{ width: 240 }}>
+        <Tabs.Root defaultValue="Overview">
+          <Tabs.List activateOnFocus={false}>
+            {LABELS.map((label) => (
+              <Tabs.Trigger key={label} value={label}>
+                {label}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        </Tabs.Root>
+      </div>
+    );
+  }
+
+  function insideList(name: string): boolean {
+    const tab = htmlTab(name).getBoundingClientRect();
+    const list = htmlTablist().getBoundingClientRect();
+    return tab.left >= list.left - 0.5 && tab.right <= list.right + 0.5;
+  }
+
   it.each([
     { dir: "ltr", wrapped: false },
     { dir: "rtl", wrapped: false },
@@ -539,6 +581,144 @@ describe("Tabs wider than their box", () => {
     const list = htmlTablist();
     expect(list.scrollWidth, "five tabs overflow 240px").toBeGreaterThan(list.clientWidth);
     expect(getComputedStyle(list).overscrollBehaviorX).toBe("contain");
+  });
+
+  it.each(["ltr", "rtl"] as const)(
+    "opens a %s tab pressed 2px inside the list's end edge, then scrolls it whole into view",
+    async (dir) => {
+      renderThemed(
+        <div dir={dir} style={{ width: 240 }}>
+          <Tabs.Root defaultValue="Overview">
+            <Tabs.List activateOnFocus={false}>
+              {LABELS.map((label) => (
+                <Tabs.Trigger key={label} value={label}>
+                  {label}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+          </Tabs.Root>
+        </div>
+      );
+      await nextTaskAfterFrame();
+      const edge = htmlTablist().getBoundingClientRect();
+      const x = dir === "ltr" ? edge.right - 2 : edge.left + 2;
+      const y = edge.top + edge.height / 2;
+      const pressed = document.elementFromPoint(x, y)?.closest('[role="tab"]')?.textContent ?? "";
+      expect(LABELS.slice(1), "a tab partly past the end edge").toContain(pressed);
+      try {
+        await commands.movePointerTo(x, y);
+        await commands.pointerDown();
+        await commands.pointerUp();
+      } finally {
+        await commands.parkPointer();
+      }
+      await expect.element(page.getByRole("tab", { name: pressed, selected: true })).toBeInTheDocument();
+      await nextTaskAfterFrame();
+      expectInside(htmlTab(pressed), htmlTablist(), `${pressed} in the list after the click`);
+    }
+  );
+
+  it("opens a tab tapped by touch 2px inside the list's end edge, then scrolls it whole into view", async () => {
+    renderThemed(<EdgeTabs />);
+    await nextTaskAfterFrame();
+    // CDP takes the top page's coordinates, and the test runs in a scaled iframe.
+    const frame = window.frameElement?.getBoundingClientRect();
+    if (frame === undefined) throw new Error("Expected the test's iframe");
+    const scale = frame.width / window.innerWidth;
+    const session = touchSession();
+    const tap = async (x: number, y: number) => {
+      const point = { x: frame.x + x * scale, y: frame.y + y * scale };
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await nextTaskAfterFrame();
+      await nextTaskAfterFrame();
+    };
+    const first = htmlTab("Overview").getBoundingClientRect();
+    const edge = htmlTablist().getBoundingClientRect();
+    const x = edge.right - 2;
+    const y = edge.top + edge.height / 2;
+    const pressed = document.elementFromPoint(x, y)?.closest('[role="tab"]')?.textContent ?? "";
+    await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    // Chromium sends a tap's mousedown, focus and click after its pointerup, and only while touch
+    // emulation stays on. It times a page's first tap unlike the rest, so a tap on Overview comes
+    // first and the edge tap stands for every later one.
+    try {
+      await tap(first.left + first.width / 2, first.top + first.height / 2);
+      await tap(x, y);
+    } finally {
+      await session.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    }
+    expect(LABELS.slice(1), "a tab partly past the end edge").toContain(pressed);
+    expect(htmlTab(pressed).getAttribute("aria-selected"), `${pressed} opened by the tap`).toBe("true");
+    await expect
+      .poll(() => insideList(pressed), { message: `${pressed} in the list after the tap` })
+      .toBe(true);
+  });
+
+  /** {@link EdgeTabs} with a button outside the list that opens Settings. */
+  function OpenedFromOutside() {
+    const [value, setValue] = useState("Overview");
+    return (
+      <>
+        <button type="button" onClick={() => setValue("Settings")}>
+          Open Settings
+        </button>
+        <div style={{ width: 240 }}>
+          <Tabs.Root value={value} onValueChange={setValue}>
+            <Tabs.List activateOnFocus={false}>
+              {LABELS.map((label) => (
+                <Tabs.Trigger key={label} value={label}>
+                  {label}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+          </Tabs.Root>
+        </div>
+      </>
+    );
+  }
+
+  /** Opens Settings from the outside button by key, so no later pointer event ends a press. */
+  async function openSettingsByKey(): Promise<void> {
+    const button = page.getByRole("button", { name: "Open Settings" }).element();
+    if (!(button instanceof HTMLElement)) throw new Error("Expected the Open Settings button");
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    await nextTaskAfterFrame();
+  }
+
+  it("scrolls a tab opened from outside into view after a press whose release the page never sees", async () => {
+    renderThemed(<OpenedFromOutside />);
+    await nextTaskAfterFrame();
+    const from = htmlTab("Overview").getBoundingClientRect();
+    // A release over another frame or outside the window reaches no listener here: the next move
+    // with the button up is the first sign of it.
+    const swallow = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener("pointerup", swallow, { capture: true });
+    try {
+      await commands.movePointerTo(from.left + 8, from.top + from.height / 2);
+      await commands.pointerDown();
+      await commands.pointerUp();
+    } finally {
+      window.removeEventListener("pointerup", swallow, { capture: true });
+    }
+    try {
+      await commands.movePointerTo(from.left + 12, from.top + from.height / 2);
+    } finally {
+      await commands.parkPointer();
+    }
+    await openSettingsByKey();
+    expectInside(htmlTab("Settings"), htmlTablist(), "Settings in the list once it opens");
+  });
+
+  it("scrolls a tab opened from outside into view after a scripted pointerdown", async () => {
+    renderThemed(<OpenedFromOutside />);
+    await nextTaskAfterFrame();
+    htmlTab("Overview").dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse" })
+    );
+    await openSettingsByKey();
+    expectInside(htmlTab("Settings"), htmlTablist(), "Settings in the list once it opens");
   });
 
   it("drops its overflow mark when tabs in a display: contents wrapper leave and the rest fit its full width", async () => {
