@@ -320,7 +320,13 @@ type CommandBaseParts<Msg> = {
   readonly group: KitParts["group"];
   /** The consumer's `h.div`, drawn as the visible name of `group`. */
   readonly groupLabel: KitParts["groupLabel"];
-  /** The consumer's `h.div`, drawn as the row of `value`, which runs it on a click or Enter. */
+  /**
+   * The consumer's `h.div`, drawn as the row of `value`, which runs it on a click or Enter.
+   *
+   * A direct child element without a `data-slot`, such as a `h.span` around the label, wraps as
+   * label text when the row is narrow, as a `Span` or `Text` does. Give a part that must stay whole,
+   * such as a trailing id or count, `shrink-0`.
+   */
   readonly item: KitParts["item"];
   /** The consumer's `h.kbd`, drawn as a row's keyboard shortcut at the row's end, `aria-hidden`. */
   readonly shortcut: <R = never>(element: TagBuilder<Msg, R, "kbd">) => TagBuilder<Msg, R, "kbd">;

@@ -8453,6 +8453,10 @@
       {
         "part": "command-item",
         "className": "forced-colors:data-disabled:**:text-[GrayText]!"
+      },
+      {
+        "part": "command-item",
+        "className": "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere"
       }
     ],
     "toolbar": [

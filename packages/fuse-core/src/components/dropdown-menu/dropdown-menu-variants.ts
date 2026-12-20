@@ -8,6 +8,7 @@ import {
   menuItemIndicatorClass,
   menuItemIndicatorRoomClass,
   menuItemInsetClass,
+  menuItemLabelWrapClass,
   menuSeparatorClass,
 } from "../overlay/menu-row-classes";
 import { overlayPositionerClass, overlayTimedPopupClass } from "../overlay/overlay-classes";
@@ -16,9 +17,7 @@ const itemClass = cn(
   selfFocusRingClass,
   menuItemClass,
   menuItemInsetClass,
-  // Wrapped labels break like bare text without shrinking images or icons. Keys and other parts
-  // keep the row's `wrap-break-word`, so a shortcut's keys stay whole.
-  "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere",
+  menuItemLabelWrapClass,
   // oxlint-disable-next-line fuse/forced-state-arm -- Base UI sets `data-highlighted` on every focused row, and `menuItemClass` gives an enabled highlighted row its `forced-highlight` and a highlighted disabled row a CanvasText outline.
   "group/dropdown-menu-item focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-[variant=destructive]:text-error data-[variant=destructive]:focus:bg-error/10 data-[variant=destructive]:focus:text-error data-[variant=destructive]:*:[svg]:text-error"
 );

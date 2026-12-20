@@ -7,6 +7,8 @@ import { page, userEvent } from "vitest/browser";
 
 import { expectFocusRing } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { finishPopupEntrance } from "../../fuse/test/screenshot-pixels.ts";
+import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Autocomplete } from "../src/autocomplete";
@@ -352,5 +354,66 @@ describe("Autocomplete strings", () => {
     await expect.element(button("Wipe")).toBeVisible();
     await expect.element(page.getByText("Nothing here", { exact: true })).toBeInTheDocument();
     expect(page.getByText(NB_NO.empty, { exact: true }).query()).toBeNull();
+  });
+});
+
+describe("Autocomplete option label element", () => {
+  const EMAIL = "accounts.receivable.department@nordic-energy-example.com";
+
+  /** An open autocomplete in a 160px pane whose one suggestion wraps its label in the consumer's span. */
+  const SpanLabel = Html.component({
+    name: "SpanLabel",
+    model: Schema.Struct({ open: Schema.Boolean, value: Schema.String }),
+    message: AppMessage,
+  }).make({
+    init: () => ({ open: true, value: "" }),
+    update: {
+      Requested: ($, { open }) => $.evolve({ open: () => open }),
+      Updated: ($, { value }) => $.evolve({ value: () => value }),
+    },
+    view: (h, model) =>
+      Autocomplete(h, {
+        props: { open: model.open, value: model.value, items: [{ value: "billing", label: EMAIL }] },
+        onEmit: {
+          RequestedOpen: () => AppMessage.Requested({ open: true }),
+          RequestedClose: () => AppMessage.Requested({ open: false }),
+          Updated: ({ value }) => AppMessage.Updated({ value }),
+          Highlighted: () => undefined,
+          Settled: () => undefined,
+        },
+        view: (parts) =>
+          h.div
+            .attr("style", "width: 160px")
+            .children(
+              parts.inputWithButtons(h.input.attr("aria-label", "Contact"), {}),
+              parts.content(
+                {},
+                parts
+                  .list(h.div)
+                  .children(
+                    ...parts.items.map(({ value, label }) =>
+                      parts.itemRow({ element: h.div, value }, h.span.children(label))
+                    )
+                  )
+              )
+            ),
+      }),
+  });
+
+  it("wraps an email the consumer puts in a span inside its row", async () => {
+    const { host } = mountEffect((container, key) => BrowserHost.mount(SpanLabel, {}, container, { key }));
+    stampTheme(host, fkasPrivate);
+    const row = await page.getByRole("option", { name: EMAIL, exact: true }).findElement();
+    // The popup takes its width from the input once the positioner has measured it.
+    await vi.waitFor(() => expect(getComputedStyle(row).getPropertyValue("--anchor-width")).not.toBe(""));
+    await finishPopupEntrance(row);
+    const label = row.querySelector("span");
+    if (label === null) throw new Error("expected the label span");
+    // Oracle: the row's content box, its border box less its padding.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const text = label.getBoundingClientRect();
+    expect(text.left).toBeGreaterThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
+    expect(text.right).toBeLessThanOrEqual(box.right - Number.parseFloat(style.paddingRight));
   });
 });

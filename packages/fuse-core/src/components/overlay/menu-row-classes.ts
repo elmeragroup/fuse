@@ -73,6 +73,13 @@ const overlayMenuVariants = tv({
     indicatorRoom: "pr-[calc(var(--row-px)+1.5rem)]",
     /** The start padding of an inset row or label, which lines its text up with rows that start with an icon. */
     inset: "data-inset:pl-[calc(var(--row-px)+1.5rem)]",
+    /**
+     * Lets a label the consumer wraps in an element shrink below its longest word, as bare label
+     * text does. It reaches a direct child with no `data-slot`, a `Span` or a `Text`, and leaves
+     * images, icons, keys and other parts at the row's whole-word rule.
+     */
+    labelWrap:
+      "[:where(&)>:not(svg,kbd):where(:not([data-slot]),[data-slot=span],[data-slot=text])]:wrap-anywhere",
     /** The hairline rule between option groups, shared by Select, Combobox and DropdownMenu. */
     separator: "-mx-(--surface-pad-sm) my-1 h-px mark-fill-border",
     groupLabel: "text-xs px-(--row-px) py-1.5 text-muted-foreground",
@@ -89,6 +96,12 @@ export const menuItemIndicatorClass = overlayMenuSlots.indicator();
 export const menuItemIndicatorRoomClass = overlayMenuSlots.indicatorRoom();
 /** The start padding of an inset menu row or label, aligned with rows that start with an icon. */
 export const menuItemInsetClass = overlayMenuSlots.inset();
+/**
+ * Lets a label element the consumer puts in a menu row wrap like bare text. A family adds it to its
+ * own row, since a part with no `data-slot` that must stay whole, such as PhoneNumberField's dial
+ * code in a Combobox row, needs a wrap utility of its own beside it.
+ */
+export const menuItemLabelWrapClass = overlayMenuSlots.labelWrap();
 /** The hairline rule between menu groups. */
 export const menuSeparatorClass = overlayMenuSlots.separator();
 /** A menu group label, aligned with the rows' inline padding. */

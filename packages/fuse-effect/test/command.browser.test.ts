@@ -782,3 +782,52 @@ describe("Command shortcut at 200% text", () => {
     expect(keys.at(-1)?.getBoundingClientRect().right).toBeCloseTo(end, 0);
   });
 });
+
+describe("Command item label element", () => {
+  const EMAIL = "accounts.receivable.department@nordic-energy-example.com";
+  const LabelMessage = UiSchema.TaggedEnum({ Typed: { value: Schema.String } });
+
+  /** A palette in a 200px pane whose one row wraps its label in the consumer's span. */
+  const SpanLabel = Html.component({
+    name: "SpanLabel",
+    model: Schema.Struct({ query: Schema.String }),
+    message: LabelMessage,
+  }).make({
+    init: () => ({ query: "" }),
+    update: { Typed: ($, { value }) => $.evolve({ query: () => value }) },
+    view: (h, model) =>
+      h.div.style({ width: "200px" }).children(
+        Command(h, {
+          props: { value: model.query, items: [{ value: "billing", label: EMAIL }], label: "Commands" },
+          onEmit: { Updated: ({ value }) => LabelMessage.Typed({ value }), Picked: () => undefined },
+          view: (command) =>
+            h.div.children(
+              command.searchInput(),
+              command
+                .list(h.div)
+                .children(
+                  command.items.map((item) =>
+                    command
+                      .item({ element: h.div.key(item.value), value: item.value })
+                      .children(h.span.children(item.label))
+                  )
+                )
+            ),
+        })
+      ),
+  });
+
+  it("wraps an email the consumer puts in a span inside its row", async () => {
+    const { host } = mountEffect((container, key) => BrowserHost.mount(SpanLabel, {}, container, { key }));
+    stampTheme(host, fkasPrivate);
+    const row = await page.getByRole("option", { name: EMAIL, exact: true }).findElement();
+    const label = row.querySelector("span");
+    if (label === null) throw new Error("expected the label span");
+    // Oracle: the row's content box, its border box less its padding.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const text = label.getBoundingClientRect();
+    expect(text.left).toBeGreaterThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
+    expect(text.right).toBeLessThanOrEqual(box.right - Number.parseFloat(style.paddingRight));
+  });
+});

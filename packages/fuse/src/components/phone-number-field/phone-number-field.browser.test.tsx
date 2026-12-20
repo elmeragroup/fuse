@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import type { MetadataJson } from "libphonenumber-js/core";
 import { flushSync } from "react-dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { resetCountryNameCache } from "@elmeragroup/fuse-core/components/phone-number-field/country-names";
@@ -400,6 +400,36 @@ describe("PhoneNumberField countries", () => {
     await openPicker();
     // Finland, Norway, Sweden: name order, not the list's.
     expect(optionFlagCodes()).toEqual(["FI", "NO", "SE"]);
+  });
+});
+
+describe("PhoneNumberField country row", () => {
+  it("keeps a row's dial code on one line in a narrow popup at 200% text", async () => {
+    // A 32px root font size is 200% text, since the rows size in rem.
+    document.documentElement.style.fontSize = "32px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    renderField(
+      <div style={{ width: "200px" }}>
+        <PhoneNumberField label="Mobile" countries={["FI", "LI"]} defaultCountryCode="FI" />
+      </div>
+    );
+    const listbox = await openPicker("+358 Finland");
+    const rows = await vi.waitFor(() => {
+      const found = [...listbox.querySelectorAll("[role=option]")];
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    for (const row of rows) {
+      const dialCode = [...row.querySelectorAll("span")].find((span) => span.textContent.startsWith("+"));
+      if (dialCode === undefined) throw new Error("expected the row's dial code");
+      // Oracle: the text's line boxes. Each line the dial code breaks onto starts a new top.
+      const range = document.createRange();
+      range.selectNodeContents(dialCode);
+      const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+      expect(tops.size, dialCode.textContent).toBe(1);
+    }
   });
 });
 

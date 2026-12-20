@@ -619,3 +619,37 @@ describe("Autocomplete highlighted option in forced-colors mode", () => {
     });
   });
 });
+
+describe("Autocomplete option label element", () => {
+  it("wraps an email the consumer puts in a span inside its row", async () => {
+    const email = "accounts.receivable.department@nordic-energy-example.com";
+    renderAutocomplete(
+      <div style={{ width: "160px" }}>
+        <Autocomplete.Root items={[email]} defaultOpen>
+          <Autocomplete.Input aria-label="Contact" />
+          <Autocomplete.Content>
+            <Autocomplete.List>
+              {(item: string) => (
+                <Autocomplete.Item key={item} value={item}>
+                  <span>{item}</span>
+                </Autocomplete.Item>
+              )}
+            </Autocomplete.List>
+          </Autocomplete.Content>
+        </Autocomplete.Root>
+      </div>
+    );
+    const row = await page.getByRole("option", { name: email, exact: true }).findElement();
+    // The popup takes its width from the input once the positioner has measured it.
+    await vi.waitFor(() => expect(getComputedStyle(row).getPropertyValue("--anchor-width")).not.toBe(""));
+    await finishPopupEntrance(row);
+    const label = row.querySelector("span");
+    if (label === null) throw new Error("expected the label span");
+    // Oracle: the row's content box, its border box less its padding.
+    const box = row.getBoundingClientRect();
+    const style = getComputedStyle(row);
+    const text = label.getBoundingClientRect();
+    expect(text.left).toBeGreaterThanOrEqual(box.left + Number.parseFloat(style.paddingLeft));
+    expect(text.right).toBeLessThanOrEqual(box.right - Number.parseFloat(style.paddingRight));
+  });
+});

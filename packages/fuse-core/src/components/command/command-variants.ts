@@ -1,6 +1,6 @@
 import { cn } from "../../styles/cn";
 import { tv } from "../../styles/tv";
-import { menuItemClass } from "../overlay/menu-row-classes";
+import { menuItemClass, menuItemLabelWrapClass } from "../overlay/menu-row-classes";
 
 /** The row-end placement that `trailing` and `shortcut` share. */
 const trailing = cn("ms-auto text-muted-foreground in-data-highlighted:text-accent-foreground");
@@ -13,7 +13,8 @@ const trailing = cn("ms-auto text-muted-foreground in-data-highlighted:text-acce
  *
  * - `input` is the InputGroup field box, inset from the palette's edges.
  * - `list` scrolls. In a palette box it takes the room the input and footer leave.
- * - `item` is the shared menu row, highlighted by Base UI's `data-highlighted`.
+ * - `item` is the shared menu row, highlighted by Base UI's `data-highlighted`. A label the
+ *   consumer wraps in an element wraps like bare text.
  * - `trailing` puts a part at the row's end, such as a page trigger's chevron.
  * - `shortcut` is `trailing` for a row's keys. A shortcut wider than its row wraps its keys onto
  *   more lines, each at the row's end.
@@ -29,8 +30,12 @@ export const commandVariants = tv({
   slots: {
     input: "m-(--surface-gap-sm) mb-0 w-auto shrink-0",
     list: "max-h-80 min-h-0 flex-1 scroll-py-(--surface-gap-sm) overflow-y-auto overscroll-contain",
-    // oxlint-disable-next-line fuse/forced-state-arm -- `menuItemClass` gives an enabled highlighted row its `forced-highlight` and a highlighted disabled row a CanvasText outline.
-    item: cn(menuItemClass, "w-full data-highlighted:bg-accent data-highlighted:text-accent-foreground"),
+    item: cn(
+      menuItemClass,
+      menuItemLabelWrapClass,
+      // oxlint-disable-next-line fuse/forced-state-arm -- `menuItemClass` gives an enabled highlighted row its `forced-highlight` and a highlighted disabled row a CanvasText outline.
+      "w-full data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+    ),
     trailing,
     shortcut: [trailing, "max-w-full flex-wrap justify-end"],
     empty: "text-sm px-(--row-px) py-6 text-center text-muted-foreground empty:p-0",

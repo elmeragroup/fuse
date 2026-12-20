@@ -15,6 +15,7 @@ import {
   menuItemClass,
   menuItemIndicatorClass,
   menuItemIndicatorRoomClass,
+  menuItemLabelWrapClass,
   menuSeparatorClass,
 } from "../overlay/menu-row-classes";
 import { overlayTimedPopupClass } from "../overlay/overlay-classes";
@@ -38,7 +39,8 @@ import { overlayTimedPopupClass } from "../overlay/overlay-classes";
  * - `list` is the listbox list shell, which pads the rows and publishes their corner, scrolling
  *   below 252px or the available height less 36px.
  * - `item` is the shared menu row with room for the trailing check, highlighted by Base UI's
- *   `data-highlighted`, which recolors its descendants.
+ *   `data-highlighted`, which recolors its descendants. A label the consumer wraps in an element
+ *   wraps like bare text.
  * - `itemIndicator` is the shared trailing check slot at 16px.
  * - `label` is the shared group label and `separator` the shared hairline.
  * - `empty` is a row: the row inset pads it, and its text stays fixed. It shows while the popup
@@ -61,6 +63,7 @@ export const comboboxVariants = tv({
     item: [
       menuItemClass,
       menuItemIndicatorRoomClass,
+      menuItemLabelWrapClass,
       // oxlint-disable-next-line fuse/forced-state-arm -- `menuItemClass` gives an enabled highlighted row its `forced-highlight` and a highlighted disabled row a CanvasText outline.
       "w-full data-highlighted:bg-accent data-highlighted:text-accent-foreground data-highlighted:**:text-accent-foreground",
     ],

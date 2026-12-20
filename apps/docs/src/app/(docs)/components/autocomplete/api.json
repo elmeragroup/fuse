@@ -834,7 +834,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The suggestion's content, such as its text.",
+          "description": "The suggestion's content, such as its text. A direct child element without a `data-slot`, such as a `<span>` around the label, wraps as label text when the row is narrow, as a `Span` or `Text` does. Give a part that must stay whole, such as a trailing id or count, `shrink-0`.",
           "required": false
         },
         {

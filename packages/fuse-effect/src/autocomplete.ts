@@ -171,6 +171,10 @@ export type AutocompleteParts<Msg> = KitParts & {
   /**
    * The consumer's `h.div`, drawn as a suggestion. Its content is `label`, or the suggestion's
    * label in `items` when left out.
+   *
+   * A direct child element without a `data-slot`, such as a `h.span` around the label, wraps as
+   * label text when the row is narrow, as a `Span` or `Text` does. Give a part that must stay whole,
+   * such as a trailing id or count, `shrink-0`.
    */
   readonly itemRow: <R = never, const C extends ReadonlyArray<View.Input<Msg, unknown>> = []>(
     options: { readonly element: TagBuilder<Msg, R, "div">; readonly value: string },
