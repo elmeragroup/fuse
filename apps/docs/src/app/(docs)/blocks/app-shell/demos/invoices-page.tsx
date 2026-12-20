@@ -281,6 +281,7 @@ export function InvoicesPage(): ReactElement {
         <div className="md:mx-0 md:px-0 -mx-4 overflow-x-auto px-4 py-1">
           <ToggleGroup.Root
             aria-label="Show invoices"
+            className="max-md:flex-nowrap"
             value={[show]}
             onValueChange={(value: string[]) => {
               const next = SHOWS.find((choice) => choice === value[0]);
