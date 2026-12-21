@@ -49,8 +49,8 @@
  *   keeps it disabled while the rail is expanded or below 768px, so the row and its focus survive
  *   the toggle. Only the collapsed rail's tooltip describes its row. The consumer's model holds the
  *   key of the row whose tooltip shows, as `props.tooltip`, and `ToggledTooltip` asks for it. When
- *   the rail expands or turns into the Sheet, an open tooltip asks to close, as React Fuse's
- *   disabled tooltip closes.
+ *   the rail expands, turns into the Sheet or turns back from it, an open tooltip asks to close, as
+ *   React Fuse's disabled tooltip closes.
  * - Badge room: a `menuButton` reserves the width of the `menuBadge` beside it, which core's
  *   `watchMenuBadgeRoom` writes on the `menuItem` once the badge is in the page, as in React Fuse.
  *   Before that, as in the server's HTML, it reserves the badge's 3rem cap, so a label that fits

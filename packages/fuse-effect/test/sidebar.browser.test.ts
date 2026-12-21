@@ -5,6 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { nextFrames } from "../../fuse/test/animation-frames";
 import { expectActivationCanceled, resetHashAroundEach } from "../../fuse/test/aria-disabled-activation.ts";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
@@ -681,6 +682,27 @@ describe("Sidebar collapsed-rail tooltip after a toggle", () => {
     // The model asked for no tooltip when the rail expanded, so the collapsed rail draws none open.
     expect(orders.hasAttribute("data-popup-open")).toBe(false);
     expect(page.getByRole("tooltip").query()).toBeNull();
+  });
+
+  it("keeps a tooltip the consumer opened, and closes one stored below 768px once the rail is back", async () => {
+    mount({
+      open: false,
+      collapsible: "icon",
+      tooltip: "Orders",
+      rows: [{ name: "Orders", kind: "link", tooltip: true }],
+    });
+    const tooltip = page.getByRole("tooltip", { name: "Orders" });
+    await expect.element(tooltip).toBeVisible();
+    // The Sidebar hears its first viewport report within these frames, and it changes nothing.
+    await nextFrames(2);
+    expect(tooltip.query()).not.toBeNull();
+
+    await page.viewport(MOBILE.width, MOBILE.height);
+    await expect.poll(() => page.getByRole("link", { name: "Orders" }).query()).toBeNull();
+    await userEvent.click(roleNamed("button", "Show tooltip"));
+    await page.viewport(DESKTOP.width, DESKTOP.height);
+    await expect.element(page.getByRole("link", { name: "Orders" })).toBeVisible();
+    await expect.poll(() => tooltip.query()).toBeNull();
   });
 });
 

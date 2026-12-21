@@ -45,6 +45,11 @@ const SidebarFixtureProps = Schema.Struct({
   /** A toggle label that wins over the locale's, or `null`. */
   toggleLabel: Schema.NullOr(Schema.String),
   rows: Schema.Array(Row),
+  /**
+   * The row whose tooltip the consumer opens itself, from the first render and on a press of its
+   * "Show tooltip" button, or `null` for neither.
+   */
+  tooltip: Schema.NullOr(Schema.String),
   /** How many menu skeleton rows follow the rows, each with its icon. */
   skeletons: Schema.Finite,
   /** A submenu under the last row, with a sub row named "Archive". */
@@ -77,6 +82,7 @@ export const SIDEBAR_DEFAULTS: SidebarFixtureOptions = {
   provider: null,
   toggleLabel: null,
   rows: [{ name: "Orders", kind: "link" }],
+  tooltip: null,
   skeletons: 0,
   submenu: false,
   triggerAttributes: false,
@@ -108,7 +114,12 @@ const SidebarFixture = Html.component({
   }),
   message: SidebarMessage,
 }).make({
-  init: ({ props }) => ({ open: props.open, openMobile: props.openMobile, record: [], tooltip: null }),
+  init: ({ props }) => ({
+    open: props.open,
+    openMobile: props.openMobile,
+    record: [],
+    tooltip: props.tooltip,
+  }),
   update: {
     Toggled: ($, { open, reason }) =>
       $.evolve({
@@ -211,6 +222,12 @@ const SidebarFixture = Html.component({
               props: props.triggerProps ?? undefined,
             }),
             h.button.attr("type", "button").children("After"),
+            props.tooltip === null
+              ? null
+              : h.button
+                  .attr("type", "button")
+                  .on("click", SidebarMessage.ToggledTooltip({ key: props.tooltip }))
+                  .children("Show tooltip"),
             h.output.attr("aria-label", "Record").children(model.record.join(", "))
           )
         );
