@@ -587,8 +587,9 @@ export const filterRows = <Row>(
 /**
  * Runs one of TanStack's mutators on the table the input describes and resolves the updater it
  * produces against the input's state, at the page index a page-size pick names. A page's selection
- * toggles on the page `pageIndexAt` names, as `derive` shows it. A mutator that changes nothing
- * leaves the slice as it was, the same object.
+ * toggles on the page `pageIndexAt` names, as `derive` shows it. A slice stays the same object when
+ * TanStack calls no updater for it, as for a column that cannot hide. An updater that runs makes a
+ * new object even when it changes nothing, as when it deselects a row that is not selected.
  *
  * @template Row - The table's row type.
  * @param input - The setup, rows and state.

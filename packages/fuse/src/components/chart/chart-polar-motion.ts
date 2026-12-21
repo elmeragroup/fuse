@@ -113,8 +113,10 @@ export type PolarCommitSource = {
  * tween finish. An update never replays the entrance. While the entrance still waits for the chart
  * to come into view, every commit places the entrance again under its numbers, so the chart plays
  * it with the latest data. Once the entrance has started it is spent: a mark that draws again from
- * nothing, as every mark does when React Activity shows the chart again, or that mounts later with
- * no new data, snaps to rest, as the cartesian marks do, so nothing grows a second time.
+ * nothing, as every mark does when React Activity shows the chart again, or that mounts later while
+ * the chart shows its first data, snaps to rest, as the cartesian marks do. A mark that mounts after
+ * a data update counts as born in it until newer data arrives, so one that remounts then grows
+ * again.
  *
  * @param polar - The mark's Root's lifecycle.
  * @param anchor - The mark's node, which inherits the figure's pace. The marks place their entrance

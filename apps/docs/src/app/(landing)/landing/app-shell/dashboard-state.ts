@@ -209,7 +209,7 @@ export type DashboardAction =
   | {
       readonly _tag: "VerifyElhub";
       readonly id: OrderId;
-      /** The status the retry started from; a completion after the status moved is stale. */
+      /** The status the retry started from; a completion is stale while the order has another. */
       readonly expected: OrderStatus;
       readonly at: string;
     }
@@ -401,8 +401,9 @@ export function nextOrderId(orders: readonly Order[]): OrderId {
 }
 
 /**
- * An Elhub retry answers for the order as it was when the retry started. Once someone changed
- * the status meanwhile, such as cancelling the order, the answer no longer applies.
+ * An Elhub retry answers for the status the order had when the retry started. While the order has
+ * another, such as after someone canceled it, the answer does not apply. A status that moved away
+ * and back takes it.
  *
  * @param order - The order as it is now.
  * @param expected - Its status when the retry started.

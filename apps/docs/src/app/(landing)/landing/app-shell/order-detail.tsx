@@ -185,7 +185,8 @@ type ElhubRetry = { pending: boolean; retry: () => void };
 
 /**
  * Retries the Elhub owner check; a meter point Elhub does not know fails again. The answer is
- * dropped, toast and all, when the order's status moved while Elhub was asked.
+ * dropped, toast and all, when the order is no longer in the status the retry started from. A
+ * status that moved away and back while Elhub was asked still takes it.
  */
 function useElhubRetry(order: Order): ElhubRetry {
   const { dispatch, now, notify } = useDashboard();

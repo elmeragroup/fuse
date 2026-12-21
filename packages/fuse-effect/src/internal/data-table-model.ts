@@ -340,7 +340,7 @@ export const derive = <Row>(
   };
 };
 
-/** The state with the slices a mutator changed, the same state when it changed none. */
+/** The state with the slices a mutator replaced, the same state when it replaced neither. */
 const changed = (state: State, change: EngineChange): State =>
   change.rowSelection === state.rowSelection && change.columnVisibility === state.columnVisibility
     ? state
