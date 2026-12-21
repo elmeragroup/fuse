@@ -52,6 +52,26 @@ const finishAnimations = (): void => {
   }
 };
 
+/**
+ * Pauses each animation the rest of the test starts where it begins, so no reading depends on time.
+ * One of no length has ended already, and `finishAnimations` could not find it paused.
+ */
+const holdFades = (): void => {
+  // oxlint-disable-next-line typescript/unbound-method -- the spy calls it back with its element as `this`
+  const original = Element.prototype.animate;
+  const animate = vi.spyOn(Element.prototype, "animate").mockImplementation(function (
+    this: Element,
+    ...args: Parameters<Element["animate"]>
+  ) {
+    const animation = original.apply(this, args);
+    if (Number(animation.effect?.getComputedTiming().endTime) > 0) animation.pause();
+    return animation;
+  });
+  onTestFinished(() => {
+    animate.mockRestore();
+  });
+};
+
 const RevealProps = Schema.Struct({
   loading: Schema.Boolean,
   label: Schema.NullOr(Schema.String),
@@ -277,6 +297,52 @@ describe("SkeletonReveal", () => {
     note(observer.takeRecords());
     expect(events).toEqual(["content in", "skeleton out", "revealed 1"]);
   });
+
+  it.each(["smart", "together"] as const)(
+    "keeps the content shown and sends one onReveal when a %s reload ends the moment its skeleton is drawn",
+    async (reveal) => {
+      mount({ loading: false, reveal });
+      await expect.poll(() => querySlot("skeleton-reveal-content")).not.toBeNull();
+      const before = slot("skeleton-reveal-content");
+      holdFades();
+      const load = page.getByRole("button", { name: "Load", exact: true }).element();
+      // The observer runs before the reveal records the skeleton it drew, as a cached answer lands.
+      const observer = new MutationObserver(() => {
+        if (querySlot("skeleton-reveal-skeleton") === null) return;
+        observer.disconnect();
+        load.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      observer.observe(slot("skeleton-reveal"), { childList: true });
+      onTestFinished(() => {
+        observer.disconnect();
+      });
+      await press("Reload");
+      const onScreen = (name: string): Element | null =>
+        document.querySelector(`[data-slot="${name}"]:not([data-exiting])`);
+      // The content is back once its own pane is in and no skeleton is on screen.
+      await expect
+        .poll(() => {
+          const content = onScreen("skeleton-reveal-content");
+          return content !== null && content !== before && onScreen("skeleton-reveal-skeleton") === null;
+        })
+        .toBe(true);
+      const root = slot("skeleton-reveal");
+      let opacity = 1;
+      let node: Element | null = onScreen("skeleton-reveal-content")?.querySelector("h3") ?? null;
+      for (; node !== null && node !== root; node = node.parentElement) {
+        opacity *= Number(getComputedStyle(node).opacity);
+      }
+      expect(opacity).toBe(1);
+      await expect
+        .poll(() => {
+          finishAnimations();
+          return page.getByRole("status", { name: "Revealed" }).element().textContent;
+        })
+        .toBe("1");
+      expect(querySlot("skeleton-reveal-skeleton")).toBeNull();
+      expect(document.querySelectorAll('[data-slot="skeleton-reveal-content"]')).toHaveLength(1);
+    }
+  );
 
   it("lands content at once when it beats the smart hold", async () => {
     // The planner times the skeleton on the page's `performance` clock, which holds still here, so
@@ -690,21 +756,8 @@ describe("SkeletonReveal hydration", () => {
       expect(getComputedStyle(skeletonOf("served")).opacity).toBe("1");
       expect(skeletonOf("served").getAnimations()).toEqual([]);
 
-      // The hold lasts 150 ms, which a loaded machine can spend before the press returns, so the
-      // spy pauses each animation the press starts where it begins.
-      // oxlint-disable-next-line typescript/unbound-method -- the spy calls it back with its element as `this`
-      const original = Element.prototype.animate;
-      const animate = vi.spyOn(Element.prototype, "animate").mockImplementation(function (
-        this: Element,
-        ...args: Parameters<Element["animate"]>
-      ) {
-        const animation = original.apply(this, args);
-        animation.pause();
-        return animation;
-      });
-      onTestFinished(() => {
-        animate.mockRestore();
-      });
+      // The hold lasts 150 ms, which a loaded machine can spend before the press returns.
+      holdFades();
       await page.getByRole("button", { name: "Second" }).click();
       await expect.poll(() => document.querySelector('[data-testid="client"]')).not.toBeNull();
       expect(getComputedStyle(skeletonOf("client")).opacity).toBe("0");
