@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 
 import { usePathname } from "next/navigation";
 
+import { themeSlug } from "@elmeragroup/fuse/theme";
 import { Toast } from "@elmeragroup/fuse/toast";
 
 import type { EditAction, StudioDocument } from "../lib/edits";
-import { NO_OVERRIDES } from "../lib/edits";
+import { hasEdits } from "../lib/edits";
 import { decodeShare, encodeShare, isShareFragment } from "../lib/share-codec";
 import type { ShareEncoding } from "../lib/share-codec";
 
@@ -98,7 +99,7 @@ export function retryStudio(retry: () => void, session: "keep" | "discard"): voi
 }
 
 function isPristine(document: StudioDocument, opening: StudioDocument): boolean {
-  return document.theme === opening.theme && document.overrides === NO_OVERRIDES;
+  return themeSlug(document.theme) === themeSlug(opening.theme) && !hasEdits(document.overrides);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { themeSlug } from "@elmeragroup/fuse/theme";
 import type { Density, ThemeInput } from "@elmeragroup/fuse/theme";
 import type { DensityMetricName } from "@elmeragroup/fuse/theme-catalog";
 
@@ -31,6 +32,13 @@ export type StudioDocument = {
 };
 
 export const NO_OVERRIDES: StudioOverrides = { light: {}, dark: {}, shared: {} };
+
+/** Whether any token or metric edit is left. A reset leaves its group in place, empty. */
+export function hasEdits({ light, dark, shared, density }: StudioOverrides): boolean {
+  return [light, dark, shared, density?.dense ?? {}, density?.comfortable ?? {}].some(
+    (group) => Object.keys(group).length > 0
+  );
+}
 
 type OverrideGroup = Exclude<keyof StudioOverrides, "density">;
 
@@ -178,9 +186,11 @@ function applyEdit(document: StudioDocument, action: EditAction): StudioDocument
       return next === overrides ? document : { ...document, overrides: next };
     }
     case "reset-all":
-      return overrides === NO_OVERRIDES ? document : { ...document, overrides: NO_OVERRIDES };
+      return hasEdits(overrides) ? { ...document, overrides: NO_OVERRIDES } : document;
     case "theme":
-      return { ...document, theme: action.theme };
+      return themeSlug(action.theme) === themeSlug(document.theme)
+        ? document
+        : { ...document, theme: action.theme };
     default:
       return document;
   }
