@@ -13,6 +13,7 @@ export const TourRecordSchema = Schema.Struct({
   step: Schema.optionalKey(Schema.String),
   done: Schema.optionalKey(Schema.Array(Schema.String)),
   at: Schema.Finite,
+  seen: Schema.optionalKey(Schema.Finite),
 });
 
 const TourOrigin = Schema.Literals(["user", "auto"]);

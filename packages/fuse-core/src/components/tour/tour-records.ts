@@ -27,8 +27,18 @@ export type TourRecord = {
   readonly step?: string;
   /** The ids of the steps the user finished as checklist tasks. */
   readonly done?: readonly string[];
-  /** When the record last changed, in milliseconds since the epoch. */
+  /**
+   * When the record's progress or status last changed, in milliseconds since the epoch. A merge
+   * compares it. `0` means the tour has neither yet, only a `seen` time.
+   */
   readonly at: number;
+  /**
+   * When the user last saw a step in a way that changed no progress: a one-step tip, or a run whose
+   * ending wrote no status, such as one that another tab finished. In milliseconds since the epoch.
+   * The auto-start cooldown counts from the later of `at` and `seen`, and a merge never picks a
+   * record by `seen`.
+   */
+  readonly seen?: number;
 };
 
 /**
@@ -97,6 +107,12 @@ function parseRecord(value: unknown): TourRecord | null {
     }
     record.done = value.done.filter(isString);
   }
+  if ("seen" in value && value.seen !== undefined) {
+    if (!isFiniteNumber(value.seen)) {
+      return null;
+    }
+    record.seen = value.seen;
+  }
   return record;
 }
 
@@ -155,7 +171,7 @@ function winner(current: TourRecord, incoming: TourRecord): TourRecord {
  * The winning record, with the checklist steps the losing record of the same version marked done
  * added, so a step finished on one device stays done on another.
  */
-function mergeRecord(current: TourRecord, incoming: TourRecord): TourRecord {
+function mergeProgress(current: TourRecord, incoming: TourRecord): TourRecord {
   const won = winner(current, incoming);
   const lost = won === current ? incoming : current;
   if (lost.v !== won.v || lost.done === undefined) {
@@ -165,15 +181,26 @@ function mergeRecord(current: TourRecord, incoming: TourRecord): TourRecord {
   return missing.length === 0 ? won : { ...won, done: [...(won.done ?? []), ...missing] };
 }
 
+/** The merged progress of two records, with the later of their `seen` times. */
+function mergeRecord(current: TourRecord, incoming: TourRecord): TourRecord {
+  const merged = mergeProgress(current, incoming);
+  const seen =
+    current.seen === undefined || incoming.seen === undefined
+      ? (current.seen ?? incoming.seen)
+      : Math.max(current.seen, incoming.seen);
+  return seen === undefined || seen === merged.seen ? merged : { ...merged, seen };
+}
+
 /**
  * Two record sets merged tour by tour. A record with a status beats one without, whatever their ages,
  * so a device that saw a tour half way never brings back a tour the user finished elsewhere. Between
  * two records that both have a status, or both lack one, the newer `at` wins, and `current` wins a
- * tie. The winner keeps every checklist step the other record of the same version marked done.
+ * tie. The winner keeps every checklist step the other record of the same version marked done,
+ * and the later `seen` of the two.
  *
  * @param current - The records held now.
  * @param incoming - The records to merge in.
- * @returns The merged records. It is `current` itself when no incoming record wins, and it keeps
+ * @returns The merged records. It is `current` itself when nothing incoming changes it, and it keeps
  *   every record that did not change by reference.
  *
  * @public
