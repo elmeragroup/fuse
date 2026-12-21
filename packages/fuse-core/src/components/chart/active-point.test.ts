@@ -37,6 +37,12 @@ describe("a dismissed slot", () => {
     });
   });
 
+  it("reopens when a press pins it", () => {
+    const patch = Point.press({ active: null, pinned: false }, 0, "plot");
+    expect.assert(patch !== null);
+    expect(Point.derive(closed, patch).dismissed).toBeNull();
+  });
+
   it("ignores a hover on the same slot even when the nearest series changes", () => {
     expect(Point.hover(closed, { slot: 0, near: 1 })).toBeNull();
     expect(Point.hover(closed, { slot: 1, near: 0 })).toEqual({ active: 1, source: "pointer", near: 0 });
