@@ -716,6 +716,29 @@ describe("DataTable column resizing", () => {
       await expect.poll(pairWidths).toEqual([420, 400]);
     });
 
+    // Oracle: React Fuse's inputs, each of which renders before the next. The click on B saves nothing.
+    // Arrow Right on A then saves the 400px split with A 10px wider, and each of B's two keys adds
+    // 10px, though the click's own render lands between them.
+    it("moves each of a clicked handle's keys pressed before another column's render from the last commit", async () => {
+      await mountTable("weightedPair", { width: 800 }, "B");
+      const a = handle("A");
+      const b = handle("B");
+      await expect.poll(() => [a, b].map(announced)).toEqual([400, 400]);
+
+      pointerAt(b, "pointerdown", 81, 0);
+      pointerAt(b, "pointerup", 81, 0);
+      keyAt(a, "ArrowRight");
+      keyAt(b, "ArrowRight");
+      keyAt(b, "ArrowRight");
+
+      await expect.poll(sizings).toEqual([
+        { a: 410, b: 400 },
+        { a: 410, b: 410 },
+        { a: 410, b: 420 },
+      ]);
+      await expect.poll(pairWidths).toEqual([410, 420]);
+    });
+
     /**
      * Mounts the pair in an 800px box with B's maximum at 700px, which the app lowers to 450px in the
      * update that takes a commit, and drags A 10px, up to its release.
