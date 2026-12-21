@@ -1,6 +1,10 @@
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
+import * as BrowserRouter from "effect/ui/html/BrowserRouter";
 import * as Html from "effect/ui/html/Html";
+import * as Route from "effect/ui/Route";
+import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -126,6 +130,45 @@ const NestedBars = Html.component({
             ),
         })
       )
+    ),
+});
+
+const Pages = Route.union({
+  Orders: Route.make("/"),
+  Order: Route.make("/order"),
+  Missing: Route.make("/*"),
+});
+const RoutedMessage = UiSchema.TaggedEnum({ Selected: {}, Navigated: { route: Pages } });
+
+/** A bar on the first of two pages, over a selection the app keeps above both. */
+const RoutedBar = Html.component({
+  name: "ActionBarRoutedTest",
+  props: Schema.Struct({ route: Pages }),
+  model: Schema.Struct({ route: Pages, count: Schema.Finite }),
+  message: RoutedMessage,
+}).make({
+  init: ({ props }) => ({ route: props.route, count: 0 }),
+  update: {
+    Selected: ($) => $.evolve({ count: (count) => count + 1 }),
+    Navigated: ($, { route }) => ({ ...$.model, route }),
+  },
+  subscriptions: ({ model }) => [
+    Router.subscription(Pages, model.route, (route) => RoutedMessage.Navigated({ route })),
+  ],
+  view: (h, model) =>
+    h.div.children(
+      h.button.on("click", RoutedMessage.Selected()).children("Select"),
+      h.a.attr("href", Pages.Order.href()).children("Open order"),
+      model.route._tag === "Order"
+        ? h.p.key("order").children("Order page")
+        : h.section.key("orders").children(
+            ActionBar(h, {
+              count: model.count,
+              items: [],
+              locale: "en-US",
+              view: (bar) => bar.root(h.div).children(bar.count(h.span)),
+            })
+          )
     ),
 });
 
@@ -264,6 +307,24 @@ describe("ActionBar", () => {
     await expect.poll(() => document.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
     await userEvent.click(button("Select"));
     await expect.element(page.getByRole("toolbar", { name: "Bulk actions" })).toBeVisible();
+  });
+
+  it("shows on Back when the selection was made while its page was closed", async () => {
+    const { href } = window.location;
+    onTestFinished(() => {
+      window.history.replaceState(null, "", href);
+    });
+    mountEffect((container, key) =>
+      BrowserHost.mount(RoutedBar, Router.props(Pages), container, { key }).pipe(
+        Layer.provide(BrowserRouter.layerHash({ routes: Pages }))
+      )
+    );
+    await userEvent.click(page.getByRole("link", { name: "Open order" }));
+    await expect.element(page.getByText("Order page")).toBeVisible();
+    await userEvent.click(button("Select"));
+    window.history.back();
+    await expect.element(page.getByRole("toolbar", { name: "Bulk actions" })).toBeInTheDocument();
+    await expect.poll(() => getComputedStyle(page.getByRole("toolbar").element()).opacity).toBe("1");
   });
 
   it("returns focus after Clear from a bar whose slot the consumer renamed", async () => {
