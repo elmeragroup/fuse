@@ -1,7 +1,7 @@
 import { LocalizedStringFormatter } from "@internationalized/string";
 import type { LocalizedStringDictionary } from "@internationalized/string";
 import type * as Html from "effect/ui/html/Html";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
@@ -157,4 +157,50 @@ export const cornerCloseButton = <Msg>(
       keepReader: true,
     },
     (label) => cornerCloseLeaf(h, close, { slot: options.slot, label, class: options.class })
+  );
+
+/** What the footer close button takes from its overlay. */
+export type FooterCloseOptions = {
+  /**
+   * The key of the text's `LocaleReader`, unique among the overlay view's children. The reader, and
+   * so the key, is used only when the text comes from the nearest `LocaleProvider`.
+   */
+  readonly key: string;
+  /** The consumer's text, which wins over every locale's. */
+  readonly closeLabel: string | undefined;
+  /** The overlay's `locale` option. */
+  readonly locale: SupportedLocale | undefined;
+};
+
+/**
+ * The footer close button, as React Fuse's `OverlayFooterCloseButton`: the overlay's prepared
+ * button with the overlay's `close` string as its text, as `localizedLabel` resolves it. The caller
+ * draws and keys the button on its close part during the kit's render. A `LocaleReader` draws the
+ * text only when it comes from the nearest `LocaleProvider`. The reader is the button's child, so a
+ * reader that appears, remounts or goes away keeps the button and its focus.
+ *
+ * @template Msg - The message the overlay's view sends.
+ * @param h - The consumer's view helper.
+ * @param button - The button, already drawn on the overlay's close part.
+ * @param options - The reader's key and the text's sources.
+ * @returns The button, with its text or the reader that draws it.
+ */
+export const footerCloseButton = <Msg>(
+  h: Html.H<Msg>,
+  button: TagBuilder<Msg, never, "button">,
+  options: FooterCloseOptions
+) =>
+  button.children(
+    localizedLabel(
+      h,
+      {
+        reader: LocaleReader,
+        key: options.key,
+        explicit: options.closeLabel,
+        locale: options.locale,
+        strings: overlayCloseStrings,
+        name: "close",
+      },
+      View.text
+    )
   );

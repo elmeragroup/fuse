@@ -9,11 +9,13 @@
  *   `backdrop`, `popup` and `close` parts the view gets, so a dialog the view composes from them
  *   draws the same markup.
  * - Parts: `dialog-trigger`, `dialog-portal`, `dialog-overlay`, `dialog-content`, `dialog-header`,
- *   `dialog-title`, `dialog-description` and `dialog-close`, as React Fuse writes them. The kit's
- *   parts keep their names and signatures. `backdrop` also takes `backdropBlur` and `popup` takes
- *   `size`, which React Fuse's `Dialog.Content` takes. React Fuse has no popup part of its own.
- *   React Fuse's `Dialog.Footer`, `dialog-footer` with its optional close button, has no part here
- *   yet (#1556).
+ *   `dialog-footer`, `dialog-title`, `dialog-description` and `dialog-close`, as React Fuse writes
+ *   them. The kit's parts keep their names and signatures. `backdrop` also takes `backdropBlur` and
+ *   `popup` takes `size`, which React Fuse's `Dialog.Content` takes. React Fuse has no popup part of
+ *   its own.
+ * - Footer: `footer` is React Fuse's `Dialog.Footer`. With `showCloseButton`, it draws an outline
+ *   Button after the consumer's children, on the kit's `close` part, as React Fuse draws a
+ *   `Dialog.Close` there. The corner close button and the footer close button can both show.
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
  *   ancestor does not confine the popup. That needs the Popover API, which sets this package's
  *   browser floor at Chrome 114, Safari 17 and Firefox 128. Without it the kit draws the popup in
@@ -34,8 +36,9 @@
  *   closed set, while the old detail is still drawn, as React Fuse's uncontrolled dialog closes with
  *   the Sheet or the pane it was in. A consumer that ignores it keeps the dialog open in the new
  *   layout.
- * - Strings: the close button's name is `closeLabel` when given, else the `close` string in the
- *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
+ * - Strings: the corner close button's name and the footer close button's text are each its own
+ *   `closeLabel` when given, else the `close` string in the `locale` option, else in the nearest
+ *   `LocaleProvider`'s locale, else in `en-US`.
  */
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
@@ -45,10 +48,12 @@ import * as View from "effect/ui/View";
 import type { dialogContentVariants } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
-import { DialogFrame } from "./internal/dialog-parts";
+import { Button } from "./button";
+import { dialogFooter, DialogFrame } from "./internal/dialog-parts";
 import { failureBoundary } from "./internal/failure-boundary";
 import { OpeningFocus } from "./internal/opening-focus";
-import { cornerCloseButton } from "./internal/overlay-close";
+import { cornerCloseButton, footerCloseButton } from "./internal/overlay-close";
+import { forwardLast } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 type KitDialogParts = Component.Headless.Parts<typeof KitDialog>;
@@ -79,10 +84,21 @@ export type DialogContentOptions = DialogBackdropOptions &
     readonly closeLabel?: string | undefined;
   };
 
+/** What the `footer` part draws besides the consumer's children. */
+export type DialogFooterOptions = {
+  /**
+   * Whether the footer draws an outline close button after its children. It is separate from the
+   * corner close button that `content` draws.
+   */
+  readonly showCloseButton?: boolean | undefined;
+  /** The footer close button's text, which wins over every locale's. */
+  readonly closeLabel?: string | undefined;
+};
+
 /**
  * The parts a Fuse dialog gives its `view`: the kit dialog's state and its parts, under the kit's
- * names and signatures, drawn from Fuse's dialog recipes, `header`, and `content`, which draws the
- * portal, scrim, popup and close button at once from those same parts.
+ * names and signatures, drawn from Fuse's dialog recipes, `header`, `footer`, and `content`, which
+ * draws the portal, scrim, popup and close button at once from those same parts.
  *
  * @template Msg - The message the dialog's view sends.
  */
@@ -123,6 +139,21 @@ export type DialogParts<Msg> = Omit<
   readonly close: KitDialogParts["close"];
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
   readonly header: <B extends View.PartTarget<"div">>(element: B) => ReturnType<B["attr"]>;
+  // A method, so its parameter is checked bivariantly and `DialogParts` stays assignable to a wider
+  // message's parts, as it was before the part existed.
+  /**
+   * The consumer's `h.div`, drawn as the footer that holds the dialog's actions, stacked on narrow
+   * screens and in a row at the popup's end from `sm`. With `showCloseButton`, the close button
+   * follows the consumer's children and closes the dialog as the `close` part does. Several footers
+   * can each show it. Without `closeLabel` or the dialog's `locale`, the close button's text reads
+   * the nearest `LocaleProvider` through a reader the footer gets when a parent takes it as a child.
+   * Pass the `footer(...)` result to each parent that draws it, and do not place one parent that
+   * already holds the footer in two places.
+   */
+  footer<R = never>(
+    element: TagBuilder<Msg, R, "div">,
+    options?: DialogFooterOptions
+  ): TagBuilder<Msg, R, "div">;
   /**
    * The portal, the scrim and the popup around `body`, with the corner close button after it, or
    * `undefined` while the dialog is closed. The kit's portal stays where the dialog is drawn, so a
@@ -165,6 +196,14 @@ export const Dialog = <Msg, RV = never, RF = never>(
       OpeningFocus(h, {
         ...failureBoundary(kit),
         view: (focus) => {
+          // A footer close's text reader, drawn only when the text comes from the nearest
+          // `LocaleProvider`, needs a key unique among this view's children. The count advances in
+          // the hook that draws each closing footer, once for every footer built, even when one
+          // `footer(...)` builder is keyed twice, and only a reader uses the number. It is declared
+          // in each call of this view, so it starts at 0 in every render. A footer drawn before
+          // another, or a hook that runs again, shifts a later number, which remounts only that
+          // reader's text: the button around it keeps its own key within its footer.
+          let footerCloses = 0;
           const popup = View.wrapPart(
             parts.popup,
             <B extends View.PartTarget<"div">>(
@@ -178,6 +217,29 @@ export const Dialog = <Msg, RV = never, RF = never>(
           return view({
             ...parts,
             popup,
+            footer: (element, { showCloseButton = false, closeLabel }: DialogFooterOptions = {}) => {
+              const footer = dialogFooter(element);
+              if (!showCloseButton) return footer;
+              // The button is drawn on the kit's close part in this render, keyed within its footer
+              // so it keeps its node, and its focus, whatever the consumer draws around it. The key
+              // derives from this instance's path, so a key the consumer writes on a child of the
+              // footer does not match it.
+              const button = Button(h, {
+                element: parts.close(h.button.attr("data-slot", "button").key(h.id("dialog-footer-close"))),
+                variant: "outline",
+              });
+              // The close button follows every child the consumer gives the footer, its own
+              // `forward` hooks' included, as React Fuse's follows `children`.
+              return forwardLast(footer, (node) => {
+                footerCloses += 1;
+                const close = footerCloseButton(h, button, {
+                  key: `dialog-footer-close-label-${String(footerCloses)}`,
+                  closeLabel,
+                  locale,
+                });
+                return node.children(close);
+              });
+            },
             content: (contentOptions, ...body) =>
               parts.portal(h.div)?.children(
                 scrim ? parts.backdrop(h.div, contentOptions) : undefined,

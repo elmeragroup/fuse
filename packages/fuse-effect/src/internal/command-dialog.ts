@@ -34,7 +34,7 @@ export type CommandDialogContentOptions = {
  *
  * @template Msg - The message the dialog's view sends.
  */
-export type CommandDialogParts<Msg> = Omit<DialogParts<Msg>, "popup" | "content"> & {
+export type CommandDialogParts<Msg> = Omit<DialogParts<Msg>, "popup" | "footer" | "content"> & {
   /**
    * The consumer's `h.div`, drawn as the palette's popup near the top of the viewport. It is the
    * kit's popup drawn from the palette's recipe, as React Fuse's is Base UI's popup and not

@@ -14,6 +14,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { Button } from "../src/button";
 import { Dialog } from "../src/dialog";
+import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's dialog.browser.test.tsx: the popup named by its title and
@@ -216,6 +217,187 @@ const Notice = Html.component({
       })
     ),
 });
+
+const FOOTER_LOCALES = ["nb-NO", "sv-SE", "en-US", "fi-FI"] as const;
+
+const FootedMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean, reason: Schema.String } });
+
+/**
+ * How `Footed` draws its footer: `closing` holds Accept and the footer close button, `bare` holds
+ * Accept with the options left out, `several` draws two unkeyed closing footers and a keyed one,
+ * `forwarded` gives the footer a Save button through the consumer's own `forward` hook, `sections`
+ * draws a closing footer keyed `actions` in each of two sections, `late` draws a closing footer
+ * keyed after `footer(...)`, `reused` keys one closing footer builder twice, `reused-section` places
+ * one section built around a closing footer twice, and `own-key` holds the consumer's Save button
+ * keyed `dialog-footer-close`.
+ */
+const FOOTER_LAYOUTS = [
+  "closing",
+  "bare",
+  "several",
+  "forwarded",
+  "sections",
+  "late",
+  "reused",
+  "reused-section",
+  "own-key",
+] as const;
+
+const FootedProps = Schema.Struct({
+  closeLabel: Schema.NullOr(Schema.String),
+  cornerCloseLabel: Schema.NullOr(Schema.String),
+  locale: Schema.NullOr(Schema.Literals(FOOTER_LOCALES)),
+  provider: Schema.NullOr(Schema.Literals(FOOTER_LOCALES)),
+  innerProvider: Schema.NullOr(Schema.Literals(FOOTER_LOCALES)),
+  layout: Schema.Literals(FOOTER_LAYOUTS),
+  inserted: Schema.Boolean,
+});
+
+/**
+ * A dialog with a footer drawn as `layout` names, beside the corner close button, with each close
+ * button's own label, the dialog's `locale`, a `LocaleProvider` around it and another around its
+ * popup inside the view set by props. With `inserted`, the footer draws an unkeyed Save button
+ * before Accept, or in `late`, another late-keyed closing footer goes before it. It prints the reasons of the close requests the dialog sent.
+ */
+const Footed = Html.component({
+  name: "Footed",
+  props: FootedProps,
+  model: Schema.Struct({ open: Schema.Boolean, closes: Schema.Array(Schema.String) }),
+  message: FootedMessage,
+}).make({
+  init: () => ({ open: false, closes: [] }),
+  update: {
+    Requested: ($, { open, reason }) =>
+      $.evolve({ open: () => open, closes: (all) => (open ? all : [...all, reason]) }),
+  },
+  view: (h, model) => {
+    const save = h.button.attr("type", "button").children("Save");
+    const actions = [...(h.props.inserted ? [save] : []), h.button.attr("type", "button").children("Accept")];
+    const closing = { showCloseButton: true, closeLabel: h.props.closeLabel ?? undefined };
+    const body = h.div.children(
+      Dialog(h, {
+        props: { open: model.open },
+        locale: h.props.locale ?? undefined,
+        onEmit: {
+          RequestedOpen: () => FootedMessage.Requested({ open: true, reason: "" }),
+          RequestedClose: ({ reason }) => FootedMessage.Requested({ open: false, reason }),
+          Settled: () => undefined,
+        },
+        view: (dialog) => {
+          const footers = () => {
+            switch (h.props.layout) {
+              case "closing":
+                return [dialog.footer(h.div, closing).children(...actions)];
+              case "bare":
+                return [dialog.footer(h.div).children(...actions)];
+              case "several":
+                return [
+                  dialog.footer(h.div, closing).children(...actions),
+                  dialog.footer(h.div, closing).children(...actions),
+                  dialog.footer(h.div.key("wide"), closing).children(...actions),
+                ];
+              case "forwarded":
+                return [
+                  dialog
+                    .footer(
+                      h.div.forward((node) => node.children(save)),
+                      closing
+                    )
+                    .children(...actions),
+                ];
+              case "sections":
+                return [
+                  h.section.children(dialog.footer(h.div.key("actions"), closing).children(...actions)),
+                  h.section.children(dialog.footer(h.div.key("actions"), closing).children(...actions)),
+                ];
+              case "late":
+                return [
+                  ...(h.props.inserted
+                    ? [dialog.footer(h.div, closing).children(h.span.children("Draft saved")).key("draft")]
+                    : []),
+                  dialog.footer(h.div, closing).children(h.span.children("Terms")).key("terms"),
+                ];
+              case "reused": {
+                const footer = dialog.footer(h.div, closing);
+                return [
+                  footer.key("draft").children(h.span.children("Draft")),
+                  footer.key("terms").children(h.span.children("Terms")),
+                ];
+              }
+              case "reused-section": {
+                const section = h.section.children(dialog.footer(h.div, closing).children(...actions));
+                return [section.key("draft"), section.key("terms")];
+              }
+              case "own-key":
+                return [dialog.footer(h.div, closing).children(save.key("dialog-footer-close"))];
+            }
+          };
+          const content = dialog.content(
+            { closeLabel: h.props.cornerCloseLabel ?? undefined },
+            dialog.title(h.h2).children("Contract terms"),
+            ...footers()
+          );
+          const inner = h.props.innerProvider;
+          return h.div.children(
+            dialog.trigger(h.button).children("Open terms"),
+            inner === null
+              ? content
+              : LocaleProvider(h, { props: { locale: inner }, view: () => h.div.children(content) })
+          );
+        },
+      }),
+      h.output.attr("aria-label", "Closes").children(model.closes.join(","))
+    );
+    return h.props.provider === null
+      ? body
+      : LocaleProvider(h, { props: { locale: h.props.provider }, view: () => body });
+  },
+});
+
+const FOOTED_DEFAULTS = {
+  closeLabel: null,
+  cornerCloseLabel: null,
+  locale: null,
+  provider: null,
+  innerProvider: null,
+  layout: "closing",
+  inserted: false,
+} as const;
+
+/**
+ * Mounts `Footed` with `props`, and returns a function that sets its props to `props` with `change`
+ * over them.
+ */
+function mountFooted(props: typeof FootedProps.Type): (change: Partial<typeof FootedProps.Type>) => void {
+  let setProps: ((next: typeof FootedProps.Type) => void) | undefined;
+  mountEffect((container, key) =>
+    Layer.effectDiscard(
+      BrowserHost.mountEffect(Footed, props, container, { key }).pipe(
+        Effect.map((root) => {
+          setProps = (next) => root.setProps(next);
+        })
+      )
+    )
+  );
+  return (change) => {
+    if (setProps === undefined) throw new Error("Expected the dialog to be mounted");
+    setProps({ ...props, ...change });
+  };
+}
+
+/** The text of each child of each footer in the open dialog, one list per footer. */
+function footerTexts(): ReadonlyArray<ReadonlyArray<string>> {
+  return Array.from(document.querySelectorAll('[data-slot="dialog-footer"]'), (footer) =>
+    Array.from(footer.children, (child) => child.textContent)
+  );
+}
+
+/** The footer close button: the button after the consumer's children in the open dialog's last footer. */
+function footerClose(): HTMLElement {
+  const close = Array.from(document.querySelectorAll('[data-slot="dialog-footer"]')).at(-1)?.lastElementChild;
+  if (!(close instanceof HTMLElement)) throw new Error("Expected the footer close button");
+  return close;
+}
 
 async function open(): Promise<HTMLElement> {
   await userEvent.click(page.getByRole("button", { name: "Open terms" }));
@@ -421,4 +603,169 @@ describe("Dialog", () => {
       await expect.element(page.getByRole("status", { name: "Requests" })).toHaveTextContent("Checked 0");
     }
   );
+
+  // The footer's `closeLabel` names only the footer close button; the corner one reads the locale.
+  it.each([
+    [
+      "closeLabel over the locale option and the provider's",
+      { closeLabel: "Done", locale: "fi-FI", provider: "nb-NO" },
+      "Done",
+      "Sulje",
+    ],
+    ["the locale option over the provider's", { locale: "fi-FI", provider: "nb-NO" }, "Sulje", "Sulje"],
+    ["the provider's locale", { provider: "sv-SE" }, "Stäng", "Stäng"],
+    [
+      "the locale of a provider around the popup inside the view",
+      { provider: "en-US", innerProvider: "fi-FI" },
+      "Sulje",
+      "Sulje",
+    ],
+    ["en-US with neither", {}, "Close", "Close"],
+  ] as const)("names the close buttons with %s", async (_label, options, footerName, cornerName) => {
+    mountEffect((container, key) =>
+      BrowserHost.mount(Footed, { ...FOOTED_DEFAULTS, ...options }, container, { key })
+    );
+    const popup = await open();
+    const close = page.elementLocator(footerClose());
+    await expect.element(close).toHaveRole("button");
+    await expect.element(close).toHaveAccessibleName(footerName);
+    const corner = popup.querySelector('[data-slot="dialog-close"]');
+    if (!(corner instanceof HTMLElement)) throw new Error("Expected the corner close button");
+    await expect.element(page.elementLocator(corner)).toHaveAccessibleName(cornerName);
+  });
+
+  // The footer close button keeps its identity, and so its focus, when the consumer draws something
+  // before it: an unkeyed button in its footer, or another footer before a footer keyed after
+  // `footer(...)`.
+  it.each([
+    ["an unkeyed button is drawn before it", "closing", [["Save", "Accept", "Close"]]],
+    [
+      "a footer is drawn before its footer, keyed after the part",
+      "late",
+      [
+        ["Draft saved", "Close"],
+        ["Terms", "Close"],
+      ],
+    ],
+  ] as const)("keeps focus on the footer close button when %s", async (_label, layout, texts) => {
+    const change = mountFooted({ ...FOOTED_DEFAULTS, layout });
+    await open();
+    const close = footerClose();
+    close.focus();
+    await expect.element(page.elementLocator(close)).toHaveFocus();
+    change({ inserted: true });
+    await expect.poll(footerTexts).toEqual(texts);
+    await expect.element(page.elementLocator(footerClose())).toHaveFocus();
+  });
+
+  // Only the provider case draws a reader around the text, so the text moves in and out of one when
+  // `closeLabel` comes and goes. The reader is the button's child, so the button keeps its focus.
+  it("keeps focus on the footer close button when its closeLabel is set and cleared", async () => {
+    const change = mountFooted(FOOTED_DEFAULTS);
+    await open();
+    footerClose().focus();
+    await expect.element(page.elementLocator(footerClose())).toHaveFocus();
+    change({ closeLabel: "Done" });
+    await expect.element(page.getByRole("button", { name: "Done" })).toHaveFocus();
+    change({ closeLabel: null });
+    await expect.poll(() => footerClose().textContent).toBe("Close");
+    const close = page.elementLocator(footerClose());
+    await expect.element(close).toHaveAccessibleName("Close");
+    await expect.element(close).toHaveFocus();
+  });
+
+  // React Fuse's footer close button follows the footer's children, and draws only with
+  // `showCloseButton`.
+  it.each([
+    ["only the consumer's children with the options left out", "bare", [["Accept"]]],
+    ["the close button after the consumer's children", "closing", [["Accept", "Close"]]],
+    [
+      "the close button after a child the consumer's forward hook adds",
+      "forwarded",
+      [["Accept", "Save", "Close"]],
+    ],
+    [
+      "a close button in each of three footers",
+      "several",
+      [
+        ["Accept", "Close"],
+        ["Accept", "Close"],
+        ["Accept", "Close"],
+      ],
+    ],
+    [
+      "a close button in each of two footers keyed alike in two sections",
+      "sections",
+      [
+        ["Accept", "Close"],
+        ["Accept", "Close"],
+      ],
+    ],
+    [
+      "a close button in each of two footers one footer builder draws",
+      "reused",
+      [
+        ["Draft", "Close"],
+        ["Terms", "Close"],
+      ],
+    ],
+    [
+      "the close button after the consumer's button keyed dialog-footer-close",
+      "own-key",
+      [["Save", "Close"]],
+    ],
+  ] as const)("draws %s", async (_label, layout, texts) => {
+    mountEffect((container, key) =>
+      BrowserHost.mount(Footed, { ...FOOTED_DEFAULTS, layout }, container, { key })
+    );
+    await open();
+    expect(footerTexts()).toEqual(texts);
+  });
+
+  // A section that already holds a footer, placed twice, carries the footer's one text reader. It
+  // draws in both places only when the text comes from `closeLabel` or the dialog's `locale`, which
+  // draw no reader.
+  it.each([
+    ["closeLabel", { closeLabel: "Done" }, "Done"],
+    ["the dialog's locale", { locale: "fi-FI" }, "Sulje"],
+  ] as const)(
+    "draws a close button in each placement of a section built around one footer with %s",
+    async (_label, options, closeText) => {
+      mountEffect((container, key) =>
+        BrowserHost.mount(Footed, { ...FOOTED_DEFAULTS, ...options, layout: "reused-section" }, container, {
+          key,
+        })
+      );
+      await open();
+      expect(footerTexts()).toEqual([
+        ["Accept", closeText],
+        ["Accept", closeText],
+      ]);
+    }
+  );
+
+  it("closes from the footer close button with the close part's request", async () => {
+    mountEffect((container, key) => BrowserHost.mount(Footed, FOOTED_DEFAULTS, container, { key }));
+    await open();
+    await userEvent.click(page.elementLocator(footerClose()));
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await expect.element(page.getByRole("status", { name: "Closes" })).toHaveTextContent("close-press");
+    await expect.element(page.getByRole("button", { name: "Open terms" })).toHaveFocus();
+  });
+
+  it("names the corner and the footer close buttons each by its own label when both show", async () => {
+    mountEffect((container, key) =>
+      BrowserHost.mount(
+        Footed,
+        { ...FOOTED_DEFAULTS, closeLabel: "Done", cornerCloseLabel: "Dismiss" },
+        container,
+        { key }
+      )
+    );
+    await open();
+    await expect
+      .element(page.getByRole("button", { name: "Dismiss", exact: true }))
+      .toHaveAttribute("data-slot", "dialog-close");
+    await expect.element(page.elementLocator(footerClose())).toHaveAccessibleName("Done");
+  });
 });

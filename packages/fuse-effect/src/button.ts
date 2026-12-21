@@ -11,8 +11,7 @@
  *   `button-pending-indicator` while pending. Composed on another part, such as `dialog.trigger`,
  *   the button keeps that part's slot, as React Fuse's `render={<Button />}` does.
  * - Wrap: `wrap` is React Fuse's `wrap` prop and writes the same `data-wrap`, so the label wraps
- *   in the same parts, where Effect has them. Effect Dialog has no footer part yet (#1556), so
- *   among the dialogs only AlertDialog's footer wraps a Button without it.
+ *   in the same parts, where Effect has them, such as a Dialog's or AlertDialog's footer.
  * - Forms: `type` is `"button"` unless `props.type` says otherwise, as in React Fuse.
  * - Focus: `focusableWhenDisabled` keeps a disabled button in the tab order with `aria-disabled`.
  * - Pending: `pending` is React Fuse's `isPending`, drawn with the kit's own pending pattern, a
@@ -75,8 +74,8 @@ export type ButtonOptions<Msg, R> = NonNullable<Parameters<typeof KitButton<Msg,
    * writes `data-wrap`. Leave it off where the container takes its width from the button, such as a
    * content-sized wrapper or an `auto` grid track, or with a negative margin on the Button. There a
    * wrapping label shrinks to a letter per line. A square `icon*` size stays on one line. A Button
-   * wraps without it as a direct child of AlertDialog's footer, Sheet's footer or `Item.Actions`,
-   * and as Toast's and Alert's actions. The Button stays no wider than its container.
+   * wraps without it as a direct child of a Dialog's or AlertDialog's footer, Sheet's footer or
+   * `Item.Actions`, and as Toast's and Alert's actions. The Button stays no wider than its container.
    * `whitespace-nowrap` keeps one line, and a label wider than the container runs past the Button's
    * edges. Use `truncate` to keep one line and clip it. A `min-h-*` class sets the minimum height,
    * and an unprefixed `h-*` or `size-*` class a fixed height with no minimum. A prefixed height

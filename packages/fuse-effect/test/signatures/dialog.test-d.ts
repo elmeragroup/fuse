@@ -57,3 +57,20 @@ export const closeKeepsRequirements: Exactly<
   ReturnType<typeof parts.close<typeof storeButton>>,
   typeof storeButton
 > = true;
+
+// The footer takes its options beside the consumer's `div` and keeps its requirements, as the other
+// parts Fuse adds do.
+parts.footer(h.div, { showCloseButton: true, closeLabel: "Done" }).children("Body");
+parts.footer(h.div).children("Body");
+// @ts-expect-error -- the footer is a `<div>`, as React Fuse's `Dialog.Footer` is.
+parts.footer(h.section);
+export const footerKeepsRequirements: Exactly<
+  ReturnType<typeof parts.footer<"Store">>,
+  typeof storeDiv
+> = true;
+
+// A dialog's parts for one message pass where a wider message's parts are expected, as on main,
+// so a helper written for a view's whole message type takes a narrower view's parts.
+declare const openParts: DialogParts<"open">;
+const readsOpen = (dialog: DialogParts<"open" | "save">): boolean => dialog.open;
+readsOpen(openParts);

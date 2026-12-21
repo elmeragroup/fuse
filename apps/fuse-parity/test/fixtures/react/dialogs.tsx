@@ -29,7 +29,13 @@ function DialogOracle(options: DialogFixtureOptions): ReactElement {
             <Dialog.Title>Contract terms</Dialog.Title>
             <Dialog.Description>Read before you sign.</Dialog.Description>
           </Dialog.Header>
-          <Dialog.Close>Decline</Dialog.Close>
+          {options.footer === true ? (
+            <Dialog.Footer showCloseButton>
+              <Dialog.Close>Decline</Dialog.Close>
+            </Dialog.Footer>
+          ) : (
+            <Dialog.Close>Decline</Dialog.Close>
+          )}
         </Dialog.Content>
       </Dialog.Root>
     </>

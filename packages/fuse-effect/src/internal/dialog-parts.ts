@@ -25,9 +25,19 @@ type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 type KitDialogParts = Component.Headless.Parts<typeof KitDialog>;
 
 /** The kit dialog's parts as Fuse draws them, which Dialog and AlertDialog both hand their `view`. */
-export type StyledDialogParts = Omit<DialogParts<never>, "header" | "content">;
+export type StyledDialogParts = Omit<DialogParts<never>, "header" | "footer" | "content">;
 
 const slots = dialogVariants();
+
+/**
+ * Draws the consumer's builder as the dialog's footer, from the dialog recipe's footer slot. Dialog's
+ * `footer` part and AlertDialog's `content` both draw their footer with it.
+ *
+ * @param element - The consumer's builder.
+ * @returns The builder with the footer's class and `data-slot`.
+ */
+export const dialogFooter = <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+  styled(element, slots.footer(), { "data-slot": "dialog-footer" });
 
 /** A popup drawn from another recipe than the dialog's, such as CommandDialog's palette. */
 export type DialogPopupLook = {
@@ -135,7 +145,7 @@ export const DialogFrame = <Msg, RV = never, RF = never>(
     readonly triggerSlot?: string | undefined;
     /** The popup's look, the dialog content recipe's when left out. */
     readonly popup?: DialogPopupLook | undefined;
-    readonly view: (parts: Omit<DialogParts<Msg>, "content">) => View.Content<NoInfer<Msg>, RV>;
+    readonly view: (parts: Omit<DialogParts<Msg>, "footer" | "content">) => View.Content<NoInfer<Msg>, RV>;
   }
 ) => {
   const { view, triggerSlot = "dialog-trigger", popup, ...kit } = options;
