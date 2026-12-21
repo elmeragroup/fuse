@@ -172,6 +172,7 @@ export { Dialog } from "./dialog";
 export type {
   DialogBackdropOptions,
   DialogContentOptions,
+  DialogFooterOptions,
   DialogParts,
   DialogPopupOptions,
   DialogSize,

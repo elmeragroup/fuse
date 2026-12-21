@@ -298,25 +298,55 @@ export const withFinished = <B extends View.PartTarget<string>>(
   element: B,
   hook: (node: FinishedElement) => ForwardPatch
 ): ReturnType<B["attr"]> =>
-  edited(element, (builder) => {
+  edited(element, (builder) =>
     // `forward` wraps the hook in the part layer the builder is drawn in, if any, so it is set
     // through `forward` and then moved to the front.
-    const hooked = builder.forward((node) =>
-      patched(
-        node,
-        hook({ tag: node.tag, elementAttrs: node.elementAttrs, hasChildren: (node.content?.length ?? 0) > 0 })
+    finishingFirst(
+      builder.forward((node) =>
+        patched(
+          node,
+          hook({
+            tag: node.tag,
+            elementAttrs: node.elementAttrs,
+            hasChildren: (node.content?.length ?? 0) > 0,
+          })
+        )
       )
-    );
-    const hooks = hooked.hooks ?? [];
-    const finishing = hooks.at(-1);
-    if (finishing === undefined) return hooked;
-    const first = View.withFields(hooked, {});
-    // Upstream debt (#1434): `effect/ui` gives no way to set a hook that runs last, and
-    // `withFields` types no `hooks`, the list `forward` appends to, so the copy takes the reordered
-    // list by assignment. The copy is this call's own, and the list holds the same hooks.
-    Object.assign(first, { hooks: [finishing, ...hooks.slice(0, -1)] });
-    return first;
-  });
+    )
+  );
+
+/**
+ * A copy of `hooked` with the `forward` hook set last moved to the front of its list, where Effect
+ * UI runs it last, on the element itself, after every other hook on the builder.
+ */
+const finishingFirst = <B extends Parameters<typeof View.withFields>[0]>(hooked: B): B => {
+  const hooks = hooked.hooks ?? [];
+  const finishing = hooks.at(-1);
+  if (finishing === undefined) return hooked;
+  const first = View.withFields(hooked, {});
+  // Upstream debt (#1434): `effect/ui` gives no way to set a hook that runs last, and
+  // `withFields` types no `hooks`, the list `forward` appends to, so the copy takes the reordered
+  // list by assignment. The copy is this call's own, and the list holds the same hooks.
+  Object.assign(first, { hooks: [finishing, ...hooks.slice(0, -1)] });
+  return first;
+};
+
+/**
+ * Sets `place` as a `forward` hook that runs after every other `forward` hook on the builder, the
+ * consumer's included, as `withFinished`'s hook does. Use it for a part that adds a node that sends
+ * a message, such as a close button, after every child the consumer gives the element, however the
+ * consumer gives it. `withFinished`'s `append` takes only message-free nodes.
+ *
+ * @template Msg - The message the element's handlers send.
+ * @template R - The element's requirements.
+ * @param element - The consumer's builder.
+ * @param place - Takes the finished element and returns it changed, such as with a child added.
+ * @returns The builder with the hook.
+ */
+export const forwardLast = <Msg, R>(
+  element: TagBuilder<Msg, R, "div">,
+  place: (node: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">
+): TagBuilder<Msg, R, "div"> => finishingFirst(element.forward(place));
 
 /**
  * Writes each attribute of `defaults` that the element does not have when it is built, so an

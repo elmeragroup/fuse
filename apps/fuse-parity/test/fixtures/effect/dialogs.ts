@@ -18,9 +18,14 @@ const DialogFixtureProps = Schema.Struct({
   locale: Schema.Literals(["nb-NO", "sv-SE", "en-US", "fi-FI"]),
   closeLabel: Schema.NullOr(Schema.String),
   popupClass: Schema.NullOr(Schema.String),
+  /** Whether Decline sits in the dialog's footer, which draws its own close button after it. */
+  footer: Schema.optional(Schema.Boolean),
 });
 
-/** A button behind the dialog, then a Fuse dialog with a title, a description and a Decline close. */
+/**
+ * A button behind the dialog, then a Fuse dialog with a title, a description and a Decline close,
+ * in a footer with its close button when `footer` is set.
+ */
 const DialogFixture = Html.component({
   name: "DialogFixture",
   props: DialogFixtureProps,
@@ -54,7 +59,11 @@ const DialogFixture = Html.component({
                   dialog.title(h.h2).children("Contract terms"),
                   dialog.description(h.p).children("Read before you sign.")
                 ),
-              dialog.close(h.button).children("Decline")
+              h.props.footer === true
+                ? dialog
+                    .footer(h.div, { showCloseButton: true })
+                    .children(dialog.close(h.button).children("Decline"))
+                : dialog.close(h.button).children("Decline")
             )
           ),
       })

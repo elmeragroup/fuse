@@ -74,7 +74,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { Button } from "./button";
 import type { DialogBackdropOptions, DialogParts, DialogPopupOptions } from "./dialog";
-import { decoratedDialogParts } from "./internal/dialog-parts";
+import { decoratedDialogParts, dialogFooter } from "./internal/dialog-parts";
 import { GuardRepeatedEnter } from "./internal/enter-repeat-guard";
 import { failureBoundary } from "./internal/failure-boundary";
 import { makeLocaleReader } from "./internal/locale-reader";
@@ -165,7 +165,7 @@ export type AlertDialogContentOptions<Msg> = DialogBackdropOptions &
  *
  * @template Msg - The message the dialog's view sends.
  */
-export type AlertDialogParts<Msg> = Omit<DialogParts<Msg>, "header" | "content"> & {
+export type AlertDialogParts<Msg> = Omit<DialogParts<Msg>, "header" | "footer" | "content"> & {
   /**
    * The portal, the scrim and the popup with the title, the icon, `body` as the description, Cancel
    * and the action, or `undefined` while the dialog is closed.
@@ -331,10 +331,7 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                                   h.div.class(alert.titleLine()).children(icon)
                                 ),
                               parts.description(h.p).children(...body),
-                              h.div
-                                .attrs({ "data-slot": "dialog-footer" })
-                                .class(slots.footer())
-                                .children(cancel, action)
+                              dialogFooter(h.div).children(cancel, action)
                             )
                         );
                     },

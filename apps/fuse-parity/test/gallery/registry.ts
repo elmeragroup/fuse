@@ -441,7 +441,19 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
       ["inline", { layout: "inline", dividers: true }],
     ])
   ),
-  entry("dialog", "Dialog", ...each(renderDialogOracle, mountDialog, [["default", DIALOG]], true)),
+  entry(
+    "dialog",
+    "Dialog",
+    ...each(
+      renderDialogOracle,
+      mountDialog,
+      [
+        ["default", DIALOG],
+        ["footer", { ...DIALOG, footer: true }],
+      ],
+      true
+    )
+  ),
   entry("dropdown-menu", "DropdownMenu", only("default", renderDropdownMenuOracle, mountDropdownMenu, true)),
   entry("empty", "Empty", only("default", renderEmptyOracle, mountEmpty)),
   entry(

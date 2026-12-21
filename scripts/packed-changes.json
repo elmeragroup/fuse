@@ -1,10 +1,16 @@
 {
-  "fuse types declaration core/components/field/field-variants.d.ts": "08db133445495d6b0e277386fac80e19fb6ae78294bf177fb70e8c66a6a7f307 -> 25a78cd43be1022fcc70661c38571651734fee7841b94932d712b388f49ffb6d",
-  "fuse-effect runtime .": "99343af12511fe5545dc7fb02e47fc74699848a0a780549cf6221947f644f204 -> e5997e2293ecf6019e4e62dce7f21f6f160342199fbec16fd3c682396b52d4b1",
-  "fuse-effect runtime ./field": "00a896fb2ad9a9453d2b580675d225f8234f596f22db6b52fc8039e271538038 -> a0a01b29913fcefe4097982eaf2fdf3bf65986cc7dc38dfdd053db5718af7a7c",
-  "fuse-effect types .#FieldContent": "absent -> 3b67c8d65919870bc0a1e607cf0636f259891dcaa4107f121b061b745381b0c4",
-  "fuse-effect types ./field#FieldContent": "absent -> 3b67c8d65919870bc0a1e607cf0636f259891dcaa4107f121b061b745381b0c4",
-  "fuse-effect types declaration core/components/field/field-variants.d.ts": "08db133445495d6b0e277386fac80e19fb6ae78294bf177fb70e8c66a6a7f307 -> 25a78cd43be1022fcc70661c38571651734fee7841b94932d712b388f49ffb6d",
-  "fuse-effect types declaration field.d.ts": "4f111e9db960bbf3918c63a3d08d64e8f1eb6582e81e353e2caafad379e58ec7 -> 007b5543acaf837e6967bbd39fd50b480d44bad5d31799be538e72c5d66bbb0e",
-  "fuse-effect types declaration index.d.ts": "6460a8cb683264b51116a94418b3383c5fc1088f3483f6cd48192b6e42fdddd1 -> daf7b49dcc372076710934d89b7b1391eef95d7584f71969ba378f211bce1e8e"
+  "fuse-effect types .#AlertDialogParts": "871641c432b03e4c327f96322bbcbc8eb5f979923e0ab8a3747f168095b1cc60 -> 4b99723454541bf7124ba000a3606393654f7149f790b5c80e670f11baa6f49c",
+  "fuse-effect types .#CommandDialogParts": "851154a6ddf63894977d822ad2fee32fc5827cee744bc974eb14a0c020a25161 -> 0d83084287253b6df2ea08393b77f9ecbf0b92e5a488909ad8e46539b63f55ac",
+  "fuse-effect types .#DialogFooterOptions": "absent -> 2837903dc3c86ab961e9cc1aabbc665caf1bf7da903bad435ea63377f0746c70",
+  "fuse-effect types .#DialogParts": "5c4b2dc23fd40bf4b313cefa4446ef1a67314ce9a657b936435f54de201a6b3c -> a7b5081581b6f368804dbfb4d28b50c54b1681bbc55d9658d46071d338ea51b2",
+  "fuse-effect types ./alert-dialog#AlertDialogParts": "871641c432b03e4c327f96322bbcbc8eb5f979923e0ab8a3747f168095b1cc60 -> 4b99723454541bf7124ba000a3606393654f7149f790b5c80e670f11baa6f49c",
+  "fuse-effect types ./command#CommandDialogParts": "851154a6ddf63894977d822ad2fee32fc5827cee744bc974eb14a0c020a25161 -> 0d83084287253b6df2ea08393b77f9ecbf0b92e5a488909ad8e46539b63f55ac",
+  "fuse-effect types ./dialog#DialogFooterOptions": "absent -> 2837903dc3c86ab961e9cc1aabbc665caf1bf7da903bad435ea63377f0746c70",
+  "fuse-effect types ./dialog#DialogParts": "5c4b2dc23fd40bf4b313cefa4446ef1a67314ce9a657b936435f54de201a6b3c -> a7b5081581b6f368804dbfb4d28b50c54b1681bbc55d9658d46071d338ea51b2",
+  "fuse-effect types declaration alert-dialog.d.ts": "69360d1599ab0c49172761fc7499cece35ffdd36990768489e97af47716da0c4 -> 3afb5de78cb1247a2f0d793228ade6593a66371979e98b3b946649a2983b5eba",
+  "fuse-effect types declaration dialog.d.ts": "4c024fd52497dcd99e296510d95a0318fd7a43254ec6008a826728168b9c6658 -> 3121a3972074fab836ce64c52b44d444f1a13ff943b91699b3dde6d8391af745",
+  "fuse-effect types declaration index.d.ts": "daf7b49dcc372076710934d89b7b1391eef95d7584f71969ba378f211bce1e8e -> d524cfe365ba4d975267ed8f26f6744a61759e53f0b4f886d189008ca126b85f",
+  "fuse-effect types declaration internal/command-dialog.d.ts": "f1fab13308b38b13579cebf8f5c8bf09d777094c85a91f198e2a05197df5b65a -> f9982c4b58497923ff6731f1dd1c081bd69eaa621c7df4942c75732bce0c28b1",
+  "fuse-effect types declaration internal/overlay-close.d.ts": "98c1ef8698fa2e7978edd0aed966ad2061c735a5a934f810ca6730e1ebc28162 -> d15b478bb0e3fabb5d3263568b334929071d9ccbc5d2ad7e53e005934ad53709",
+  "fuse-effect types declaration internal/styled.d.ts": "18bb57fd0527e90b5aeb1c81e8aa592b49ff8c0c99d80e64f190f3efc037441e -> 2fb4b327eba3ffd2fe70beaf1c1a32c6a57adb3fc23aa8605e6af7fc644f6cc6"
 }
