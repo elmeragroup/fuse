@@ -237,6 +237,10 @@ const TrackReveal = Mount.makeStream(
 
       const onChange = (next: TrackRevealArgs): void => {
         const previous = current;
+        // Until the model records a swap, a render may ask for the pane before it again. The swap
+        // stands, so the next one leaves from the pane it brought in. `Swapped` is already sent and
+        // draws that pane or a later one, so a change that settles the reveal always follows.
+        if (next.id < previous.id) return;
         current = next;
         if (next.id > previous.id) swap(previous, next);
         track();
