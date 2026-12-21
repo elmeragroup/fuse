@@ -86,6 +86,16 @@ describe("reset", () => {
     const after = reduceEdits(before, { type: "reset", scheme: "light", name: "secondary" });
     expect(after).toBe(before);
   });
+
+  it("changes nothing, redo included, when every edit is already gone", () => {
+    const before = run(
+      { type: "set", scheme: "light", name: "primary", value: "#ff0000" },
+      { type: "reset", scheme: "light", name: "primary" },
+      { type: "set", scheme: "light", name: "radius", value: "1rem" },
+      { type: "undo" }
+    );
+    expect(reduceEdits(before, { type: "reset-all" })).toBe(before);
+  });
 });
 
 describe("editedCount", () => {
@@ -113,6 +123,13 @@ describe("theme", () => {
       theme: FKAS,
       overrides: { light: { primary: "#ff0000" }, dark: {}, shared: { radius: "1rem" } },
     });
+  });
+});
+
+describe("the current theme chosen again", () => {
+  it("changes nothing, redo included", () => {
+    const before = run({ type: "set", scheme: "light", name: "primary", value: "#ff0000" }, { type: "undo" });
+    expect(reduceEdits(before, { type: "theme", theme: { ...ELMA } })).toBe(before);
   });
 });
 

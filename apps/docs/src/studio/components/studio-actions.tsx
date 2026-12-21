@@ -14,6 +14,7 @@ import { useSiteCommands } from "../../components/site-palette/site-palette";
 import type { SiteCommand } from "../../components/site-palette/site-palette-model";
 import { copyWithToast } from "../../lib/copy-with-toast";
 import { tv } from "../../lib/tv";
+import { hasEdits } from "../lib/edits";
 import type { StudioDocument } from "../lib/edits";
 import { exportCss } from "../lib/export-css";
 import { encodeShare } from "../lib/share-codec";
@@ -31,13 +32,6 @@ const studioActions = tv({
 });
 
 const styles = studioActions();
-
-function hasEdits(document: StudioDocument): boolean {
-  const { light, dark, shared, density } = document.overrides;
-  return [light, dark, shared, density?.dense ?? {}, density?.comfortable ?? {}].some(
-    (group) => Object.keys(group).length > 0
-  );
-}
 
 /** Copies the address that opens the studio on `document`, or says why it cannot. */
 function copyShareLink(document: StudioDocument): void {
@@ -62,7 +56,7 @@ export function StudioActions(): ReactElement {
   const [exporting, setExporting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const document = useMemo((): StudioDocument => ({ theme, overrides }), [theme, overrides]);
-  const edited = hasEdits(document);
+  const edited = hasEdits(document.overrides);
   const css = seed === undefined ? undefined : exportCss(document, declarationsOf(seed));
   const exportable = css !== undefined;
 
