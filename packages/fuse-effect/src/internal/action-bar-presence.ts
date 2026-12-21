@@ -130,6 +130,8 @@ export const ActionBarPresence = Html.component({
   props: Schema.Struct({ count: Schema.Finite }),
   model: Schema.Struct({ mounted: Schema.Boolean, started: Schema.Boolean, shown: Schema.Finite }),
   message: PresenceMessage,
+  // Presence follows the bar's transitions, which only the page on screen knows.
+  restore: false,
 }).make({
   init: ({ props }) => ({ mounted: props.count > 0, started: props.count > 0, shown: props.count }),
   update: {

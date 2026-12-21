@@ -19,6 +19,8 @@
  *   bar falls away and leaves the page once its transitions finish. The leaving bar is `inert`, and
  *   its count keeps the last value above zero. If focus was in the bar, as after Clear, it returns
  *   to the element it came from, or leaves the page when that element is gone, as in React Fuse.
+ *   The router's Back restores none of the bar's motion, so a bar whose `count` changed while its
+ *   page was closed shows for the new count.
  *   The presence finds the bar by `data-fuse-action-bar`, which carries the bar's own id, so a bar
  *   whose `data-slot` the consumer renames still settles its exit. React Fuse holds the bar in a
  *   ref and writes no such attribute. Row F records it without gating.
