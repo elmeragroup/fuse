@@ -191,6 +191,20 @@ describe("ActionBar", () => {
     expect(document.activeElement).toBe(roleNamed("checkbox", "Order 3"));
   });
 
+  it("drops focus to the body after Clear when only an earlier selection knows where focus came from", async () => {
+    renderEnglish(<Selection />);
+    await check("Order 3");
+    await userEvent.tab();
+    expect(document.activeElement).toBe(roleNamed("button", "Clear selection"));
+    // The first selection ends from outside the bar.
+    await check("Order 3");
+    await check("Order 1");
+    roleNamed("checkbox", "Order 1").blur();
+    await userEvent.click(roleNamed("button", "Clear selection"));
+    expect(roleNamed("checkbox", "Order 1")).toHaveProperty("checked", false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("returns focus to where it came from inside a shadow root", async () => {
     const host = document.createElement("div");
     document.body.append(host);

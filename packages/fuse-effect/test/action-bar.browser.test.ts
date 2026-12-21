@@ -93,7 +93,8 @@ const Bar = Html.component({
                       )
               ),
         })
-      )
+      ),
+      h.button.attr("type", "button").on("click", BarMessage.Cleared()).children("Deselect")
     ),
 });
 
@@ -307,6 +308,23 @@ describe("ActionBar", () => {
     await expect.poll(() => document.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
     await userEvent.click(button("Select"));
     await expect.element(page.getByRole("toolbar", { name: "Bulk actions" })).toBeVisible();
+  });
+
+  it("drops focus to the body after Clear when only an earlier selection knows where focus came from", async () => {
+    mount();
+    await selectThree();
+    await expect.element(page.getByRole("toolbar")).toBeVisible();
+    button("Select").focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("Clear selection"));
+    // The first selection ends from outside the bar.
+    await userEvent.click(button("Deselect"));
+    await expect.poll(() => document.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
+    await selectThree();
+    button("Select").blur();
+    await userEvent.click(button("Clear selection"));
+    await expect.poll(() => document.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("shows on Back when the selection was made while its page was closed", async () => {

@@ -153,6 +153,9 @@ export function ActionBarRoot({
     if (open) {
       return;
     }
+    // The record belongs to this selection, so every close ends it.
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
     const toolbar = toolbarRef.current;
     const root = toolbar?.getRootNode();
     if (root === undefined || !isFocusRoot(root)) {
@@ -162,8 +165,6 @@ export function ActionBarRoot({
     if (!isInside(toolbar, active)) {
       return;
     }
-    const target = returnFocusRef.current;
-    returnFocusRef.current = null;
     if (target?.isConnected === true) {
       target.focus();
     } else if (isHTMLElement(active)) {
