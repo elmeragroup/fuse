@@ -287,6 +287,24 @@ describe("the rule of #1189", () => {
     expect(verdictOf(run({}).slice(0, 1), "fuse-setup")).toBe("incomplete");
   });
 
+  it("counts an unfinished run as a failure when its checks could not run, and decides", () => {
+    // One lost with-skill repeat per model leaves 4 passes of 5 over a baseline of none, a keep.
+    const passes = run({ "trap-setup": { "with-skill": 5, baseline: 0 } }).map((pass) => ({
+      ...pass,
+      cells: pass.cells.map((entry) =>
+        entry.task === "trap-setup" && entry.arm === "with-skill" && entry.repeat === 1
+          ? {
+              ...entry,
+              outcome: { _tag: "unfinished" as const },
+              scoring: { _tag: "unscored" as const },
+              checks: [],
+            }
+          : entry
+      ),
+    }));
+    expect(verdictOf(passes, "fuse-setup")).toBe("keep");
+  });
+
   it("gives no verdict while a control cell's rerun is due", () => {
     // A win by 3 out of 10, and one control-setup cell contaminated with its reruns still due.
     const passes = run({
