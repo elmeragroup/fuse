@@ -12,6 +12,7 @@ export const svSE = {
   goToLastPage: "Gå till sista sidan",
   columns: "Kolumner",
   selectAllOnPage: "Markera alla rader på den här sidan",
+  selection: "Val",
   actions: "Åtgärder",
   actionsFor: (vars: Variables) => `Åtgärder för ${String(vars?.name)}`,
   resizeColumn: (vars: Variables) => `Ändra bredden på kolumnen ${String(vars?.name)}`,

@@ -12,6 +12,7 @@ export const fiFI = {
   goToLastPage: "Siirry viimeiselle sivulle",
   columns: "Sarakkeet",
   selectAllOnPage: "Valitse kaikki tämän sivun rivit",
+  selection: "Valinta",
   actions: "Toiminnot",
   actionsFor: (vars: Variables) => `Toiminnot: ${String(vars?.name)}`,
   resizeColumn: (vars: Variables) => `Muuta sarakkeen ${String(vars?.name)} leveyttä`,

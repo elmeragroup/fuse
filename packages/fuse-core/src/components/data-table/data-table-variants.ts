@@ -70,8 +70,9 @@ export const dataTableVariants = tv({
     // A body cell whose direct child is a number or currency span ends its text on the column's end
     // edge, so the amounts of a column line up.
     row: "[&>td:has(>[data-slot=data-table-number],>[data-slot=data-table-currency])]:text-end",
-    // The actions column shrinks to its trigger, as Table does for a checkbox column.
-    head: "has-[[data-slot=data-table-actions-header]]:w-px",
+    // The actions column shrinks to its trigger, and a selection column with no checkbox in its header
+    // to its rows' boxes, as Table does for a checkbox column.
+    head: "has-[[data-slot=data-table-actions-header],[data-slot=data-table-selection-header]]:w-px",
     actionsCell: "flex justify-end",
     // The cell's padding moves inside the message, so it stays inside the visible width.
     emptyCell: "h-24 px-0 whitespace-normal text-muted-foreground",

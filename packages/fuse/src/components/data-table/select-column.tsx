@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
 
-import { DataTableSelectAll, DataTableSelectRow } from "./data-table-selection";
-import type { DisplayColumnHelper, SelectAllSource, SelectRowSource } from "./data-table-source";
+import { DataTableSelectAll, DataTableSelectRow, SelectionHeader } from "./data-table-selection";
+import type {
+  DisplayColumnHelper,
+  SelectAllSource,
+  SelectionModeSource,
+  SelectRowSource,
+} from "./data-table-source";
 
 /** The header render context the selection column reads. */
-type SelectHeaderContext = { readonly table: SelectAllSource };
+type SelectHeaderContext = { readonly table: SelectAllSource & SelectionModeSource };
 
 /** The cell render context the selection column reads. */
 type SelectCellContext<TData> = { readonly row: SelectRowSource & { readonly original: TData } };
@@ -43,9 +48,10 @@ export type SelectColumnOptions<TData> = {
 
 /**
  * Builds the selection column, with `DataTable.SelectAll` in the header and `DataTable.SelectRow` in
- * each cell, and sorting and hiding turned off. "Select all" covers only the current page. In a
- * table with `columnSizingFeature` the column is 3rem wide, 48px at a 16px root font size, and
- * cannot be resized.
+ * each cell, and sorting and hiding turned off. "Select all" covers only the current page. A table
+ * with `enableMultiRowSelection: false` has nothing to select all of, so its header holds a visually
+ * hidden "Selection" and no checkbox. In a table with `columnSizingFeature` the column is 3rem wide,
+ * 48px at a 16px root font size, and cannot be resized.
  *
  * @template TData - The row data type, inferred from the column helper.
  * @template TColumn - The column definition type the helper returns.
@@ -63,7 +69,12 @@ export function selectColumn<TData, TColumn>(
     enableHiding: false,
     enableResizing: false,
     size: SELECT_COLUMN_SIZE,
-    header: ({ table }) => <DataTableSelectAll table={table} />,
+    header: ({ table }) =>
+      table.options.enableMultiRowSelection === false ? (
+        <SelectionHeader />
+      ) : (
+        <DataTableSelectAll table={table} />
+      ),
     cell: ({ row }) => <DataTableSelectRow row={row} label={getRowLabel(row.original)} />,
   });
 }

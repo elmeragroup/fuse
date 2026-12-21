@@ -24,7 +24,9 @@ export type DataTableSelectAllProps = Omit<
 /**
  * The header checkbox that selects every row on the current page. It is page-scoped because, with
  * server paging, "all" cannot mean rows that have not loaded. It shows the indeterminate state
- * while some but not all page rows are selected.
+ * while some but not all page rows are selected. Leave it out of a table with
+ * `enableMultiRowSelection: false`, as `selectColumn` does, because there it can select only the
+ * page's last row.
  */
 export function DataTableSelectAll({
   table,
@@ -46,6 +48,20 @@ export function DataTableSelectAll({
       required={required}
       {...props}
     />
+  );
+}
+
+/**
+ * The package-private header of `selectColumn` in a table whose selection holds one row, which has
+ * nothing to select all of. It renders the localized word "Selection", visually hidden, so the
+ * `<th>` has a name without visible text.
+ */
+export function SelectionHeader(): ReactElement {
+  const strings = useLocalizedStrings(dataTableStrings);
+  return (
+    <span data-slot="data-table-selection-header" className="sr-only">
+      {strings.format("selection")}
+    </span>
   );
 }
 

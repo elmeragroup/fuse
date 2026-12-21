@@ -156,6 +156,13 @@ describe("dataTable dictionary", () => {
     "fi-FI": ["Toiminnot", "Toiminnot: Kontorstol"],
   } as const;
 
+  const SELECTION = {
+    "nb-NO": "Valg",
+    "sv-SE": "Val",
+    "en-US": "Selection",
+    "fi-FI": "Valinta",
+  } as const;
+
   const RESIZE = {
     "nb-NO": ["Endre bredden på kolonnen Status", "120 piksler"],
     "sv-SE": ["Ändra bredden på kolumnen Status", "120 pixlar"],
@@ -180,6 +187,7 @@ describe("dataTable dictionary", () => {
         "resizeColumn",
         "rowsPerPage",
         "selectAllOnPage",
+        "selection",
       ]);
       const formatter = new LocalizedStringFormatter(locale, dataTableStrings);
       expect(formatter.format("pageOf", { page: 2, pageCount: 5 }), locale).toBe(PAGE_OF[locale]);
@@ -187,6 +195,7 @@ describe("dataTable dictionary", () => {
         [formatter.format("actions"), formatter.format("actionsFor", { name: "Kontorstol" })],
         locale
       ).toEqual(ACTIONS[locale]);
+      expect(formatter.format("selection"), locale).toBe(SELECTION[locale]);
       expect(
         [
           formatter.format("resizeColumn", { name: "Status" }),
