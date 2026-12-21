@@ -87,9 +87,10 @@ const TrackPresence = Mount.makeStream(
           // a shadow root.
           const focused = activeElementFrom(region);
           const own = bar();
+          // The record belongs to this selection, so every close ends it.
+          const target = returnTo;
+          returnTo = null;
           if (own !== null && isHTMLElement(focused) && own.contains(focused)) {
-            const target = returnTo;
-            returnTo = null;
             if (target?.isConnected === true) target.focus();
             else focused.blur();
           }
