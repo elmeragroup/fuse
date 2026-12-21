@@ -141,6 +141,9 @@ export type CollectionSpec = {
  * - No retired collection name is also the name of a collection the set holds.
  * - Every renamed collection's new name is a collection the set holds, and its old name is
  *   neither held nor retired. Each old mode name maps to a mode of the renamed collection.
+ * - No two renamed collections share a new name.
+ * - No old mode name is also a mode of the renamed collection, unless it maps to itself. Every
+ *   sync applies the map by name, so it would rename the set's own mode.
  * - Every variable has exactly one value for each mode of its collection.
  * - Every scope applies to its variable's type. `ALL_SCOPES` stands alone, and `ALL_FILLS`
  *   stands alone among the fill scopes.
@@ -365,6 +368,13 @@ function renamedCollectionsProblem(
       return { location: rename.from, problem: "is renamed twice" };
     }
     olds.add(rename.from);
+    const other = renamedCollections.find(({ from, to }) => from !== rename.from && to === rename.to);
+    if (other !== undefined) {
+      return {
+        location: rename.from,
+        problem: `is renamed to "${rename.to}", and so is "${other.from}". Keep one of the two renames`,
+      };
+    }
     const targets = [...rename.modes.values()];
     const missing = targets.find((mode) => !held.modes.includes(mode));
     if (missing !== undefined) {
@@ -372,6 +382,13 @@ function renamedCollectionsProblem(
     }
     if (new Set(targets).size !== targets.length) {
       return { location: rename.from, problem: "renames two modes to one name" };
+    }
+    const reused = [...rename.modes].find(([from, to]) => from !== to && held.modes.includes(from));
+    if (reused !== undefined) {
+      return {
+        location: rename.from,
+        problem: `renames its mode "${reused[0]}" to "${reused[1]}", but "${rename.to}" also has a mode "${reused[0]}". Give that mode a name the rename does not map`,
+      };
     }
   }
   return undefined;

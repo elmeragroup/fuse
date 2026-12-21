@@ -2,7 +2,7 @@ import * as Result from "effect/Result";
 import { describe, expect, it } from "vitest";
 
 import { makeVariableSet } from "./variable-set.ts";
-import type { CollectionSpec, VariableSpec, VariableValue } from "./variable-set.ts";
+import type { CollectionRename, CollectionSpec, VariableSpec, VariableValue } from "./variable-set.ts";
 
 const RED: VariableValue = { _tag: "Color", color: { r: 1, g: 0, b: 0, a: 1 } };
 
@@ -162,10 +162,12 @@ describe("makeVariableSet", () => {
   });
 
   it("renames only from an unheld, unretired name onto a held collection and its modes", () => {
-    const rename = (from: string, to: string, modes: ReadonlyMap<string, string>, retired: string[] = []) => {
-      const result = makeVariableSet([palette([])], retired, [{ from, to, modes }]);
+    const renameAll = (renames: readonly CollectionRename[], retired: readonly string[] = []) => {
+      const result = makeVariableSet([palette([])], retired, renames);
       return Result.isFailure(result) ? result.failure.message : result.success.renamedCollections.length;
     };
+    const rename = (from: string, to: string, modes: ReadonlyMap<string, string>, retired: string[] = []) =>
+      renameAll([{ from, to, modes }], retired);
     const lightDark = new Map([["Day", "Light"]]);
     expect(rename("Colors", "Palette", lightDark)).toBe(1);
     expect(rename("Colors", "Swatches", lightDark)).toBe(
@@ -190,6 +192,19 @@ describe("makeVariableSet", () => {
         ])
       )
     ).toBe('The Figma variable set is invalid: "Colors" renames two modes to one name.');
+    // Every later sync would apply the map again, to the set's own Dark.
+    expect(rename("Colors", "Palette", new Map([["Dark", "Light"]]))).toBe(
+      'The Figma variable set is invalid: "Colors" renames its mode "Dark" to "Light", but "Palette" also has a mode "Dark". Give that mode a name the rename does not map.'
+    );
+    expect(rename("Colors", "Palette", new Map([["Dark", "Dark"]]))).toBe(1);
+    expect(
+      renameAll([
+        { from: "Colors", to: "Palette", modes: lightDark },
+        { from: "Swatches", to: "Palette", modes: new Map() },
+      ])
+    ).toBe(
+      'The Figma variable set is invalid: "Colors" is renamed to "Palette", and so is "Swatches". Keep one of the two renames.'
+    );
   });
 
   it("refuses aliases that lead back to where they started, in any mode", () => {
