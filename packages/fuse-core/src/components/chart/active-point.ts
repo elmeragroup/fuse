@@ -21,13 +21,14 @@ type Stored = Pick<Point, "source" | "dismissed"> & { readonly defaultPending: b
 type Pin = Pick<Point, "active" | "pinned">;
 
 /**
- * The fields each write derives. A keyboard step or another slot reopens the tooltip.
+ * The fields each write derives. A keyboard step, a pin or another slot reopens the tooltip.
  * Dismissing a default that the caller derives at read time clears `active` while the stored
  * source stays `null`, so naming `active` also ends the wait for the default.
  */
 export function derive(state: Stored, patch: Patch): Stored {
   const reopened =
     patch.source === "keyboard" ||
+    patch.pinned === true ||
     (patch.active !== undefined && patch.active !== null && patch.active !== state.dismissed);
   const source = patch.source === undefined ? state.source : patch.source;
   return {
