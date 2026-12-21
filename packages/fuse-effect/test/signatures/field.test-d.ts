@@ -2,7 +2,8 @@ import type * as Html from "effect/ui/html/Html";
 import { Field as KitField, Fieldset as KitFieldset } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
-import { Field, FieldGroup, FieldSet } from "../../src/field";
+import { Field, FieldContent, FieldGroup, FieldSet } from "../../src/field";
+import type { Exactly } from "./same-signature";
 
 declare const h: Html.H<"pressed">;
 
@@ -53,6 +54,21 @@ FieldSet(h, {
 
 // FieldGroup returns the builder it was given.
 FieldGroup(h.section).children(Field(h, { orientation: "responsive", view: (field) => field.root(h.div) }));
+
+// FieldContent returns the builder it was given, whatever its tag, so a field's label and
+// description chain on it as on that builder.
+export const contentKeepsBuilder: Exactly<
+  ReturnType<typeof FieldContent<typeof h.section>>,
+  ReturnType<typeof h.section.attr>
+> = true;
+Field(h, {
+  orientation: "horizontal",
+  props: { described: true },
+  view: (field) =>
+    field
+      .root(h.div)
+      .children(FieldContent(h.section).children(field.label(h.label), field.description(h.p))),
+});
 
 // The kit's label takes any builder tagged `label`; so does Field's.
 declare const bareLabel: View.ElementBuilder<

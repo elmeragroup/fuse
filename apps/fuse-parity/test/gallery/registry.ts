@@ -80,6 +80,7 @@ import { mountToggle, TOGGLE_DEFAULTS } from "../fixtures/effect/toggle";
 import { mountToggleGroup, TOGGLE_GROUP_DEFAULTS } from "../fixtures/effect/toggle-group";
 import { mountComposedToolbar, mountToolbar, TOOLBAR_DEFAULTS } from "../fixtures/effect/toolbar";
 import { mountTour, mountTourTip } from "../fixtures/effect/tour";
+import { LONG_FIELD_TEXT } from "../fixtures/field-content-text";
 import { renderAccordionOracle } from "../fixtures/react/accordion";
 import { renderActionBarOracle } from "../fixtures/react/action-bar";
 import { renderAlertsOracle } from "../fixtures/react/alert";
@@ -318,6 +319,7 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
     ...each(renderCheckboxOracle, mountCheckbox, [
       ["checked", { ...CHECKBOX_DEFAULTS, checked: true }],
       ["invalid", { ...CHECKBOX_DEFAULTS, invalid: true }],
+      ["content", { ...CHECKBOX_DEFAULTS, ...LONG_FIELD_TEXT }],
     ]),
     only("group", (theme) => renderCheckboxGroupOracle(theme), mountCheckboxGroup),
     only(
@@ -749,6 +751,7 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
     ...each(renderSwitchOracle, mountSwitch, [
       ["off", { ...SWITCH_DEFAULTS, checked: false }],
       ["on", { ...SWITCH_DEFAULTS, checked: true }],
+      ["content", { ...SWITCH_DEFAULTS, ...LONG_FIELD_TEXT }],
     ])
   ),
   entry(

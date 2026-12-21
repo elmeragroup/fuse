@@ -302,17 +302,12 @@ export function FieldGroup({ className, ...props }: ComponentProps<"div">): Reac
 
 /** A column for a `Field.Title` and `Field.Description` beside a control in a horizontal root. */
 export function FieldContent({ className, ...props }: ComponentProps<"div">): ReactElement {
-  return (
-    <div
-      data-slot="field-content"
-      className={cn("group/field-content leading-snug flex flex-1 flex-col gap-1", className)}
-      {...props}
-    />
-  );
+  return <div data-slot="field-content" className={cn(fieldContentClassName, className)} {...props} />;
 }
 
 const fieldSetClassName = fieldVariants().set();
 const fieldGroupClassName = fieldVariants().group();
+const fieldContentClassName = fieldVariants().content();
 
 const fieldTitleClassName = fieldVariants().title();
 

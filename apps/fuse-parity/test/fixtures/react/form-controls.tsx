@@ -16,6 +16,7 @@ import { renderIn } from "../render-in";
 
 function SwitchOracle(options: SwitchFixtureOptions): ReactElement {
   const [checked, setChecked] = useState(options.checked);
+  const error = options.invalid ? <Field.Error match>{`${options.label} is required`}</Field.Error> : null;
   return (
     <form aria-label="Settings">
       <Field.Root
@@ -31,8 +32,18 @@ function SwitchOracle(options: SwitchFixtureOptions): ReactElement {
           onCheckedChange={setChecked}
           className={options.rootClass?.value}
         />
-        <Field.Label>{options.label}</Field.Label>
-        {options.invalid ? <Field.Error match>{`${options.label} is required`}</Field.Error> : null}
+        {options.description === null ? (
+          <>
+            <Field.Label>{options.label}</Field.Label>
+            {error}
+          </>
+        ) : (
+          <Field.Content>
+            <Field.Label>{options.label}</Field.Label>
+            <Field.Description>{options.description}</Field.Description>
+            {error}
+          </Field.Content>
+        )}
       </Field.Root>
     </form>
   );

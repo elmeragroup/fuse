@@ -5,6 +5,10 @@
 export const LABELLED_BY =
   "Base UI's Field names its control with aria-labelledby; the kit's Field uses <label for> on the control, so the accessible name is the same";
 
+/** Where a Field label's `for` points beside a control whose root is not its input. */
+export const LABEL_FOR =
+  "Base UI's Field.Label points `for` at the control's hidden input and the root takes aria-labelledby; the kit's label points `for` at the control's native <button>, so the accessible name is the same";
+
 /** How each library keeps the page outside a modal out of reach. */
 export const BASE_UI_MODAL =
   "Base UI marks the page outside a modal with aria-hidden and data-base-ui-inert; the kit makes it inert and writes no marker";

@@ -2,18 +2,20 @@ import { expect, vi } from "vitest";
 
 import { mountSwitch, SWITCH_DEFAULTS } from "../../fixtures/effect/form-controls";
 import type { SwitchFixtureOptions } from "../../fixtures/effect/form-controls";
+import { LONG_FIELD_TEXT } from "../../fixtures/field-content-text";
 import { renderSwitchOracle } from "../../fixtures/react/form-controls";
 import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
-import { LABELLED_BY } from "../shared-causes";
+import { LABEL_FOR, LABELLED_BY } from "../shared-causes";
 
-const SLOTS = new Set(["switch", "switch-thumb"]);
+const SLOTS = new Set(["switch", "switch-thumb", "field-content"]);
 
 const STATES: ReadonlyArray<readonly [string, SwitchFixtureOptions]> = [
   ["off", SWITCH_DEFAULTS],
   ["on", { ...SWITCH_DEFAULTS, checked: true }],
   ["disabled", { ...SWITCH_DEFAULTS, disabled: true, fieldDisabled: true }],
   ["invalid", { ...SWITCH_DEFAULTS, invalid: true }],
+  ["content", { ...SWITCH_DEFAULTS, ...LONG_FIELD_TEXT }],
 ];
 
 const NAMES = STATES.map(([state]) => `switch/${state}`);
@@ -49,6 +51,7 @@ export const parity: ParityModule = {
       "a <span> cannot be disabled natively, so Base UI writes aria-disabled; the kit's <button> carries the native disabled",
   },
   recorded: {
+    'switch/content field-content > label: for="→fixture > input" (React) / "→switch" (Effect)': LABEL_FOR,
     "switch/on switch > input: 0 in React, 1 in Effect":
       "the kit keeps the form value in a hidden input inside the button, and only while it submits one; Base UI's input is the track's sibling",
     'switch/on switch: data-filled="" only in React':

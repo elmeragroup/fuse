@@ -1,6 +1,7 @@
 /**
  * Fuse's Field for Effect UI: the kit's `Field`, its root, label, legend, description and error
- * drawn from Fuse's field recipe, `FieldSet` on the kit's `Fieldset`, and `FieldGroup`.
+ * drawn from Fuse's field recipe, `FieldSet` on the kit's `Fieldset`, `FieldGroup` and
+ * `FieldContent`.
  *
  * **Compatibility with React Fuse**
  *
@@ -8,13 +9,12 @@
  *   control with `<label for>`; Base UI's Field uses `aria-labelledby`. The accessible name is the
  *   same.
  * - Parts: `field` with `data-orientation`, `field-label` with `data-field-heading`,
- *   `field-legend` with `data-variant`, `field-description` and `field-error`, as React Fuse writes
- *   them. `group` and `focusWithin` are the kit's, unstyled, as React Fuse styles no element in
- *   their place. `control` keeps the slot of the component drawn on it, such as `switch` or
- *   `input`. The kit writes the field's state as
- *   `data-invalid`, `data-disabled`, `data-touched`, `data-focused`, `data-dirty` and `data-filled`
- *   on the parts it draws; Base UI also writes them on a control's inner parts, such as a switch's
- *   thumb.
+ *   `field-legend` with `data-variant`, `field-description`, `field-error`, `field-group` and
+ *   `field-content`, as React Fuse writes them. `group` and `focusWithin` are the kit's, unstyled,
+ *   as React Fuse styles no element in their place. `control` keeps the slot of the component drawn
+ *   on it, such as `switch` or `input`. The kit writes the field's state as `data-invalid`,
+ *   `data-disabled`, `data-touched`, `data-focused`, `data-dirty` and `data-filled` on the parts it
+ *   draws; Base UI also writes them on a control's inner parts, such as a switch's thumb.
  * - Forms: the consumer validates in `update` and passes the outcome as `invalid`, or spreads the
  *   kit's `fieldValidationProps`. `error` returns `undefined` unless the field is invalid and
  *   enabled. React Fuse's `Field.Error` can show the browser's constraint message; here the message
@@ -28,11 +28,15 @@
  *   for that, whatever it holds. A `Checkbox`, `Switch` or radio stays on its label's line. A text
  *   control sized with a width class, such as `w-10`, keeps that width. One sized with a breakpoint
  *   class such as `sm:w-24`, an inline style or the app's own CSS grows beside a message unless a
- *   `max-width`, such as `max-w-24`, caps it. Effect has no `FieldContent` part yet (#1555).
+ *   `max-width`, such as `max-w-24`, caps it.
  * - Set and group: `FieldSet` is React Fuse's `Field.Set` on the kit's `Fieldset`: a native
  *   `<fieldset>` named by its legend, which disables every field inside it, and lists its description
  *   after the ids the consumer's own `aria-describedby` lists. `FieldGroup` is React Fuse's
  *   `Field.Group`, a column of fields with no kit module, drawn on the consumer's builder.
+ * - Content: `FieldContent` is React Fuse's `Field.Content`, a column with no kit module, drawn on
+ *   the consumer's builder from the same recipe slot. As a direct child of a horizontal root, or of
+ *   a responsive one past its group's width, it aligns a checkbox, switch or radio beside it to the
+ *   label's first line.
  * - Press layout hold: as React Fuse's does (#1344), the root holds its height from a press outside
  *   the focused field until that press's click lands, so a message the blur shows or removes, as
  *   the kit's `Validation` does in its `"onBlur"` mode, cannot move the pressed target. Both run
@@ -41,11 +45,6 @@
  *
  * **Decided differences from React Fuse**
  *
- * - `Field` exposes the kit's parts, which currently have no counterpart to React Fuse's
- *   `Field.Content`. Issue #1555 tracks the proposed part. In a horizontal field, a plain `div`
- *   around the label and description leaves no gap between them. The field centers a checkbox,
- *   switch or radio vertically beside the whole block. With `Field.Content` as a direct child of
- *   the field root, React Fuse top-aligns the control beside the text.
  * - `Field.Legend`'s `variant` is an option of the `Field` or `FieldSet` that draws the legend,
  *   `legend`, because the kit's `legend` part takes only the builder.
  * - A `FieldSet` holds one description, its `description` part, which describes the fieldset once
@@ -239,3 +238,15 @@ export const FieldSet = <Msg, RV = never, RF = never>(
  */
 export const FieldGroup = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
   styled(element, fieldVariants().group(), { "data-slot": "field-group" });
+
+/**
+ * Fuse's `Field.Content`: the consumer's builder, such as `h.div`, drawn as the column that holds a
+ * label and its description or error beside a checkbox, switch or radio, 4px apart. It aligns the
+ * control to the label's first line only as a direct child of the field's root. It has no kit
+ * module and keeps no state.
+ *
+ * @param element - The consumer's builder.
+ * @returns The builder with the content's class and `data-slot`.
+ */
+export const FieldContent = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, fieldVariants().content(), { "data-slot": "field-content" });
