@@ -1,7 +1,8 @@
 // Unit under test: the tour record helpers. Oracles: the plan's merge rule (a status beats no
 // status at any age, otherwise the newer `at` wins, and a done checklist step of the same version
-// is never lost) restated per tour in the assertions, and the
-// cookie's contract that it carries every finished record's status, version and time.
+// is never lost) restated per tour in the assertions, for a `seen` time the merge of the same
+// records without it, and the cookie's contract that it carries every finished record's status,
+// version and time.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -17,6 +18,7 @@ const record: fc.Arbitrary<TourRecord> = fc.record(
     step: fc.constantFrom("intro", "usage", "price"),
     done: fc.array(fc.constantFrom("intro", "usage", "price"), { maxLength: 3 }),
     at: fc.integer({ min: 0, max: 1_000_000 }),
+    seen: fc.integer({ min: 0, max: 1_000_000 }),
   },
   { requiredKeys: ["v", "at"] }
 );
@@ -45,7 +47,7 @@ describe("mergeTourRecords", () => {
         for (const [id, mine] of Object.entries(current)) {
           const theirs = incoming[id];
           if (theirs !== undefined && (mine.status === undefined) === (theirs.status === undefined)) {
-            const { done: _done, ...won } = theirs.at > mine.at ? theirs : mine;
+            const { done: _done, seen: _seen, ...won } = theirs.at > mine.at ? theirs : mine;
             expect(merged[id]).toMatchObject(won);
           }
         }
@@ -66,6 +68,20 @@ describe("mergeTourRecords", () => {
             }
           }
         }
+      })
+    );
+  });
+
+  it("takes a later seen time from either side without changing anything else", () => {
+    const later = 2_000_000;
+    fc.assert(
+      fc.property(record, record, (mine, theirs) => {
+        const unseen = mergeTourRecords({ welcome: mine }, { welcome: theirs }).welcome;
+        const expected = { welcome: { ...unseen, seen: later } };
+        const here = { welcome: { ...mine, seen: later } };
+        const there = { welcome: { ...theirs, seen: later } };
+        expect(mergeTourRecords(here, { welcome: theirs })).toEqual(expected);
+        expect(mergeTourRecords({ welcome: mine }, there)).toEqual(expected);
       })
     );
   });
@@ -118,10 +134,13 @@ describe("parseTourRecords", () => {
       invoices: { v: "1", at: 5 },
       prices: { v: 2, at: 9, step: "usage", done: ["intro", 3] },
       plans: { v: 2, at: 9, step: "usage", done: ["intro"] },
+      tips: { v: 1, at: 0, seen: 7 },
+      tasks: { v: 1, at: 0, seen: "7" },
     });
     expect(parsed).toEqual({
       welcome: { status: "completed", v: 1, at: 5 },
       plans: { v: 2, at: 9, step: "usage", done: ["intro"] },
+      tips: { v: 1, at: 0, seen: 7 },
     });
   });
 

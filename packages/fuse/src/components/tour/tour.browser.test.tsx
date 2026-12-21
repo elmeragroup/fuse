@@ -1283,7 +1283,10 @@ describe("Tour checklist", () => {
     await userEvent.click(roleNamed("button", "Done"));
     await expectNoDialog();
     expect(events.at(-1)).toMatchObject({ type: "end", reason: "step-done", status: null });
-    expect((await recordsOf(storage)).welcome).toBeUndefined();
+    const { welcome } = await recordsOf(storage);
+    expect(welcome).toMatchObject({ v: 1, at: 0 });
+    expect(welcome?.seen).toBeGreaterThan(0);
+    expect(welcome).not.toHaveProperty("status");
   });
 
   it("marks tasks done, ends the shown task's run, and completes the tour with the last task", async () => {

@@ -247,6 +247,7 @@ export type TourRecord = {
     readonly step?: string;
     readonly done?: readonly string[];
     readonly at: number;
+    readonly seen?: number;
 };
 
 // @public

@@ -1,8 +1,9 @@
 // Unit under test: the tour session's transitions. Oracles: the plan's Persistence rules (only
 // Done on the shown last step, Skip, Close and Escape write a status; an outside press and an error
-// snooze; running out of steps and a sync write nothing), its SSR rule (a finished initial record
-// answers its status before storage does), and the reference rule (a transition keeps every object
-// it did not change).
+// snooze; running out of steps and a sync write none), its SSR rule (a finished initial record
+// answers its status before storage does), the reference rule (a transition keeps every object it
+// did not change), and the public JSDoc of `autoStartCooldownMs`, which counts from when the user
+// last saw a step of another tour, in this visit or an earlier one.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -67,7 +68,6 @@ describe("ending a run", () => {
     { reason: "outside-press", state: "snoozed" },
     { reason: "error", state: "snoozed" },
     { reason: "no-targets", state: "idle" },
-    { reason: "synced", state: "idle" },
   ];
 
   it.each(cases)("leaves the tour $state after $reason", ({ reason, state }) => {
@@ -88,8 +88,9 @@ describe("ending a run", () => {
         },
       ]);
     } else {
-      expect(ended.changes).toEqual([]);
-      expect(ended.state.records.welcome).toEqual({ v: 2, step: "usage", at: 10 });
+      expect(ended.changes).toEqual([
+        { tourId: "welcome", record: { v: 2, step: "usage", at: 10, seen: 99 } },
+      ]);
     }
   });
 
@@ -112,7 +113,9 @@ describe("ending a run", () => {
     expect(transition.state.shown?.stepId).toBe("intro");
     transition = skipPendingStep(transition.state, welcome, 40);
     expect(transition.ended?.reason).toBe("no-targets");
-    expect(transition.changes).toEqual([]);
+    expect(transition.changes).toEqual([
+      { tourId: "welcome", record: { v: 2, step: "intro", at: 10, seen: 40 } },
+    ]);
     expect(tourStateOf(transition.state, "welcome")).toBe("idle");
   });
 
@@ -145,11 +148,11 @@ describe("one-step runs and checklist tasks", () => {
   it("shows one step without saving a resume step, and ends as step-done with no status on Next", () => {
     const shown = stepRun("usage");
     expect(shown.shown).toMatchObject({ stepId: "usage", mode: "step" });
-    expect(shown.records.welcome).toBeUndefined();
+    expect(shown.records.welcome).toEqual({ v: 2, at: 0, seen: 10 });
     expect(previousTourStep(shown, welcome).state).toBe(shown);
     const done = nextTourStep(shown, welcome, 20);
     expect(done.ended).toMatchObject({ reason: "step-done", status: null });
-    expect(done.changes).toEqual([]);
+    expect(done.changes).toEqual([{ tourId: "welcome", record: { v: 2, at: 0, seen: 20 } }]);
   });
 
   it("writes no status when a one-step run is closed or escaped", () => {
@@ -158,6 +161,12 @@ describe("one-step runs and checklist tasks", () => {
       expect(ended.ended?.status).toBeNull();
       expect(tourStateOf(ended.state, "welcome")).toBe("idle");
     }
+  });
+
+  it("holds another tour's auto start for the cooldown after a one-step run closes", () => {
+    const closed = endTour(stepRun("usage"), welcome, "close-press", 4000).state;
+    expect(tourAutoStartRefusal(closed, billing, 4999, 1000)).toBe("cooldown");
+    expect(tourAutoStartRefusal(closed, billing, 5000, 1000)).toBeNull();
   });
 
   it("refuses a one-step run without a step to show", () => {
@@ -225,7 +234,7 @@ describe("one-step runs and checklist tasks", () => {
     expect(received.ended).toMatchObject({ reason: "synced", status: null });
     expect(received.state.shown).toBeNull();
     expect(received.changes).toEqual([
-      { tourId: "welcome", record: { ...covered.welcome, status: "completed", at: 30 } },
+      { tourId: "welcome", record: { ...covered.welcome, status: "completed", at: 30, seen: 30 } },
     ]);
   });
 
@@ -302,13 +311,23 @@ describe("starting a run", () => {
 describe("records from storage", () => {
   it("ends an auto run that another tab finished, and leaves a user's run going", () => {
     const finishedElsewhere = { welcome: { status: "completed" as const, v: 2, at: 50 } };
-    const auto = showPendingStep(started(ready(), welcome, "auto"), welcome, 10).state;
-    const synced = receiveTourRecords(auto, finishedElsewhere, [welcome], 60);
+    const resolving = started(ready(), welcome, "auto");
+    const unseen = receiveTourRecords(resolving, finishedElsewhere, [welcome], 6000);
+    expect(unseen.ended?.reason).toBe("synced");
+    expect(unseen.changes).toEqual([]);
+
+    const auto = showPendingStep(resolving, welcome, 10).state;
+    const synced = receiveTourRecords(auto, finishedElsewhere, [welcome], 6000);
     expect(synced.ended?.reason).toBe("synced");
-    expect(synced.changes).toEqual([]);
+    expect(synced.changes).toEqual([
+      { tourId: "welcome", record: { status: "completed", v: 2, at: 50, seen: 6000 } },
+    ]);
+    // The cooldown counts from the ending, not from when the other tab finished the tour.
+    expect(tourAutoStartRefusal(synced.state, billing, 6999, 1000)).toBe("cooldown");
+    expect(tourAutoStartRefusal(synced.state, billing, 7000, 1000)).toBeNull();
 
     const user = shownAt(welcome, "intro");
-    const kept = receiveTourRecords(user, finishedElsewhere, [welcome], 60);
+    const kept = receiveTourRecords(user, finishedElsewhere, [welcome], 6000);
     expect(kept.ended).toBeNull();
     expect(kept.state.shown).toBe(user.shown);
   });

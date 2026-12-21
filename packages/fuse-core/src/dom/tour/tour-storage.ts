@@ -116,7 +116,10 @@ export type RemoteTourStorageOptions = {
    */
   // oxlint-disable-next-line anti-slop/no-unknown-returns -- the backend's answer is untyped JSON, which `parseTourRecords` parses
   readonly load: () => Promise<unknown>;
-  /** Saves one tour's changed record to the backend. */
+  /**
+   * Saves one tour's changed record to the backend. Merge the change into the stored records with
+   * `mergeTourRecords`, because another device may have saved newer progress.
+   */
   readonly save: (change: TourRecordChange, records: TourRecords) => Promise<void>;
 };
 

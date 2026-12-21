@@ -11,8 +11,11 @@
 //   changes, and the session writes storage only for a record whose reference changed.
 // - Only a deliberate act writes a status: Done on the shown last step, Skip, Close, Escape,
 //   `dismissTour`, and marking the last checklist task done, also when merged records cover the
-//   checklist. An outside press or an error snoozes the tour for the page. Running out of steps
-//   whose element exists, and a run another tab finished, write nothing.
+//   checklist. An outside press, an error, running out of steps whose element exists, a run another
+//   tab finished and the end of a one-step run write no status. An outside press and an error also
+//   snooze the tour for the page.
+// - Every ending without a status, of a run that showed a step, writes the record's `seen` time,
+//   which the auto-start cooldown reads. Only a task marked done writes `at` in its place.
 
 import type { TourDefinition } from "./tour-definition";
 import { mergeTourRecords, NO_TOUR_RECORDS } from "./tour-records";
@@ -241,17 +244,19 @@ export function tourStateOf(state: TourSessionState, tourId: string): TourState 
 function newestOtherActivity(state: TourSessionState, tourId: string): number | null {
   let newest: number | null = null;
   for (const [id, record] of Object.entries(state.records)) {
-    if (id !== tourId && (newest === null || record.at > newest)) {
-      newest = record.at;
+    const latest = Math.max(record.at, record.seen ?? record.at);
+    if (id !== tourId && (newest === null || latest > newest)) {
+      newest = latest;
     }
   }
   return newest;
 }
 
 /**
- * When the auto-start cooldown lets a tour start: the newest record change of any other tour plus
- * `cooldownMs`. Every shown step and every ending stamps its tour's record, so the cooldown counts
- * from a user's last sight of any other tour, across page loads.
+ * When the auto-start cooldown lets a tour start: the newest `at` or `seen` of any other tour's
+ * record plus `cooldownMs`. Every step shown writes one of the two, and so does every ending of a run
+ * that showed one, so the cooldown counts from a user's last sight of any other tour, across page
+ * loads.
  *
  * @param state - The session.
  * @param tourId - The tour that would start.
@@ -425,13 +430,21 @@ function progressRecord(
   return record;
 }
 
+/**
+ * The record after the user saw a step that changed no progress. It moves only `seen`, so a tip on a
+ * device that has not caught up never wins a merge over another device's progress.
+ */
+function seenRecord(held: TourRecord | undefined, version: number, now: number): TourRecord {
+  return { ...(held ?? { v: version, at: 0 }), seen: now };
+}
+
 function withRecord(state: TourSessionState, tourId: string, record: TourRecord): TourSessionState {
   return { ...state, records: Object.fromEntries([...Object.entries(state.records), [tourId, record]]) };
 }
 
 /**
- * Shows the resolving step: it becomes the shown step, and in a sequence its tour's record saves it
- * as the place to resume.
+ * Shows the resolving step: it becomes the shown step. In a sequence its tour's record saves it as the
+ * place to resume. In a run of one step the record takes only the `seen` time.
  *
  * @param state - The session.
  * @param definition - The run's tour.
@@ -448,10 +461,11 @@ export function showPendingStep(
     return unchanged(state);
   }
   const { direction: _direction, ...shown } = pending;
-  if (pending.mode === "step") {
-    return { state: { ...state, shown, pending: null }, ended: null, changes: NO_CHANGES };
-  }
-  const record = progressRecord(state.records[definition.id], definition, pending.stepId, now);
+  const held = state.records[definition.id];
+  const record =
+    pending.mode === "step"
+      ? seenRecord(held, definition.version, now)
+      : progressRecord(held, definition, pending.stepId, now);
   return {
     state: { ...withRecord(state, definition.id, record), shown, pending: null },
     ended: null,
@@ -569,8 +583,9 @@ function stopRun(state: TourSessionState, step: TourShownStep, reason: TourEndRe
 
 /**
  * Ends the active run. A deliberate ending of a sequence writes its status, keeping the record's
- * progress; an ending of a one-step run writes none. An outside press and an error snooze the tour
- * for the page.
+ * progress. An ending of a one-step run writes no status. An ending without a status, of a run that
+ * showed a step, writes the record's `seen` time for the auto-start cooldown. An outside press and an
+ * error snooze the tour for the page.
  *
  * @param state - The session.
  * @param definition - The run's tour.
@@ -589,11 +604,14 @@ export function endTour(
     return unchanged(state);
   }
   const { stopped, ended } = stopRun(state, step, reason);
-  if (ended.status === null) {
+  if (ended.status === null && state.shown === null) {
     return { state: stopped, ended, changes: NO_CHANGES };
   }
   const held = state.records[definition.id];
-  const record: TourRecord = { ...held, v: held?.v ?? definition.version, status: ended.status, at: now };
+  const record: TourRecord =
+    ended.status === null
+      ? seenRecord(held, definition.version, now)
+      : { ...held, v: held?.v ?? definition.version, status: ended.status, at: now };
   return {
     state: withRecord(stopped, definition.id, record),
     ended,
@@ -702,8 +720,13 @@ function completeCoveredTours(
 
 /**
  * Settles records that changed outside a gesture: it completes the checklists they cover, then ends
- * an auto-started run whose tour gained a status since `before`, as `synced`, writing nothing for
- * the ending. A run the user started keeps going.
+ * an auto-started run whose tour gained a status since `before`, as `synced`. The ending writes the
+ * record's `seen` time when the run had a step on screen, in the same change as a completion, and
+ * nothing when it had none. A run the user started keeps going.
+ *
+ * Two tabs never answer each other's writes without end. A tab writes here only for a tour that had
+ * no status in it before, and once it holds a status no merge takes that away and no auto start runs
+ * the tour again.
  */
 function settleTourRecords(
   before: TourSessionState,
@@ -713,15 +736,25 @@ function settleTourRecords(
 ): TourTransition {
   const completed = completeCoveredTours(merged, definitions, now);
   const step = tourRunStep(completed.state);
+  const held = step === null ? undefined : completed.state.records[step.tourId];
   if (
     step?.origin !== "auto" ||
-    completed.state.records[step.tourId]?.status === undefined ||
+    held?.status === undefined ||
     before.records[step.tourId]?.status !== undefined
   ) {
     return { state: completed.state, ended: null, changes: completed.changes };
   }
   const { stopped, ended } = stopRun(completed.state, step, "synced");
-  return { state: stopped, ended, changes: completed.changes };
+  if (completed.state.shown === null) {
+    return { state: stopped, ended, changes: completed.changes };
+  }
+  const record = seenRecord(held, held.v, now);
+  const others = completed.changes.filter((change) => change.tourId !== step.tourId);
+  return {
+    state: withRecord(stopped, step.tourId, record),
+    ended,
+    changes: [...others, { tourId: step.tourId, record }],
+  };
 }
 
 /**
@@ -779,7 +812,7 @@ export function dismissTour(
  * @param incoming - The records storage answered with.
  * @param definitions - The tours the session knows.
  * @param now - The current time, in milliseconds since the epoch.
- * @returns The transition, with every record a completed checklist changed.
+ * @returns The transition, with every record a completed checklist or a `synced` ending changed.
  */
 export function receiveTourRecords(
   state: TourSessionState,
