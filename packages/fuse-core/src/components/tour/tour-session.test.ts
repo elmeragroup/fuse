@@ -274,8 +274,11 @@ describe("starting a run", () => {
     const finished = ready(initialTourSession({ welcome: { status: "completed", v: 2, at: 1 } }));
     const replay = showPendingStep(started(finished, welcome), welcome, 30);
     expect(replay.changes[0]?.record).toEqual({ status: "completed", v: 2, step: "intro", at: 30 });
-    const skipped = endTour(replay.state, welcome, "outside-press", 40);
-    expect(tourStateOf(skipped.state, "welcome")).toBe("completed");
+    for (const reason of ["outside-press", "skip-press", "close-press", "escape-key"] as const) {
+      const left = endTour(replay.state, welcome, reason, 40);
+      expect(left.ended?.status, reason).toBeNull();
+      expect(tourStateOf(left.state, "welcome"), reason).toBe("completed");
+    }
   });
 
   it("resumes an auto run at the saved step of the same version only", () => {

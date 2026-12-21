@@ -177,7 +177,7 @@ export function initialTourSession(records: TourRecords = NO_TOUR_RECORDS): Tour
 }
 
 /**
- * The status an ending writes.
+ * The status an ending of a sequence writes, before `endTour` keeps a completed tour completed.
  *
  * @param reason - Why the run ended.
  * @returns The status, or `null` for an ending that writes none.
@@ -561,6 +561,15 @@ export function previousTourStep(state: TourSessionState, definition: TourDefini
     : { state: { ...state, pending }, ended: null, changes: NO_CHANGES };
 }
 
+/**
+ * The status an ending of a sequence writes, over the record held. Turning down a replay of a
+ * completed tour writes none.
+ */
+function sequenceEndStatus(held: TourRecord | undefined, reason: TourEndReason): TourStatus | null {
+  const status = tourEndStatus(reason);
+  return status === "dismissed" && held?.status === "completed" ? null : status;
+}
+
 /** A run stopped: the state with no step, and the ending to report. */
 type StoppedRun = {
   readonly stopped: TourSessionState;
@@ -576,16 +585,17 @@ function stopRun(state: TourSessionState, step: TourShownStep, reason: TourEndRe
       tourId: step.tourId,
       stepId: step.stepId,
       reason,
-      status: step.mode === "step" ? null : tourEndStatus(reason),
+      status: step.mode === "step" ? null : sequenceEndStatus(state.records[step.tourId], reason),
     },
   };
 }
 
 /**
  * Ends the active run. A deliberate ending of a sequence writes its status, keeping the record's
- * progress. An ending of a one-step run writes no status. An ending without a status, of a run that
- * showed a step, writes the record's `seen` time for the auto-start cooldown. An outside press and an
- * error snooze the tour for the page.
+ * progress. An ending of a one-step run writes no status, and neither does turning down a replay of
+ * a completed tour, which stays completed. An ending without a status, of a run that showed a step,
+ * writes the record's `seen` time for the auto-start cooldown. An outside press and an error snooze
+ * the tour for the page.
  *
  * @param state - The session.
  * @param definition - The run's tour.
