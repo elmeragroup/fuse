@@ -2,6 +2,7 @@ import { expect, vi } from "vitest";
 
 import { CHECKBOX_DEFAULTS, mountCheckbox, mountCheckboxGroup } from "../../fixtures/effect/checkbox";
 import type { CheckboxFixtureOptions } from "../../fixtures/effect/checkbox";
+import { LONG_FIELD_TEXT } from "../../fixtures/field-content-text";
 import { renderCheckboxGroupOracle, renderCheckboxOracle } from "../../fixtures/react/checkbox";
 import { differenceCase, forCases, forParts, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
@@ -12,11 +13,12 @@ import {
   CHECKBOX_INDICATOR_HIDDEN,
   CHECKBOX_INDICATOR_KEPT,
   CHECKBOX_INPUT,
+  LABEL_FOR,
   LABELLED_BY,
 } from "../shared-causes";
 
-/** The parts of the checkbox and the checkbox group. */
-const SLOTS = new Set(["checkbox", "checkbox-indicator", "checkbox-group"]);
+/** The parts of the checkbox and the checkbox group, and the field content beside a checkbox. */
+const SLOTS = new Set(["checkbox", "checkbox-indicator", "checkbox-group", "field-content"]);
 
 /** The checkbox group's frame, the group and its boxes. */
 const FRAME_SLOTS = new Set([
@@ -35,6 +37,7 @@ const STATES: ReadonlyArray<readonly [string, CheckboxFixtureOptions]> = [
   ["indeterminate", { ...CHECKBOX_DEFAULTS, indeterminate: true }],
   ["disabled", { ...CHECKBOX_DEFAULTS, checked: true, disabled: true }],
   ["invalid", { ...CHECKBOX_DEFAULTS, invalid: true }],
+  ["content", { ...CHECKBOX_DEFAULTS, ...LONG_FIELD_TEXT }],
 ];
 
 const NAMES = STATES.map(([state]) => `checkbox/${state}`);
@@ -110,7 +113,7 @@ export const parity: ParityModule = {
       CHECKBOX_INDICATOR_HIDDEN
     ),
     ...forCases(
-      ["checkbox/unchecked", "checkbox/invalid"],
+      ["checkbox/unchecked", "checkbox/invalid", "checkbox/content"],
       "checkbox-indicator: 0 in React, 1 in Effect",
       CHECKBOX_INDICATOR_KEPT
     ),
@@ -125,6 +128,8 @@ export const parity: ParityModule = {
     'checkbox-group/framed field-legend: data-invalid="" only in Effect': LEGEND_STATE,
   },
   recorded: {
+    'checkbox/content field-content > label: for="→fixture > input" (React) / "→checkbox" (Effect)':
+      LABEL_FOR,
     ...forCases(
       ["checkbox/checked", "checkbox/disabled"],
       'checkbox: data-filled="" only in React',

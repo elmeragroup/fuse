@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Checkbox, CheckboxGroup } from "@elmeragroup/fuse-effect/checkbox";
-import { Field } from "@elmeragroup/fuse-effect/field";
+import { Field, FieldContent } from "@elmeragroup/fuse-effect/field";
 
 import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
@@ -14,24 +14,30 @@ const CheckboxFixtureProps = Schema.Struct({
   indeterminate: Schema.Boolean,
   disabled: Schema.Boolean,
   invalid: Schema.Boolean,
+  label: Schema.String,
+  /** The description under the label, which puts the label, it and the error in a `FieldContent`. */
+  description: Schema.NullOr(Schema.String),
 });
 
 /** The checkbox fixture's props. */
 export type CheckboxFixtureOptions = typeof CheckboxFixtureProps.Type;
 
-/** An enabled, valid, unchecked checkbox. */
+/** An enabled, valid, unchecked checkbox named "Terms", with no description. */
 export const CHECKBOX_DEFAULTS: CheckboxFixtureOptions = {
   checked: false,
   indeterminate: false,
   disabled: false,
   invalid: false,
+  label: "Terms",
+  description: null,
 };
 
 const ToggleMessage = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } });
 
 /**
- * A Fuse checkbox named "Terms" in a horizontal Fuse Field, with an error while invalid, inside a
- * form named "Consents", whose value lives in the model.
+ * A Fuse checkbox named by its label, "Terms" by default, in a horizontal Fuse Field, with an error
+ * while invalid, inside a form named "Consents", whose value lives in the model. With a
+ * description, the label, the description and the error sit in a `FieldContent`.
  */
 const CheckboxFixture = Html.component({
   name: "CheckboxFixture",
@@ -45,9 +51,14 @@ const CheckboxFixture = Html.component({
     h.form.attr("aria-label", "Consents").children(
       Field(h, {
         orientation: "horizontal",
-        props: { invalid: h.props.invalid ? true : undefined },
-        view: (field) =>
-          field.root(h.div).children(
+        props: {
+          invalid: h.props.invalid ? true : undefined,
+          described: h.props.description === null ? undefined : true,
+        },
+        view: (field) => {
+          const label = field.label(h.label).children(h.props.label);
+          const error = field.error(h.div)?.children("Accept the terms");
+          return field.root(h.div).children(
             Checkbox(h, {
               props: {
                 checked: model.checked,
@@ -58,15 +69,23 @@ const CheckboxFixture = Html.component({
               onEmit: { Toggled: ({ checked }) => ToggleMessage.Toggled({ checked }) },
               view: (checkbox) => checkbox.root(field.control(h.button)).children(checkbox.indicator(h.span)),
             }),
-            field.label(h.label).children("Terms"),
-            field.error(h.div)?.children("Accept the terms")
-          ),
+            ...(h.props.description === null
+              ? [label, error]
+              : [
+                  FieldContent(h.div).children(
+                    label,
+                    field.description(h.p).children(h.props.description),
+                    error
+                  ),
+                ])
+          );
+        },
       })
     ),
 });
 
 /**
- * Mounts a Fuse checkbox named "Terms" in a Fuse Field.
+ * Mounts a Fuse checkbox in a Fuse Field.
  *
  * @param options - The fixture's props.
  * @param parent - Where the container goes, the body when left out.

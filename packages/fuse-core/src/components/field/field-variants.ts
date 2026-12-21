@@ -1,10 +1,11 @@
 /**
  * Runtime-free Field recipes. The public entry does not export them, since there is no proven
- * recipe-borrowing use. `fieldVariants` holds the `root`, `title`, `label`, `description`, `error`,
- * `group` and `set` slots, and its `orientation` axis styles `root`. The Title and the Label share their
- * heading classes: `title` puts its centering before them, and `label` its composition arms.
- * `description` and `error` are the other text parts. `group` is a column of fields, the container a
- * responsive root reads. `set` stacks a `Field.Set`'s parts, closer
+ * recipe-borrowing use. `fieldVariants` holds the `root`, `title`, `label`, `content`, `description`,
+ * `error`, `group` and `set` slots, and its `orientation` axis styles `root`. The Title and the Label
+ * share their heading classes: `title` puts its centering before them, and `label` its composition
+ * arms. `content` is the column that holds a heading and its messages beside a control, which a
+ * horizontal root aligns to its start. `description` and `error` are the other text parts. `group`
+ * is a column of fields, the container a responsive root reads. `set` stacks a `Field.Set`'s parts, closer
  * around a checkbox or radio group. `field.tsx` resolves the slots of the parts without an axis
  * once at module scope. `fieldLegendVariants` is Legend's own recipe, whose `variant` sets its text
  * size. The headings, the description and the error read the label type pair, as a label-variant
@@ -49,6 +50,7 @@ export const fieldVariants = tv({
       "has-[>[data-slot=checkbox]]:cursor-pointer has-[>[data-slot=checkbox]]:items-center has-[>[data-slot=checkbox]]:not-has-[>.sr-only]:items-start not-has-[>.sr-only]:*:data-[slot=checkbox]:translate-y-[calc(var(--label-leading)/2-50%)]",
       headingClass,
     ],
+    content: "group/field-content leading-snug flex flex-1 flex-col gap-1",
     description: [
       labelTypeClass,
       "font-normal text-left text-pretty wrap-anywhere text-muted-foreground group-has-data-horizontal/field:text-balance last:mt-0 [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary [[data-variant=legend]+&]:-mt-1.5",

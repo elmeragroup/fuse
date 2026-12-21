@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Button } from "@elmeragroup/fuse-effect/button";
-import { Field } from "@elmeragroup/fuse-effect/field";
+import { Field, FieldContent } from "@elmeragroup/fuse-effect/field";
 import { Form } from "@elmeragroup/fuse-effect/form";
 import { Input } from "@elmeragroup/fuse-effect/input";
 import { Switch } from "@elmeragroup/fuse-effect/switch";
@@ -24,6 +24,8 @@ const SwitchFixtureProps = Schema.Struct({
   invalid: Schema.Boolean,
   required: Schema.Boolean,
   size: Schema.Literals(["default", "sm"]),
+  /** The description under the label, which puts the label, it and the error in a `FieldContent`. */
+  description: Schema.NullOr(Schema.String),
   /**
    * Where the consumer class goes: chained on the builder before the part, after it, or written by
    * a `forward` hook of the consumer's own registered before the part.
@@ -51,9 +53,12 @@ const SwitchFixture = Html.component({
         props: {
           invalid: h.props.invalid ? true : undefined,
           disabled: h.props.fieldDisabled ? true : undefined,
+          described: h.props.description === null ? undefined : true,
         },
-        view: (field) =>
-          field.root(h.div).children(
+        view: (field) => {
+          const label = field.label(h.label).children(h.props.label);
+          const error = field.error(h.div)?.children(`${h.props.label} is required`);
+          return field.root(h.div).children(
             Switch(h, {
               props: {
                 checked: model.checked,
@@ -76,9 +81,17 @@ const SwitchFixture = Html.component({
                 return (own?.at === "after" ? root.class(own.value) : root).children(p.thumb(h.span));
               },
             }),
-            field.label(h.label).children(h.props.label),
-            field.error(h.div)?.children(`${h.props.label} is required`)
-          ),
+            ...(h.props.description === null
+              ? [label, error]
+              : [
+                  FieldContent(h.div).children(
+                    label,
+                    field.description(h.p).children(h.props.description),
+                    error
+                  ),
+                ])
+          );
+        },
       })
     ),
 });
@@ -96,6 +109,7 @@ export const SWITCH_DEFAULTS: SwitchFixtureOptions = {
   invalid: false,
   required: false,
   size: "default",
+  description: null,
   rootClass: null,
 };
 

@@ -180,7 +180,7 @@ export { DropdownMenu } from "./dropdown-menu";
 export type { DropdownMenuContentOptions, DropdownMenuItemVariant, DropdownMenuParts } from "./dropdown-menu";
 export { Empty } from "./empty";
 export type { EmptyMediaVariant, EmptyPartOptions, EmptyVariant } from "./empty";
-export { Field, FieldGroup, FieldSet } from "./field";
+export { Field, FieldContent, FieldGroup, FieldSet } from "./field";
 export type {
   FieldLegendVariant,
   FieldOptions,
