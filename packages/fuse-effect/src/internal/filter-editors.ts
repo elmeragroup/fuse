@@ -217,8 +217,9 @@ const drawnFilter = (json: string): FilterValue | null => {
 
 /**
  * Reports each applied filter an editor draws, `filter` its JSON, so `update` keeps or drops the
- * draft against each filter a host restores, however many replace it before the next intent. The
- * stream carries the filter each render drew, so a later render cannot change what it reports.
+ * draft against each filter a host restores, and ends the chip's ghost, however many replace it
+ * before the next intent. The stream carries the filter each render drew, so a later render cannot
+ * change what it reports.
  */
 const FollowAppliedFilter = Mount.makeStream(
   "Fuse.DataTableFilter.FollowAppliedFilter",
@@ -229,7 +230,8 @@ const FollowAppliedFilter = Mount.makeStream(
 );
 
 /**
- * The mount that reports the applied filter an editor draws while its draft started from another.
+ * The mount that reports the applied filter an editor draws while its draft started from another,
+ * or while its chip's ghost still keeps a place the filter has taken back.
  *
  * @template Row - The table's row type.
  * @template Msg - The message the view sends.
@@ -240,10 +242,11 @@ const FollowAppliedFilter = Mount.makeStream(
 const followAppliedFilter = <Row, Msg>(ctx: FilterContext<Row, Msg>, session: Session) => {
   const applied = findFilter(ctx.filters, session.fieldId);
   const seen = session.draft?.seen ?? undefined;
+  const ghosted = session.kind === "chip" && session.ghost !== null;
   // A drawn filter other than the one the draft started from is reported, as the stream carries it.
   return FollowAppliedFilter({ filter: JSON.stringify(applied ?? null) }).pipe(
     Mount.map((drawn) =>
-      session.draft === null || filterValuesEqual(seen, drawn ?? undefined)
+      (session.draft === null || filterValuesEqual(seen, drawn ?? undefined)) && !(ghosted && drawn !== null)
         ? Component.noop
         : ctx.toMsg(Intent.FilterShown({ fieldId: session.fieldId, value: drawn }))
     )

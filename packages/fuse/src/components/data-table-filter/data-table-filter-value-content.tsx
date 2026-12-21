@@ -81,8 +81,9 @@ export type DataTableFilterValueContentProps = Omit<
  * The value popover every chip's Value opens, anchored below the whole chip at a fixed width. The
  * editor's title names it. Focus moves to the editor's first control as it opens and back to the
  * chip's Value as it closes. A ghost chip's focus goes to its neighbor instead, since the ghost
- * leaves. A press on another chip's Value moves the popover there. The popover glides, its height
- * morphs and the editors cross-fade.
+ * leaves. A press on another chip's Value moves the popover there. The popover closes when the app
+ * removes its filter from the table. The popover glides, its height morphs and the editors
+ * cross-fade.
  */
 export function DataTableFilterValueContent({
   className,
@@ -104,6 +105,15 @@ export function DataTableFilterValueContent({
   // registered its element before the press that set `editing`.
   const anchor = state.editing === null ? null : meta.chipElement(state.editing);
   const target: EditorTarget = { place: "popover", fieldId: state.editing };
+  const edited = state.chips.find((chip) => chip.id === state.editing);
+  // The chips as they last stood with the edited one, whose neighbor takes focus once the app
+  // removes its filter.
+  const drawn = useRef(state.chips);
+  useLayoutEffect(() => {
+    if (edited !== undefined) {
+      drawn.current = state.chips;
+    }
+  });
   return (
     <PopoverPrimitive.Root
       handle={meta.valueHandle}
@@ -155,9 +165,15 @@ export function DataTableFilterValueContent({
                   if (index !== -1) {
                     return meta.neighborOf(state.chips, index) ?? true;
                   }
+                  if (edited === undefined) {
+                    const left = drawn.current.filter(
+                      ({ id }) => id === state.editing || state.chips.some((chip) => chip.id === id)
+                    );
+                    const place = left.findIndex(({ id }) => id === state.editing);
+                    return meta.neighborOf(left, place) ?? true;
+                  }
                   // A toggle a pick turned on loses its Value once this closes, so focus goes to Remove.
-                  const edited = state.chips.find((chip) => chip.id === state.editing);
-                  return edited !== undefined && isToggleOn(edited.field, edited.value)
+                  return isToggleOn(edited.field, edited.value)
                     ? (meta.focusChipEdge(edited.id, "last") ?? true)
                     : true;
                 }
@@ -294,8 +310,9 @@ function EditorFrame({
   });
   // The draft the last settle consumed, so a second exit path for the same draft writes nothing.
   const settled = useRef<EditorDraft | null>(null);
-  // The editing session. A Clear or a Remove ends it, and closes the overlay that holds the editor.
-  // No settle or commit from an ended session writes, such as a focused field's blur as it closes.
+  // The editing session. A Clear, a Remove or the app removing the filter ends it, and closes the
+  // overlay that holds the editor. No settle or commit from an ended session writes, such as a
+  // focused field's blur as it closes.
   const ended = useRef(false);
   const write = useCallback((next: EditorDraft) => {
     latest.current = { ...latest.current, draft: next };

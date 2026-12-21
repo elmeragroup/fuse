@@ -241,9 +241,11 @@ const Commit = Schema.Literals(["none", "settle", "close"]);
  * - `QueryChanged`: the add menu's field search.
  * - `ValueQueryChanged`: a value list's search.
  * - `FilterShown`: the applied filter an open editor drew, `null` for none, which its view sends
- *   when that filter is not the one its draft started from. The draft stays or goes against it, as
- *   React Fuse's editor checks its draft against each filter it renders, so a host that replaces
- *   the filter and then restores the first one before the next intent cannot bring the draft back.
+ *   when that filter is not the one its draft started from, or when it is back in a ghost's place.
+ *   The draft stays or goes against it, as React Fuse's editor checks its draft against each filter
+ *   it renders, so a host that replaces the filter and then restores the first one before the next
+ *   intent cannot bring the draft back. A filter ends the ghost, so one the host then drops takes
+ *   its popover with it.
  * - `ListOrderTaken`: the order an open value list showed its values in as it mounted, its pinned
  *   values and the rest, which its view sends once, so a change to the counts or to the options'
  *   order moves no row while the list stays open, as React Fuse's list takes its order once. The
@@ -617,13 +619,17 @@ export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Upd
     case "FilterShown": {
       const field =
         isSession(open) && open.fieldId === intent.fieldId ? fieldOf(map, intent.fieldId) : undefined;
-      if (!isSession(open) || open.draft === null || field === undefined) return result(start);
+      if (!isSession(open) || field === undefined) return result(start);
       const draft = followFilter(
         field.kind,
         followFilter(field.kind, open.draft, intent.value ?? undefined),
         findFilter(current, open.fieldId)
       );
-      return result(draft === open.draft ? start : { ...start, open: { ...open, draft } });
+      const followed = { ...open, draft };
+      return result({
+        ...start,
+        open: followed.kind === "chip" && intent.value !== null ? { ...followed, ghost: null } : followed,
+      });
     }
     case "ListOrderTaken":
       return isSession(open) && open.fieldId === intent.fieldId && open.order === null
