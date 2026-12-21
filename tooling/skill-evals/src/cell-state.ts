@@ -1,8 +1,8 @@
 /**
  * When a cell is finished, the one definition the runner's reruns, the report's counts and the
  * verdict share. A cell is one task, arm and repeat; each run of it is an attempt. A contaminated
- * attempt is rerun until the plan's reruns are used up, and a cell whose script checks could not run waits for a
- * rescore. Only a finished cell counts, as a pass or a failure.
+ * attempt is rerun until the plan's reruns are used up, and a counted cell whose script checks could
+ * not run waits for a rescore. Only a finished cell counts, as a pass or a failure.
  */
 
 import type { Arm } from "./task.ts";
@@ -29,7 +29,7 @@ export type CellState<Attempt extends AttemptRecord> =
       readonly last: Attempt;
     }
   | {
-      /** The last attempt's checks could not run, so the cell waits for a rescore. */
+      /** The last attempt counted but its checks could not run, so the cell waits for a rescore. */
       readonly _tag: "unscored";
       readonly last: Attempt;
     }
@@ -51,7 +51,7 @@ export const cellKey = (cell: { readonly task: string; readonly arm: Arm; readon
  * @param attempts - Every attempt of the cell, in any order.
  * @param reruns - How many reruns the plan allows a contaminated cell.
  * @returns The cell's state. A run that did not start, did not finish, or stayed contaminated after
- *   its last rerun is finished, as a failure.
+ *   its last rerun is finished, as a failure, scored or not.
  */
 export function cellState<Attempt extends AttemptRecord>(
   attempts: readonly Attempt[],
@@ -65,8 +65,8 @@ export function cellState<Attempt extends AttemptRecord>(
   // A contaminated attempt never counts, so once its reruns are used up it is a failure, scored or not.
   if (last.outcome._tag === "set-apart")
     return last.attempt < reruns ? { _tag: "rerun-due", last } : { _tag: "finished", passed: false, last };
-  if (last.outcome._tag !== "not-started" && last.scoring._tag === "unscored")
-    return { _tag: "unscored", last };
+  // Only a counted run can still pass, so only it waits for its checks.
+  if (last.outcome._tag === "counted" && last.scoring._tag === "unscored") return { _tag: "unscored", last };
   const passed =
     last.outcome._tag === "counted" && last.checks.length > 0 && last.checks.every((check) => check.passed);
   return { _tag: "finished", passed, last };
