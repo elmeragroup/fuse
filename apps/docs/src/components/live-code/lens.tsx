@@ -95,12 +95,12 @@ export function lens<P extends object>(
     // The store keeps the demo's own values as the site's baseline and lays the edits over them.
     const values = settableValues(props, schema);
     // Every commit records what this instance rendered, which the store ignores when nothing
-    // changed, and settles the last edit: the commit shows the stage rendered it, even when the
+    // changed, and settles this site's edits: the commit shows the stage rendered them, even when an
     // edit set the value the site already had.
     useLayoutEffect(() => {
       if (!tracked) return;
       store.register(instance, { loc, part, schema, values });
-      store.settle();
+      store.settle(loc);
     });
     useLayoutEffect(() => {
       if (store === null) return;

@@ -87,7 +87,7 @@ describe("Live code namespace bindings", () => {
   it("reverts an unsettled edit or preview when the stage throws, names it, and leaves a settled one alone", () => {
     const store = new LiveCodeStore();
     store.set("3:5", "granularity", "day");
-    store.settle();
+    store.settle("3:5");
     store.set("3:5", "granularity", "hour");
     expect(store.rejectUnsettled()).toBe(true);
     // The edit goes back to what the stage last rendered, and the notice names the value.
@@ -113,5 +113,39 @@ describe("Live code namespace bindings", () => {
     expect(store.getNotice()).toBeNull();
     expect(store.getEdits().size).toBe(0);
     expect(store.getGeneration()).toBe(generation + 1);
+  });
+
+  it("keeps an edit unsettled until its own site commits, and takes back one edit per throw, the newest first", () => {
+    // Oracle: 5:5 is a part inside a closed popup, which commits nothing until the popup opens, and
+    // 3:5 is a part the stage always shows.
+    const store = new LiveCodeStore();
+    store.set("5:5", "size", "lg");
+    store.settle("5:5");
+    store.set("5:5", "size", "xl");
+    store.set("5:5", "size", "xs");
+    store.set("3:5", "variant", "outline");
+    store.settle("3:5");
+    store.preview({ loc: "3:5", prop: "variant", value: "ghost" });
+    store.preview(null);
+    // The popup opens and throws: its part goes back to the size that rendered, past the one that never did.
+    expect(store.rejectUnsettled()).toBe(true);
+    expect(store.editsAt("5:5").get("size")).toBe("lg");
+    expect(store.getNotice()).toBe('size="xs" doesn\'t render in this example.');
+    expect(store.editsAt("3:5").get("variant")).toBe("outline");
+    expect(store.rejectUnsettled()).toBe(false);
+
+    // Both edits wait, so the throw of the newest, on the shown part, leaves the other waiting.
+    store.set("5:5", "size", "xl");
+    store.set("3:5", "variant", "link");
+    expect(store.rejectUnsettled()).toBe(true);
+    expect(store.editsAt("3:5").get("variant")).toBe("outline");
+    expect(store.editsAt("5:5").get("size")).toBe("xl");
+    // A commit that rendered a preview over the edit says nothing of the edit's own value.
+    store.preview({ loc: "5:5", prop: "size", value: "sm" });
+    store.settle("5:5");
+    store.preview(null);
+    expect(store.rejectUnsettled()).toBe(true);
+    expect(store.editsAt("5:5").get("size")).toBe("lg");
+    expect(store.hasUnsettled()).toBe(false);
   });
 });

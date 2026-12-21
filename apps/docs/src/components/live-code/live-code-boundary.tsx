@@ -14,11 +14,11 @@ type LiveCodeBoundaryState = {
 };
 
 /**
- * Keeps a Live code edit or preview from breaking its stage. When the stage throws before it
- * commits the reader's last edit, or the value the stage editor previews, the boundary reverts
- * it, which leaves a notice in the editor's menu, and remounts the stage. A throw with no edit to blame is the demo's own, and the boundary hands
- * it on to the frame's `RetryBoundary`. Outside a Live code frame no edit is ever unsettled, so
- * every throw goes on.
+ * Keeps a Live code edit or preview from breaking its stage. When the stage throws while an edit of
+ * the reader's, or the value the stage editor previews, has not committed at its site, the boundary
+ * has the store take one back, which leaves a notice in the editor's menu, and remounts the stage.
+ * A throw with none left is the demo's own, and the boundary hands it on to the frame's
+ * `RetryBoundary`. Outside a Live code frame no edit is ever unsettled, so every throw goes on.
  */
 export class LiveCodeBoundary extends Component<{ children: ReactNode }, LiveCodeBoundaryState> {
   static override contextType = LiveCodeContext;
@@ -39,8 +39,8 @@ export class LiveCodeBoundary extends Component<{ children: ReactNode }, LiveCod
   override render(): ReactNode {
     const { thrown, attempt } = this.state;
     if (thrown !== null) {
-      // The last edit is still unsettled while the boundary waits to revert it; otherwise the
-      // throw is the demo's own.
+      // An edit or the preview is still unsettled while the boundary waits to take it back;
+      // otherwise the throw is the demo's own.
       if (this.context?.hasUnsettled() !== true) throw thrown.error;
       return null;
     }
