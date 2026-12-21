@@ -52,6 +52,7 @@ const RowsScenario = Schema.Literals([
   "toggle",
   "toggleOpen",
   "selection",
+  "selectionSingle",
   "eligibility",
   "press",
   "pressInPopover",
@@ -112,6 +113,13 @@ const Selecting = DataTable.define<Order>()({
     { id: "customer", name: "Customer", cell: DataTable.text() },
   ],
   pagination: {},
+});
+
+/** The selection column of a table whose selection holds one row. */
+const SelectingOne = DataTable.define<Order>()({
+  getRowId: (order) => String(order.id),
+  columns: [DataTable.selectColumn<Order>({ getRowLabel: (order) => `Select order ${String(order.id)}` })],
+  rowSelection: { multi: false },
 });
 
 /** A checkbox column the consumer draws, over rows whose second cannot be selected. */
@@ -384,6 +392,27 @@ const ROWS = {
         )
       ),
     (model) => ({ ...model, table: DataTable.makeState({ pageSize: 2 }) })
+  ),
+  // Two tables in nb-NO: one with the selection column's own header, one whose view draws over it.
+  selectionSingle: bind(
+    SelectingOne,
+    () => ({ data: ORDERS_3 }),
+    (h, table) =>
+      h.div.children(
+        DataTable.view(h, { ...table, key: "built-in", locale: "nb-NO" }, (parts) =>
+          parts.content({ label: "Built-in" })
+        ),
+        DataTable.view(
+          h,
+          {
+            ...table,
+            key: "icon",
+            locale: "nb-NO",
+            headers: { select: (header) => header.span.attr("aria-hidden", "true").children("✓") },
+          },
+          (parts) => parts.content({ label: "Icon" })
+        )
+      )
   ),
   eligibility: bind(
     Eligible,

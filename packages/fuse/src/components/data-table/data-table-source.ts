@@ -193,5 +193,13 @@ export type SelectAllSource = Pick<
   "getIsAllPageRowsSelected" | "getIsSomePageRowsSelected" | "toggleAllPageRowsSelected"
 >;
 
+/**
+ * The table option `selectColumn`'s header reads to tell whether a selection holds one row. The
+ * option may also be a predicate over the table's own row type, which the header does not call.
+ */
+export type SelectionModeSource = {
+  readonly options: OptionalMembers<{ readonly enableMultiRowSelection?: unknown }>;
+};
+
 /** The row members `DataTable.SelectRow` reads. */
 export type SelectRowSource = Pick<Row_RowSelection, "getCanSelect" | "getIsSelected" | "toggleSelected">;

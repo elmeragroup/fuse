@@ -151,6 +151,18 @@ describe("DataTable selection", () => {
     expect(page.getByTestId("selected").element().textContent).toBe("2 selected.");
   });
 
+  it("offers no select-all when a selection holds one row, and names the header in the view's locale, drawn over or not", async () => {
+    mountRows("selectionSingle");
+    const header = (table: string) =>
+      page.getByRole("table", { name: table }).getByRole("columnheader", { name: "Valg", exact: true });
+    await expect.element(header("Built-in")).toBeInTheDocument();
+    await expect.element(header("Icon")).toBeInTheDocument();
+    expect(header("Built-in").getByRole("checkbox").query()).toBeNull();
+    const name = header("Built-in").element().querySelector('[data-slot="data-table-selection-header"]');
+    if (name === null) throw new Error("expected the header's hidden name");
+    expect(getComputedStyle(name).clipPath).toBe("inset(50%)");
+  });
+
   it("keeps an ineligible row's checkbox disabled under an explicit disabled: false", async () => {
     mountRows("eligibility");
     await expect.element(page.getByRole("checkbox", { name: "Select order 2" })).toBeInTheDocument();

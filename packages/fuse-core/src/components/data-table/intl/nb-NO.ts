@@ -12,6 +12,7 @@ export const nbNO = {
   goToLastPage: "Gå til siste side",
   columns: "Kolonner",
   selectAllOnPage: "Velg alle rader på denne siden",
+  selection: "Valg",
   actions: "Handlinger",
   actionsFor: (vars: Variables) => `Handlinger for ${String(vars?.name)}`,
   resizeColumn: (vars: Variables) => `Endre bredden på kolonnen ${String(vars?.name)}`,

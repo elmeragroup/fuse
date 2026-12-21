@@ -651,10 +651,11 @@ describe("DataTable selection", () => {
     appColumns.accessor("customer", { header: "Customer", cell: ({ cell }) => <cell.TextCell /> }),
   ]);
 
-  function SelectionTable(): ReactElement {
+  function SelectionTable({ isSingle = false }: { readonly isSingle?: boolean }): ReactElement {
     const table = useFuseTable({
       columns: selectionColumns,
       data: ORDERS_3,
+      enableMultiRowSelection: !isSingle,
       initialState: { pagination: { pageIndex: 0, pageSize: 2 } },
     });
     return (
@@ -694,6 +695,20 @@ describe("DataTable selection", () => {
       .element(page.getByRole("checkbox", { name: "Select order 3" }))
       .toHaveAttribute("aria-checked", "false");
     expect(checkbox("Select all rows on this page").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("offers no select-all when a selection holds one row, and names the header without visible text in a column as narrow", () => {
+    const { unmount } = renderInEnglish(<SelectionTable />);
+    const { width } = roleNamed("columnheader", "Select all rows on this page").getBoundingClientRect();
+    unmount();
+    renderInEnglish(<SelectionTable isSingle />);
+
+    const header = roleNamed("columnheader", "Selection");
+    expect(header.getBoundingClientRect().width).toBe(width);
+    expect(header.querySelector("[role=checkbox]")).toBeNull();
+    const name = header.querySelector("[data-slot=data-table-selection-header]");
+    if (name === null) throw new Error("expected the header's hidden name");
+    expect(getComputedStyle(name).clipPath).toBe("inset(50%)");
   });
 });
 

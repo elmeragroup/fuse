@@ -46,7 +46,10 @@
  *   on the page shown, is checked while all of them are selected and indeterminate while some are,
  *   and a deselect keeps a row the user may not select, as TanStack's page toggle does. A row that
  *   `rowSelection.canSelect` rules out has its checkbox disabled, even when the consumer passes
- *   `disabled: false`. Without `rowSelection.multi` a selection replaces the one before. The parts
+ *   `disabled: false`. With `rowSelection.multi: false`, React Fuse's
+ *   `enableMultiRowSelection: false`, a selection replaces the one before, and the header has no
+ *   checkbox: it is named "Selection", visually hidden, in `data-table-selection-header`, which
+ *   shrinks the column as the checkbox does. The parts
  *   `selectAll` and `selectRow`, and a renderer's context, draw the same boxes in any column.
  *   `snapshot.selectedRowIds` is TanStack's selected row model: the data's selected rows, in data
  *   order.
@@ -76,7 +79,8 @@
  * - Header names: a header of the consumer's own, in the definition or the view, carries its
  *   column's name as `aria-label` and visually hidden text. The selection and actions columns name
  *   their headers through `headerName`, in the view's locale, so a header that wraps or replaces
- *   theirs is named "Select all rows on this page" or "Actions" in that locale too. A column the
+ *   theirs is named "Select all rows on this page" or "Actions" in that locale too, and "Selection"
+ *   in place of the first with `rowSelection.multi: false`. A column the
  *   consumer writes by hand around the built-in header names it by its own `name`, unless it sets
  *   `headerName`.
  * - Sizing: a definition with `sizing` lays its table out from a `<colgroup>` of its shown columns'
@@ -496,7 +500,8 @@ type ColumnBase<Row> = {
   /**
    * The dictionary entry that names the header in the view's locale, over `name`, which
    * `selectColumn` and `actionsColumn` set. A header of the definition's or the view's own over
-   * theirs, wrapped or not, carries that name as `aria-label` and visually hidden text.
+   * theirs, wrapped or not, carries that name as `aria-label` and visually hidden text. With
+   * `rowSelection.multi: false`, `"selectAllOnPage"` names the header "Selection" instead.
    */
   readonly headerName?: "selectAllOnPage" | "actions" | undefined;
   /**
@@ -809,7 +814,11 @@ export type Parts<Row, Msg, RH = never, RC = never> = {
     readonly columnId: string;
     readonly label?: View.Input<Msg> | undefined;
   }) => View.Input<Msg>;
-  /** The select-all checkbox, as a header renderer's `selectAll` draws it. */
+  /**
+   * The select-all checkbox, as a header renderer's `selectAll` draws it. Leave it out of a table with
+   * `rowSelection.multi: false`, as `selectColumn` does, because there it can select only the page's
+   * last row.
+   */
   readonly selectAll: (options?: SelectAllOptions) => View.Input<Msg>;
   /**
    * A row's checkbox, as a cell renderer's `selectRow` draws it. It is keyed by the row's id, so a

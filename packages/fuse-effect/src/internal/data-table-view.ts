@@ -186,6 +186,32 @@ const actionsHeader: HeaderRenderer = (h, { locale }) =>
     .children(new LocalizedStringFormatter(locale, dataTableStrings).format("actions"));
 
 /**
+ * The selection column's header in a table whose selection holds one row, which has nothing to
+ * select all of: the dictionary's "Selection" in the view's locale, visually hidden.
+ */
+const selectionHeader: HeaderRenderer = (h, { locale }) =>
+  h.span
+    .attr("data-slot", "data-table-selection-header")
+    .class("sr-only")
+    .children(new LocalizedStringFormatter(locale, dataTableStrings).format("selection"));
+
+/** What a column's header draws, and the dictionary entry that names it. */
+type NamedHeader = {
+  readonly header?: HeaderRenderer | undefined;
+  readonly headerName?: "selectAllOnPage" | "selection" | "actions" | undefined;
+};
+
+/**
+ * A column's header in a table whose selection holds one row: `selectionHeader` in place of the
+ * select-all, and its name in place of the select-all's, also under a header the consumer wrote over
+ * or around it.
+ */
+const singleSelectionHeader = ({ header, headerName }: NamedHeader): NamedHeader => ({
+  header: header === selectAllHeader ? selectionHeader : header,
+  headerName: headerName === "selectAllOnPage" ? "selection" : headerName,
+});
+
+/**
  * The built-in headers, which name their own cell, so the column's name adds no `aria-label` or
  * hidden text to it. A header drawn over one of them, or one that wraps it, is the consumer's own,
  * and takes its name from the column.
@@ -193,6 +219,7 @@ const actionsHeader: HeaderRenderer = (h, { locale }) =>
 const SELF_NAMING_HEADERS: ReadonlySet<HeaderRenderer> = new Set([
   sortHeader,
   selectAllHeader,
+  selectionHeader,
   actionsHeader,
 ]);
 
@@ -288,9 +315,10 @@ const ownValue = <V>(record: { readonly [key: string]: V | undefined }, key: str
 
 /**
  * The selection column, with id `select`: the select-all checkbox in its header, which covers only
- * the page shown, and each row's checkbox in its cells. It does not sort, and a column toggle does
- * not list it. In a sized table it is 3rem wide, 48px at a 16px root font size, and does not
- * resize.
+ * the page shown, and each row's checkbox in its cells. In a table with `rowSelection.multi: false`
+ * the header holds the dictionary's "Selection", visually hidden, and no checkbox. It does not sort,
+ * and a column toggle does not list it. In a sized table it is 3rem wide, 48px at a 16px root font
+ * size, and does not resize.
  *
  * @template Row - The table's row type.
  * @param options - The rows' checkbox names.
@@ -438,12 +466,14 @@ export const drawParts = <Row, Msg, Id extends string, RH, RC>(
   };
   const cells: Partial<Record<string, ViewCellRenderer<Row, Msg, RC>>> = options.cells ?? {};
   const headers: Partial<Record<string, ViewHeaderRenderer<Msg, RH>>> = options.headers ?? {};
+  const selectsOneRow = definition.rowSelection?.multi === false;
   const columns: ReadonlyArray<ResolvedColumn<Row, Msg, RH, RC>> = definition.columns.flatMap((defined) => {
     const column = views.get(defined.id);
     if (column?.visible !== true) return [];
     const ownHeader = ownValue(headers, defined.id);
     const ownCell = ownValue(cells, defined.id);
-    const { header, cell, headerName } = defined;
+    const { cell } = defined;
+    const { header, headerName } = selectsOneRow ? singleSelectionHeader(defined) : defined;
     const name = headerName === undefined ? column.name : strings.format(headerName);
     return [
       {
