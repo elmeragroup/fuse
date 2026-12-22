@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Activity, useEffect, useState } from "react";
 import type { ComponentProps, CSSProperties, ReactElement, ReactNode } from "react";
 
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -294,6 +294,28 @@ describe("Command", () => {
     await expect.poll(highlightedLabel).toBe("Ada Lovelace");
     await expect.element(page.getByText("Back", { exact: true })).toBeInTheDocument();
     expect(page.getByRole("combobox").elements()).toEqual([customers]);
+  });
+
+  it("leaves focus where the user moved it when an Activity shows a pushed page again", async () => {
+    const view = (mode: "visible" | "hidden") =>
+      withLocale(
+        "en-US",
+        <>
+          <button type="button">Commands tab</button>
+          <Activity mode={mode}>
+            <PagedPalette />
+          </Activity>
+        </>
+      );
+    const { rerender } = renderThemed(view("visible"));
+    const customers = await openCustomers();
+    expect(document.activeElement).toBe(customers);
+    rerender(view("hidden"));
+    const tab = roleNamed("button", "Commands tab");
+    tab.focus();
+    rerender(view("visible"));
+    expect(customers.checkVisibility()).toBe(true);
+    expect(document.activeElement).toBe(tab);
   });
 
   it("ignores the repeats of the Enter that opened a page, and runs its first row on a fresh press", async () => {

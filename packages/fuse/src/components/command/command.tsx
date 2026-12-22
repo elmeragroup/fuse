@@ -496,7 +496,8 @@ export type CommandInputProps = Omit<
  * placeholder defaults to the dictionary's. On a page above the first, Backspace in the empty
  * input goes back a page, and does nothing while an input method is composing text. When a
  * different page comes on top while the palette shows, that page's input takes focus as it
- * mounts, even after Suspense. An input that mounts when the page loads or the dialog opens
+ * mounts, even after Suspense. It takes focus once, so a page that React's Activity or Suspense
+ * hides and shows again leaves focus alone. An input that mounts when the page loads or the dialog opens
  * leaves focus where it is, or to the dialog's `initialFocus`. A stack change that keeps the
  * input's page on top leaves focus alone. A held Enter runs only the row its first press chose.
  * The input cancels each repeat, so the key cannot run a row of the page or the dialog it opened.
@@ -517,15 +518,16 @@ export function CommandInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const mergedRef = useMergedRefs(ref, inputRef);
   const pageId = page?.id;
-  // Read once, when the input first renders, so a later stack change never refocuses it.
-  const [focusOnMount] = useState(() => pageId !== undefined && focusRequest?.page === pageId);
+  const requestedPage = focusRequest?.page;
   const clearFocusPage = focusRequest?.clear;
+  // Taking focus clears the request. React runs this effect again when Activity or Suspense shows a
+  // hidden page, and with no request left, focus stays where the user moved it.
   useLayoutEffect(() => {
-    if (focusOnMount && pageId !== undefined) {
+    if (pageId !== undefined && requestedPage === pageId) {
       inputRef.current?.focus();
       clearFocusPage?.(pageId);
     }
-  }, [focusOnMount, pageId, clearFocusPage]);
+  }, [requestedPage, pageId, clearFocusPage]);
   return (
     <InputGroupRoot data-slot="command-input" className={cn(styles.input(), className)}>
       <AutocompletePrimitive.Input
