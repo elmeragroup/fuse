@@ -426,6 +426,30 @@ describe("SelectionItem", () => {
     expect(checkboxNamed("Fixed price", true).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("keeps an uncontrolled check and the text in a SubSection when controlPosition changes", async () => {
+    const plan = (controlPosition: "start" | "end") => (
+      <Field.Root>
+        <CheckboxItem value="fixed" controlPosition={controlPosition}>
+          <RowTitle>Fixed price</RowTitle>
+          <CheckboxItem.SubSection>
+            <input aria-label="Contact email" />
+          </CheckboxItem.SubSection>
+        </CheckboxItem>
+      </Field.Root>
+    );
+    const { rerender } = renderThemed(plan("start"));
+    await userEvent.click(checkboxNamed("Fixed price"));
+    await userEvent.click(roleNamed("textbox", "Contact email"));
+    await userEvent.keyboard("ada@");
+    for (const position of ["end", "start"] as const) {
+      rerender(plan(position));
+      expect(checkboxNamed("Fixed price").getAttribute("aria-checked"), position).toBe("true");
+      const email = roleNamed("textbox", "Contact email");
+      expect(email, position).toHaveProperty("value", "ada@");
+      expect(document.activeElement, position).toBe(email);
+    }
+  });
+
   it("renders passed and direct sub-sections outside the label, passed first, without key collisions", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {

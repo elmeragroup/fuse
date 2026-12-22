@@ -298,17 +298,27 @@ export function SelectionItemShell({
   const controlAtEnd = controlPosition === "end";
 
   const rowCell = rowCellClass(hasSubSection);
+  // The keys let a change of `controlPosition` move these parts. Without them React would mount new
+  // ones and drop an uncontrolled check or the text in a SubSection's field.
   const controlSlot = (
-    <ItemMedia variant="icon" data-slot="selection-item-control" className={cn(rowCell, controlSlotClass)}>
+    <ItemMedia
+      key="control"
+      variant="icon"
+      data-slot="selection-item-control"
+      className={cn(rowCell, controlSlotClass)}>
       {control}
     </ItemMedia>
   );
-  const rowCluster = <div className={cn(rowClusterClass, rowCell)}>{rowChildren}</div>;
-  const spacer = <span aria-hidden />;
+  const rowCluster = (
+    <div key="row" className={cn(rowClusterClass, rowCell)}>
+      {rowChildren}
+    </div>
+  );
+  const spacer = <span key="spacer" aria-hidden />;
   // Separate child positions give each source its own key space; one merged array
   // would repeat the `.0` keys that the two `Children.toArray` calls assign independently.
   const subCluster = (
-    <div className={subClusterClass}>
+    <div key="sub-sections" className={subClusterClass}>
       {passedSubSections}
       {directSubSections}
     </div>
@@ -341,34 +351,14 @@ export function SelectionItemShell({
         className
       )}>
       <FieldPrimitive.Label className={cn(labelClass, isSubSectionSelectable ? null : labelRowTargetClass)}>
-        {controlAtEnd ? (
-          <>
-            {rowCluster}
-            {controlSlot}
-          </>
-        ) : (
-          <>
-            {controlSlot}
-            {rowCluster}
-          </>
-        )}
+        {controlAtEnd ? [rowCluster, controlSlot] : [controlSlot, rowCluster]}
       </FieldPrimitive.Label>
       {hasSubSection ? (
         <div
           data-slot="selection-item-sub-sections"
           data-selection-item-band=""
           className={cn(subSectionBandClass, isSubSectionSelectable ? selectableBandClass : null)}>
-          {controlAtEnd ? (
-            <>
-              {subCluster}
-              {spacer}
-            </>
-          ) : (
-            <>
-              {spacer}
-              {subCluster}
-            </>
-          )}
+          {controlAtEnd ? [subCluster, spacer] : [spacer, subCluster]}
         </div>
       ) : null}
     </FieldItem>

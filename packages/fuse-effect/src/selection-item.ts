@@ -202,14 +202,17 @@ const Shell = <Msg, RV = never>(h: Html.H<Msg>, options: SelectionItemShellOptio
   const bands = (options.subSections ?? []).filter(isDrawn);
   const hasSubSection = bands.length > 0;
   const rowCell = rowCellClass(hasSubSection);
-  const slot = Item.Media(h.div.class(cn(rowCell, controlSlotClass)), { variant: "icon" }).attr(
-    "data-slot",
-    "selection-item-control"
-  );
+  // The keys let a change of `controlPosition` move these parts, so a SubSection's field keeps its text.
+  const slot = Item.Media(h.div.key("control").class(cn(rowCell, controlSlotClass)), {
+    variant: "icon",
+  }).attr("data-slot", "selection-item-control");
   const controlSlot = (position === "end" ? slot.onMount(LabelControl()) : slot).children(options.control);
-  const rowCluster = h.div.class(cn(rowClusterClass, rowCell)).children(options.children);
-  const spacer = h.span.attr("aria-hidden", "true");
-  const subCluster = h.div.class(subClusterClass).children(...bands);
+  const rowCluster = h.div.key("row").class(cn(rowClusterClass, rowCell)).children(options.children);
+  const spacer = h.span.key("spacer").attr("aria-hidden", "true");
+  const subCluster = h.div
+    .key("sub-sections")
+    .class(subClusterClass)
+    .children(...bands);
   // One reader serves every family's rows, so its key starts with the row's slot: an unkeyed
   // checkbox row and an unkeyed radio row in one view are then two paths.
   return SelectionLayoutReader(h, {

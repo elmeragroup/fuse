@@ -298,3 +298,51 @@ describe("SelectionItem control id", () => {
     }
   );
 });
+
+const MovedMessage = UiSchema.TaggedEnum({ Moved: {}, Toggled: { checked: Schema.Boolean } });
+
+/** A CheckboxItem whose control moves from `start` to `end` on "Move", over a field that holds its own text. */
+const Moved = Html.component({
+  name: "MovedControl",
+  model: Schema.Struct({ atEnd: Schema.Boolean, checked: Schema.Boolean }),
+  message: MovedMessage,
+}).make({
+  init: () => ({ atEnd: false, checked: false }),
+  update: {
+    Moved: ($) => $.evolve({ atEnd: () => true }),
+    Toggled: ($, { checked }) => $.evolve({ checked: () => checked }),
+  },
+  view: (h, { atEnd, checked }) =>
+    h.div.children(
+      h.button.attr("type", "button").on("click", MovedMessage.Moved()).children("Move"),
+      CheckboxItem(h, {
+        controlPosition: atEnd ? "end" : "start",
+        props: { checked },
+        onEmit: { Toggled: ({ checked: next }) => MovedMessage.Toggled({ checked: next }) },
+        children: [
+          SelectionItem.Title(h.div).children("Monthly plan"),
+          h.button.attr("type", "button").children("Edit"),
+        ],
+        subSections: [SelectionItem.SubSection(h, { children: h.input.attr("aria-label", "Email") })],
+      })
+    ),
+});
+
+describe("SelectionItem control position", () => {
+  it("keeps the text in a SubSection when the control moves to the end, and the label names the control", async () => {
+    mountEffect((container, key) => BrowserHost.mount(Moved, {}, container, { key }));
+    const email = page.getByRole("textbox", { name: "Email", exact: true });
+    await userEvent.click(email);
+    await userEvent.keyboard("ada@");
+    await userEvent.click(page.getByRole("button", { name: "Move", exact: true }));
+    const control = page.getByRole("checkbox", { name: "Monthly plan Edit", exact: true });
+    await vi.waitFor(() =>
+      expect(element(control).getBoundingClientRect().left).toBeGreaterThan(
+        text("Monthly plan").getBoundingClientRect().right
+      )
+    );
+    await expect.element(email).toHaveValue("ada@");
+    await userEvent.click(page.getByText("Monthly plan", { exact: true }));
+    await expect.element(control).toHaveAttribute("aria-checked", "true");
+  });
+});
