@@ -327,7 +327,8 @@ export type CommandPageProps<
 > = CommandSearchProps<Item, Groups, Grouped> & {
   /**
    * The id `Command.PageTrigger` pushes and the Root's stack holds. The page renders only while its
-   * id is on top.
+   * id is on top. One `Command.Page` can show a whole tree by changing its `id`. Each new id starts
+   * its search and its `Command.List` fresh, and keeps the other parts mounted.
    */
   id: string;
   /** The page's name, which also names the page's `Command.Input` unless the input has its own. */
@@ -368,9 +369,12 @@ export function CommandPage<
   }
   return (
     <CommandPageContext.Provider value={{ id, label }}>
+      {/* One Page can show each page of a tree in turn by changing its `id`. A new id starts a new
+          session of the search. A key would mount the children again, and with them the dialog of a
+          Page that wraps `Command.Content`. */}
       <CommandSearch
         part="Command.Page"
-        session={session}
+        session={`${String(session)}:${id}`}
         grouped={grouped}
         virtualized={virtualized}
         autoHighlight={autoHighlight}
@@ -677,12 +681,15 @@ function CommandListRowsTarget({
  */
 export function CommandList({ className, ...props }: CommandListProps): ReactElement {
   const search = use(CommandSearchContext);
+  // A Page that shows another id keeps its parts, so the key gives each page a list at the top.
+  const pageKey = use(CommandPageContext)?.id;
   const { render, children: rows, ...listProps } = props;
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Base UI's public children contract accepts nodes or a row function.
   const hasRowFunction = typeof rows === "function";
   if (render !== undefined && hasRowFunction) {
     return (
       <AutocompletePrimitive.List
+        key={pageKey}
         data-slot="command-list"
         className={mergeClassName(className, styles.list(), commandListShellClass)}
         render={(renderProps, state) => (
@@ -697,6 +704,7 @@ export function CommandList({ className, ...props }: CommandListProps): ReactEle
   }
   return (
     <AutocompletePrimitive.List
+      key={pageKey}
       data-slot="command-list"
       className={mergeClassName(className, styles.list(), commandListShellClass)}
       {...props}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -127,6 +128,40 @@ describe("CommandVirtual", () => {
     input.focus();
     await userEvent.keyboard("{Enter}");
     expect(onRun.mock.calls).toEqual([["Meter point 0003"]]);
+  });
+
+  it("opens the next page at the top when Enter runs a row at the end of one Page's list", async () => {
+    function Folders(): ReactElement {
+      const [pages, setPages] = useState<readonly string[]>(["Meter points"]);
+      const top = pages.at(-1) ?? "Meter points";
+      return (
+        <Command.Root pages={pages} onPagesChange={setPages}>
+          <Command.Page id={top} label={top} items={METER_POINTS} virtualized autoHighlight={false}>
+            <Command.Input />
+            <Command.List render={<CommandVirtual.List />}>
+              {(item: string) => (
+                <Command.Item
+                  value={item}
+                  onClick={() => {
+                    setPages(["Meter points", "Readings"]);
+                  }}>
+                  {item}
+                </Command.Item>
+              )}
+            </Command.List>
+          </Command.Page>
+        </Command.Root>
+      );
+    }
+    renderPalette(<Folders />);
+    roleNamed("combobox", "Meter points").focus();
+    // The query has to change with the page, since the same query and row count as no new highlight.
+    await userEvent.keyboard("1{ArrowUp}");
+    await expect.poll(() => highlightedOption()?.textContent).toBe("Meter point 1000");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("combobox", { name: "Readings" })).toHaveValue("");
+    await nextFrames(2);
+    expect(listbox().scrollTop).toBe(0);
   });
 
   it("scrolls back to the first match when typing moves the highlight", async () => {

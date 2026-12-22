@@ -95,7 +95,7 @@ export type CommandSearchProps<
   /** Whether the highlighted item stays highlighted when the pointer leaves the list. */
   keepHighlight?: boolean | undefined;
   /**
-   * The query, to control the search with `onValueChange`. A `Command.Page` mounts fresh each
+   * The query, to control the search with `onValueChange`. A `Command.Page` starts fresh each
    * time it comes on top, with an empty query. To keep a page's query when the user goes back,
    * hold it above `Command.Root` and pass it here. A query held there also lasts from one opening
    * of `Command.Content` to the next.
@@ -168,10 +168,10 @@ function assertGrouping(
 }
 
 /**
- * One search, which is Base UI's Autocomplete, always open, with its list inline. Each new
- * session of the palette sends an uncontrolled query back to `defaultValue` and clears the
- * highlight, which `autoHighlight="always"` puts back on the first match. A virtualized search
- * tracks the highlighted row and scrolls its virtual list when the highlight jumps out of view.
+ * One search, which is Base UI's Autocomplete, always open, with its list inline. Each new session
+ * sends an uncontrolled query back to `defaultValue` and clears the highlight, which
+ * `autoHighlight="always"` puts back on the first match. A virtualized search tracks the
+ * highlighted row and scrolls its virtual list when the highlight jumps out of view.
  */
 export function CommandSearch({
   part,
@@ -190,10 +190,11 @@ export function CommandSearch({
   part: string;
   /**
    * The palette's count of sessions, which advances when a close animation ends or an opening
-   * interrupts a close. A change resets an uncontrolled query and the highlight, including those
-   * of a page that wraps `Command.Content` and so stays mounted while the dialog is closed.
+   * interrupts a close. A Page adds its `id`. A change resets an uncontrolled query and the
+   * highlight, including those of a page that wraps `Command.Content` and so stays mounted while
+   * the dialog is closed.
    */
-  session: number;
+  session: number | string;
   autoHighlight: NonNullable<CommandSearchCoreProps["autoHighlight"]>;
   keepHighlight: boolean;
   children?: ReactNode;
@@ -206,26 +207,32 @@ export function CommandSearch({
   // Autocomplete keeps its highlighted row in its own store, above any rows that remount. Base UI
   // clears it in `unmount()`, which it calls itself when a close animation ends, but only while
   // the Autocomplete is closed, and this inline search is always open. Base UI ignores an
-  // `unmount()` call while the Autocomplete is open, so each new session closes the search for
-  // one commit. The layout effect of that commit calls `unmount()`, and its cleanup reports
-  // `onOpenChangeComplete(false)`, which opens the search again before the browser paints.
+  // `unmount()` call while the Autocomplete is open, so each new session closes the search, and
+  // layout effects take it through the reset before the browser paints: one commit calls
+  // `unmount()`, and the commit after it opens the search again. The second commit matters when a
+  // `Suspense` boundary has just shown the search again. Base UI has no list element until then,
+  // and an opening without one drops the highlight. A session that changes during a reset starts
+  // the reset over.
   // `unmount()` clears the highlight, and `autoHighlight="always"` then puts it back on the first
   // row. It fires `onItemHighlighted`, not `onValueChange`. After a finished close it clears a
   // highlight the next opening would reset anyway, and after an opening that interrupted a close
   // it is the only reset the highlight gets.
-  const [resetting, setResetting] = useRenderAdjustedState(false);
+  const [phase, setPhase] = useRenderAdjustedState<"open" | "closing" | "closed">("open");
   const [seenSession, setSeenSession] = useState(session);
   if (seenSession !== session) {
     setSeenSession(session);
     setOwnQuery(defaultValue ?? "");
-    setResetting(true);
+    setPhase("closing");
   }
   const actionsRef = useRef<AutocompleteRootActions | null>(null);
   useLayoutEffect(() => {
-    if (resetting) {
+    if (phase === "closing") {
       actionsRef.current?.unmount();
+      setPhase("closed");
+    } else if (phase === "closed") {
+      setPhase("open");
     }
-  }, [resetting]);
+  }, [phase, session, setPhase]);
   const scroller = useRef<CommandVirtualScroller | null>(null);
   const query = value ?? ownQuery;
   // The highlight Base UI last reported and the query it belonged to, which tell a jump from a
@@ -240,12 +247,7 @@ export function CommandSearch({
     <CommandSearchContext.Provider value={state}>
       <AutocompletePrimitive.Root
         inline
-        open={!resetting}
-        onOpenChangeComplete={(isOpen) => {
-          if (!isOpen) {
-            setResetting(false);
-          }
-        }}
+        open={phase === "open"}
         actionsRef={actionsRef}
         autoHighlight={autoHighlight}
         keepHighlight={keepHighlight}
@@ -264,7 +266,8 @@ export function CommandSearch({
           const previous = lastHighlight.current;
           lastHighlight.current = item === undefined ? null : { index: details.index, query };
           const list = scroller.current;
-          if (item === undefined || list === null) {
+          // While a new session closes the search, Base UI reports the old session's index once more.
+          if (item === undefined || list === null || phase === "closing") {
             return;
           }
           // Base UI compares the highlighted item by identity, so a refetch that returns the same
