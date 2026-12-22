@@ -62,7 +62,8 @@ function textOf(entry: FormDataEntryValue | null): string {
  */
 export function AutocompleteFieldServerSearch() {
   const [name, setName] = useState("");
-  const [orgNumber, setOrgNumber] = useState("");
+  const [picked, setPicked] = useState<Company | null>(null);
+  const [typedNumber, setTypedNumber] = useState("");
   const [results, setResults] = useState<readonly Company[]>([]);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -71,6 +72,8 @@ export function AutocompleteFieldServerSearch() {
 
   function search(next: string) {
     setName(next);
+    // The picked company's number belongs to its name, so it goes when the name is edited.
+    setPicked(null);
     // Abort the request before, so its results can't replace this one's.
     request.current?.abort();
     request.current = null;
@@ -152,7 +155,8 @@ export function AutocompleteFieldServerSearch() {
               key={company.orgNumber}
               value={company}
               onClick={() => {
-                setOrgNumber(company.orgNumber);
+                setPicked(company);
+                setTypedNumber("");
               }}>
               <span className="flex flex-col">
                 <span>{company.name}</span>
@@ -170,9 +174,10 @@ export function AutocompleteFieldServerSearch() {
           name="orgNumber"
           inputMode="numeric"
           maxLength={9}
-          value={orgNumber}
+          value={picked?.orgNumber ?? typedNumber}
           onChange={(event) => {
-            setOrgNumber(event.currentTarget.value);
+            setPicked(null);
+            setTypedNumber(event.currentTarget.value);
           }}
           className="h-9 rounded-md border border-input px-3"
         />
