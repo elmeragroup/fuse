@@ -2,14 +2,18 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 
-import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { isHTMLElement, isKeyboardEvent, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
 import { guardImplicitSubmit } from "@elmeragroup/fuse-core/dom/implicit-submit";
 
-import { mountPart } from "./element-mount";
+import { listenerMount, mountPart } from "./element-mount";
+import { treeOf } from "./tab-stops";
+
+/** Whether the keydown is an auto-repeat of a held Enter. */
+const isRepeatedEnter = (event: KeyboardEvent): boolean => event.key === "Enter" && event.repeat;
 
 /** Cancels the default action of an auto-repeated Enter, so a held key cannot press a button. */
 const cancelRepeatedEnter = (event: KeyboardEvent): void => {
-  if (event.key === "Enter" && event.repeat) event.preventDefault();
+  if (isRepeatedEnter(event)) event.preventDefault();
 };
 
 /**
@@ -50,3 +54,25 @@ export const GuardRepeatedEnter = Mount.makeStream(
  * kit's `onMount` on the same builder keeps its slot and both run.
  */
 export const EnterRepeatGuard = mountPart("FuseEnterRepeatGuard", GuardRepeatedEnter);
+
+/**
+ * The guard for a kit input that picks its highlighted row on Enter. The kit picks on a canceled
+ * keydown too, so this guard also stops each repeat before the kit's handlers run. The host calls
+ * them from a capture listener on the app's container, so the guard listens above it: on the
+ * document, or on the host of the shadow root the input is in, because that shadow root can be the
+ * container itself. No handler in the app gets the repeat.
+ */
+export const StopRepeatedEnter = listenerMount("Fuse.StopRepeatedEnter", (input) => {
+  const tree = treeOf(input);
+  const root = isShadowRoot(tree) ? tree.host : tree;
+  const stop = (event: Event) => {
+    // On a shadow root's host the event's target is the host, so read which element has focus.
+    if (tree.activeElement !== input || !isKeyboardEvent(event, input) || !isRepeatedEnter(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  root.addEventListener("keydown", stop, true);
+  return () => {
+    root.removeEventListener("keydown", stop, true);
+  };
+});

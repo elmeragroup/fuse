@@ -6,6 +6,8 @@ import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import { StopRepeatedEnter } from "./enter-repeat-guard";
+
 /** Whether nothing in the input's document has focus, as after the focused element was removed. */
 const focusLost = (input: HTMLElement): boolean => {
   const active = input.ownerDocument.activeElement;
@@ -48,7 +50,8 @@ export const CommandPageKeysEvents = UiSchema.TaggedEnum({ Popped: {} });
  * of their own beside the kit's and the consumer's. Backspace in the empty input on a page above
  * the first emits `Popped`, unless an input method is composing text or a modifier is held, and the
  * input takes focus as `TrackInputFocus` says. A click on `back` also emits `Popped`, so the
- * palette asks for the page below only when an event arrives.
+ * palette asks for the page below only when an event arrives. `heldEnter`, on the same input, drops
+ * the repeats of a held Enter. It is a part of its own because a layer takes one mount.
  */
 export const CommandPageKeys = Html.component({
   name: "FuseCommandPageKeys",
@@ -78,6 +81,7 @@ export const CommandPageKeys = Html.component({
           )
           .onMount(TrackInputFocus({ top }))
       ),
+      heldEnter: p.part("input", (b) => b.onMount(StopRepeatedEnter())),
       back: p.part("button", (b) => b.on("click", CommandPageKeysMessage.PressedBack())),
     };
   },

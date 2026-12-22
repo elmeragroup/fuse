@@ -9,6 +9,7 @@ import "../../../dist/themes.css";
 import { expectFocusRing } from "../../../test/assert-focus-ring";
 import { CaughtError, caughtError } from "../../../test/caught-error";
 import { expectStateFill } from "../../../test/forced-highlight";
+import { whileKeyHeld } from "../../../test/key-hold";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
 import { waitForPopupSettled } from "../../../test/popup-settled";
@@ -293,6 +294,22 @@ describe("Command", () => {
     await expect.poll(highlightedLabel).toBe("Ada Lovelace");
     await expect.element(page.getByText("Back", { exact: true })).toBeInTheDocument();
     expect(page.getByRole("combobox").elements()).toEqual([customers]);
+  });
+
+  it("ignores the repeats of the Enter that opened a page, and runs its first row on a fresh press", async () => {
+    const onRun = vi.fn();
+    renderPalette(<PagedPalette onRun={onRun} />);
+    comboboxNamed("Commands").focus();
+    await expect.poll(highlightedLabel).toBe("Customers");
+    await whileKeyHeld("Enter", async (repeat) => {
+      expect(document.activeElement).toBe(await mountedInput("Customers"));
+      await expect.poll(highlightedLabel).toBe("Ada Lovelace");
+      await repeat();
+      await repeat();
+    });
+    expect(onRun).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    expect(onRun.mock.calls).toEqual([["Ada Lovelace"]]);
   });
 });
 

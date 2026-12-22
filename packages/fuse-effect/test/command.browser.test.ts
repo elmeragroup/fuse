@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 import { expectFocusRing } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { expectStateFill } from "../../fuse/test/forced-highlight.ts";
+import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
 import { withForcedColors } from "../../fuse/test/media-emulation.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
@@ -312,6 +313,22 @@ describe("Command", () => {
     await userEvent.keyboard("{Backspace}");
     await expect.element(combobox("Commands")).toHaveFocus();
     await expect.element(page.getByRole("button", { name: "Back" })).not.toBeInTheDocument();
+  });
+
+  it("ignores the repeats of the Enter that opened a page, and runs its first row on a fresh press", async () => {
+    mount({ paged: true });
+    combobox("Commands").element().focus();
+    await expect.poll(highlightedLabel).toBe("Customers");
+    await whileKeyHeld("Enter", async (repeat) => {
+      await expect.element(combobox("Customers")).toHaveFocus();
+      await expect.poll(highlightedLabel).toBe("Ada Lovelace");
+      await repeat();
+      await repeat();
+    });
+    // The fresh press is sent last, so a repeat that ran the row would come before it.
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(ranText).not.toBe("");
+    expect(ranText()).toBe("ada");
   });
 
   it("goes back a page from the Back button and returns focus to the input", async () => {
