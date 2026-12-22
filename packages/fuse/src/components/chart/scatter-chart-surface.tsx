@@ -214,7 +214,9 @@ export function ScatterSurface({
         tapPoint(context, event.currentTarget, event);
       }}
       onPointerCancel={() => {
+        // A touch that turns into a scroll ends here, with no lift and no leave. A pin stays.
         pressing.current = false;
+        store.leave();
       }}
       onPointerLeave={(event) => {
         // A pointer that moves into the tooltip keeps the point, so the popup stays hoverable.

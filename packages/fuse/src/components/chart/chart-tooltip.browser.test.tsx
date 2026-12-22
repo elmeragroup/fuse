@@ -19,6 +19,7 @@ import {
   pointerAt,
   popup,
   popupFrame,
+  popupOpen,
   popupPaints,
   shownFrames,
   surface,
@@ -36,11 +37,14 @@ import {
 import { renderIn, restoreDocumentThemeAroundEach, srgb, surfaceAt } from "../../../test/surface-paint";
 import { fkasBranded, fkasPrivate } from "../../../test/theme-fixtures";
 import { cssVarColor, renderThemed } from "../../../test/themed-browser-render";
+import { withTouchscreen } from "../../../test/touch-input";
 import { LocaleProvider } from "../../intl/locale-context";
 import { ThemeScope } from "../../theme/theme-scope";
 import { Chart } from "./chart-namespace";
 import type { ChartConfig } from "./chart-types";
 import "./chart.css";
+import { PieChart } from "./pie-chart-namespace";
+import { ScatterChart } from "./scatter-chart-namespace";
 import { useChartPoint } from "./use-chart-point";
 
 afterEach(async ({ task }) => {
@@ -257,6 +261,91 @@ describe("the tooltip under touch after a mouse", () => {
       );
     await expect.poll(() => getComputedStyle(open).pointerEvents).toBe("none");
     expect(label()).toBe("14–15");
+  });
+});
+
+describe("the tooltip under a touch the browser takes over", () => {
+  const ROWS = [
+    { name: "a", v: 40, w: 1 },
+    { name: "b", v: 30, w: 5 },
+    { name: "c", v: 20, w: 9 },
+  ];
+  const SERIES = { v: { label: "V", color: "chart-1" } } as const satisfies ChartConfig;
+  const SLICES = {
+    a: { label: "A", color: "chart-1" },
+    b: { label: "B", color: "chart-2" },
+    c: { label: "C", color: "chart-3" },
+  } as const satisfies ChartConfig;
+
+  // Each surface handles its own pointers. A finger on a dial scrubs and never pans, so the browser
+  // takes a dial's touch over for a pinch alone.
+  it.each([
+    [
+      "a bar chart",
+      "a scroll",
+      1,
+      <Chart.Root key="bar" data={ROWS} config={SERIES} xKey="name" data-intro="none" aria-label="Touch">
+        <Chart.Bar dataKey="v" />
+        <Chart.Tooltip />
+      </Chart.Root>,
+    ],
+    [
+      "a pie chart",
+      "a pinch",
+      2,
+      <PieChart.Root
+        key="pie"
+        data={ROWS}
+        config={SLICES}
+        nameKey="name"
+        valueKey="v"
+        data-intro="none"
+        aria-label="Touch">
+        <PieChart.Pie />
+        <PieChart.Tooltip />
+      </PieChart.Root>,
+    ],
+    [
+      "a scatter chart",
+      "a scroll",
+      1,
+      <ScatterChart.Root
+        key="scatter"
+        data={ROWS.map((row) => ({ ...row, s: "v" }))}
+        config={SERIES}
+        xKey="w"
+        yKey="v"
+        seriesKey="s"
+        data-intro="none"
+        aria-label="Touch">
+        <ScatterChart.Points dataKey="v" />
+        <ScatterChart.Tooltip />
+      </ScatterChart.Root>,
+    ],
+  ])("closes over %s once the touch turns into %s", async (_chart, _gesture, count, root) => {
+    const { host } = renderThemed(
+      <div style={{ height: 400, overflow: "auto" }}>
+        <div style={{ width: 320, padding: "120px 24px 1000px" }}>
+          <LocaleProvider locale="en-US">{root}</LocaleProvider>
+        </div>
+      </div>
+    );
+    await nextFrames(2);
+    // Just right of the center: the middle bar, the first slice and the middle point.
+    const plot = surfaceBox(host);
+    const x = plot.left + plot.width * 0.54;
+    const y = plot.top + plot.height * 0.5;
+    const fingers = (step: number) =>
+      [
+        { x, y: y - step },
+        { x, y: y + 6 + step },
+      ].slice(0, count);
+    await withTouchscreen(async (screen) => {
+      await screen.place(fingers(0));
+      await expect.poll(popupOpen).toBe(true);
+      for (const step of [6, 12, 18, 24, 30, 36]) await screen.move(fingers(step));
+      await expect.poll(popupOpen).toBe(false);
+    });
   });
 });
 

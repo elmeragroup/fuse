@@ -139,7 +139,7 @@ export const PolarCoreMessage = UiSchema.TaggedEnum({
     /** The event's time stamp, which tells a fast scrub from a deliberate hover. */
     at: Schema.Finite,
   },
-  /** A mouse left the dial, or a pointer left the corridor to the popup. */
+  /** A mouse left the dial, the browser canceled a touch, or a pointer left the corridor to the popup. */
   PointerLeft: {},
   /** A press on an option: its index, its focused series or -1, and whether a key made it. */
   Pressed: { slot: Schema.Finite, focus: Schema.Finite, reason: Schema.Literals(["plot", "keyboard"]) },

@@ -128,7 +128,7 @@ export const ScatterCoreMessage = UiSchema.TaggedEnum({
   ChangedMarks: { marks: ScatterMarks },
   /** A pointer moved over the plot: the point it picked in `model`, or -1 for none, and its type. */
   PointerMoved: { point: Schema.Finite, type: Schema.String, model: ScatterModelSchema },
-  /** A mouse left the plot. */
+  /** A mouse left the plot or the popup, or the browser canceled a touch. */
   PointerLeft: {},
   /** A tap or a click on a point in `model`, or on none for -1. */
   Pressed: { point: Schema.Finite, model: ScatterModelSchema },

@@ -130,7 +130,10 @@ export const TrackScatterPoint = Mount.makeStream(
         send(ScatterCoreMessage.Pressed({ point: pick(event), model: current.scatter }));
       };
       const onPointerCancel = () => {
+        // A touch that turns into a scroll ends here, with no lift and no leave. A pin stays.
         pressing = false;
+        sent = null;
+        send(ScatterCoreMessage.PointerLeft());
       };
       const onPointerLeave = (event: PointerEvent) => {
         // A pointer that moves into the tooltip keeps the point, so the popup stays hoverable.
