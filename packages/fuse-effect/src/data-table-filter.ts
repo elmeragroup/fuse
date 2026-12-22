@@ -80,6 +80,9 @@
  *   range uses its `min` and `max`, else shows no slider.
  * - Values footer: `valuesFooter` draws Select all, Clear all and Done under each value list, in the
  *   submenus and the option editor alike.
+ * - Operator: it follows the value count. While a field's list stays open, a second value brings
+ *   back the operator the filter had before that list left it one value, such as `includesAllOf`,
+ *   for a tick and for Select all.
  * - Focus: a removal that takes away the focused control moves focus to the chip now in the removed
  *   chip's place, its first segment, else the chip before it, its last segment, else the Trigger,
  *   and Clear sends it to the Trigger, as React Fuse's Root does. A chip the app removes while focus
@@ -95,9 +98,9 @@
  * - State lives in the consumer's model and edits arrive as messages, where React Fuse's Root
  *   writes TanStack's `columnFilters` through the table. `derive` gives a standalone filter its
  *   matching rows and facets.
- * - An editor's draft, the ghost chip, the menu's and lists' searches and the values picked as a
- *   list opened live in `State.open`, where React Fuse's Root and editors hold them in component
- *   state. Effect UI sends no message when a prop changes, so a draft that follows the applied
+ * - An editor's draft, the ghost chip, the menu's and lists' searches, the values picked as a list
+ *   opened and the operator an open list brings back live in `State.open`, where React Fuse's Root
+ *   and editors hold them in component state. Effect UI sends no message when a prop changes, so a draft that follows the applied
  *   filter, and a ghost that keeps its chip's place, live beside the filters that `update` changes.
  *   A refill reads its place from the ghost, so the intent that refills carries no position. An
  *   open editor that draws a filter a host restored sends `FilterShown`, so its draft and its

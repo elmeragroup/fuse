@@ -219,6 +219,49 @@ describe.each(["menu", "popover"] as const)("DataTableFilter values footer in th
     await expect.poll(() => focusIs("button", "Clear all")).toBe(true);
   });
 
+  it("keeps 'includes all of' through an untick for a tick and Select all, until the list closes", async () => {
+    const tags = (operator: string, ...values: readonly string[]): ColumnFiltersState => [
+      { id: "tags", value: { kind: "multiOption", operator, values } },
+    ];
+    renderFooter(tags("includesAllOf", "priority", "export"));
+    const openTags = () => (surface === "menu" ? openSubmenu("Tags") : openPopover("Tags"));
+    const pressExport = () =>
+      userEvent.click(roleNamed(surface === "menu" ? "menuitemcheckbox" : "option", "Export"));
+    await openTags();
+
+    await pressExport();
+    await expect.poll(columnFilters).toEqual(tags("includes", "priority"));
+    await pressExport();
+    await expect.poll(columnFilters).toEqual(tags("includesAllOf", "priority", "export"));
+
+    await pressExport();
+    await expect.poll(columnFilters).toEqual(tags("includes", "priority"));
+    await userEvent.click(roleNamed("button", "Select all"));
+    await expect.poll(columnFilters).toEqual(tags("includesAllOf", "priority", "export", "manual"));
+
+    await userEvent.click(roleNamed(surface === "menu" ? "menuitemcheckbox" : "option", "Manual review"));
+    await expect.poll(columnFilters).toEqual(tags("includesAllOf", "priority", "export"));
+    await pressExport();
+    await expect.poll(columnFilters).toEqual(tags("includes", "priority"));
+    if (surface === "menu") {
+      // A search that filters Tags out takes its open submenu along, which reports no close.
+      const fields = roleNamed("searchbox", "Search fields");
+      fields.focus();
+      await userEvent.fill(fields, "zz");
+      await expect.poll(() => popoverOpen("Tags")).toBe(false);
+      await userEvent.fill(fields, "Tags");
+      await expect.poll(() => roleNamed("menuitem", "Tags").hasAttribute("data-highlighted")).toBe(true);
+      await userEvent.keyboard("{ArrowRight}");
+      await expect.poll(() => focusIs("searchbox", "Search Tags")).toBe(true);
+    } else {
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => popoverOpen("Tags")).toBe(false);
+      await openPopover("Tags");
+    }
+    await pressExport();
+    await expect.poll(columnFilters).toEqual(tags("includesAnyOf", "priority", "export"));
+  });
+
   it("leaves Select all out on a single-select field and on a boolean field", async () => {
     const fieldMap: FilterFieldMap = {
       ...FIELDS_WITH_RUSH,

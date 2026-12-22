@@ -22,6 +22,7 @@ import { firstOperator } from "@elmeragroup/fuse-core/components/data-table-filt
 import {
   filterValuesEqual,
   findFilter,
+  heldAfterWrite,
   isFilterValue,
   isToggleOn,
   OPERATORS,
@@ -114,11 +115,17 @@ const ListOrder = withDecodingDefault(
 );
 
 /**
+ * The multi-value operator a write last found on the open list's filter, which the next growth from
+ * one value takes, or `null` for none. Closing the list drops it.
+ */
+const Held = withDecodingDefault(Schema.NullOr(Operator), null);
+
+/**
  * The add menu at one field: an option, multi-option or boolean field's value submenu, or a text,
  * number or date field's editor in place of the field list. It keeps the menu's search for Back,
  * the values picked as the list opened and the list's order then, the list's own search, the
- * editor's draft, whether the editor's operator list is open, and whether a Back puts the field's
- * name in the search, as after `EditRequested`.
+ * editor's draft, whether the editor's operator list is open, whether a Back puts the field's
+ * name in the search, as after `EditRequested`, and the operator the list holds, as `Held` says.
  */
 const FieldOpen = Schema.Struct({
   kind: Schema.Literal("field"),
@@ -130,12 +137,14 @@ const FieldOpen = Schema.Struct({
   order: ListOrder,
   valueQuery: withDecodingDefault(Schema.String, ""),
   draft: withDecodingDefault(Schema.NullOr(Draft), null),
+  held: Held,
 });
 
 /**
  * A chip's value popover: its field, the values picked as its list opened and the list's order
- * then, the list's search, the editor's draft, whether the editor's operator list is open, the ghost chip while its editor has
- * emptied it, and how many times code has asked for the open chip again, each of which reveals it.
+ * then, the list's search, the editor's draft, whether the editor's operator list is open, the
+ * operator the list holds, as `Held` says, the ghost chip while its editor has emptied it, and how
+ * many times code has asked for the open chip again, each of which reveals it.
  */
 const ChipOpen = Schema.Struct({
   kind: Schema.Literal("chip"),
@@ -145,6 +154,7 @@ const ChipOpen = Schema.Struct({
   order: ListOrder,
   valueQuery: withDecodingDefault(Schema.String, ""),
   draft: withDecodingDefault(Schema.NullOr(Draft), null),
+  held: Held,
   ghost: withDecodingDefault(Schema.NullOr(Ghost), null),
   reveal: withDecodingDefault(Schema.Int, 0),
 });
@@ -217,8 +227,10 @@ const Commit = Schema.Literals(["none", "settle", "close"]);
  *   on, or off when it is on, and `false` changes nothing. On another boolean field, a pick of the
  *   applied value removes the filter, and the other value replaces it.
  * - `OptionToggled`: a tick on an option or multi-option value, or a boolean field's `"true"` or
- *   `"false"`.
+ *   `"false"`. The operator follows the value count. In a field's open list, a value ticked after
+ *   the list left the filter one brings back the operator the filter had, such as `includesAllOf`.
  * - `OptionsSet`: an option or multi-option field's values in one write, as Select all writes them.
+ *   The operator follows their count as a tick's does.
  * - `ValuesCleared`: Clear all in a value list's footer, which removes that field's filter only.
  * - `OperatorChanged`: a pick in a chip's operator list. `upper` is a number field's known highest
  *   value, which a change to a range takes as its end. It closes the list.
@@ -378,17 +390,18 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
   /**
    * The state with `filters` written. A write that empties the chip whose value popover is open
    * keeps a ghost of it, so the popover's anchor stays, and a write that fills it again puts it back
-   * at the ghost's place. The draft follows the written filter.
+   * at the ghost's place. The draft follows the written filter, and so does the held operator.
    */
   const write = (from: State, filters: ReadonlyArray<DataTableFilterEntry>): State => {
     const open = from.open;
     if (!isSession(open)) return { ...from, filters: [...filters] };
+    const held = heldAfterWrite(from.filters, filters, open.fieldId, open.held);
     if (open.kind === "field") {
-      return { filters: [...filters], open: followFilters(map, open, filters) };
+      return { filters: [...filters], open: { ...followFilters(map, open, filters), held } };
     }
     const ghost = ghostAfterWrite(from.filters, filters, open.fieldId, open.ghost);
     const next = refillGhost(from.filters, filters, open.fieldId, open.ghost);
-    return { filters: [...next], open: { ...followFilters(map, open, next), ghost } };
+    return { filters: [...next], open: { ...followFilters(map, open, next), ghost, held } };
   };
 
   /** The state with the open editor's draft applied, if it writes anything. */
@@ -460,6 +473,7 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
               order: null,
               valueQuery: "",
               draft: null,
+              held: null,
             }
           : {
               kind: "chip",
@@ -469,6 +483,7 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
               order: null,
               valueQuery: "",
               draft: null,
+              held: null,
               ghost: null,
               reveal: 0,
             };
@@ -513,6 +528,9 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
 export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Updated => {
   const { start, current, write, settle, reopen, opened, result, discard } = reducer(map, state);
   const open = start.open;
+  // What the open list holds for its own field. A tick on another field, or with no list open, takes
+  // the plain form of its count.
+  const held = isSession(open) && "fieldId" in intent && intent.fieldId === open.fieldId ? open.held : null;
   switch (intent._tag) {
     case "BooleanPicked": {
       const field = fieldOf(map, intent.fieldId);
@@ -532,14 +550,17 @@ export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Upd
       }
       if (field?.kind !== "option" && field?.kind !== "multiOption") return result(start);
       return result(
-        write(start, toggleOption(current, intent.fieldId, field, intent.value, firstOperator(field)))
+        write(start, toggleOption(current, intent.fieldId, field, intent.value, firstOperator(field), held))
       );
     }
     case "OptionsSet": {
       const field = fieldOf(map, intent.fieldId);
       if (field?.kind !== "option" && field?.kind !== "multiOption") return result(start);
       return result(
-        write(start, setOptionValues(current, intent.fieldId, field, intent.values, firstOperator(field)))
+        write(
+          start,
+          setOptionValues(current, intent.fieldId, field, intent.values, firstOperator(field), held)
+        )
       );
     }
     case "ValuesCleared":

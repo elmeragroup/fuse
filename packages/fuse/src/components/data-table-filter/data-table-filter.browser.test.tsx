@@ -329,6 +329,30 @@ describe("DataTableFilter value popover", () => {
     expect(popoverOpen("Status")).toBe(true);
   });
 
+  it("keeps 'includes all of' when two unticks and a tick land before a render", async () => {
+    const { Capture, act } = captureActions();
+    const tags = (...values: readonly string[]): ColumnFiltersState => [
+      { id: "tags", value: { kind: "multiOption", operator: "includesAllOf", values } },
+    ];
+    renderOrders({
+      initial: tags("priority", "export", "manual"),
+      children: (
+        <>
+          <DataTableFilter.Bar />
+          <DataTableFilter.ValueContent />
+          <Capture />
+        </>
+      ),
+    });
+    act().edit("tags");
+    await expect.poll(() => popoverOpen("Tags")).toBe(true);
+    const { toggle } = act();
+    toggle("tags", "manual");
+    toggle("tags", "export");
+    toggle("tags", "export");
+    await expect.poll(columnFilters).toEqual(tags("priority", "export"));
+  });
+
   /** The value popover's positioner, while it is mounted. */
   const positioner = (): HTMLElement | null =>
     document.querySelector<HTMLElement>("[data-slot=data-table-filter-positioner]");
@@ -1292,6 +1316,22 @@ describe("menu", () => {
       await expect.poll(visibleOrders).toBe("1 3");
       expect(roleNamed("menuitemcheckbox", "Paid").getAttribute("aria-checked")).toBe("true");
       expect(menuOpen()).toBe(true);
+    });
+
+    it("gives a quick row's second value 'includes any of' once the search has unmounted the field's open list", async () => {
+      const tags = (operator: string, ...values: readonly string[]): ColumnFiltersState => [
+        { id: "tags", value: { kind: "multiOption", operator, values } },
+      ];
+      renderOrders({ initial: tags("includesAllOf", "priority", "export") });
+      await openMenu();
+      await userEvent.click(roleNamed("menuitem", "Tags"));
+      await expect.poll(() => popoverOpen("Tags")).toBe(true);
+      await userEvent.fill(roleNamed("searchbox", "Search fields"), "exp");
+      await expect.poll(() => popoverOpen("Tags")).toBe(false);
+      await userEvent.click(page.getByRole("menuitemcheckbox", { name: "Tags Export" }));
+      await expect.poll(columnFilters).toEqual(tags("includes", "priority"));
+      await userEvent.click(page.getByRole("menuitemcheckbox", { name: "Tags Export" }));
+      await expect.poll(columnFilters).toEqual(tags("includesAnyOf", "priority", "export"));
     });
 
     it("dots a filtered field's row in forced-colors mode", async () => {

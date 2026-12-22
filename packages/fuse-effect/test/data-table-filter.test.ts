@@ -78,6 +78,11 @@ const chip = (fieldId: string) =>
 const field = (fieldId: string) =>
   Intent.OpenChanged({ open: { kind: "field", fieldId, operatorOpen: false } });
 
+/** A tick or untick of Tags' Export, Select all over both tags, and the open list closing. */
+const TOGGLE = Intent.OptionToggled({ fieldId: "tags", value: "export" });
+const SELECT_ALL = Intent.OptionsSet({ fieldId: "tags", values: ["priority", "export"] });
+const CLOSE = Intent.OpenChanged({ open: null });
+
 describe("DataTableFilter ghost chip", () => {
   it("keeps an emptied chip as a ghost at its place while its value popover is open, and refills it there", () => {
     const start = DataTableFilter.makeState(FIELDS, [CUSTOMER, PAID, PRIORITY]);
@@ -508,6 +513,89 @@ describe("DataTableFilter overlays", () => {
     ]);
   });
 
+  // An open list brings back the "all of" its own untick took away. Nothing else does.
+  it.each([
+    ["ticked again in the chip's popover", "includesAllOf", [chip("tags"), TOGGLE, TOGGLE], "includesAllOf"],
+    [
+      "ticked again in the add menu's list",
+      "excludesAllOf",
+      [field("tags"), TOGGLE, TOGGLE],
+      "excludesAllOf",
+    ],
+    ["picked again by Select all", "includesAllOf", [chip("tags"), TOGGLE, SELECT_ALL], "includesAllOf"],
+    ["ticked with no list open", "includesAllOf", [TOGGLE, TOGGLE], "includesAnyOf"],
+    [
+      "ticked after the list closed and opened again",
+      "includesAllOf",
+      [chip("tags"), TOGGLE, CLOSE, chip("tags"), TOGGLE],
+      "includesAnyOf",
+    ],
+    [
+      "ticked after the filter was emptied",
+      "includesAllOf",
+      [
+        chip("tags"),
+        TOGGLE,
+        Intent.ValuesCleared({ fieldId: "tags" }),
+        Intent.OptionToggled({ fieldId: "tags", value: "priority" }),
+        TOGGLE,
+      ],
+      "includesAnyOf",
+    ],
+    [
+      "ticked after a change to excludes",
+      "includesAllOf",
+      [
+        chip("tags"),
+        TOGGLE,
+        Intent.OperatorChanged({ fieldId: "tags", operator: "excludes", upper: undefined }),
+        TOGGLE,
+      ],
+      "excludesAnyOf",
+    ],
+  ] as const)(
+    "gives a second value %s, from %s, the right operator",
+    (_when, operator, intents, expected) => {
+      const start = DataTableFilter.makeState(FIELDS, [
+        { id: "tags", value: { kind: "multiOption", operator, values: ["priority", "export"] } },
+        PAID,
+      ]);
+      expect(last(run(start, ...intents)).state.filters.find(({ id }) => id === "tags")?.value).toEqual({
+        kind: "multiOption",
+        operator: expected,
+        values: ["priority", "export"],
+      });
+    }
+  );
+
+  it("gives a field ticked from another field's open list the operator of its own count", () => {
+    const fields = DataTableFilter.fields<Order>()({
+      tags: FIELDS.tags,
+      labels: { ...FIELDS.tags, label: "Labels", accessor: (order) => order.tags },
+    });
+    let state = DataTableFilter.makeState(fields, [
+      {
+        id: "tags",
+        value: { kind: "multiOption", operator: "includesAllOf", values: ["priority", "export"] },
+      },
+      { id: "labels", value: PRIORITY.value },
+    ]);
+    for (const intent of [
+      chip("tags"),
+      TOGGLE,
+      Intent.OptionToggled({ fieldId: "labels", value: "export" }),
+    ]) {
+      state = DataTableFilter.update(fields, state, intent).state;
+    }
+    expect(state.filters).toEqual([
+      PRIORITY,
+      {
+        id: "labels",
+        value: { kind: "multiOption", operator: "includesAnyOf", values: ["priority", "export"] },
+      },
+    ]);
+  });
+
   it("decodes a state saved before the overlays held sessions", () => {
     expect(Schema.decodeSync(DataTableFilter.State)({ filters: [], open: { kind: "add" } })).toEqual({
       filters: [],
@@ -525,9 +613,10 @@ const SavedChip = {
 } as const;
 
 describe("DataTableFilter saved drafts", () => {
-  it("decodes a session saved before drafts recorded their filter and lists their order", () => {
+  it("decodes a session saved before drafts recorded their filter and lists their order and operator", () => {
     expect(Schema.decodeSync(DataTableFilter.State)({ filters: [], open: SavedChip }).open).toMatchObject({
       order: null,
+      held: null,
       draft: { operator: "contains", values: ["nord"], seen: null },
     });
   });

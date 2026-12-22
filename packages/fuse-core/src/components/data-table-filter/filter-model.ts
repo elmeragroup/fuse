@@ -659,17 +659,45 @@ export function removeFilter(state: DataTableFilterState, id: string): DataTable
 }
 
 /**
+ * The multi-value operator an open value list holds after a write, such as `includesAllOf` once an
+ * untick left its filter at `includes`. Pass it to `toggleOption` and `setOptionValues` while that
+ * list stays open, and drop it as the list closes. A write that starts from no filter or leaves none
+ * ends it.
+ *
+ * @param before - The filter state before the write.
+ * @param after - The filter state after it.
+ * @param id - The column id of the list's field.
+ * @param held - The operator held before the write, or `null` for none.
+ * @returns The operator to hold, or `null` for none.
+ */
+export function heldAfterWrite(
+  before: DataTableFilterState,
+  after: DataTableFilterState,
+  id: string,
+  held: FilterOperator | null
+): FilterOperator | null {
+  const from = findFilter(before, id);
+  const to = findFilter(after, id);
+  if (from === undefined || to === undefined) {
+    return null;
+  }
+  return targetOf(from.kind, from.operator) === "multiple" ? from.operator : held;
+}
+
+/**
  * Ticks or unticks one option. The first tick creates the filter from `start`. The operator then
  * follows the count among the operators the field allows, and unticking the last value removes
- * the filter. A field that allows no multi-value operator for the current one is single-select.
- * A second tick replaces the first, and an untick that leaves values no allowed operator holds,
- * such as a multi-selection applied before the field turned single-select, removes the filter.
+ * the filter. A second value takes `held` while the filter has its one-value form. A field that
+ * allows no multi-value operator for the current one is single-select. A second tick replaces the
+ * first, and an untick that leaves values no allowed operator holds, such as a multi-selection
+ * applied before the field turned single-select, removes the filter.
  *
  * @param state - The filter state.
  * @param id - The column id.
  * @param field - The field's kind, `option` or `multiOption`, and its operators.
  * @param optionValue - The option to tick or untick.
  * @param start - The operator a new filter starts from, the field's first.
+ * @param held - The operator the field's open list holds, from `heldAfterWrite`, or `null` for none.
  * @returns The next state.
  */
 export function toggleOption(
@@ -677,10 +705,11 @@ export function toggleOption(
   id: string,
   field: OperatorPolicy & { readonly kind: "option" | "multiOption" },
   optionValue: string,
-  start: FilterOperator
+  start: FilterOperator,
+  held: FilterOperator | null = null
 ): DataTableFilterEntry[] {
   const { kind } = field;
-  const current = admittedPart(field, findFilter(state, id));
+  const current = admittedPart(field, findFilter(state, id), held);
   const values = current?.values.filter(isString) ?? [];
   const adding = !values.includes(optionValue);
   const next = adding ? [...values, optionValue] : values.filter((value) => value !== optionValue);
@@ -707,15 +736,16 @@ export function toggleOption(
  * Sets an option or multi-option filter's values in one write, as a list's Select all does. Values
  * the field does not offer and repeats drop out. The operator then follows the count from the
  * current one, or from `start` for a new filter, as a tick's does: `is` becomes `isAnyOf`, a
- * negated operator stays negated, and `includesAllOf` stays itself. An empty list removes the
- * filter, and a count no allowed operator holds, such as two values on a single-select field,
- * leaves the state as it was.
+ * negated operator stays negated, and `includesAllOf` stays itself. Two or more values take `held`
+ * while the filter has its one-value form. An empty list removes the filter, and a count no allowed
+ * operator holds, such as two values on a single-select field, leaves the state as it was.
  *
  * @param state - The filter state.
  * @param id - The column id.
  * @param field - The field's kind, `option` or `multiOption`, its operators and its options.
  * @param values - The values the filter holds after the write.
  * @param start - The operator a new filter starts from, the field's first.
+ * @param held - The operator the field's open list holds, from `heldAfterWrite`, or `null` for none.
  * @returns The next state.
  */
 export function setOptionValues(
@@ -723,14 +753,15 @@ export function setOptionValues(
   id: string,
   field: OperatorPolicy & { readonly kind: "option" | "multiOption" },
   values: readonly string[],
-  start: FilterOperator
+  start: FilterOperator,
+  held: FilterOperator | null = null
 ): DataTableFilterEntry[] {
   const known = optionValues(field);
   const next = [...new Set(values)].filter((value) => known.has(value));
   if (next.length === 0) {
     return removeFilter(state, id);
   }
-  const operator = optionOperatorFor(state, id, field, next.length, start);
+  const operator = optionOperatorFor(state, id, field, next.length, start, held);
   return operator === undefined
     ? [...state]
     : upsertAdmitted(state, id, field, toFilterValue(field.kind, operator, next));
@@ -745,9 +776,10 @@ function optionOperatorFor(
   id: string,
   field: OperatorPolicy,
   count: number,
-  start: FilterOperator
+  start: FilterOperator,
+  held: FilterOperator | null = null
 ): FilterOperator | undefined {
-  const base = admittedPart(field, findFilter(state, id))?.operator ?? start;
+  const base = admittedPart(field, findFilter(state, id), held)?.operator ?? start;
   return operatorForCount(field, base, count);
 }
 
@@ -939,9 +971,15 @@ type AdmittedPart = {
  *
  * @param field - The field.
  * @param current - The applied filter, if any.
+ * @param held - The operator the field's open list holds. While `current` has its one-value form
+ *   and the field allows it, it stands in for the filter's own.
  * @returns Its admitted values and operator, or `undefined` without a filter of the field's kind.
  */
-function admittedPart(field: OperatorPolicy, current: FilterValue | undefined): AdmittedPart | undefined {
+function admittedPart(
+  field: OperatorPolicy,
+  current: FilterValue | undefined,
+  held: FilterOperator | null = null
+): AdmittedPart | undefined {
   if (current?.kind !== field.kind) {
     return undefined;
   }
@@ -950,8 +988,11 @@ function admittedPart(field: OperatorPolicy, current: FilterValue | undefined): 
     current.kind === "option" || current.kind === "multiOption"
       ? current.values.filter((value) => known.has(value))
       : current.values;
+  const allowed = allowedOperators(field);
+  const returns = held !== null && OPERATOR_SPECS[field.kind][held]?.singular === current.operator;
+  const operator = returns && allowed.includes(held) ? held : current.operator;
   return {
-    operator: allowedOperators(field).includes(current.operator) ? current.operator : undefined,
+    operator: allowed.includes(operator) ? operator : undefined,
     applied: current.operator,
     values,
   };

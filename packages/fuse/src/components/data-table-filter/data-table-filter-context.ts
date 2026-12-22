@@ -68,9 +68,10 @@ export type DataTableFilterContextValue = {
   };
   readonly actions: {
     /**
-     * Ticks or unticks an option value, and the operator follows the value count. On a boolean
-     * field the values are `"true"` and `"false"`, and a pick replaces the other. On a toggle,
-     * `"true"` turns it on or off.
+     * Ticks or unticks an option value, and the operator follows the value count. While the
+     * field's value list is open, a second value brings back the operator the filter had before the
+     * list left it one value, such as `includesAllOf`. On a boolean field the values are `"true"`
+     * and `"false"`, and a pick replaces the other. On a toggle, `"true"` turns it on or off.
      */
     readonly toggle: (fieldId: string, optionValue: string) => void;
     /** Sets a filter's operator and values. An empty list removes the filter. */
@@ -140,7 +141,7 @@ export type DataTableFilterInternals = {
     readonly setSubmenuOpen: (fieldId: string, open: boolean) => void;
     /**
      * Sets an option or multi-option field's values in one write, for a value list's Select all.
-     * The operator follows their count. Other kinds write nothing.
+     * The operator follows their count, as `toggle` says. Other kinds write nothing.
      */
     readonly setOptions: (fieldId: string, values: readonly string[]) => void;
     /**
