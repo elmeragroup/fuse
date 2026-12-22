@@ -35,6 +35,7 @@ import type {
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import {
   findFilter,
+  heldAfterWrite,
   isToggleOn,
   removeFilter,
   setFilterOperator,
@@ -419,14 +420,31 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     valueHandle.close();
   });
 
+  // The operator the open value list's filter had when it last held several values. A submenu's close
+  // and any fresh opening drop it. A closed popover's stays, unread, until then or the next write.
+  const heldOperator = useRef<FilterOperator | null>(null);
+  // The field whose value list is open now, or whose value popover is. An overlay in its exit is not
+  // open. A search that filters a submenu's row out unmounts its list and leaves its field the intent,
+  // so in the menu the field also needs a submenu on the page.
+  const openField = () => {
+    if (intent?.owner !== "menu") return valueHandle.isOpen ? intent?.field : undefined;
+    const listed = [...overlays.current.menu].some((popup) => popup.dataset.field === intent.field);
+    return menuHandle.isOpen && listed ? intent.field : undefined;
+  };
+  const heldFor = (fieldId: string) => (openField() === fieldId ? heldOperator.current : null);
+
   /**
    * Commits one user decision in one `setColumnFilters` call. The updater reads TanStack's latest
    * state, so two quick toggles never lose one. Entries for columns that are not fields stay as
    * they are.
    */
   const commit = (reducer: (state: DataTableFilterState) => DataTableFilterEntry[]) => {
+    const after = reducer(filters);
+    const listed = openField();
+    heldOperator.current =
+      listed === undefined ? null : heldAfterWrite(filters, after, listed, heldFor(listed));
     if (editing !== null) {
-      const next = ghostAfterWrite(filters, reducer(filters), editing, activeGhost);
+      const next = ghostAfterWrite(filters, after, editing, activeGhost);
       // The render that shows a refilled chip ends its ghost.
       if (next !== null && next !== activeGhost) {
         emptiedIn.current = editRequest;
@@ -561,7 +579,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         if (field?.kind !== "option" && field?.kind !== "multiOption") {
           return;
         }
-        commit((state) => toggleOption(state, fieldId, field, optionValue, firstOperator(field)));
+        const held = heldFor(fieldId);
+        commit((state) => toggleOption(state, fieldId, field, optionValue, firstOperator(field), held));
       },
       setValues: (fieldId, operator, values) => {
         const field = fields[fieldId];
@@ -681,7 +700,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         if (field?.kind !== "option" && field?.kind !== "multiOption") {
           return;
         }
-        commit((state) => setOptionValues(state, fieldId, field, values, firstOperator(field)));
+        const held = heldFor(fieldId);
+        commit((state) => setOptionValues(state, fieldId, field, values, firstOperator(field), held));
       },
       clearValues: (fieldId) => {
         // An edit that empties the chip being edited keeps it as a ghost, so the popover's anchor
@@ -689,6 +709,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         commit((state) => removeFilter(state, fieldId));
       },
       setSubmenuOpen: (fieldId, open) => {
+        // Base UI reports a submenu that hover opened as opened again on a screen reader's press.
+        if (!open || openField() !== fieldId) heldOperator.current = null;
         if (open) {
           setIntent({ field: fieldId, owner: "menu", queued: false });
           return;
@@ -719,6 +741,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       discardEditors,
       noteOpen: (overlay) => {
         setOpenCount((count) => count + 1);
+        heldOperator.current = null;
         if (overlay === "menu") {
           // A drill the menu shows again comes back whole: active, and its editor takes focus.
           setIntent((current) => intentOnMenuOpen(current, drilled));
