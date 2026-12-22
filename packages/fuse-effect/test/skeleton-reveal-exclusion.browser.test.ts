@@ -38,6 +38,7 @@ import {
 } from "../src/tour";
 import { datePickerView } from "./date-picker-view";
 import { dateRangePickerView } from "./date-range-picker-view";
+import { holdFades } from "./hold-fades";
 import { mountEffect } from "./mount";
 import { welcome } from "./tour-fixtures";
 
@@ -388,7 +389,9 @@ describe("SkeletonReveal nested reveals", () => {
     await nextFrames(3);
     expect(groups()).toEqual(settled);
 
-    // The inner reveal loads too: its leaving content and its ghost sit in the outer ghost.
+    // The inner reveal loads too: its leaving content and its ghost sit in the outer ghost. The
+    // content stays only while its fade runs, which a slow machine finishes within a few frames.
+    holdFades();
     page
       .getByRole("button", { name: "Reload inner" })
       .element()

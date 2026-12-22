@@ -17,6 +17,7 @@ import "../dist/themes.css";
 import { Button } from "../src/button";
 import { LocaleProvider } from "../src/locale-provider";
 import { makeSkeletonReveal, Skeleton, SkeletonReveal } from "../src/skeleton";
+import { holdFades } from "./hold-fades";
 import { serveAndHydrate } from "./hydrate";
 import { mountEffect } from "./mount";
 
@@ -50,26 +51,6 @@ const finishAnimations = (): void => {
   for (const animation of document.getAnimations()) {
     if (animation.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY) animation.finish();
   }
-};
-
-/**
- * Pauses each animation the rest of the test starts where it begins, so no reading depends on time.
- * One of no length has ended already, and `finishAnimations` could not find it paused.
- */
-const holdFades = (): void => {
-  // oxlint-disable-next-line typescript/unbound-method -- the spy calls it back with its element as `this`
-  const original = Element.prototype.animate;
-  const animate = vi.spyOn(Element.prototype, "animate").mockImplementation(function (
-    this: Element,
-    ...args: Parameters<Element["animate"]>
-  ) {
-    const animation = original.apply(this, args);
-    if (Number(animation.effect?.getComputedTiming().endTime) > 0) animation.pause();
-    return animation;
-  });
-  onTestFinished(() => {
-    animate.mockRestore();
-  });
 };
 
 const RevealProps = Schema.Struct({
