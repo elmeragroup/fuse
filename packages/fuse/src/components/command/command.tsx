@@ -498,7 +498,8 @@ export type CommandInputProps = Omit<
  * different page comes on top while the palette shows, that page's input takes focus as it
  * mounts, even after Suspense. An input that mounts when the page loads or the dialog opens
  * leaves focus where it is, or to the dialog's `initialFocus`. A stack change that keeps the
- * input's page on top leaves focus alone.
+ * input's page on top leaves focus alone. A held Enter runs only the row its first press chose.
+ * The input cancels each repeat, so the key cannot run a row of the page or the dialog it opened.
  */
 export function CommandInput({
   className,
@@ -534,6 +535,13 @@ export function CommandInput({
         render={<InputGroupPlainInput />}
         onKeyDown={(event) => {
           onKeyDown?.(event);
+          // The first press can open a page or the dialog, which highlights its own first row. Base
+          // UI runs the highlighted row on every keydown, the repeats of that press included.
+          if (event.key === "Enter" && event.repeat) {
+            event.preventDefault();
+            event.preventBaseUIHandler();
+            return;
+          }
           if (!event.defaultPrevented && canGoBack(stack) && isBackspaceOnEmpty(event)) {
             event.preventDefault();
             stack.pop();

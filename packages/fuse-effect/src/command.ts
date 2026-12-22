@@ -37,7 +37,8 @@
  *   `CommandDialog` from any page, and Backspace in the empty input on a page above the first asks
  *   for the page below, unless an input method is composing text. The first match stays
  *   highlighted (`autoHighlight: "always"`), and the highlight stays when the pointer leaves the
- *   list (`keepHighlight: true`).
+ *   list (`keepHighlight: true`). A held Enter runs only the row its first press chose, so it
+ *   cannot run a row of the page or the dialog it opened.
  * - Pointer: the first move onto a row highlights it, as in Base UI. The guard on the list
  *   counts a move straight into the list and keeps the highlight in place when the list opens
  *   or scrolls under a resting pointer.
@@ -85,6 +86,8 @@
  *   React Fuse takes a function or `null`.
  * - The Dialog is a separate `CommandDialog` around the palette, as Fuse's Dialog for Effect UI, so
  *   `Command.Trigger` outside a Root cannot happen. Its scrim and popup are Fuse's Dialog's.
+ * - A consumer's `keydown` handler does not get the repeats of an Enter held in the input, because
+ *   the kit has no way to refuse a key. React Fuse's `onKeyDown` still gets them.
  * - The kit names the highlighted row from the input alone, where Base UI also writes
  *   `aria-activedescendant` on the inline listbox. The input carries no `data-popup-open` or
  *   `data-pressed`, which Base UI writes for an inline list and no Fuse class reads, and there is
@@ -610,12 +613,14 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                       );
                     const input: KitParts["input"] = (element) =>
                       search.input(
-                        pageKeys.input(
-                          InputGroup.Control(
-                            attributed(element, {
-                              "aria-label": props.label ?? props.pageLabel ?? strings.format("inputLabel"),
-                              placeholder: props.placeholder ?? strings.format("placeholder"),
-                            })
+                        pageKeys.heldEnter(
+                          pageKeys.input(
+                            InputGroup.Control(
+                              attributed(element, {
+                                "aria-label": props.label ?? props.pageLabel ?? strings.format("inputLabel"),
+                                placeholder: props.placeholder ?? strings.format("placeholder"),
+                              })
+                            )
                           )
                         )
                       );
