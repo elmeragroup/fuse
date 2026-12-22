@@ -1386,6 +1386,30 @@ describe("menu", () => {
       await expect.poll(columnFilters).toEqual(tags("includesAnyOf", "priority", "export"));
     });
 
+    it("keeps a width set through `style` from the field list to an editor and back", async () => {
+      renderOrders({
+        initial: [],
+        children: (
+          <>
+            <DataTableFilter.Bar />
+            <DataTableFilter.Content style={{ width: 360 }} />
+          </>
+        ),
+      });
+      await openMenu();
+      const menu = roleNamed("dialog", "Add filter");
+      const widths = [menu.offsetWidth];
+      await userEvent.click(roleNamed("menuitem", "Customer"));
+      await expect.poll(() => focusIs("textbox", "Customer")).toBe(true);
+      await finishMotion();
+      widths.push(menu.offsetWidth);
+      await userEvent.click(roleNamed("button", "Back to fields"));
+      await expect.poll(() => page.getByRole("menuitem", { name: "Customer" }).query()).not.toBeNull();
+      await finishMotion();
+      widths.push(menu.offsetWidth);
+      expect(widths).toEqual([360, 360, 360]);
+    });
+
     it("dots a filtered field's row in forced-colors mode", async () => {
       await withForcedColors("active", async () => {
         renderOrders({ initial: STATUS_THREE });
