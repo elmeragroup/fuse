@@ -212,6 +212,24 @@ export function applyDefault(
 }
 
 /**
+ * Moves the active slot to its place in a new model, or lets go of the point when the model holds
+ * none. It records the step as painted before the write, as `applyDefault` does, because the carry
+ * is part of the commit and no reader's step.
+ *
+ * @param store - The Root's store.
+ * @param painted - The Root's last painted step.
+ * @param slot - The active slot in the new model, or null when the model has no slot.
+ */
+export function carryActive(store: ChartStore, painted: { current: PaintedStep }, slot: number | null): void {
+  const state = store.get();
+  const patch = slot === null ? Point.empty(state) : { active: slot };
+  if (patch === null) return;
+  const { active, near, source } = { ...state, ...patch };
+  painted.current = [active, near, source];
+  store.set(patch);
+}
+
+/**
  * Reads one value of the store. The server and hydration snapshot reads the initial state.
  *
  * @param store - The Root's store.

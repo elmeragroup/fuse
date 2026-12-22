@@ -159,6 +159,11 @@ export const PolarCoreMessage = UiSchema.TaggedEnum({
   ShowedPage: { key: Schema.Finite, status: Schema.String },
   ClosedTooltip: {},
   SawSurface: { seen: Schema.Boolean },
+  /**
+   * The frame drew a new model, which may be empty. The message carries that model, because the
+   * core may already have the next one when it reads the message.
+   */
+  Rederived: { polar: PolarSchema },
 });
 
 export type PolarCoreMessage = typeof PolarCoreMessage.Type;

@@ -330,6 +330,7 @@ export const DrawPolar = Mount.makeStream(
           watchEntrance(first);
           writeAttribute(figure, "data-chart-depth", depthOf(figure));
           if (!first && next.polar !== previous.polar) {
+            send(PolarCoreMessage.Rederived({ polar: next.polar }));
             update = { kind: "data" };
             // A chart that leaves its empty state grows its tracks, as nothing painted them before.
             if (previous.polar.empty && !next.polar.empty && store.get().phase === "started") mark(true);

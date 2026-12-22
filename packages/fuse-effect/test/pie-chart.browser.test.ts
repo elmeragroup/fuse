@@ -144,8 +144,10 @@ const DATA = {
   foldAfter: FOLD_AFTER,
   seven: SEVEN,
   six: SIX,
+  none: [],
+  zeros: HALVES.map((row) => ({ ...row, kr: 0 })),
 } as const;
-const Data = Schema.Literals(["halves", "bill", "fold", "foldAfter", "seven", "six"]);
+const Data = Schema.Literals(["halves", "bill", "fold", "foldAfter", "seven", "six", "none", "zeros"]);
 type Data = typeof Data.Type;
 
 /** The parts a scene draws in the chart's body. */
@@ -936,6 +938,28 @@ describe("the pie's tooltip", () => {
       position: { x: figure.right + 20 - pageBox.left, y: figure.top + 10 - pageBox.top },
     });
     await pollFrames(() => [shows(), figureOf(host).hasAttribute("data-pinned")], [false, false]);
+  });
+
+  it.each([
+    ["no rows", "none"],
+    ["only zeros", "zeros"],
+  ] as const)("lets go of a pin on data with %s, and a hover opens once it fills again", async (_, gap) => {
+    const host = mountPie({ body: "tooltip", swaps: [gap, "halves"] });
+    await nextFrames(1);
+    await hoverDial(host, 90, 0.75);
+    await pollFrames(() => readout().label, "Strøm");
+    await userEvent.click(page.getByRole("listbox"));
+    await pollFrames(() => figureOf(host).hasAttribute("data-pinned"), true);
+    press(`data-${gap}`);
+    await pollFrames(() => page.getByRole("listbox").elements().length, 0);
+    press("data-halves");
+    await pollFrames(() => page.getByRole("listbox").elements().length, 1);
+    // The options can be back a frame before the pin lets go, and a pinned chart ignores hovers.
+    await pollFrames(() => figureOf(host).hasAttribute("data-pinned"), false);
+    // Nettleie spans 180° to 288°.
+    await hoverDial(host, 260, 0.75);
+    await pollFrames(() => readout().label, "Nettleie");
+    await pollFrames(shows, true);
   });
 
   it("rests below the dial where the figure leaves no side lane room", async () => {

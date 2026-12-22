@@ -85,6 +85,21 @@ export function blur(
     : reopen(state);
 }
 
+/**
+ * Data that empties shows no point, so its pin and its source go with it, and a hover opens once the
+ * data fills again. A default keeps its source, so a polar default comes back with its item. The
+ * active point may be a slot or an x, because emptied data has no slot to resolve an x to.
+ */
+export function empty({
+  active,
+  pinned,
+  source,
+}: Pick<Point, "pinned" | "source"> & { readonly active: unknown }): Patch | null {
+  return active === null && !pinned
+    ? null
+    : { active: null, source: source === "default" ? source : null, near: null, pinned: false };
+}
+
 /** A pointer that leaves a mark clears only its own unpinned point. */
 export function leave(state: Pick<Point, "source" | "pinned">): Patch | null {
   return state.source === "pointer" && !state.pinned ? { active: null, source: null, near: null } : null;
