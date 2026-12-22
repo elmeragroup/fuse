@@ -19,6 +19,7 @@ import { TOOLTIP_EDGE } from "@elmeragroup/fuse-core/components/chart/layout/too
 import { nextFrames, pollFrames, useFakeFramesAt } from "../../fuse/test/animation-frames";
 import { pointerAt } from "../../fuse/test/chart/marks";
 import { roleNamed } from "../../fuse/test/role-named.ts";
+import { switchWindowAndBack } from "../../fuse/test/window-focus";
 import "../dist/chart.css";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -562,6 +563,19 @@ describe("the readout", () => {
     await expect.poll(() => tooltipText(host)).toBeNull();
     expect(document.activeElement?.getAttribute("role")).toBe("option");
     expect(document.activeElement?.getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("walks on from the reading it left when the window loses focus and gets it back", async () => {
+    const host = mountLive();
+    await expect.poll(() => lineD(host)).not.toBeNull();
+    await enterChart();
+    await walkTo("{Home}", [`kl.${NBSP}14:00:00, Pris: 0`, "1", "3"]);
+    const option = document.activeElement;
+    if (option === null) throw new Error("no focused option");
+    switchWindowAndBack(option);
+    await nextFrames(1);
+    expect(document.activeElement).toBe(option);
+    await walkTo("{ArrowRight}", [`kl.${NBSP}14:00:10, Pris: 50`, "2", "3"]);
   });
 
   it("opens the tooltip on the focused reading and walks it with the keys inside a shadow root", async () => {
