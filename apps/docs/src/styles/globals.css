@@ -115,16 +115,26 @@
   -webkit-touch-callout: none;
 }
 
-/* The re-theme reveal: the new snapshot is clipped by a growing circle (driven from
-   landing-theme.tsx), so the default cross-fade between snapshots is switched off. */
-:root:has([data-landing])::view-transition-old(root),
-:root:has([data-landing])::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+/* The re-theme reveal: a growing circle (driven from landing-theme.tsx) cuts the old page's
+   snapshot open over the new page, so the snapshot's default fade is switched off. The new page
+   itself is not captured, and presses pass through the snapshot, so its controls stay live. */
+@property --landing-reveal {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
-:root:has([data-landing])::view-transition-new(root) {
-  z-index: 1;
+:root:has([data-landing])::view-transition {
+  pointer-events: none;
+}
+
+:root:has([data-landing])::view-transition-old(root) {
+  animation: none;
+  mask-image: radial-gradient(
+    circle at var(--landing-reveal-origin),
+    transparent var(--landing-reveal),
+    black var(--landing-reveal)
+  );
 }
 
 @theme {
