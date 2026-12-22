@@ -120,8 +120,8 @@ export function TextareaField({
     textareaRef,
     isControlled
       ? null
-      : () => {
-          setUncontrolledLength(textareaRef.current?.value.length ?? 0);
+      : (textarea) => {
+          setUncontrolledLength(textarea.value.length);
         }
   );
   // Text typed (or restored by the browser) before hydration stays in the DOM, but the count

@@ -1,12 +1,18 @@
-import { StrictMode, useRef } from "react";
+import { Activity, StrictMode, useRef } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { render } from "../../test/browser-render";
 import { clickHeld } from "../../test/clock-neutral-input";
+import { withLocale } from "../../test/locale-matrix";
 import { formNamed, inputNamed, roleNamed } from "../../test/themed-browser-render";
+import { DateInput } from "../components/date-field/index";
+import { DatePickerField } from "../components/date-picker/date-picker-field";
+import { SearchField } from "../components/search-field/search-field";
+import "../temporal-polyfill";
 import { useFormReset } from "./use-form-reset";
 
 afterEach(() => {
@@ -222,5 +228,45 @@ describe("useFormReset", () => {
     await vi.waitFor(() => {
       expect(onReset).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("resets the controls of a wizard step that Activity hides", async () => {
+    function Wizard({ step }: { step: 1 | 2 }) {
+      return (
+        <form aria-label="Wizard">
+          <Activity mode={step === 1 ? "visible" : "hidden"}>
+            <SearchField label="City" name="city" defaultValue="Oslo" />
+            <DateInput.Root
+              aria-label="Born"
+              name="born"
+              defaultValue={Temporal.PlainDate.from("1990-01-02")}
+            />
+            <DatePickerField
+              label="Start"
+              name="start"
+              defaultValue={Temporal.PlainDate.from("2026-03-04")}
+            />
+          </Activity>
+        </form>
+      );
+    }
+    const submitted = () => Object.fromEntries(new FormData(formNamed("Wizard")));
+
+    const { rerender } = render(withLocale("en-US", <Wizard step={1} />));
+    await userEvent.fill(roleNamed("searchbox", "City"), "Bergen");
+    roleNamed("spinbutton", "month, Born").focus();
+    await userEvent.keyboard("{ArrowUp}");
+    // The cleared month is a draft: the picker's input shows it, and its value stays.
+    roleNamed("spinbutton", "month, Start").focus();
+    await userEvent.keyboard("{Backspace}");
+    rerender(withLocale("en-US", <Wizard step={2} />));
+    formNamed("Wizard").reset();
+
+    // The step is still hidden here, and the form submits its fields.
+    await vi.waitFor(() => {
+      expect(submitted()).toEqual({ city: "Oslo", born: "1990-01-02", start: "2026-03-04" });
+    });
+    rerender(withLocale("en-US", <Wizard step={1} />));
+    expect(roleNamed("spinbutton", "month, Start").textContent).toBe("03");
   });
 });
