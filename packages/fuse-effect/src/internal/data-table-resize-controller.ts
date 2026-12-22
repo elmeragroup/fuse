@@ -107,7 +107,7 @@ const IDLE: Pointer = { _tag: "idle" };
 
 /**
  * The handle's last drag end, key or reset, which holds its widths until the render it causes: the
- * first with another `settled` count. An ended drag's previews stay until then.
+ * first whose `settled` count reaches the one here. An ended drag's previews stay until then.
  */
 type Rendering = {
   readonly owner: ResizeOwner<TableReading>;
@@ -181,6 +181,11 @@ export const createResizeController = (
   let args = initial;
   let pointer: Pointer = IDLE;
   let rendering: Rendering | undefined;
+  /**
+   * The `settled` count the handle's model reaches once it takes every report sent so far. The render
+   * of an earlier report, such as a click's release, shows a lower one.
+   */
+  let settled = initial.settled;
   /** The ends of the handle's waiting input, which go with the handle. */
   const waits = new Set<() => void>();
   const header = watchHeaderWidth(node, report.measured);
@@ -188,10 +193,16 @@ export const createResizeController = (
   const tableOf = (): HTMLTableElement | null => node.closest("table");
   const scope = (owner: ResizeOwner<TableReading>) => scopeOf(owner, args.columnId);
 
+  /** Sends a report that raises the model's `settled` count. */
+  const reportSettled = (send: () => void) => {
+    settled += 1;
+    send();
+  };
+
   /** Holds `claim` until the render the report the handle sent now causes. */
   const awaitRender = (owner: ResizeOwner<TableReading>, claim: ResizeClaim, ended: Drag | undefined) => {
     claim.stage = "render";
-    rendering = { owner, claim, settled: args.settled, drag: ended };
+    rendering = { owner, claim, settled, drag: ended };
   };
 
   /** Ends the wait for a render: clears an ended drag's previews and frees its widths. */
@@ -211,7 +222,9 @@ export const createResizeController = (
       outcome === "commit" && ended.moved && !changed
         ? commitOf(ended.size, ended.start, args.columnId)
         : null;
-    report.released(sizing, sizing === null || ended.saved === undefined ? null : savedRecord(ended.saved));
+    reportSettled(() => {
+      report.released(sizing, sizing === null || ended.saved === undefined ? null : savedRecord(ended.saved));
+    });
     // A drag that moved keeps its previews until the release renders, with the table's new
     // widths when the consumer takes the commit.
     if (ended.moved) awaitRender(ended.owner, ended.claim, ended);
@@ -400,7 +413,7 @@ export const createResizeController = (
    * Fuse's reset does.
    */
   const reset = (owner: ResizeOwner<TableReading>) => {
-    report.reset();
+    reportSettled(report.reset);
     awaitRender(owner, owner.claim(resetScopeOf(owner, args.columnId), "render"), undefined);
   };
 
@@ -417,7 +430,9 @@ export const createResizeController = (
         }
         const sizing = commitOf(next, start, args.columnId);
         if (sizing === null) return;
-        report.keyed(sizing);
+        reportSettled(() => {
+          report.keyed(sizing);
+        });
         awaitRender(owner, owner.claim(scope(owner), "render"), undefined);
       },
       ignore
@@ -474,7 +489,7 @@ export const createResizeController = (
       ownerOf(node, tableOf(), next).read({ layout: next.layout, sizing: next.sizing });
       if (next.weighted !== previous.weighted) header.follow(next.weighted);
       // The render the handle's last input caused shows the widths the State holds.
-      if (rendering !== undefined && next.settled !== rendering.settled) settle();
+      if (rendering !== undefined && next.settled >= rendering.settled) settle();
       if (pointer._tag !== "dragging") return;
       const { drag } = pointer;
       // A drag bounded the column at its press, and a weighted drag measured every shown column.
@@ -486,7 +501,9 @@ export const createResizeController = (
         (drag.start.snapshot !== undefined && !sameLayout(next.layout, drag.layout))
       ) {
         abortDrag(() => {
-          report.released(null, null);
+          reportSettled(() => {
+            report.released(null, null);
+          });
         });
       }
     },
