@@ -28,8 +28,13 @@ import type { DatePickerPresetValue, PickerOpenRequest, PickerPresetReader } fro
 import { stateClassName } from "./picker-class-name";
 import type { DatePickerClassName } from "./picker-class-name";
 import { usePickerFocusBoundary, usePickerOpener } from "./picker-focus-boundary";
-import { PICKER_STATE_ATTRIBUTES, PickerPopoverRoot, PickerShellContext } from "./picker-shell";
-import type { PickerShellContextValue, PickerState, PresetRegistration } from "./picker-shell";
+import {
+  PICKER_STATE_ATTRIBUTES,
+  PickerPopoverRoot,
+  PickerShellContext,
+  useParentValueClearsPreset,
+} from "./picker-shell";
+import type { PickerShellContextValue, PickerState, PresetRegistry } from "./picker-shell";
 import { useDayUnavailable } from "./picker-value";
 import type { PickerOwner } from "./picker-value";
 import type { PickerSession } from "./use-picker-session";
@@ -197,7 +202,10 @@ export type PickerRootOptions = {
    * The Root's session, whose open request the boundary wraps and whose `resetOwner` the inputs
    * register their form reset with.
    */
-  readonly session: Pick<PickerSession<unknown, unknown, string>, "open" | "requestOpen" | "resetOwner">;
+  readonly session: Pick<
+    PickerSession<unknown, unknown, string>,
+    "open" | "basis" | "requestOpen" | "resetOwner"
+  >;
   /** The ids that label the picker: its visible label, or `undefined`. */
   readonly labelledBy: string | undefined;
   /** The ids that describe the picker. */
@@ -206,8 +214,8 @@ export type PickerRootOptions = {
   readonly invalid: boolean;
   /** Whether the picker is a range picker. */
   readonly range: boolean;
-  /** The Root's preset registration. */
-  readonly registerPresets: PresetRegistration;
+  /** The Root's preset panes, from `usePresetRegistry`. */
+  readonly presetPanes: PresetRegistry;
   /** Reads a preset's `dateValue` for the Root's kind; new only when that kind changes. */
   readonly readPreset: PickerPresetReader;
 };
@@ -245,8 +253,9 @@ export type PickerRoot = {
  * @returns The shared state.
  */
 export function usePickerRoot(options: PickerRootOptions): PickerRoot {
-  const { props, rules, kind, session, labelledBy, describedBy, invalid, range, registerPresets } = options;
-  const { readPreset } = options;
+  const { props, rules, kind, session, labelledBy, describedBy, invalid, range, readPreset } = options;
+  const { registerPresets, decision, checkPreset } = options.presetPanes;
+  const presetKey = decision?.key;
   const { granularity, hourCycle, hideTimeZone, firstDayOfWeek, visibleMonths } = props;
   const { pageBehavior, readOnly, required, form, size, ariaLabel } = props;
   // The parsed bounds, which keep their identity while their printed values hold.
@@ -256,6 +265,7 @@ export function usePickerRoot(options: PickerRootOptions): PickerRoot {
   const disabled = useFieldDisabled(props.disabled);
 
   const { open, resetOwner } = session;
+  useParentValueClearsPreset(options.presetPanes, session.basis, open);
   const triggerId = useId();
   const elementRef = useRef<HTMLDivElement>(null);
   const focus = usePickerFocusBoundary(elementRef, props.onFocusLeave);
@@ -334,6 +344,8 @@ export function usePickerRoot(options: PickerRootOptions): PickerRoot {
       invalid,
       size,
       registerPresets,
+      presetKey,
+      checkPreset,
       readPreset,
       range,
       inputBoundary,
@@ -356,6 +368,8 @@ export function usePickerRoot(options: PickerRootOptions): PickerRoot {
       invalid,
       size,
       registerPresets,
+      presetKey,
+      checkPreset,
       readPreset,
       range,
       inputBoundary,

@@ -326,7 +326,7 @@ export function DatePickerRoot<P = object, T extends DateInputValue = PropsMadeV
   // Worked out before the session, so a commit it makes while the popup closes reads this render's.
   const rules = usePickerRules(OWNER, minValue, maxValue, unavailable);
 
-  // The preset panes, told when the value is committed by anything but a preset press.
+  // The preset panes and the checked preset, which any commit but a preset press clears.
   const presetPanes = usePresetRegistry();
 
   /** Reports a new value and applies it unless canceled; returns whether it applied. */
@@ -416,7 +416,7 @@ export function DatePickerRoot<P = object, T extends DateInputValue = PropsMadeV
     describedBy: labelable.getDescriptionProps({})["aria-describedby"],
     invalid: invalidProp || inputInvalid,
     range: false,
-    registerPresets: presetPanes.registerPresets,
+    presetPanes,
     readPreset,
   });
 

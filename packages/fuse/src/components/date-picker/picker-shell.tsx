@@ -15,6 +15,7 @@ import type {
   RefObject,
 } from "react";
 
+import { useValueChanged } from "@base-ui/react/internals/useValueChanged";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
@@ -83,10 +84,17 @@ export type PickerShellContextValue = {
   /** The field box's size. */
   readonly size: "default" | "sm";
   /**
-   * A preset pane announces itself, so a range calendar can drop rather than commit a half range,
-   * with what to call when the picker's value is committed by anything but a preset press.
+   * A preset pane announces itself, so a range calendar can drop rather than commit a half range.
+   * Returns the pane's unregistration.
    */
-  readonly registerPresets: PresetRegistration;
+  readonly registerPresets: () => () => void;
+  /**
+   * The key of the preset pressed last, for the panes that own their value: `null` once the picker's
+   * value changed any other way, `undefined` before either, when each pane shows its `defaultValue`.
+   */
+  readonly presetKey: string | null | undefined;
+  /** Makes a pressed preset the checked one, and notes whether the popup was open for the press. */
+  readonly checkPreset: (key: string, open: boolean) => void;
   /** Reads a preset's `dateValue` for this picker and binds its commit with the reason `"preset-press"`. */
   readonly readPreset: PickerPresetReader;
   /** Whether the picker is a range picker: its parts take the `range` layout. */
@@ -115,12 +123,6 @@ export type PickerShellContextValue = {
   readonly resetOwner: DateInputResetOwner;
 };
 
-/**
- * A preset pane announcing itself to its picker Root, with what to call when the picker's value is
- * committed by anything but a preset press; returns the pane's unregistration.
- */
-export type PresetRegistration = (onValueCommitted: () => void) => () => void;
-
 export const PickerShellContext = createContext<PickerShellContextValue | undefined>(undefined);
 
 /**
@@ -143,35 +145,72 @@ export type PresetRegistry = {
   /** Whether a preset pane is rendered. */
   readonly hasPresets: boolean;
   /** The callback a pane announces itself with; see `PickerShellContextValue.registerPresets`. */
-  readonly registerPresets: PresetRegistration;
-  /** Tells every pane that something other than a preset press committed the picker's value. */
+  readonly registerPresets: () => () => void;
+  /**
+   * What decided the checked preset last, a new object each time: a press with its key, or `null` for
+   * a value that came any other way. `undefined` before either.
+   */
+  readonly decision: PresetDecision | undefined;
+  /** Makes a pressed preset the checked one, and notes whether the popup was open for the press. */
+  readonly checkPreset: (key: string, open: boolean) => void;
+  /** Checks no preset: the picker's value came from something other than a preset press. */
   readonly valueCommitted: () => void;
 };
 
+/** The key a pressed preset set, or `null` for none, and whether it was pressed in the open popup. */
+type PresetDecision = { readonly key: string | null; readonly inPopup: boolean };
+
 /**
- * A picker Root's preset panes: whether one renders, and the panes to tell when the value is
- * committed by a day, an edit, a time or a form reset, so an uncontrolled pane clears its key.
- * The Root calls `valueCommitted` from its commit path, never by comparing values.
+ * A picker Root's preset panes: whether one renders, and the key of the checked preset. The key
+ * lives here because the popup unmounts its panes when it closes. A day, an edit, a time or a form
+ * reset clears it: the Root calls `valueCommitted` from its commit path, never by comparing values.
  *
  * @returns The registry.
  */
 export function usePresetRegistry(): PresetRegistry {
   const [count, setCount] = useState(0);
-  const listeners = useRef(new Set<() => void>());
-  const registerPresets = useCallback((onValueCommitted: () => void) => {
-    listeners.current.add(onValueCommitted);
+  const [decision, setDecision] = useState<PresetDecision>();
+  const registerPresets = useCallback(() => {
     setCount((current) => current + 1);
-    return () => {
-      listeners.current.delete(onValueCommitted);
-      setCount((current) => current - 1);
-    };
+    return () => setCount((current) => current - 1);
   }, []);
-  const valueCommitted = useCallback(() => {
-    for (const listener of listeners.current) {
-      listener();
+  const checkPreset = useCallback((key: string, open: boolean) => setDecision({ key, inPopup: open }), []);
+  return {
+    hasPresets: count > 0,
+    registerPresets,
+    decision,
+    checkPreset,
+    valueCommitted: () => setDecision({ key: null, inPopup: false }),
+  };
+}
+
+/**
+ * Checks no preset once the parent changes the picker's value while the popup is closed, such as
+ * with a "Clear" button. The popup counts as closed from the render that closes it, while its panes
+ * are still mounted for the exit animation.
+ *
+ * A value that renders together with a new decision belongs to that decision: a press whose
+ * `onValueChange` also closes the popup keeps its preset, and a typed date has already cleared it. A
+ * value set before any decision, such as one loaded late, leaves each pane its `defaultValue`. A preset
+ * pressed in a pane outside the popup stays, since the parent may apply its value late.
+ *
+ * @param presets - The Root's registry.
+ * @param basis - The committed value's key.
+ * @param open - Whether the popup is open.
+ */
+export function useParentValueClearsPreset(presets: PresetRegistry, basis: string, open: boolean): void {
+  const { decision, valueCommitted } = presets;
+  const previous = useRef(decision);
+  // It compares values, since a plain effect also runs again when Activity or Suspense shows the picker.
+  useValueChanged(basis, () => {
+    if (!open && decision?.inPopup === true && decision === previous.current) {
+      valueCommitted();
     }
-  }, []);
-  return { hasPresets: count > 0, registerPresets, valueCommitted };
+  });
+  // After the check above, which reads the decision of the render before.
+  useLayoutEffect(() => {
+    previous.current = decision;
+  }, [decision]);
 }
 
 /**
@@ -442,8 +481,11 @@ export type DatePickerPresetsProps = Omit<useRender.ComponentProps<"div">, "defa
    */
   value?: string | null;
   /**
-   * The preset checked first, when the pane owns its value. Such a pane clears its key when the
-   * picker's value changes any other way: a day, typing, a time or a form reset.
+   * The preset checked first, when the pane owns its value. The picker keeps the checked preset
+   * while its popup is closed, and clears it when its value changes any other way: a day, typing, a
+   * time or a form reset. A value the app sets while the popup is closed clears only a preset pressed
+   * in the popup. A press in another pane of the same picker also unchecks it, so give each preset in
+   * a picker its own key.
    */
   defaultValue?: string | null;
   /**
@@ -482,14 +524,15 @@ export function DatePickerPresets({
   // A disabled or read-only picker's presets do not respond either.
   const disabled = disabledProp || shell.disabled || shell.readOnly;
   const strings = useLocalizedStrings(datePickerStrings);
-  const [own, setOwn] = useState<string | null>(defaultValue);
+  const { registerPresets, presetKey, checkPreset } = shell;
+  const [firstKey] = useState(defaultValue);
+  const own = presetKey === undefined ? firstKey : presetKey;
   const value = valueProp === undefined ? own : valueProp;
   const name = useId();
   // The pane's own key follows its presses alone: a value the picker commits any other way (a day,
-  // typing, a time, a form reset) clears it, as the Root tells it from its commit path. A key the
-  // parent controls is the parent's to clear.
-  const { registerPresets } = shell;
-  useLayoutEffect(() => registerPresets(() => setOwn(null)), [registerPresets]);
+  // typing, a time, a form reset) clears it on the Root, which keeps it while the popup is closed. A
+  // key the parent controls is the parent's to clear.
+  useLayoutEffect(() => registerPresets(), [registerPresets]);
   const activate = useStableCallback(
     (next: string, commitPreset: PickerPresetCommit | undefined, event: Event, trigger: Element): void => {
       // Each callback refuses what it owns. The picker's value first: its cancel refuses the whole
@@ -499,14 +542,15 @@ export function DatePickerPresets({
       if (commitPreset !== undefined && !commitPreset(event, trigger)) {
         return;
       }
-      if (next === value) {
-        return;
+      if (next !== value) {
+        const details = createChangeEventDetails("preset-press", event, trigger, {});
+        onValueChange?.(next, details);
+        if (details.isCanceled) {
+          return;
+        }
       }
-      const details = createChangeEventDetails("preset-press", event, trigger, {});
-      onValueChange?.(next, details);
-      if (!details.isCanceled) {
-        setOwn(next);
-      }
+      // Also for a preset already checked, which may be so by `defaultValue` alone, unknown to the Root.
+      checkPreset(next, shell.open);
     }
   );
   const context = useMemo(
