@@ -10,13 +10,23 @@ import { useState, useSyncExternalStore } from "react";
  * @returns `true` for a component that mounted in the browser without server HTML.
  */
 export function useClientMount(): boolean {
-  const client = useSyncExternalStore(
+  const [first] = useState(useHydrated());
+  return first;
+}
+
+/**
+ * Whether React has attached to this component's elements, so their event handlers run. The hook is
+ * package-private.
+ *
+ * @returns `false` on the server and while hydrating, then `true`. A component that mounts in the
+ *   browser gets `true` from its first render.
+ */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
     subscribeNever,
     () => true,
     () => false
   );
-  const [first] = useState(client);
-  return first;
 }
 
 /** A store subscription for a value that never changes after hydration. */

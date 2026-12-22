@@ -11,6 +11,7 @@ import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
+import { useHydrated } from "../../hooks/use-client-mount";
 import { definedProps } from "../../internal/defined-props";
 import { fromHourCycle, segmentLimits } from "./date-draft";
 import { hourName, monthName } from "./date-field-format";
@@ -62,6 +63,10 @@ export function DateInputSegment({
   const isZone = segment.type === "timeZoneName";
   const isLiteral = segment.type === "literal";
   const editable = segment.isEditable && !root.disabled && !root.readOnly;
+  // An edit before hydration would change the server's text with no listener to prevent it, and React
+  // would then discard the tree for the mismatch, with what the user typed in its other inputs. The
+  // server therefore writes segments that take focus but no text.
+  const contentEditable = useHydrated() && editable;
 
   const inputRef = useSegmentInput({
     editable,
@@ -96,6 +101,14 @@ export function DateInputSegment({
     []
   );
 
+  // A segment focused before it became editable, such as before hydration, takes typing from here on.
+  useLayoutEffect(() => {
+    const element = elementRef.current;
+    if (contentEditable && element !== null && hasFocus(element)) {
+      collapseSelection(element);
+    }
+  }, [contentEditable]);
+
   const state = useMemo(
     (): DateInputSegmentState => ({
       type: segment.type,
@@ -111,14 +124,14 @@ export function DateInputSegment({
     ? { "aria-hidden": true, suppressHydrationWarning: true }
     : {
         ...segmentAttributes(root, segment, id, editable),
+        contentEditable,
         ...FOCUS_RING_CONTROL,
         onKeyDown(event: KeyboardEvent<HTMLElement>) {
           actions.keyDown(segment, event);
         },
         onFocus(event: FocusEvent<HTMLElement>) {
           actions.segmentFocused();
-          // A collapsed selection, or Chrome fires no input events into the segment.
-          event.currentTarget.ownerDocument.getSelection()?.collapse(event.currentTarget);
+          collapseSelection(event.currentTarget);
         },
       };
 
@@ -150,6 +163,11 @@ export function DateInputSegment({
   });
 }
 
+/** Collapses the selection into a focused segment, or Chrome fires no input events into it. */
+function collapseSelection(segment: HTMLElement): void {
+  segment.ownerDocument.getSelection()?.collapse(segment);
+}
+
 /** A focusable segment's attributes: a unit, or the zone's name, which is a read-only textbox. */
 function segmentAttributes(
   root: DateInputRootContextValue,
@@ -174,7 +192,6 @@ function segmentAttributes(
     "aria-disabled": root.disabled || undefined,
     "aria-required": (root.required && !isZone) || undefined,
     tabIndex: root.disabled ? undefined : 0,
-    contentEditable: editable,
     suppressContentEditableWarning: editable,
     spellCheck: editable ? "false" : undefined,
     autoCorrect: editable ? "off" : undefined,
