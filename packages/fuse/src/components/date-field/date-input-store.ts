@@ -14,7 +14,15 @@
 // a layout effect updates. A handler never closes over a stale render, and nothing calls one while
 // rendering.
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { ClipboardEvent, FocusEvent, KeyboardEvent, RefObject } from "react";
 
 import { isElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
@@ -347,7 +355,8 @@ export function useSessionActions<T extends DateInputValue>(
     );
     current.field.reset();
   }, [store]);
-  useLayoutEffect(() => resetOwner?.register(reset), [resetOwner, reset]);
+  // An insertion effect keeps the registration while `Activity` hides the input; see `use-form-reset.ts`.
+  useInsertionEffect(() => resetOwner?.register(reset), [resetOwner, reset]);
   useFormReset(field.hiddenInput, resetOwner === undefined ? reset : null);
 
   return { actions, rootHandlers };

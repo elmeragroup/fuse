@@ -478,7 +478,7 @@ export function FileUploadRoot({
   const postingInputRef = useMergedRefs(postingRef, writePosted);
 
   // A native reset empties the posting input after its `reset` event; the hook runs this after.
-  useFormReset(postingRef, postingInputShown ? () => writePosted(postingRef.current) : null);
+  useFormReset(postingRef, postingInputShown ? writePosted : null);
 
   const onChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
