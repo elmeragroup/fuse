@@ -338,6 +338,40 @@ describe("Carousel keyboard and focus", () => {
     roleNamed("button", "Next slide").focus();
     await pollFrames(inert, [true, false, true]);
   });
+
+  it("makes a slide inert out of view after the button that had focus in it was removed", async () => {
+    function Offer(): ReactElement {
+      const [added, setAdded] = useState(false);
+      return added ? (
+        <a href="#cart">View cart</a>
+      ) : (
+        <button type="button" onClick={() => setAdded(true)}>
+          Add
+        </button>
+      );
+    }
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Carousel.Root aria-label="Offers" style={{ width: WIDTH }}>
+          <Carousel.Viewport>
+            <Carousel.Slide>
+              <Offer />
+            </Carousel.Slide>
+            <Carousel.Slide>Second offer</Carousel.Slide>
+          </Carousel.Viewport>
+        </Carousel.Root>
+      )
+    );
+    const first = () => page.getByRole("group", { name: "1 of 2" });
+    await expect.element(first()).toBeInTheDocument();
+    const slide = first().element();
+    roleNamed("button", "Add").focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("link", { name: "View cart" })).toBeInTheDocument();
+    carouselViewport(roleNamed("region", "Offers")).scrollTo({ left: WIDTH, behavior: "instant" });
+    await pollFrames(() => slide.hasAttribute("inert"), true);
+  });
 });
 
 describe("Carousel custom parts", () => {

@@ -9,13 +9,14 @@ import { useRender } from "@base-ui/react/use-render";
 import { clampIndex, edgesOf } from "@elmeragroup/fuse-core/components/carousel/carousel-pages";
 import { carouselVariants } from "@elmeragroup/fuse-core/components/carousel/carousel-variants";
 import { carouselStrings } from "@elmeragroup/fuse-core/components/carousel/intl/index";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
 import { createCarouselEngine } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
 import type {
   CarouselEngine,
   CarouselOrientation,
   CarouselSnapshot,
 } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
-import { isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+import { containsAcrossShadowRoots, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -366,7 +367,8 @@ export function CarouselSlide({ className, render, ref, ...props }: CarouselSlid
   const { wiring } = useCarouselContext("Carousel.Slide");
   const strings = useLocalizedStrings(carouselStrings);
   const [element, setElement] = useState<HTMLElement | null>(null);
-  const [focusWithin, setFocusWithin] = useState(false);
+  // What has focus in the slide or in a portal from it, a shadow root's host for focus inside it.
+  const [focused, setFocused] = useState<Element | null>(null);
   const { registerSlide } = wiring;
   const snapshot = useCarouselSnapshot();
   // The slide joins the members as its element attaches, in the commit that mounts it and before
@@ -394,8 +396,24 @@ export function CarouselSlide({ className, render, ref, ...props }: CarouselSlid
     snapshot === null || position < 0 || named
       ? undefined
       : strings.format("slideLabel", { position: position + 1, count: snapshot.slides.length });
-  const outOfView =
-    snapshot !== null && element !== null && position >= 0 && !snapshot.visible.has(element) && !focusWithin;
+  const outOfView = snapshot !== null && element !== null && position >= 0 && !snapshot.visible.has(element);
+
+  // React reports no blur for a focused element it removes, such as an Add button that becomes
+  // "Added", so each measurement that finds the slide out of view checks that the element is still
+  // in the document. Asking what has focus is not enough: the app can render and measure between
+  // a blur and the focus after it, when nothing has focus, and an inert slide would refuse that
+  // focus. With the element gone, focus may still be in the slide, on a control that stops its
+  // focus event.
+  useLayoutEffect(() => {
+    if (!outOfView || focused === null || focused.isConnected) {
+      return;
+    }
+    const active = activeElementFrom(element);
+    if (active === null || !containsAcrossShadowRoots(element, active)) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the document's focus is the external system: React reports no event for this change, and a read in render could differ from the committed document
+      setFocused(null);
+    }
+  }, [snapshot, outOfView, focused, element]);
 
   return useRender({
     defaultTagName: "div",
@@ -408,13 +426,13 @@ export function CarouselSlide({ className, render, ref, ...props }: CarouselSlid
         {
           role: "group",
           "aria-roledescription": strings.format("slide"),
-          ...definedProps({ "aria-label": label, inert: outOfView || undefined }),
+          ...definedProps({ "aria-label": label, inert: (outOfView && focused === null) || undefined }),
           className: cn(styles.slide(), className),
-          onFocus: () => setFocusWithin(true),
+          onFocus: (event: FocusEvent<HTMLDivElement>) => setFocused(event.target),
           onBlur: (event: FocusEvent<HTMLDivElement>) => {
             const next = event.relatedTarget;
             if (!isNode(next) || !event.currentTarget.contains(next)) {
-              setFocusWithin(false);
+              setFocused(null);
             }
           },
         },
