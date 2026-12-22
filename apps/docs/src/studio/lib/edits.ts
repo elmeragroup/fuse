@@ -140,7 +140,9 @@ export type EditAction =
   | { readonly type: "theme"; readonly theme: ThemeInput }
   | { readonly type: "undo" }
   | { readonly type: "redo" }
-  /** Loads a document, such as a share link's, with a fresh history. */
+  /** Opens a share link's document over the session, as one undo step. */
+  | { readonly type: "open"; readonly document: StudioDocument }
+  /** Loads the document the session restores from, with a fresh history. */
   | { readonly type: "replace"; readonly document: StudioDocument };
 
 /** The edit session with its undo and redo stacks. */
@@ -191,6 +193,8 @@ function applyEdit(document: StudioDocument, action: EditAction): StudioDocument
       return themeSlug(action.theme) === themeSlug(document.theme)
         ? document
         : { ...document, theme: action.theme };
+    case "open":
+      return action.document;
     default:
       return document;
   }

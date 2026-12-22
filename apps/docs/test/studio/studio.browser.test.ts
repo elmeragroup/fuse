@@ -453,4 +453,37 @@ describe("theme studio", () => {
       .toEqual({ pathname: "/studio/shape", hash: written.hash });
     expect(documents).toBe(0);
   });
+
+  it("opens a share link pasted into the open tab, one Undo from the edits it replaced", async () => {
+    const { context, page } = await openStudio();
+    onTestFinished(async () => {
+      await closeContext(context);
+    });
+    const baseTheme = page.getByRole("button", { name: /^Base theme:/u });
+    const pick = async (name: string): Promise<string> => {
+      const before = new URL(page.url()).hash;
+      await baseTheme.click();
+      await page.getByRole("menu").getByRole("menuitemradio", { name, exact: true }).click();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction((hash) => window.location.hash !== hash, before);
+      return page.url();
+    };
+    const link = await pick("Neutral");
+    const edited = await pick("Company");
+    expect(await baseTheme.textContent()).toContain("Neutral · Company");
+
+    // An address that differs only by its fragment stays in the document, as a pasted one does.
+    await page.goto(link);
+    await expect.poll(async () => baseTheme.textContent()).toContain("Neutral · Private");
+    await expect.poll(() => page.url()).toBe(link);
+    // The link of the session on screen changes nothing, so it adds no step.
+    await page.goto(link);
+    // Forward returns to the link's entry, which must not open it a second time.
+    await page.goBack();
+    await page.goForward();
+
+    await canvas(page).getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(async () => baseTheme.textContent()).toContain("Neutral · Company");
+    await expect.poll(() => page.url()).toBe(edited);
+  });
 });
