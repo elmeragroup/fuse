@@ -848,6 +848,48 @@ describe("Tour whose shown element goes away", () => {
       expect(ring?.top).toBeCloseTo(element.top - 4, 0);
     });
   });
+
+  it("keeps the step's title and description while the next step loads after its Target unmounts", async () => {
+    const tour = defineTour({ id: "routes", steps: ["home", "invoices"], targetTimeoutMs: 60_000 });
+    function Routes(): ReactElement {
+      const [route, setRoute] = useState<"home" | "loading" | "invoices">("home");
+      return (
+        <Tour.Provider storage={memoryTourStorage()}>
+          <Starter tour={tour} />
+          <Button variant="outline" onClick={() => setRoute("invoices")}>
+            Finish loading
+          </Button>
+          {route === "home" ? (
+            <Tour.Target tour={tour} step="home" title="Home" description="Your usage this month.">
+              Usage card
+            </Tour.Target>
+          ) : null}
+          {route === "invoices" ? (
+            <Tour.Target tour={tour} step="invoices" title="Invoices">
+              Invoice list
+            </Tour.Target>
+          ) : null}
+          <Tour.Popup tour={tour}>
+            <Tour.Title />
+            <Tour.Description />
+            <Tour.Next onClick={() => setRoute("loading")} />
+          </Tour.Popup>
+        </Tour.Provider>
+      );
+    }
+    renderThemed(<Routes />);
+    await userEvent.click(roleNamed("button", "Take the tour"));
+    await dialogNamed("Home");
+    await userEvent.click(roleNamed("button", "Next"));
+    expect(page.getByText("Usage card").query()).toBeNull();
+    // Unit under test: the words on screen while the next step loads. Oracle: the words the step's
+    // Target gave while it was mounted.
+    await expect
+      .element(page.getByRole("dialog", { name: "Home" }))
+      .toHaveAccessibleDescription("Your usage this month.");
+    await userEvent.click(roleNamed("button", "Finish loading"));
+    await dialogNamed("Invoices");
+  });
 });
 
 describe("Tour never throws", () => {

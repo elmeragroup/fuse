@@ -158,7 +158,10 @@ export type TourController = {
     stepId: string,
     element: () => Element | null
   ) => TourStepHandle;
-  /** The words a step shows: the newest registration's, else the definition's. */
+  /**
+   * The words a step shows: the newest registration's, else the definition's, else the title and
+   * description of the registration that ended last.
+   */
   readonly wordsOf: (tourId: string, stepId: string) => TourStepWords | null;
   /** The element a shown step resolved to, or `null` for a centered step. */
   readonly targetOf: (step: TourShownStep) => Element | null;
@@ -229,6 +232,9 @@ export function createTourController({ storage, initialRecords }: TourController
   // Keyed by the shown step itself, so a popup that holds the last step while it closes still has
   // its element, and a step that went away takes its element with it.
   const targets = new WeakMap<TourShownStep, Element>();
+  // The words of each step's last registration to end, by step key. The popup shows them after Next
+  // leaves the step's page, while the next one loads, and while the popup closes.
+  const keptWords = new Map<string, TourStepWords>();
   const candidates = new Map<string, { due: boolean }>();
   let settings: TourControllerSettings = {
     onEvent: undefined,
@@ -327,10 +333,15 @@ export function createTourController({ storage, initialRecords }: TourController
     apply(reconcileTours(store.get(), [tour], Date.now()));
   };
 
-  const wordsOf = (tourId: string, stepId: string): TourStepWords | null =>
-    registry.get(tourStepKey(tourId, stepId))?.findLast((entry) => entry.words !== undefined)?.words ??
-    definitions.get(tourId)?.content[stepId] ??
-    null;
+  const wordsOf = (tourId: string, stepId: string): TourStepWords | null => {
+    const key = tourStepKey(tourId, stepId);
+    return (
+      registry.get(key)?.findLast((entry) => entry.words !== undefined)?.words ??
+      definitions.get(tourId)?.content[stepId] ??
+      keptWords.get(key) ??
+      null
+    );
+  };
 
   const findElement = (tourId: string, stepId: string): Element | null => {
     const key = tourStepKey(tourId, stepId);
@@ -557,6 +568,13 @@ export function createTourController({ storage, initialRecords }: TourController
               registry.delete(key);
             } else {
               registry.set(key, remaining);
+            }
+            // Without the placement, so a centered step whose page is gone still waits for its element.
+            if (registration.words !== undefined) {
+              keptWords.set(key, {
+                title: registration.words.title,
+                description: registration.words.description,
+              });
             }
             // A removal can fall back to an earlier registration's words or the definition's.
             if (
