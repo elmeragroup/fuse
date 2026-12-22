@@ -366,6 +366,7 @@ describe("Tour whose shown element goes away", () => {
     const dialog = await dialogNamed("Usage");
     await finishPopupEntrance(dialog);
     return {
+      dialog,
       target: page.getByText("Usage card").element(),
       boxes: () =>
         [dialog, document.querySelector('[data-slot="tour-ring"]')].map((part) => {
@@ -382,6 +383,23 @@ describe("Tour whose shown element goes away", () => {
     target.setAttribute("style", "display: none");
     await nextFrames(3);
     expect(boxes()).toEqual(before);
+  });
+
+  it("moves the popup and the ring to an element with no id that takes the step's element's place", async () => {
+    const { target, dialog } = await mountCard();
+    const replacement = document.createElement("div");
+    replacement.setAttribute("data-tour-step", "usage.card");
+    replacement.style.cssText = "margin-block: 400px 0; inline-size: 160px";
+    replacement.textContent = "Usage card, loaded again";
+    target.replaceWith(replacement);
+    // Unit under test: which element the popup and the ring follow. Oracle: the new element's box with
+    // the default 12px gap below it, and grown by the ring's default 4px padding.
+    await vi.waitFor(() => {
+      const element = replacement.getBoundingClientRect();
+      const ring = document.querySelector('[data-slot="tour-ring"]')?.getBoundingClientRect();
+      expect(dialog.getBoundingClientRect().top).toBeCloseTo(element.bottom + 12, 0);
+      expect(ring?.top).toBeCloseTo(element.top - 4, 0);
+    });
   });
 });
 

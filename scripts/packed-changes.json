@@ -1,3 +1,7 @@
 {
-  "fuse-effect types declaration internal/tour-popup.d.ts": "ed271c4f88a5da6c60fd9f3bb8e25cd2383b0a512bd53d06c36ef2caff04ca30 -> 4f7b1547dba41988af884610f5bff169aa664d8d9f9921f5f0d88ada066c4250"
+  "fuse types declaration components/tour/tour-controller.d.ts": "41f0bbc2906752d158d0a5122ec5fafe9322314160046ee36888bb67208b457d -> 7805f0d638cfce327b7d1b29a15757bdf9b179e7a74b34559d967f6749d63d84",
+  "fuse-effect types .#Tour": "fbbc9416d2c51a8a2b1a25f55c2dc357b1cf55116914b5467622166e1bb079c3 -> edb088c9aafc276a13a26ac5e74a25f6560effd7416279713fd732b7a9d22564",
+  "fuse-effect types ./tour#Tour": "fbbc9416d2c51a8a2b1a25f55c2dc357b1cf55116914b5467622166e1bb079c3 -> edb088c9aafc276a13a26ac5e74a25f6560effd7416279713fd732b7a9d22564",
+  "fuse-effect types declaration internal/tour-owner.d.ts": "6e705f3f57b289e3bf96e9f1ecf1e452fa146b9b7d90b728ba6eba4f2faaceaf -> be52927e74d1f21b8f804a6faf62428358184c52cd4aba56deeada6ec6abb926",
+  "fuse-effect types declaration internal/tour-popup.d.ts": "4f7b1547dba41988af884610f5bff169aa664d8d9f9921f5f0d88ada066c4250 -> 3764a57c0a231ccb2616c7f3fdb1ad8093e8a097da037d20cb02c40ff7ea6b11"
 }

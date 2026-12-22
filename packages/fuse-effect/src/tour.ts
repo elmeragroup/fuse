@@ -63,7 +63,10 @@
  *   functions and reset the scroll on the same changes.
  * - Element that goes away: while the shown step's element is off the page or hidden, the popup, the
  *   lit hole and the ring keep its last box, as in React Fuse. The popup shows for one or two frames
- *   in the viewport's corner first, since the kit places it before its new anchor renders.
+ *   in the viewport's corner first, since the kit places it before its new anchor renders. They move
+ *   to a visible element that takes its place in the page, as in React Fuse. The lookup takes the
+ *   first element in tree order that names the step, so while a hidden one comes earlier in the page,
+ *   they stay where they are.
  * - Failures: a part of the popup that throws ends the run as `error`, and the `Tour` emits `Failed`
  *   with the source `part`. The popup then draws nothing until another step shows, so a part that
  *   throws on every draw cannot loop, as in React Fuse.

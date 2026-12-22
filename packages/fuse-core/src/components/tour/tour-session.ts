@@ -67,7 +67,7 @@ export type TourSessionState = {
   readonly shown: TourShownStep | null;
   /** The step resolving, or `null`. */
   readonly pending: TourPendingStep | null;
-  /** A counter the session raises when the shown step's registered words change. */
+  /** A counter the session raises when the shown step's registered words or its element change. */
   readonly contentRev: number;
   /** The tours an outside press or an error ended on this page, which auto-start skips. */
   readonly snoozed: ReadonlySet<string>;
@@ -852,7 +852,8 @@ export function failTourStorage(state: TourSessionState): TourSessionState {
 }
 
 /**
- * Raises `contentRev`, so `Tour.Title` and `Tour.Description` read the shown step's words again.
+ * Raises `contentRev`, so `Tour.Title` and `Tour.Description` read the shown step's words again, and
+ * `Tour.Popup` its element.
  *
  * @param state - The session.
  * @returns The next state.

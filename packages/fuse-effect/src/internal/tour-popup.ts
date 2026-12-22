@@ -26,6 +26,7 @@ import { glideTourPopup } from "@elmeragroup/fuse-core/dom/tour/tour-glide";
 import { followTourHighlight } from "@elmeragroup/fuse-core/dom/tour/tour-highlight";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
 import { watchTourRoom } from "@elmeragroup/fuse-core/dom/tour/tour-room";
+import { isTourTargetVisible, queryTourStepElement } from "@elmeragroup/fuse-core/dom/tour/tour-target-dom";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
@@ -35,7 +36,15 @@ import { Positioner } from "./positioner";
 import type { PositionerSettings } from "./positioner";
 import { styled } from "./styled";
 import { treeOf } from "./tab-stops";
-import { REDUCED_MOTION, requestTour, Tour, TourRequest, tourReaderReport } from "./tour-owner";
+import {
+  identifyTourTarget,
+  REDUCED_MOTION,
+  replaceTourTarget,
+  requestTour,
+  Tour,
+  TourRequest,
+  tourReaderReport,
+} from "./tour-owner";
 import type { TourShared } from "./tour-owner";
 import { TourDefinitionSchema, TourShownStepSchema } from "./tour-schema";
 import { MarkTourTree } from "./tour-tree";
@@ -141,6 +150,7 @@ const TourPopupMessage = UiSchema.TaggedEnum({
   Pressed: { control: Schema.Literals(["next", "prev", "skip"]) },
   PressedArrow: { direction: Direction },
   MeasuredRoom: { step: Schema.String, hasRoom: Schema.Boolean },
+  ReplacedTarget: { step: Schema.String, targetId: Schema.String },
   HeldAnchor: { anchor: Schema.String, box: Schema.NullOr(Positioning.Rect) },
 });
 
@@ -168,7 +178,8 @@ const sameRoom = (a: typeof RoomArgs.Type, b: typeof RoomArgs.Type): boolean =>
 // unmounts or the user scrolls the popup. Core's `watchTourRoom` reports whether the step's element
 // leaves the popup room on any side, while `room` names the element. While `anchor`, the popup's
 // element, is off the page or hidden, the popup holds its last box, since the kit's `Positioning`
-// places a popup whose anchor has no box in the viewport's corner.
+// places a popup whose anchor has no box in the viewport's corner. Meanwhile it looks for a visible
+// element the page put in its place.
 const PopupBehavior = Mount.makeStream(
   "FuseTourPopup",
   {
@@ -202,6 +213,15 @@ const PopupBehavior = Mount.makeStream(
       };
       watchRoom(args);
       let stopHolding: (() => void) | undefined;
+      const findReplacement = (anchor: string): void => {
+        const { step } = current;
+        const found = step === "" ? null : queryTourStepElement(step, treeOf(node));
+        if (found === null || !isTourTargetVisible(found)) return;
+        const targetId = identifyTourTarget(found, step);
+        if (targetId !== anchor) {
+          Queue.offerUnsafe(queue, TourPopupMessage.ReplacedTarget({ step, targetId }));
+        }
+      };
       const holdAnchor = (anchor: string | null): void => {
         stopHolding?.();
         stopHolding = undefined;
@@ -213,6 +233,7 @@ const PopupBehavior = Mount.makeStream(
           () => treeOf(node).getElementById(anchor),
           (box) => {
             last = box ?? last;
+            if (box === null) findReplacement(anchor);
             const holds = box === null && last !== null;
             if (holds === held) return;
             held = holds;
@@ -413,6 +434,7 @@ export const TourPopupReader = Html.component({
       const current = shown?.tourId === $.props.tour.id ? tourStepKey(shown.tourId, shown.stepId) : "";
       return step !== current || hasRoom === $.model.hasRoom ? $.model : $.evolve({ hasRoom });
     },
+    ReplacedTarget: ($, { step, targetId }) => $.send(Tour, replaceTourTarget(step, targetId)),
     HeldAnchor: ($, { anchor, box }) => (anchor === $.model.anchor ? $.evolve({ held: box }) : $.model),
     PressedArrow: ($, { direction }) =>
       $.send(
