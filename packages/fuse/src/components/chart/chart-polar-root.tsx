@@ -49,7 +49,7 @@ import { usePolarLifecycle } from "./chart-polar-lifecycle";
 import type { PolarCommitSource } from "./chart-polar-motion";
 import { PolarSurface } from "./chart-polar-surface";
 import { ChartReadoutContext, ChartSelectionContext } from "./chart-readout-port";
-import { applyDefault, useChartStore } from "./chart-store";
+import { applyDefault, carryActive, useChartStore } from "./chart-store";
 import type { ChartSnapshot, ChartStore, PaintedStep } from "./chart-store";
 import type { ChartChangeEventDetails, ChartFigureProps, ChartSelectionChangeReason } from "./chart-types";
 
@@ -273,13 +273,10 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
   useLayoutEffect(() => {
     countRef.current = model.count;
     latestModel.current = model;
-    const snapshot = store.get();
-    if (snapshot.active !== null && snapshot.active >= model.count) {
-      // The clamp is part of this commit, so the store subscriber paints no reader step for it.
-      const kept = model.count === 0 ? null : model.count - 1;
-      paintedRef.current = [kept, snapshot.near, snapshot.source];
-      store.set({ active: kept });
-    }
+    const held = store.get().active;
+    // A pie whose values are all 0 is empty while its count is not 0.
+    if (held !== null && (model.empty || held >= model.count))
+      carryActive(store, paintedRef, model.empty ? null : model.count - 1);
     applyDefault(store, paintedRef, defaultActive, "follow");
     const active = activeOf(store.get(), model.count);
     if (rootRef.current) markActive(rootRef.current, { ...store.get(), active });

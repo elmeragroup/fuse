@@ -315,10 +315,7 @@ const blurred = (model: ChartCoreModel, derived: Derived, tapped: boolean): Char
  */
 const rederived = (model: ChartCoreModel, derived: Derived): ChartCoreModel => {
   const { domain, window } = derived.model;
-  if (window === null)
-    return model.active === null && !model.pinned
-      ? model
-      : { ...model, active: null, source: null, near: null, pinned: false };
+  if (window === null) return patched(model, derived, Point.empty(model));
   const kept = (x: SurfaceOption["x"]): SurfaceOption["x"] => {
     const slot = keepSlot(domain, window, x);
     return slotOf(domain, x) === slot ? x : slotX(domain, slot);

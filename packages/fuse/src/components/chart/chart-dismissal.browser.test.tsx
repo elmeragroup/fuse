@@ -150,6 +150,24 @@ describe("the one dismissal", () => {
   });
 });
 
+describe("a pin on data that empties", () => {
+  it("lets go of the pin, and a hover opens once the data fills again", async () => {
+    const { host, rerender } = renderThemed(<Plot data={ROWS} />);
+    const [first] = bars(host);
+    if (first === undefined) throw new Error("no bars");
+    await userEvent.click(...over(host, first));
+    await expect.poll(popupOpen).toBe(true);
+    rerender(<Plot data={[]} />);
+    await expect.poll(popupOpen).toBe(false);
+    rerender(<Plot data={ROWS} />);
+    const second = bars(host)[1];
+    if (second === undefined) throw new Error("no second bar");
+    await userEvent.hover(...over(host, second));
+    await expect.poll(popupOpen).toBe(true);
+    expect(activeValue(host)).toBe("2");
+  });
+});
+
 describe("the one active identity", () => {
   it("follows Root's fallback when new data drops the focused slot and later brings it back", async () => {
     // Focus b in [a, b], replace the data with [c, d], then with [b, c, d].

@@ -237,6 +237,27 @@ describe("Escape and pinning", () => {
     expect(focused()[1]).toBe("1");
   });
 
+  it.each([
+    ["no rows", []],
+    ["only zeros", THREE_PART_BILL.map((row) => ({ ...row, v: 0 }))],
+  ])("lets go of a pin on data with %s, and a hover opens once it fills again", async (_, gap) => {
+    const pie = (data = THREE_PART_BILL) => (
+      <Pie data={data}>
+        <PieChart.Tooltip />
+      </Pie>
+    );
+    const { host, rerender } = renderThemed(pie());
+    await enter(host);
+    await userEvent.keyboard("{Enter}");
+    expect(figureOf(host).hasAttribute("data-pinned")).toBe(true);
+    rerender(pie(gap));
+    await expect.poll(popup).toBeNull();
+    rerender(pie());
+    // Nettleie sweeps 223.2° to 345.6°.
+    await hover(...pointAt(host, 300, 0.5));
+    await expect.poll(label).toBe("Nettleie");
+  });
+
   it("selects the focused slice with Enter under a LegendToggleGroup, and announces it", async () => {
     const { host } = renderThemed(
       <Pie>

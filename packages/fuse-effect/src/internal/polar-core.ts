@@ -326,6 +326,8 @@ const stepOfMessage = (model: PolarCoreModel, props: PolarCoreProps, message: Po
           ? model
           : { ...model, tooltip: { ...model.tooltip, seen: message.seen } }
       );
+    case "Rederived":
+      return plain(message.polar.empty ? patched(model, polar, Point.empty(model)) : model);
   }
 };
 

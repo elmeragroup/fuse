@@ -87,7 +87,7 @@ import {
 } from "./chart-scope-contexts";
 import { PlotLoader } from "./chart-skeleton";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
-import { applyDefault, createChartStore } from "./chart-store";
+import { applyDefault, carryActive, createChartStore } from "./chart-store";
 import type { ChartSnapshot, PaintedStep } from "./chart-store";
 import { ChartStatus, ChartSurface } from "./chart-surface";
 import type {
@@ -574,8 +574,7 @@ export function ChartRoot<
       // The active slot keeps its x across new data, or gives way to the window's first slot.
       const window = model.window;
       const kept = window === null ? null : keepSlot(model.domain, window, slotX(previous.domain, active));
-      paintedRef.current = [kept, store.get().near, store.get().source];
-      store.set({ active: kept });
+      carryActive(store, paintedRef, kept);
     }
     applyDefault(store, paintedRef, defaultSlot, "pending");
     const slot = activeSlot(store.get(), model);
