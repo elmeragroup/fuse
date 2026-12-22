@@ -19,6 +19,7 @@ import {
 import type { TourShownStep } from "@elmeragroup/fuse-core/components/tour/tour-session";
 import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
 import { keepTourFocusInView } from "@elmeragroup/fuse-core/dom/tour/tour-focus";
+import { tourBoxOf } from "@elmeragroup/fuse-core/dom/tour/tour-frame";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
 import { watchTourRoom } from "@elmeragroup/fuse-core/dom/tour/tour-room";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
@@ -121,9 +122,10 @@ type VirtualAnchor = {
 };
 
 /**
- * The popup's anchor for a step. A step with an element follows it, and keeps its last box once the
- * element leaves the page, so a route change between steps does not move the popup. A centered step
- * anchors to a point in the upper middle of the viewport.
+ * The popup's anchor for a step. A step with an element follows it, and keeps its last box while the
+ * element is off the page or hidden, so a route change between steps does not move the popup, also
+ * when an `Activity` keeps the old route. A centered step anchors to a point in the upper middle of
+ * the viewport.
  */
 function stepAnchor(element: Element | null): VirtualAnchor {
   if (element === null) {
@@ -134,9 +136,7 @@ function stepAnchor(element: Element | null): VirtualAnchor {
   let last = element.getBoundingClientRect();
   return {
     getBoundingClientRect: () => {
-      if (element.isConnected) {
-        last = element.getBoundingClientRect();
-      }
+      last = tourBoxOf(element) ?? last;
       return last;
     },
     contextElement: element,

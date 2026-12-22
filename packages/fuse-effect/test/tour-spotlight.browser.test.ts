@@ -352,6 +352,39 @@ describe("Tour ring", () => {
   });
 });
 
+describe("Tour whose shown element goes away", () => {
+  const usage = defineTour({ id: "usage", steps: ["card"], content: { card: { title: "Usage" } } });
+  const mountCard = async () => {
+    mountTour({
+      tours: [usage],
+      welcomeTargets: false,
+      plain: [{ step: "usage.card", text: "Usage card", style: "margin-block: 300px 0; inline-size: 160px" }],
+      popup: { ring: {} },
+      minimal: true,
+    });
+    await userEvent.click(roleNamed("button", "Start usage"));
+    const dialog = await dialogNamed("Usage");
+    await finishPopupEntrance(dialog);
+    return {
+      target: page.getByText("Usage card").element(),
+      boxes: () =>
+        [dialog, document.querySelector('[data-slot="tour-ring"]')].map((part) => {
+          const box = part?.getBoundingClientRect();
+          return box === undefined ? null : [box.left, box.top, box.width, box.height];
+        }),
+    };
+  };
+
+  it("keeps the popup and the ring in place while the page hides the step's element", async () => {
+    const { target, boxes } = await mountCard();
+    // Unit under test: where the popup and the ring stay. Oracle: their boxes before the element hid.
+    const before = boxes();
+    target.setAttribute("style", "display: none");
+    await nextFrames(3);
+    expect(boxes()).toEqual(before);
+  });
+});
+
 const tip = defineTour({
   id: "export-tip",
   steps: ["export"],

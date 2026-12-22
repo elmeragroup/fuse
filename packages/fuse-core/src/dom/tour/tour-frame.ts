@@ -11,22 +11,33 @@ type Follower = {
 const followers = new Set<Follower>();
 let frame = 0;
 
-/** The element's box, read once per element per frame, or `null` while it is not on the page. */
-function boxOf(element: Element | null, read: Map<Element, DOMRect>): DOMRect | null {
-  if (element === null || !element.isConnected) {
+/**
+ * The box of a step's element, or `null` while the page draws none: the element left the page, or
+ * `display: none` hides it, as React hides a suspended or inactive tree that stays connected.
+ *
+ * @param element - The step's element.
+ * @returns The box, or `null`.
+ */
+export function tourBoxOf(element: Element): DOMRect | null {
+  return element.getClientRects().length === 0 ? null : element.getBoundingClientRect();
+}
+
+/** The element's box, read once per element per frame, or `null` while it has none. */
+function boxOf(element: Element | null, read: Map<Element, DOMRect | null>): DOMRect | null {
+  if (element === null) {
     return null;
   }
   const known = read.get(element);
   if (known !== undefined) {
     return known;
   }
-  const box = element.getBoundingClientRect();
+  const box = tourBoxOf(element);
   read.set(element, box);
   return box;
 }
 
 function tick(): void {
-  const read = new Map<Element, DOMRect>();
+  const read = new Map<Element, DOMRect | null>();
   for (const follower of [...followers]) {
     if (followers.has(follower)) {
       follower.onFrame(boxOf(follower.element(), read));
@@ -41,7 +52,7 @@ function tick(): void {
  *
  * @param element - Returns the element to follow, or `null` while there is none.
  * @param onFrame - Called with the element's box, or `null` while `element` returns `null` or an
- *   element no longer on the page.
+ *   element with no box; see `tourBoxOf`.
  * @returns A function that stops following.
  */
 export function followTourElement(

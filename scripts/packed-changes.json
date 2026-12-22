@@ -1,16 +1,3 @@
 {
-  "fuse markup .#DateField": "9b53b6b41f9de0ec0b5ebc89298687c82611998429d520d94a4d55d1faa0034a -> 5903dfe45ef49abad88565730c63b1d1611aa2007f3940719fd79f9897775ecb",
-  "fuse markup .#DateInput.Root": "bf255cb6f54d62a04807cfcf59a09d92868c926c7fccb86beb32687c92ac8e80 -> be3b77176f780fbdb3d8377f8b15bd5c6a7d9c8196e482315d7aaafa4e7533b3",
-  "fuse markup .#DatePicker.Input in Root": "02630a787c88cc0589c60f7c2324d1fdc45ca8cf43cf1b2fd01e0621ccf01cea -> 31810c6ac63c2a6ed73521d41ee62736331908ec06a344258460b37048ae5308",
-  "fuse markup .#DatePickerField": "211039b7b4d3282c241b972ed14728b3148b7b2037fa0d822bed2ef8cfbf7718 -> 6ae96c38bda08308a39012e0b093530e781cb3bb89eaf8fd45f16e592f172f66",
-  "fuse markup .#DateRangePicker.EndInput in Root": "082de1619554bdeceea1e1dc1acd22b087e33daa50ad82fc362947028f4ba0b5 -> 23641fd66410848e86b12ea47799407063de87bf93b5357c1b95f9c09dc9043a",
-  "fuse markup .#DateRangePicker.StartInput in Root": "9c16b9712babe10a07f6ac2fbdd7087f954dffe6a814a939253f5a379de64c0c -> 80db9670da6d62f1f34efb4be1d1a0e58c7bf44869950e8029390474ec0e58eb",
-  "fuse markup .#DateRangePickerField": "94833b00d5cadac83773568655374ea996e3495c994fa56ddaf9dee57ba56c39 -> 02ef4bfc7ab5a7044dda34e799b98bd5b5be1c2e29b1a6429f332d126af5123d",
-  "fuse markup ./date-field#DateField": "9b53b6b41f9de0ec0b5ebc89298687c82611998429d520d94a4d55d1faa0034a -> 5903dfe45ef49abad88565730c63b1d1611aa2007f3940719fd79f9897775ecb",
-  "fuse markup ./date-field#DateInput.Root": "bf255cb6f54d62a04807cfcf59a09d92868c926c7fccb86beb32687c92ac8e80 -> be3b77176f780fbdb3d8377f8b15bd5c6a7d9c8196e482315d7aaafa4e7533b3",
-  "fuse markup ./date-picker#DatePicker.Input in Root": "02630a787c88cc0589c60f7c2324d1fdc45ca8cf43cf1b2fd01e0621ccf01cea -> 31810c6ac63c2a6ed73521d41ee62736331908ec06a344258460b37048ae5308",
-  "fuse markup ./date-picker#DatePickerField": "211039b7b4d3282c241b972ed14728b3148b7b2037fa0d822bed2ef8cfbf7718 -> 6ae96c38bda08308a39012e0b093530e781cb3bb89eaf8fd45f16e592f172f66",
-  "fuse markup ./date-range-picker#DateRangePicker.EndInput in Root": "082de1619554bdeceea1e1dc1acd22b087e33daa50ad82fc362947028f4ba0b5 -> 23641fd66410848e86b12ea47799407063de87bf93b5357c1b95f9c09dc9043a",
-  "fuse markup ./date-range-picker#DateRangePicker.StartInput in Root": "9c16b9712babe10a07f6ac2fbdd7087f954dffe6a814a939253f5a379de64c0c -> 80db9670da6d62f1f34efb4be1d1a0e58c7bf44869950e8029390474ec0e58eb",
-  "fuse markup ./date-range-picker#DateRangePickerField": "94833b00d5cadac83773568655374ea996e3495c994fa56ddaf9dee57ba56c39 -> 02ef4bfc7ab5a7044dda34e799b98bd5b5be1c2e29b1a6429f332d126af5123d"
+  "fuse-effect types declaration internal/tour-popup.d.ts": "ed271c4f88a5da6c60fd9f3bb8e25cd2383b0a512bd53d06c36ef2caff04ca30 -> 4f7b1547dba41988af884610f5bff169aa664d8d9f9921f5f0d88ada066c4250"
 }

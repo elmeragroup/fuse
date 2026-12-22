@@ -726,6 +726,43 @@ describe("Tour targets", () => {
   });
 });
 
+/** An element's place and size on screen, or `null` while it is not on the page. */
+function boxOf(element: Element | null) {
+  const box = element?.getBoundingClientRect();
+  return box === undefined ? null : [box.left, box.top, box.width, box.height];
+}
+
+describe("Tour whose shown element goes away", () => {
+  const card: CSSProperties = { marginBlock: "300px 0", inlineSize: 160, blockSize: 60 };
+
+  it("keeps the popup and the ring in place while the page hides the step's element", async () => {
+    const tour = defineTour({ id: "hidden", steps: ["usage"], content: { usage: { title: "Usage" } } });
+    renderThemed(
+      <Tour.Provider storage={memoryTourStorage()}>
+        <Starter tour={tour} />
+        <Tour.Target tour={tour} step="usage" style={card}>
+          Usage card
+        </Tour.Target>
+        <Tour.Popup tour={tour}>
+          <Tour.Ring />
+          <Tour.Title />
+          <Tour.Next />
+        </Tour.Popup>
+      </Tour.Provider>
+    );
+    await userEvent.click(roleNamed("button", "Take the tour"));
+    const dialog = await dialogNamed("Usage");
+    await finishPopupEntrance(dialog);
+    const boxes = () => [dialog, document.querySelector('[data-slot="tour-ring"]')].map(boxOf);
+    // Unit under test: where the popup and the ring stay. Oracle: their boxes before the element hid,
+    // as React hides a suspended or inactive tree.
+    const before = boxes();
+    page.getByText("Usage card").element().setAttribute("style", "display: none");
+    await nextFrames(3);
+    expect(boxes()).toEqual(before);
+  });
+});
+
 describe("Tour never throws", () => {
   it("ends the run as error when a part throws, writes no status, and leaves the page rendering", async () => {
     function Throwing(): ReactElement {
