@@ -755,6 +755,34 @@ describe("DateField validation", () => {
       .toBeVisible();
   });
 
+  it("follows a bound another field moves: the shown error names the new bound, then goes once the date is valid", async () => {
+    function Period(): ReactElement {
+      const [start, setStart] = useState(() => Temporal.PlainDate.from("2026-10-20"));
+      return (
+        <>
+          <DateField label="Start" value={start} onChange={(next) => setStart(next ?? start)} />
+          <DateField label="End" defaultValue={Temporal.PlainDate.from("2026-10-06")} minValue={start} />
+        </>
+      );
+    }
+    renderThemed(withLocale("en-US", <Period />));
+    await userEvent.click(spin("day, End"));
+    await userEvent.keyboard("05");
+    await userEvent.click(spin("day, Start"));
+    await expect.poll(alertTexts).toEqual(["Value must be 10/20/2026 or later."]);
+
+    // The 1 of 12 commits October 1, which October 5 satisfies, before the 2 commits October 12.
+    await userEvent.keyboard("12");
+    await expect.poll(alertTexts).toEqual(["Value must be 10/12/2026 or later."]);
+
+    await userEvent.click(spin("day, Start"));
+    await userEvent.keyboard("03");
+    await expect.poll(alertTexts).toEqual([]);
+    await expect
+      .element(page.getByRole("group", { name: "End", exact: true }))
+      .not.toHaveAttribute("data-invalid");
+  });
+
   it("reports an unavailable date with React Aria's copy", async () => {
     renderThemed(
       <Harness
