@@ -7,7 +7,7 @@
  * itself.
  */
 import { useEffect, useState } from "react";
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement, RefCallback } from "react";
 import { Suspense, use } from "react";
 import type { ReactNode } from "react";
 
@@ -708,6 +708,41 @@ describe("Calendar focus when the bounds change", () => {
   });
 });
 
+describe("Calendar focus after the days were disabled", () => {
+  it("leaves focus on the control the user moved to while a page disabled the days", async () => {
+    let finishLoading: (() => void) | undefined;
+
+    /** A calendar its host disables from a page until that month's days have loaded. */
+    function LoadingCalendar(): ReactElement {
+      const [loading, setLoading] = useState(false);
+      useEffect(() => {
+        finishLoading = () => setLoading(false);
+      }, []);
+      return (
+        <>
+          <Parts
+            defaultValue={Temporal.PlainDate.from("2026-10-14")}
+            disabled={loading}
+            onVisibleRangeChange={() => setLoading(true)}
+          />
+          <input aria-label="Note" />
+        </>
+      );
+    }
+    mount(<LoadingCalendar />);
+    await focusDay("Wednesday, October 14, 2026 selected");
+    await userEvent.keyboard("{PageDown}");
+    const paged = roleNamed("button", "Saturday, November 14, 2026");
+    await expect.element(paged).toBeDisabled();
+    roleNamed("textbox", "Note").focus();
+
+    finishLoading?.();
+
+    await expect.element(paged).toBeEnabled();
+    expect(roleNamed("textbox", "Note")).toHaveFocus();
+  });
+});
+
 describe("Calendar day buttons a host renders", () => {
   it("keeps keyboard focus on the day a key moved to when the host remounts day buttons that render with their own data-slot", async () => {
     /** Day buttons keyed by `generation`, which a host bumps to remount them, as after a data load. */
@@ -729,6 +764,37 @@ describe("Calendar day buttons a host renders", () => {
 
     await expect.poll(() => moved.isConnected).toBe(false);
     await expectFocusOnDay("Thursday, October 15, 2026");
+  });
+
+  it("moves focus to an earlier day when a host's day button merges its ref anew on every render", async () => {
+    function MergedRefDay({
+      ref,
+      ...props
+    }: Omit<ComponentProps<"button">, "ref"> & {
+      readonly ref?: RefCallback<HTMLButtonElement>;
+    }): ReactElement {
+      return (
+        <button
+          {...props}
+          ref={(button) => {
+            ref?.(button);
+          }}
+        />
+      );
+    }
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Calendar.Root aria-label="Delivery" defaultValue={Temporal.PlainDate.from("2026-10-14")}>
+          <MonthsWithDay day={<Calendar.DayButton render={<MergedRefDay />} />} />
+        </Calendar.Root>
+      )
+    );
+    await focusDay("Wednesday, October 14, 2026 selected");
+
+    await userEvent.keyboard("{ArrowLeft}");
+
+    await expectFocusOnDay("Tuesday, October 13, 2026");
   });
 });
 

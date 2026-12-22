@@ -799,10 +799,10 @@ export function CalendarDayButton({
   const awaitsMove = useRef(true);
 
   useLayoutEffect(() => {
-    if (requested && !disabled) {
-      ref.current?.focus();
+    if (requested && !disabled && ref.current !== null) {
+      actions.takeFocus(ref.current);
     }
-  }, [requested, disabled]);
+  }, [requested, disabled, actions]);
 
   const { locale, bounds } = settings;
   let name = formatDayName(locale, date);
