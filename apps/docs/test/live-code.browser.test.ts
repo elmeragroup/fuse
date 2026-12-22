@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { getOrThrow } from "@elmeragroup/color/result";
 import * as Wcag from "@elmeragroup/color/wcag";
@@ -783,5 +783,36 @@ describe("Live code", () => {
     await frame.getByRole("button", { name: "Copy code" }).waitFor();
     expect(await frame.locator("[data-demo-source] pre").textContent()).not.toContain("granularity=");
     await closeContext(context);
+  });
+
+  // Unit under test: a component page whose tab outlives its build. Oracle: a redeploy removes the
+  // old build's chunks, so code the tab has not loaded yet answers 404. The rest of the page stays.
+  it("keeps the page when the stage editor's code is gone, and offers a reload where the Code view's is", async () => {
+    const context = await browser().newContext({ colorScheme: "light", reducedMotion: "reduce" });
+    onTestFinished(async () => {
+      await closeContext(context);
+    });
+    const page = await context.newPage();
+    const heading = page.locator("main h1");
+    let missing = 0;
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      const response = await route.fetch();
+      const isStageEditor = (await response.text()).includes('"aria-label":"Edit props"');
+      if (isStageEditor) missing += 1;
+      await route.fulfill(isStageEditor ? { status: 404, body: "" } : { response });
+    });
+    await page.goto(`${docsBaseUrl()}/components/button`, { waitUntil: "load" });
+    await waitForDocsShellHydration(page);
+    await expect.poll(() => missing).toBeGreaterThan(0);
+    const frame = page.locator("section[data-demo-frame]", { has: page.locator("h3#small") });
+    await waitForDemoHydration(frame);
+    await frame.evaluate((element) => element.scrollIntoView({ block: "center" }));
+
+    await page.route("**/_next/static/chunks/**", async (route) => route.fulfill({ status: 404, body: "" }));
+    await frame.getByRole("tab", { name: "Code" }).click();
+    await page.getByRole("button", { name: /^(Reload|Try again)$/u }).waitFor();
+    expect(await heading.textContent()).toBe("Button");
+    await frame.getByRole("tabpanel", { name: "Code" }).getByRole("button", { name: "Reload" }).waitFor();
+    await frame.locator("[data-demo-stage]").getByRole("button", { name: "Filter results" }).waitFor();
   });
 });
