@@ -83,16 +83,14 @@ function sameInstance(held: LensInstance | undefined, next: LensInstance): boole
   return true;
 }
 
-/** What the stage has not yet committed: the last edit or the shown preview. A throw reverts it. */
-type Unsettled =
-  | {
-      readonly kind: "edit";
-      readonly loc: string;
-      readonly prop: string;
-      readonly previous: PropValue | undefined;
-      readonly value: PropValue;
-    }
-  | { readonly kind: "preview"; readonly prop: string; readonly value: PropValue };
+/** An edit no commit at its site has rendered yet, and what a throw puts back in its place. */
+type UnsettledEdit = {
+  readonly loc: string;
+  readonly prop: string;
+  /** The last value the stage is known to render, or `undefined` for the demo's own. */
+  readonly previous: PropValue | undefined;
+  readonly value: PropValue;
+};
 
 const NO_EDITS: SiteEdits = new Map();
 const NO_FRAME_EDITS: FrameEdits = new Map();
@@ -106,6 +104,13 @@ const NO_FRAME_EDITS: FrameEdits = new Map();
  * each site as instances register and leave. `getSites` projects the records, the mounted
  * instances and the edits only when the stage editor reads them. An edit or a preview re-renders
  * only the parts at its site, which read their own slice.
+ *
+ * An edit stays unsettled until its own site commits it, so one on a part inside a closed popup
+ * waits until the popup opens. A throw cannot name its site, so each throw takes back one value,
+ * the preview first and then the newest unsettled edit, and the stage remounts. Each throw leaves
+ * fewer unsettled edits, so the bad one goes in the end. The cost falls on a good edit that waits
+ * and is newer than the bad one: it goes first, the notice names it, and the bad one stays until
+ * the popup opens and throws again.
  */
 export class LiveCodeStore {
   #edits: FrameEdits = NO_FRAME_EDITS;
@@ -124,8 +129,10 @@ export class LiveCodeStore {
   readonly #listeners = new Set<() => void>();
   readonly #siteListeners = new Set<() => void>();
   #sitesPending = false;
-  /** The last edit or the preview, until a commit shows the stage rendered it. */
-  #unsettled: Unsettled | null = null;
+  /** The unsettled edits, one per site and prop, the newest last. */
+  #unsettledEdits: readonly UnsettledEdit[] = [];
+  /** Whether the shown preview is unsettled: no commit at its site has rendered it. */
+  #previewUnsettled = false;
   #notice: string | null = null;
   #generation = 0;
 
@@ -176,29 +183,42 @@ export class LiveCodeStore {
   /** Counts resets, so the frame can remount its stage and drop any error it latched. */
   getGeneration = (): number => this.#generation;
 
-  /** Whether the last edit or the preview has not committed yet, so a throw now is its doing. */
+  /** Whether an edit or the preview is unsettled, so a throw now takes one back. */
   hasUnsettled(): boolean {
-    return this.#unsettled !== null;
-  }
-
-  /** Records that the stage committed with the edits, so a later throw is not the last edit's. */
-  settle(): void {
-    this.#unsettled = null;
+    return this.#previewUnsettled || this.#unsettledEdits.length > 0;
   }
 
   /**
-   * Reverts the last edit, or drops the preview, when the stage threw before rendering it, and
-   * records a notice naming the rejected value.
+   * Records that a site committed, so a later throw leaves its edits and its preview alone.
+   * An edit whose prop the preview covers stays unsettled, because the commit rendered the preview.
+   *
+   * @param loc - The site's `loc`.
+   */
+  settle(loc: string): void {
+    const preview = this.previewAt(loc);
+    this.#unsettledEdits = this.#unsettledEdits.filter(
+      (edit) => edit.loc !== loc || edit.prop === preview?.prop
+    );
+    if (preview !== null) this.#previewUnsettled = false;
+  }
+
+  /**
+   * Drops the unsettled preview, or else reverts the newest unsettled edit, when the stage threw,
+   * and records a notice naming the rejected value.
    *
    * @returns Whether there was a value to revert. Without one, the throw is the demo's own.
    */
   rejectUnsettled(): boolean {
-    const unsettled = this.#unsettled;
-    if (unsettled === null) return false;
-    this.#unsettled = null;
-    if (unsettled.kind === "edit") this.#write(unsettled.loc, unsettled.prop, unsettled.previous);
-    else this.#preview = null;
-    this.#notice = `${attributeText(unsettled.prop, unsettled.value)} doesn't render in this example.`;
+    const preview = this.#previewUnsettled ? this.#preview : null;
+    const edit = this.#unsettledEdits.at(-1);
+    const rejected = preview ?? edit;
+    if (rejected === undefined) return false;
+    if (preview !== null) this.#setPreview(null);
+    else if (edit !== undefined) {
+      this.#unsettledEdits = this.#unsettledEdits.slice(0, -1);
+      this.#write(edit.loc, edit.prop, edit.previous);
+    }
+    this.#notice = `${attributeText(rejected.prop, rejected.value)} doesn't render in this example.`;
     this.#notify();
     return true;
   }
@@ -283,16 +303,22 @@ export class LiveCodeStore {
 
   /**
    * Commits one prop at one site in one step: the edit is written, a preview at the site gives way
-   * to it, the edit becomes the one a throw reverts, and listeners hear one change.
+   * to it, the edit becomes the newest unsettled one, and listeners hear one change. An edit that
+   * replaces an unsettled one of the same prop keeps its `previous`, the last value that rendered.
    *
    * @param loc - The site's `loc`.
    * @param prop - The prop name.
    * @param value - The value.
    */
   set(loc: string, prop: string, value: PropValue): void {
-    this.#unsettled = { kind: "edit", loc, prop, previous: this.editsAt(loc).get(prop), value };
+    const replaced = this.#unsettledEdits.find((edit) => edit.loc === loc && edit.prop === prop);
+    const previous = replaced === undefined ? this.editsAt(loc).get(prop) : replaced.previous;
+    this.#unsettledEdits = [
+      ...this.#unsettledEdits.filter((edit) => edit !== replaced),
+      { loc, prop, previous, value },
+    ];
     this.#notice = null;
-    if (this.#preview?.loc === loc) this.#preview = null;
+    if (this.#preview?.loc === loc) this.#setPreview(null);
     this.#write(loc, prop, value);
     this.#notify();
   }
@@ -308,22 +334,27 @@ export class LiveCodeStore {
     if (held === next) return;
     const same = held !== null && next !== null && held.loc === next.loc && held.prop === next.prop;
     if (same && held.value === next.value) return;
-    this.#preview = next;
-    this.#unsettled = next === null ? null : { kind: "preview", prop: next.prop, value: next.value };
+    this.#setPreview(next);
     this.#notify();
   }
 
   /**
    * Drops every edit, as the stage editor's Reset does, and keeps the stage mounted. The demo's
-   * own source renders, so nothing is left to settle.
+   * own source renders, so no edit is left to settle.
    */
   clear(): void {
     if (this.#edits.size === 0) return;
     this.#edits = NO_FRAME_EDITS;
     this.#invalidateSites();
-    this.#unsettled = null;
+    this.#unsettledEdits = [];
     this.#notice = null;
     this.#notify();
+  }
+
+  /** Replaces the preview, which is unsettled until its site commits. */
+  #setPreview(next: Preview | null): void {
+    this.#preview = next;
+    this.#previewUnsettled = next !== null;
   }
 
   /** Writes one prop's edit; `undefined` drops it, as rolling back to a prop with no edit does. */
@@ -342,8 +373,8 @@ export class LiveCodeStore {
   reset(): void {
     this.#edits = NO_FRAME_EDITS;
     this.#invalidateSites();
-    this.#preview = null;
-    this.#unsettled = null;
+    this.#setPreview(null);
+    this.#unsettledEdits = [];
     this.#notice = null;
     this.#generation += 1;
     this.#notify();
