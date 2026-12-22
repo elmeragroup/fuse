@@ -87,7 +87,9 @@ export const TourEndReasonSchema = Schema.Literals([
 
 /**
  * What the tour reports as it runs, React Fuse's `TourEvent`: a run started, a step showed, a step's
- * element never appeared, a run ended with the status it wrote, or a storage call failed.
+ * element never appeared, a run ended with the status the ending wrote or `null`, or a storage call
+ * failed. The ending of a run that `Start` began with `mode: "step"` writes none, so its status is
+ * `null` even when `Dismiss` or `CompleteStep` ended the run and gave the tour a status.
  */
 export const TourEvent = UiSchema.TaggedEnum({
   Started: { tourId: Schema.String, stepId: Schema.String, origin: TourOrigin },

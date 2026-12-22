@@ -4,8 +4,8 @@
 // store, so a gesture reads what an earlier gesture in the same task left.
 //
 // - `value` is the committed value and `basis` its key. The picker's own value follows each commit;
-//   a parent's follows its `value` prop once it renders, so a change the parent declines leaves the
-//   session as it was.
+//   a parent's follows its `value` prop once it renders, so a change the parent declines leaves both
+//   as they were.
 // - `pending` is a parent's commit it has not rendered yet. A gesture later in the same task reads
 //   it through `committedNow`, so a second edit builds on the first. A render never reads it. It
 //   ends when the session next follows the parent's value, accepted or not, or when the task ends
@@ -14,8 +14,10 @@
 //   time picker that stays open, a range picked in an empty time range picker that stays open, or a
 //   half-typed range. It carries the `basis` it was made over. Once the committed value moves off
 //   that basis, `follow` drops it for good, so a value restored later never brings it back. A
-//   DateInput's draft over its committed value works the same way. `finalizeOnClose` marks a
-//   selection that the close commits.
+//   DateInput's draft over its committed value works the same way. A selection held over a commit the
+//   parent declined stays hidden, and shows if the next value the parent sets is that one, because a
+//   parent that applies the change late looks the same. `finalizeOnClose` marks a selection that the
+//   close commits.
 // - `open` is the popup's own open state, read while the parent does not own it.
 // - `generation` counts form resets. The calendars' views start over by it, in
 //   `use-view-follows-value.ts`, and a range's end recognizes a reset's commit by it. The inputs
@@ -200,7 +202,7 @@ export function commit<V, C, R extends string = string>(
 /**
  * Applies a commit, as {@link commit} does, and holds `held` over the committed value, or nothing. The
  * selection belongs to the value committed, so a parent that renders it keeps the selection, and
- * one that declines it never shows it.
+ * one that declines it does not show it unless the next value it sets is that same one.
  *
  * @template V - What the picker holds.
  * @template C - The committed value.

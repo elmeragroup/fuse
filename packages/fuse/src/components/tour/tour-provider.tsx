@@ -91,7 +91,11 @@ export type TourProviderProps = {
    * Server Action, which sets the cookie under `TOUR_COOKIE_NAME`.
    */
   initialRecords?: TourRecords;
-  /** Called when a run starts, shows a step, passes over a step, or ends, and when storage fails. */
+  /**
+   * Called when a run starts, shows a step, passes over a step, or ends, and when storage fails. The
+   * `end` event of a run that `startStep` started has a `null` status, even when `dismiss` or a
+   * finished task ended the run and gave the tour a status.
+   */
   onEvent?: (event: TourEvent) => void;
   /**
    * Called with each error the tour caught: a storage call, a part, a callback or the tour's own.

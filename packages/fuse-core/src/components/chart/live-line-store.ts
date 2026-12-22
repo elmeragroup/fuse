@@ -51,10 +51,13 @@ export type LiveStore = {
   readonly reproject: (box: LivePlotBox) => void;
   /**
    * Whether Escape dismissed the readout. A pointer resting on the plot does not undo it. Only a
-   * pointer that moves or leaves, or a key step, ends it.
+   * pointer that moves or leaves, a key step, or focus that enters the chart ends it.
    */
   readonly dismissed: () => boolean;
-  /** Lets go of the active reading until the pointer moves or leaves, or a key steps. */
+  /**
+   * Lets go of the active reading until the pointer moves or leaves, a key steps, or focus enters the
+   * chart.
+   */
   readonly dismiss: () => void;
 };
 

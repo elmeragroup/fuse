@@ -92,7 +92,8 @@ export function StudioProvider({ children }: { children: ReactNode }): ReactElem
     [setChoices]
   );
 
-  // A selection belongs to the page it was made on, so a page switch starts with none.
+  // A selection belongs to the page it was made on. Another page shows none, and coming back shows it
+  // again, unless the visitor selected or deselected something in between.
   const selectedId = selection?.path === pathname ? selection.id : undefined;
   const select = useCallback(
     (id: string | undefined) => {

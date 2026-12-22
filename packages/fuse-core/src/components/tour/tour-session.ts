@@ -105,7 +105,11 @@ export type TourEnding = {
   readonly stepId: string;
   /** Why the run ended. */
   readonly reason: TourEndReason;
-  /** The status the ending wrote, or `null` when it wrote none. */
+  /**
+   * The status the ending itself wrote, or `null` when it wrote none. The ending of a run started in
+   * `"step"` mode writes none, so `dismissTour` or a finished task that ends one reports `null` even
+   * when it gives the tour's record a status.
+   */
   readonly status: TourStatus | null;
 };
 

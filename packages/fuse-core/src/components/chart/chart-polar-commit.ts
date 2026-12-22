@@ -6,7 +6,9 @@
  * tween finish. An update never replays the entrance. While the entrance still waits for the chart
  * to come into view, every commit places the entrance again under its numbers, so the chart plays
  * it with the latest data. Once the entrance has started it is spent: a mark that draws again from
- * nothing, or that mounts later with no new data, snaps to rest, so nothing grows a second time.
+ * nothing, or that mounts later while the chart shows its first data, snaps to rest. A mark that
+ * mounts after a data update counts as born in it until newer data arrives, so one that remounts
+ * then grows again.
  */
 import { SAME_PLOT } from "./chart-motion";
 import type { MarkValues, Placement } from "./chart-motion";

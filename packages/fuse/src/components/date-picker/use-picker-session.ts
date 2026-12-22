@@ -123,8 +123,8 @@ export type PickerSession<V, C, R extends string> = {
  *   the same task left, through `now`. The picker's own value follows each commit; a parent's value
  *   is its `value` prop, which the session follows once it renders. A parent's commit is pending
  *   until then, and only gestures in the same task read it. The parent's next render ends it, and
- *   so does a microtask queued with it, so a change the parent declines without rendering leaves
- *   nothing behind for the next task.
+ *   so does a microtask queued with it, so a gesture in the next task does not build on a change the
+ *   parent declined without rendering.
  * - Closing is one transaction: a held selection marked `finalizeOnClose` commits first, through the
  *   Root's cancelable `onValueChange`, and a canceled commit keeps the popup open; then `onOpenChange`
  *   reports the close, and a canceled close keeps it open with the selection committed.

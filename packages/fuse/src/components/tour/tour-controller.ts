@@ -87,7 +87,9 @@ export type TourStorageOperation = "read" | "write";
  * - `start`: a run started.
  * - `show`: a step showed.
  * - `skip`: a step's element never appeared, so the run passed over it.
- * - `end`: a run ended, with the status the ending wrote or `null`.
+ * - `end`: a run ended, with the status the ending wrote or `null`. The ending of a run that
+ *   `startStep` started writes none, so its status is `null` even when `dismiss` or a finished task
+ *   ended the run and gave the tour a status.
  * - `storage-error`: a storage call failed, and the Provider keeps records in memory from then on.
  *
  * @public
