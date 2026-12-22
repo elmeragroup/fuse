@@ -23,8 +23,16 @@ import type {
   DraftValues,
   EditorDraft,
 } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
-import type { FilterOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-import { findFilter, isToggleOn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import type {
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import {
+  filterValuesEqual,
+  findFilter,
+  isToggleOn,
+  toFilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import { isListField } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 import {
   overlayPositionerClass,
@@ -300,14 +308,22 @@ function EditorFrame({
   const [draft, setDraftState] = useRenderAdjustedState<EditorDraft>(() => draftFor(field, filter, range));
   // Keep the draft object on its own write so a second exit still sees it as settled.
   const [seenFilter, setSeenFilter] = useState(filter);
+  // The filters this session wrote that the table does not show yet, oldest first, `undefined` for
+  // a removal. A host can apply a write in a later render, after the user has edited further.
+  const [unshown, setUnshown] = useRenderAdjustedState<readonly (FilterValue | undefined)[]>([]);
   const decision = followFilter(field.kind, draft, seenFilter, filter);
-  if (decision !== "filterUnchanged") setSeenFilter(filter);
-  if (decision === "replaceDraft") setDraftState(draftFor(field, filter, range));
+  if (decision !== "filterUnchanged") {
+    const shown = unshown.findIndex((write) => filterValuesEqual(write, filter));
+    setSeenFilter(filter);
+    // A host may skip a write that a later one replaced. A filter from elsewhere ends them all.
+    setUnshown(shown === -1 ? [] : unshown.slice(shown + 1));
+    if (decision === "replaceDraft" && shown === -1) setDraftState(draftFor(field, filter, range));
+  }
   // The editor owns its draft and its one commit. Event handlers read the latest draft from here,
   // written at once by setDraft, so a value committed in the same event as its change settles.
-  const latest = useRef({ draft, filter, range });
+  const latest = useRef({ draft, filter, range, unshown });
   useLayoutEffect(() => {
-    latest.current = { draft, filter, range };
+    latest.current = { draft, filter, range, unshown };
   });
   // The draft the last settle consumed, so a second exit path for the same draft writes nothing.
   const settled = useRef<EditorDraft | null>(null);
@@ -350,12 +366,22 @@ function EditorFrame({
       return;
     }
     settled.current = current.draft;
-    const next = draftWrite(field.kind, current.draft, current.filter, current.range);
+    const writeOver = (applied: FilterValue | undefined) =>
+      draftWrite(field.kind, current.draft, applied, current.range);
+    // A draft back at the applied filter still has to replace a write the table does not show yet.
+    const next =
+      writeOver(current.filter) ??
+      (current.unshown.length === 0 ? undefined : writeOver(current.unshown.at(-1)));
     if (next !== undefined) {
+      // No values make no filter value, as they remove the filter.
+      const written = toFilterValue(field.kind, next.operator, next.values) ?? undefined;
+      const unshown = [...current.unshown, written];
+      latest.current = { ...current, unshown };
+      setUnshown(unshown);
       holdWrittenChip(fieldId);
       setValues.current(fieldId, next.operator, next.values);
     }
-  }, [field.kind, fieldId, holdWrittenChip]);
+  }, [field.kind, fieldId, holdWrittenChip, setUnshown]);
   const commitDraft = useCallback(
     (change: (current: DraftValues) => DraftValues) => {
       updateDraft(change);
