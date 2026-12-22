@@ -20,13 +20,13 @@ import {
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-chips";
 import { firstOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fields";
 import {
-  filterValuesEqual,
   findFilter,
   heldAfterWrite,
   isFilterValue,
   isToggleOn,
   OPERATORS,
   removeFilter,
+  sameFilters,
   setFilterOperator,
   setFilterValues,
   setOptionValues,
@@ -307,17 +307,6 @@ export type Updated = {
    */
   readonly applied: boolean;
 };
-
-/** Whether two filter lists say the same thing, entry by entry, in order. */
-const sameFilters = (
-  left: ReadonlyArray<DataTableFilterEntry>,
-  right: ReadonlyArray<DataTableFilterEntry>
-): boolean =>
-  left.length === right.length &&
-  left.every((entry, index) => {
-    const other = right[index];
-    return other !== undefined && other.id === entry.id && filterValuesEqual(entry.value, other.value);
-  });
 
 /** Whether an open overlay is an editor's session. */
 const isSession = (open: Open): open is Session => open?.kind === "field" || open?.kind === "chip";

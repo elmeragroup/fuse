@@ -255,23 +255,30 @@ describe("DataTableFilter value popover", () => {
   // Oracle: a ghost keeps the popover of a chip its editor emptied, and a filter a host drops takes
   // its popover with it. The host gives Status back, then drops it, with no write by the user between.
   it.each([
-    { name: "at once", late: false },
-    { name: "in a later render", late: true },
-  ])(
+    { name: "at once", late: false, picks: ["Paid"], operator: "is", values: ["paid"] },
+    { name: "in a later render", late: true, picks: ["Paid"], operator: "is", values: ["paid"] },
+    {
+      name: "of each of two unticks in a later render",
+      late: true,
+      picks: ["Paid", "Pending"],
+      operator: "isAnyOf",
+      values: ["paid", "pending"],
+    },
+  ] as const)(
     "keeps the popover of an emptied chip whose host takes the write $name, and closes it once the host restores and drops the filter",
-    async ({ late }) => {
-      const paid: ColumnFiltersState = [
-        { id: "status", value: { kind: "option", operator: "is", values: ["paid"] } },
+    async ({ late, picks, operator, values }) => {
+      const picked: ColumnFiltersState = [
+        { id: "status", value: { kind: "option", operator, values } },
         ...CUSTOMER_NORD,
       ];
       const waiting: Array<() => void> = [];
       let write: (updater: Updater<ColumnFiltersState>) => void = () => undefined;
       function Host(): ReactElement {
-        const [filters, setFilters] = useState(paid);
+        const [filters, setFilters] = useState(picked);
         write = setFilters;
         return (
           <Orders
-            initial={paid}
+            initial={picked}
             hostFilters={filters}
             onColumnFiltersChange={(updater) => {
               if (late) waiting.push(() => setFilters(updater));
@@ -285,17 +292,22 @@ describe("DataTableFilter value popover", () => {
       const hasGhost = () => status.query()?.hasAttribute("data-ghost");
       await userEvent.click(status.getByRole("button").first());
       await finishMotion();
-      await userEvent.click(roleNamed("option", "Paid"));
+      for (const pick of picks) {
+        await userEvent.click(roleNamed("option", pick));
+      }
       if (late) {
         await nextFrames(2);
-        expect(columnFilters()).toEqual(paid);
-        for (const take of waiting) take();
+        expect(columnFilters()).toEqual(picked);
+        for (const take of waiting) {
+          take();
+          await nextFrames(2);
+        }
       }
       await expect.poll(columnFilters).toEqual(CUSTOMER_NORD);
       await nextFrames(2);
       expect({ ghost: hasGhost(), open: popoverOpen("Status") }).toEqual({ ghost: true, open: true });
 
-      write(paid);
+      write(picked);
       await expect.poll(hasGhost).toBe(false);
       write(CUSTOMER_NORD);
       await expect.poll(() => status.query()).toBeNull();
