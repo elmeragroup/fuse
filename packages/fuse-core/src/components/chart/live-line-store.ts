@@ -145,12 +145,20 @@ export function liveNamedIndex(points: readonly LivePoint[], active: LiveActive 
  * the readings scroll under it, unless Escape dismissed the readout. A keyboard reading stays while
  * its instant is in the window or the walk, even once the feed drops it, so the option names the
  * latest reading. One that scrolls out at the left edge moves on to the oldest reading the walk
- * still reaches, and none is left when the feed holds no reading.
+ * still reaches. A feed with no reading leaves neither an active reading nor a pointer. The surface
+ * leaves the page with the last reading, so it never hears the pointer leave.
  *
  * @param frame - The frame.
  * @param store - Root's store.
  */
 export function followLiveFrame(frame: LiveFrame, store: LiveStore): void {
+  const { points } = frame.feed;
+  const oldest = points[walkRange(points, frame.span).first];
+  if (oldest === undefined) {
+    store.point(null);
+    store.activate(null);
+    return;
+  }
   const share = store.pointer();
   const active = store.active();
   if (share !== null && active?.source !== "keyboard") {
@@ -158,12 +166,6 @@ export function followLiveFrame(frame: LiveFrame, store: LiveStore): void {
     return;
   }
   if (active?.source !== "keyboard") return;
-  const { points } = frame.feed;
-  const oldest = points[walkRange(points, frame.span).first];
-  if (oldest === undefined) {
-    store.activate(null);
-    return;
-  }
   if (active.time >= Math.min(frame.window.start, oldest.time)) return;
   store.activate({ time: oldest.time, source: "keyboard" });
 }
