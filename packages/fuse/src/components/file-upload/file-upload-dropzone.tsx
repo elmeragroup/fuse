@@ -74,6 +74,20 @@ export function FileUploadDropzone({ className, render, ...props }: FileUploadDr
     [entered, setDropTarget, zoneId]
   );
 
+  const leave = (target: EventTarget, zone: Element) => {
+    entered.delete(target);
+    // Content that changes during a drag can take an entered element out of the zone, where a
+    // browser that forgets the removed element fires no `dragleave` for it.
+    for (const other of entered) {
+      if (!isNode(other) || !zone.contains(other)) {
+        entered.delete(other);
+      }
+    }
+    if (entered.size === 0) {
+      setDropTarget(zoneId, false);
+    }
+  };
+
   // A drag over portaled content is left alone, so the document guard still answers it.
   const onDragEnterOrOver = (event: DragEvent<HTMLDivElement>) => {
     if (state.disabled || !inZone(event.target, event.currentTarget) || !isFileDrag(event.dataTransfer)) {
@@ -84,7 +98,17 @@ export function FileUploadDropzone({ className, render, ...props }: FileUploadDr
     const verdict = dragVerdict(event.dataTransfer.items, meta.rules);
     event.dataTransfer.dropEffect = verdict === "reject" ? "none" : "copy";
     if (event.type === "dragenter") {
-      entered.add(event.target);
+      const { target, currentTarget: zone } = event;
+      entered.add(target);
+      // An element removed during the drag still gets its own `dragleave`, which no longer bubbles
+      // to the zone.
+      const onOwnLeave = (own: Event) => {
+        if (own.target === target) {
+          target.removeEventListener("dragleave", onOwnLeave);
+          leave(target, zone);
+        }
+      };
+      target.addEventListener("dragleave", onOwnLeave);
     }
     setDropTarget(zoneId, verdict !== "reject");
   };
@@ -95,20 +119,9 @@ export function FileUploadDropzone({ className, render, ...props }: FileUploadDr
     if (!inZone(event.target, event.currentTarget) || !isFileDrag(event.dataTransfer)) {
       return;
     }
-    const zone = event.currentTarget;
-    entered.delete(event.target);
-    // Leaving the zone itself also drops targets the zone no longer holds, which never fire
-    // their own `dragleave`.
-    if (event.target === zone) {
-      for (const target of entered) {
-        if (!isNode(target) || !zone.contains(target)) {
-          entered.delete(target);
-        }
-      }
-    }
-    if (entered.size === 0) {
-      setDropTarget(zoneId, false);
-    }
+    // An element the drag entered while the Root was disabled has no listener of its own, yet the
+    // zone highlights once the Root is enabled under the drag.
+    leave(event.target, event.currentTarget);
     if (!state.disabled) {
       event.preventDefault();
       event.stopPropagation();

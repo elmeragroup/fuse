@@ -442,6 +442,40 @@ describe("FileUpload.Dropzone", () => {
     expect(root.hasAttribute("data-dragging")).toBe(false);
   });
 
+  it("clears the highlight when the drag leaves a hint that became another element during the drag", async () => {
+    function Hint(): ReactElement {
+      const { state } = useFileUpload();
+      return state.dragging ? <strong>Release files</strong> : <span>Drop files</span>;
+    }
+    const { host } = renderThemed(
+      <FileUpload.Root>
+        <FileUpload.Dropzone>
+          <Hint />
+        </FileUpload.Dropzone>
+      </FileUpload.Root>
+    );
+    const { zone } = parts(host);
+    const transfer = fileTransfer([png("a.png")]);
+    const hint = (text: string) => page.getByText(text, { exact: true });
+
+    // The pointer goes straight out, so the only dragleave fires on the removed element.
+    const removed = hint("Drop files").element();
+    drag(removed, "dragenter", transfer);
+    await expect.element(hint("Release files")).toBeInTheDocument();
+    drag(removed, "dragleave", transfer);
+    await expect.element(hint("Drop files")).toBeInTheDocument();
+    expect(zone.hasAttribute("data-drop-target")).toBe(false);
+
+    // The pointer rests on the new element first, and the removed one gets no dragleave.
+    drag(hint("Drop files").element(), "dragenter", transfer);
+    await expect.element(hint("Release files")).toBeInTheDocument();
+    const shown = hint("Release files").element();
+    drag(shown, "dragenter", transfer);
+    drag(shown, "dragleave", transfer);
+    await expect.element(hint("Drop files")).toBeInTheDocument();
+    expect(zone.hasAttribute("data-drop-target")).toBe(false);
+  });
+
   it("splits a drop into onSelect and onReject by accept, handing back the dropped Files", async () => {
     const onSelect = vi.fn<(files: File[]) => void>();
     const onReject = vi.fn<(rejections: FileRejection[]) => void>();
