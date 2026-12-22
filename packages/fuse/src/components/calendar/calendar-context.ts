@@ -178,8 +178,8 @@ export const DAY_FLAG_STATE_ATTRIBUTES: DayFlagFields<BooleanStateAttribute> = b
  *   store's initial state.
  * - `select` takes a press or Enter or Space on a day the user may select: inside the bounds, in its
  *   own month, not refused by `isDateUnavailable`, in a calendar neither disabled nor read-only.
- * - `hover` takes the pointer entering a day that is not disabled, for a preview that follows
- *   the pointer.
+ * - `hover` takes the pointer moving onto a day that is not disabled, for a preview that follows
+ *   the pointer. A day drawn under a resting pointer waits for its first move.
  * - `cancel` handles Escape on a day. It returns whether it dropped something. The day button stops
  *   the key only then, so an enclosing popup closes on an Escape that drops nothing.
  *
@@ -196,7 +196,7 @@ export type CalendarSelectionOwner = {
     event: Event,
     trigger: Element
   ) => void;
-  /** Called when the pointer enters a day that is not disabled. */
+  /** Called when the pointer moves onto a day that is not disabled. */
   readonly hover: (date: Temporal.PlainDate, event: PointerEvent) => void;
   /**
    * Drops what is being chosen, for Escape on a day. It returns `true` when it drops something, and

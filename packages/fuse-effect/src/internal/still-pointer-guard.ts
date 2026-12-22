@@ -1,6 +1,6 @@
 import { elementMount, mountPart } from "./element-mount";
 
-/** The pointer events a row or trigger takes for its hover highlight or its hover opening. */
+/** The pointer events a row, day or trigger takes for its hover highlight or its hover opening. */
 const BOUNDARY_EVENTS = ["pointerenter", "pointerleave"] as const;
 
 /** The combobox kit watches pointer movement on its list in either layout. */
@@ -16,10 +16,15 @@ const ROWS = [
 ].join(", ");
 
 /**
- * What takes the highlight or opens on hover: the rows, and the triggers of a navigation menu, the
- * kit's and the inline one's.
+ * What takes the highlight or opens on hover: the rows, the triggers of a navigation menu, the
+ * kit's and the inline one's, and a range calendar's days, which take the end of a range in progress.
  */
-const HOVERED = [ROWS, "[data-navigation-menu-trigger]", "[data-navigation-inline-trigger]"].join(", ");
+const HOVERED = [
+  ROWS,
+  "[data-navigation-menu-trigger]",
+  "[data-navigation-inline-trigger]",
+  '[data-slot="calendar-day-button"]',
+].join(", ");
 
 /** The elements a guard is mounted on, so a guard inside another one, a submenu's, owns its rows. */
 const guarded = new WeakSet<Element>();
@@ -220,12 +225,14 @@ const GuardStillPointer = elementMount("Fuse.GuardStillPointer", holdStillPointe
 /**
  * The guard against rows taking the highlight, and triggers opening, from a pointer that has not
  * moved, as a headless part. The kit's lists and menus highlight the row a pointer enters, and its
- * navigation menu opens the trigger a pointer enters. When a part is drawn, opens or scrolls under
- * a still pointer, the browser fires `pointerenter` on whatever comes under it, and the highlight
- * jumps there from the row the keys or `autoHighlight` chose, or a panel opens. Base UI ignores
- * those, and so does `root`, on the list, popup or navigation root it guards, until the pointer
- * moves over the row or trigger. A guard inside another, a submenu's, owns the rows inside it. Its
- * mount sits in a layer of its own, so the kit's parts on the same builder keep their slots.
+ * navigation menu opens the trigger a pointer enters. Its range calendar moves the end of a range in
+ * progress to the day a pointer enters. When a part is drawn, opens or scrolls under a still
+ * pointer, the browser fires `pointerenter` on whatever comes under it. The highlight or the range's
+ * end then jumps there from the row or day the keys or `autoHighlight` chose, or a panel opens.
+ * Base UI ignores those, and so does `root`, on the list, popup, calendar or navigation root it
+ * guards, until the pointer moves over the row, day or trigger. A guard inside another, a submenu's,
+ * owns the rows inside it. Its mount sits in a layer of its own, so the kit's parts on the same
+ * builder keep their slots.
  */
 export const StillPointerGuard = mountPart("FuseStillPointerGuard", GuardStillPointer);
 import { isElement, isFocusRoot, isPointerEvent } from "@elmeragroup/fuse-core/dom/dom-node";
