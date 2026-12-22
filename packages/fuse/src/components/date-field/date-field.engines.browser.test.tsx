@@ -3,11 +3,16 @@
  * each Fuse locale, which every engine must write alike. Oracle: React Aria's DateField in
  * Chromium for the same locales and options, written out by hand, with two-digit days, months and
  * hours as DateField forces, its placeholders table and `Intl.DisplayNames` field names. The time
- * isolates U+2066 and U+2069 are React Aria's.
+ * isolates U+2066 and U+2069 are React Aria's. Before hydration the oracle is React's contract, no
+ * recoverable error, and the text the test typed.
  */
+import { useEffect } from "react";
 import type { ReactElement } from "react";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { withLocale } from "../../../test/locale-matrix";
@@ -80,6 +85,41 @@ describe("DateField text in every engine", () => {
     const group = mount<Temporal.PlainDateTime>("nb-NO", { granularity: "minute" });
     expect(group.textContent).toBe(`dd.mm.åååå, ${LRI}––:––${PDI}`);
     expect(names(group)).toEqual(["dag", "måned", "år", "time", "minutt"]);
+  });
+});
+
+describe("DateField before hydration in every engine", () => {
+  it("keeps the page and its other inputs when the user types in a server-rendered segment, which then takes typing", async () => {
+    const hydrated = Promise.withResolvers<void>();
+    const recovered = vi.fn<() => void>();
+    function Page(): ReactElement {
+      useEffect(() => hydrated.resolve(), []);
+      return withLocale(
+        "en-US",
+        <>
+          <input aria-label="Name" />
+          <DateField label="Start" />
+        </>
+      );
+    }
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(<Page />);
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+    await userEvent.type(roleNamed("textbox", "Name"), "Kari");
+    // Focused as Tab focuses it, which leaves the selection outside the segment. The label joins the
+    // name on mount.
+    roleNamed("spinbutton", "month").focus();
+    await userEvent.keyboard("1");
+
+    const root = hydrateRoot(host, <Page />, { onRecoverableError: recovered });
+    onTestFinished(() => root.unmount());
+    await hydrated.promise;
+    expect(recovered).not.toHaveBeenCalled();
+    expect(roleNamed("textbox", "Name")).toHaveProperty("value", "Kari");
+
+    await userEvent.keyboard("12");
+    await expect.poll(() => roleNamed("group", "Start").textContent).toBe("12/dd/yyyy");
   });
 });
 
