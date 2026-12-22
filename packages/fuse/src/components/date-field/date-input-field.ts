@@ -13,10 +13,10 @@
 // `actionsRef.validate`, even when the edit left the value empty. That check leaves the Field's
 // `dirty` state to the committed value, and works when the host controls `dirty`. A draft can change
 // the input's own message without changing the value, so Base UI checks nothing. Once the Field
-// shows a failure of the input's own, the hook publishes the hidden input's new failure itself.
-// It skips the Field's `validate`, which keeps the timing its validation mode gives it. Outside any
-// Field, Base UI's default context is a shared object of no-ops whose ref no input may take, so the
-// hook leaves it alone and keeps the shown error itself.
+// shows a failure of the input's own, the hook publishes the hidden input's new failure itself, and
+// clears one that a changed rule ended. It skips the Field's `validate`, which keeps the timing its
+// validation mode gives it. Outside any Field, Base UI's default context is a shared object of
+// no-ops whose ref no input may take, so the hook leaves it alone and keeps the shown error itself.
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -77,6 +77,13 @@ function showsOwnFailure(data: FieldValidityData, ownMessage: string): boolean {
     (!data.state.customError || (ownMessage !== "" && data.error === ownMessage))
   );
 }
+
+/** The validity fields of a Field with no verdict: what a failure that no longer holds leaves. */
+const NO_VERDICT: Pick<FieldValidityData, "state" | "error" | "errors"> = {
+  state: DEFAULT_VALIDITY_STATE,
+  error: "",
+  errors: [],
+};
 
 /** What the Field integration reads from the input. */
 export type DateInputFieldOptions = {
@@ -150,7 +157,8 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
   const hiddenInputId = labelable.controlId ?? `${fallbackId}-input`;
   const hiddenInput = useRef<HTMLInputElement>(null);
   const [shownError, setShownError] = useState<DateInputValidationError | null>(null);
-  const { validation, setFilled, setDirty, setTouched, setFocused, setValidityData } = field;
+  const { validation, setFilled, setDirty, setTouched, setFocused, setValidityData, validityData } = field;
+  const fieldValid = field.state.valid;
 
   // Base UI validates the hidden input as the Field's own; the ref is Base UI's to read.
   useLayoutEffect(() => {
@@ -184,9 +192,12 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
   // submit Base UI validates every change, which would flag a reset to an invalid value, such as
   // an empty required one, as soon as `reset` cleared it.
   const resetting = useRef(false);
+  // Whether a changed rule made the value valid while the input showed its failure.
+  const withdrawn = useRef(false);
   const initialValue = field.validityData.initialValue;
   useValueChanged(iso, () => {
     clearErrors(name);
+    withdrawn.current = false;
     if (resetting.current) {
       validation.change(iso, true);
       return;
@@ -224,6 +235,12 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
   // that leaves the input valid changes nothing yet: the Field's `validate` may still reject the
   // value, so the verdict waits for the next blur, change or submit. A draft a new granularity or
   // hour cycle drops validates through `revalidate`.
+  //
+  // A changed bound, `isDateUnavailable` or `required` changes the error without a draft. When it
+  // leaves the input valid, the shown failure no longer holds and goes at once, since the user may
+  // never return to this input. The Field is then unvalidated, and its own `validate` waits for the
+  // next blur, change or submit. A bound the user types passes through values between, such as day
+  // 1 on the way to day 12, so the failure shows again if a rule brings it back before that.
   const refreshed = useRef({ iso, error, message });
   useLayoutEffect(() => {
     const before = refreshed.current;
@@ -236,22 +253,46 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
       return;
     }
     const input = hiddenInput.current;
-    if (input === null || input.validity.valid) {
+    if (input === null) {
       return;
     }
-    setShownError((shown) => (shown === null ? null : error));
-    if (!inField || !input.willValidate) {
+    const { valid } = input.validity;
+    if (valid && before.error === "incomplete") {
       return;
     }
-    const native = nativeValidity(input);
-    setValidityData((data) => (showsOwnFailure(data, before.message) ? { ...data, ...native } : data));
-  }, [iso, error, message, validationRequest, inField, setValidityData]);
+    const returns =
+      withdrawn.current && before.error === null && error !== "incomplete" && fieldValid !== true;
+    if (valid) {
+      withdrawn.current = shownError !== null || showsOwnFailure(validityData, before.message);
+    }
+    setShownError((shown) => (shown === null && !returns ? null : error));
+    if (!inField || (!valid && !input.willValidate)) {
+      return;
+    }
+    const next = valid ? NO_VERDICT : nativeValidity(input);
+    setValidityData((data) =>
+      (returns && data.state.valid === null) || showsOwnFailure(data, before.message)
+        ? { ...data, ...next }
+        : data
+    );
+  }, [
+    iso,
+    error,
+    message,
+    validationRequest,
+    inField,
+    setValidityData,
+    shownError,
+    validityData,
+    fieldValid,
+  ]);
 
   useLayoutEffect(() => {
     if (handledRequest.current === validationRequest) {
       return;
     }
     handledRequest.current = validationRequest;
+    withdrawn.current = false;
     setShownError(error);
     // The registered action validates the value this render registered, which is `iso`. A disabled
     // input registers none.
@@ -285,6 +326,7 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
 
   const reset = useCallback(() => {
     resetting.current = true;
+    withdrawn.current = false;
     setShownError(null);
     setDirty(false);
     setTouched(false);
@@ -293,7 +335,7 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
     validation.change(getValue(), true);
     // A reset value may equal the value before it, so no change revalidates the Field: its shown
     // validity starts over, as a native control's does.
-    setValidityData((data) => ({ ...data, state: DEFAULT_VALIDITY_STATE, error: "", errors: [] }));
+    setValidityData((data) => ({ ...data, ...NO_VERDICT }));
     // A Field's `validate` error on the hidden input outlives the reset that hides it and would
     // block a native submit. The reset therefore restores the input's current validity message
     // immediately, unvalidated. The commit that renders the reset value applies its updated
