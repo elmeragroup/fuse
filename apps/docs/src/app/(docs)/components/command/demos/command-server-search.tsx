@@ -197,6 +197,7 @@ export function CommandServerSearch() {
       } catch {
         if (!controller.signal.aborted) {
           startTransition(() => {
+            setResults([]);
             setFailed(true);
           });
         }
@@ -211,7 +212,8 @@ export function CommandServerSearch() {
           <Command.Page
             id="orders"
             label="Orders"
-            items={results}
+            // The last query's rows leave while a search runs, so Enter can't open one of them.
+            items={pending ? [] : results}
             filter={null}
             value={query}
             onValueChange={search}
