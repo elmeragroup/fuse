@@ -1,13 +1,14 @@
 "use client";
 
-import { createContext, use, useId, useLayoutEffect, useState } from "react";
-import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
+import { cloneElement, createContext, isValidElement, use, useId, useLayoutEffect, useState } from "react";
+import type { ComponentProps, ReactElement, ReactNode, Ref, RefObject } from "react";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { Fieldset as FieldsetPrimitive } from "@base-ui/react/fieldset";
 import { useFieldRootContext } from "@base-ui/react/internals/field-root-context";
 import type { FieldRootContextType } from "@base-ui/react/internals/field-root-context";
 import { useFormContext } from "@base-ui/react/internals/form-context";
+import { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 import type { HTMLProps } from "@base-ui/react/internals/types";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
@@ -19,6 +20,7 @@ import { documentOrder, isElement, isShadowRoot } from "@elmeragroup/fuse-core/d
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
+import { useEarlyInputRef, useEarlyTextareaValue } from "../../hooks/use-early-input-ref";
 import { localizedStringsFor } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
@@ -367,7 +369,21 @@ type FieldControlProps = FieldControlPrimitiveProps & {
  * such as `Textarea`, to its `render`.
  */
 export function FieldControl(props: FieldControlProps): ReactElement {
-  return <FieldPrimitive.Control data-slot="field-control" {...definedProps(props)} />;
+  const { ref, id, render } = props;
+  const { controlId } = useLabelableContext();
+  useEarlyTextareaValue(controlId ?? id);
+  // Base UI runs the ref of a `render` element ahead of the part's. Taken off the element, it runs
+  // between the two steps of the early ref, as `ref` does.
+  const rendered = isValidElement<{ ref?: Ref<HTMLElement> }>(render) ? render : null;
+  const controlRef = useEarlyInputRef(useMergedRefs(rendered?.props.ref, ref));
+  return (
+    <FieldPrimitive.Control
+      data-slot="field-control"
+      {...definedProps(props)}
+      ref={controlRef}
+      render={rendered === null ? render : cloneElement(rendered, { ref: null })}
+    />
+  );
 }
 
 type FieldDescriptionPrimitiveProps = ComponentProps<typeof FieldPrimitive.Description>;

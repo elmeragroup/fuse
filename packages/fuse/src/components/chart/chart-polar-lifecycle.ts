@@ -16,10 +16,10 @@ import type { IntroPace, PolarIntro } from "@elmeragroup/fuse-core/components/ch
 import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { introPace } from "@elmeragroup/fuse-core/dom/chart/polar-pace";
 
+import { useClientMount } from "../../hooks/use-client-mount";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
 import { BROWSER_FRAMES } from "./chart-browser-frames";
-import { useClientMount } from "./chart-draw-gate";
 import { useEntrance } from "./chart-entrance";
 import type { PolarCommitSource } from "./chart-polar-motion";
 import { createChartStore } from "./chart-store";

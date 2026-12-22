@@ -28,7 +28,6 @@ import {
 } from "@elmeragroup/fuse-core/components/phone-number-field/phone-number-field-classes";
 
 import type { FlagAssetCode } from "../../flags";
-import { useEarlyInputValue } from "../../hooks/use-early-input-value";
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
@@ -521,23 +520,6 @@ export function PhoneNumberField({
 
   // Every native edit path honors both flags together.
   const isEditable = !isDisabled && !isReadOnly;
-
-  // A number typed or autofilled before hydration is proposed as an edit.
-  useEarlyInputValue(
-    numberInputRef,
-    phone.displayValue,
-    isEditable
-      ? (value) => {
-          phone.edit({
-            value,
-            selectionStart: null,
-            selectionEnd: null,
-            selectionDirection: null,
-            inputType: null,
-          });
-        }
-      : null
-  );
 
   // The flag and dial code: the picker trigger's face, or the plain context of one country.
   const countryFace = (
