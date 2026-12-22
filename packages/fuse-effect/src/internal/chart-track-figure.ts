@@ -8,6 +8,7 @@ import { TOOLTIP_POSITIONER } from "@elmeragroup/fuse-core/components/chart/char
 import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { isElement, isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
+import { watchHighlightedToggle } from "./chart-legend-highlight";
 import { ChartCoreMessage } from "./chart-model";
 import { EveryRender, PlotsSchema } from "./chart-mount-args";
 import type { ChartParts } from "./chart-parts";
@@ -113,7 +114,14 @@ export const TrackFigure = Mount.makeStream(
           : new view.MutationObserver((records) => {
               if (records.some(touches)) scan();
             });
+      const listening = new AbortController();
+      const watchHighlight = watchHighlightedToggle(
+        figure,
+        () => send(ChartCoreMessage.Highlighted({ key: null })),
+        listening.signal
+      );
       const follow = (next: typeof args) => {
+        watchHighlight();
         const records = observer?.takeRecords() ?? [];
         const measured = next.plots !== plots;
         plots = next.plots;
@@ -139,6 +147,7 @@ export const TrackFigure = Mount.makeStream(
         () =>
           Effect.sync(() => {
             observer?.disconnect();
+            listening.abort();
           })
       );
     })
