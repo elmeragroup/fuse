@@ -642,6 +642,49 @@ describe("Tour targets", () => {
     expect((await recordsOf(storage)).sparse?.status).toBeUndefined();
   });
 
+  it("shows a step as its element fades in, without waiting for the timeout", async () => {
+    // Unit under test: when the step shows. Oracle: the fade, which ends long before the timeout. A
+    // fade changes no attribute, as in a dialog that opens.
+    const tour = defineTour({
+      id: "fading",
+      steps: ["card"],
+      targetTimeoutMs: 60_000,
+      content: { card: { title: "Fading" } },
+    });
+    const fadeIn = (node: HTMLElement | null) => {
+      node?.animate([{ opacity: 0 }, { opacity: 1 }], 200);
+    };
+    function Opening(): ReactElement {
+      const { start } = useTour(tour);
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setOpen(true);
+              start();
+            }}>
+            Open the card
+          </Button>
+          {open ? (
+            <Tour.Target tour={tour} step="card" ref={fadeIn}>
+              Card
+            </Tour.Target>
+          ) : null}
+        </>
+      );
+    }
+    renderThemed(
+      <Tour.Provider storage={memoryTourStorage()}>
+        <Opening />
+        <StepPopup tour={tour} />
+      </Tour.Provider>
+    );
+    await userEvent.click(roleNamed("button", "Open the card"));
+    await dialogNamed("Fading");
+  });
+
   it("finds a plain-HTML target by a whole `data-tour-step` entry, and escapes the key", async () => {
     const quoted = defineTour({
       id: 'say"hi"',
