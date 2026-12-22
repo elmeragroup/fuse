@@ -1676,6 +1676,59 @@ describe("DatePicker presets", () => {
       );
     });
 
+    it("keeps its own key while the popup is closed, until the input is typed or the app clears the value", async () => {
+      function Cleared(): ReactElement {
+        const [value, setValue] = useState<Temporal.PlainDate | null>(Temporal.PlainDate.from("2026-10-05"));
+        return (
+          <>
+            <button type="button" onClick={() => setValue(null)}>
+              Clear
+            </button>
+            <DatePickerField
+              label="Start date"
+              value={value}
+              onChange={setValue}
+              presetGroup={
+                <DatePicker.Presets defaultValue="Halloween">
+                  {Object.entries(DATED).map(([name, iso]) => (
+                    <DatePicker.PresetItem key={name} value={name} dateValue={Temporal.PlainDate.from(iso)}>
+                      {name}
+                    </DatePicker.PresetItem>
+                  ))}
+                </DatePicker.Presets>
+              }
+            />
+          </>
+        );
+      }
+      renderThemed(withLocale("en-US", <Cleared />));
+      const open = async (): Promise<void> => {
+        await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+        await userEvent.click(roleNamed("button", "Calendar Start date"));
+        await waitForPopupSettled();
+      };
+      await open();
+      expect(checkedPresets()).toEqual(["Halloween"]);
+      await userEvent.click(presetLabel("Payday"));
+      await userEvent.keyboard("{Escape}");
+      await open();
+      expect(checkedPresets()).toEqual(["Payday"]);
+
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+      roleNamed("spinbutton", "day, Start date").focus();
+      await userEvent.keyboard("15");
+      await open();
+      expect(checkedPresets()).toEqual([]);
+
+      // The press on Clear also closes the popup, whose panes stay mounted while it animates out.
+      await userEvent.click(presetLabel("Payday"));
+      await userEvent.click(roleNamed("button", "Clear"));
+      await open();
+      expect(segmentTexts()).toEqual(["mm", "dd", "yyyy"]);
+      expect(checkedPresets()).toEqual([]);
+    });
+
     it("re-applies a checked preset by a pointer press after Space re-applied it", async () => {
       renderThemed(withLocale("en-US", <Rules paneKey="Payday" />));
       await waitForPopupFocus(await waitForPopupSettled());

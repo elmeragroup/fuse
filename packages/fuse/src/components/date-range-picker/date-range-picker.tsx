@@ -320,7 +320,7 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
   // this render's.
   const rules = usePickerRules(OWNER, minValue, maxValue, unavailable);
 
-  // The preset panes, told when the range is committed by anything but a preset press.
+  // The preset panes and the checked preset, which any commit but a preset press clears.
   const presetPanes = usePresetRegistry();
 
   /**
@@ -412,7 +412,7 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
         return next;
       });
   }, []);
-  const { hasPresets, registerPresets } = presetPanes;
+  const { hasPresets } = presetPanes;
 
   const invalid = invalidProp || inputInvalid.start || inputInvalid.end;
   const hasLabel = registered.has("label");
@@ -478,7 +478,7 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
     describedBy,
     invalid,
     range: true,
-    registerPresets,
+    presetPanes,
     readPreset,
   });
   /**

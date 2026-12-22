@@ -806,7 +806,7 @@
           "type": "string | null | undefined",
           "shortType": "Union",
           "defaultValue": "null",
-          "description": "The preset checked first, when the pane owns its value. Such a pane clears its key when the picker's value changes any other way: a day, typing, a time or a form reset.",
+          "description": "The preset checked first, when the pane owns its value. The picker keeps the checked preset while its popup is closed, and clears it when its value changes any other way: a day, typing, a time or a form reset. A value the app sets while the popup is closed clears only a preset pressed in the popup. A press in another pane of the same picker also unchecks it, so give each preset in a picker its own key.",
           "required": false
         },
         {
