@@ -217,7 +217,9 @@ const captureShots = Effect.fn("Capture.capture")(function* (request: CaptureReq
 function launch(engine: Engine, file: string) {
   return Effect.acquireRelease(
     Effect.tryPromise({
-      try: () => browserType(engine).launch(),
+      // Playwright's own Ctrl-C handler exits the process as soon as the browser is closed, before
+      // the run's other finalizers have stopped the docs server.
+      try: () => browserType(engine).launch({ handleSIGINT: false }),
       catch: () =>
         new CaptureFailed({
           message: `${file}: Could not launch ${engine}. Install it with \`pnpm exec playwright install ${engine}\`.`,

@@ -403,6 +403,8 @@ fail.
   interrupt stops both and restores `next-env.d.ts`, and covers a failed spawn, a server that never
   answers, an unreadable `next-env.d.ts`, an overlapping run, a stale lock, and a launcher that
   exits, by code or by signal, while its worker keeps the port.
+- `interrupt.browser.test.ts`, which `pnpm test:e2e` also runs, interrupts a run while Chromium is
+  open and checks that the run's finalizers finish.
 - `gh.test.ts` runs a fake `gh` and checks that an interrupted upload kills it.
 - `run-shots.test.ts` runs whole runs with stub services. It checks the attachment limit, that a
   second run with the same name changes nothing, and that a run refused the local server takes no
