@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
@@ -45,13 +45,42 @@ type TabsRootProps = Omit<TabsRootPrimitiveProps, "className" | "defaultValue"> 
  * the server HTML, so the `data-horizontal:flex-col` layout applies on first paint.
  * Use `orientation="vertical"` for long labels when the panel has room beside it.
  */
-export function TabsRoot({ className, orientation = "horizontal", ...props }: TabsRootProps): ReactElement {
+export function TabsRoot({
+  className,
+  orientation = "horizontal",
+  onValueChange,
+  onPointerDownCapture,
+  ...props
+}: TabsRootProps): ReactElement {
+  // A mouse press focuses its tab, which reports the tab under `activateOnFocus`. Base UI reports
+  // it again on the click while the value has not changed, because the app updates late or refuses.
+  // The ref holds the tab the focus reported, until the click that ends the press or the next press.
+  const focusReport = useRef<{ readonly value: unknown } | null>(null);
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
       data-orientation={orientation}
       orientation={orientation}
       className={mergeClassName(className, tabsRootClass)}
+      onPointerDownCapture={(event) => {
+        focusReport.current = null;
+        onPointerDownCapture?.(event);
+      }}
+      onValueChange={(value, details) => {
+        const { event } = details;
+        if (event.type === "focusin") {
+          focusReport.current = { value };
+        } else if (event.type === "click") {
+          const reported = focusReport.current;
+          focusReport.current = null;
+          // A key or a script clicks with a `detail` of 0, and asks for the tab on its own.
+          if (reported?.value === value && "detail" in event && event.detail !== 0) {
+            details.cancel();
+            return;
+          }
+        }
+        onValueChange?.(value, details);
+      }}
       {...props}
     />
   );

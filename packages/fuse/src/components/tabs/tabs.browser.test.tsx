@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cdp, commands, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -184,6 +184,25 @@ describe("Tabs", () => {
     // A panel that still showed would have a layout box, stacked on the open one.
     expect(account.getClientRects().length).toBe(0);
     expect(htmlPanel("Password").getClientRects().length).toBe(1);
+  });
+
+  it("reports a tab the app refuses once per click, and once more on a later click or key", async () => {
+    const onValueChange = vi.fn<(value: string) => void>();
+    renderThemed(
+      <Tabs.Root value="usage" onValueChange={(value: string) => onValueChange(value)}>
+        <Tabs.List>
+          <Tabs.Trigger value="usage">Usage</Tabs.Trigger>
+          <Tabs.Trigger value="invoices">Invoices</Tabs.Trigger>
+        </Tabs.List>
+      </Tabs.Root>
+    );
+    const invoices = page.getByRole("tab", { name: "Invoices", exact: true });
+    await userEvent.click(invoices);
+    expect(onValueChange.mock.calls).toEqual([["invoices"]]);
+    await userEvent.click(invoices);
+    expect(onValueChange).toHaveBeenCalledTimes(2);
+    await userEvent.keyboard("{Enter}");
+    expect(onValueChange).toHaveBeenCalledTimes(3);
   });
 
   it("lets activateOnFocus={false} opt out: arrows move focus, Enter or Space activates", async () => {
