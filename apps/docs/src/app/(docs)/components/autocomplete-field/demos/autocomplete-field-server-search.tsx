@@ -126,10 +126,18 @@ export function AutocompleteFieldServerSearch() {
       <AutocompleteField
         label="Company name"
         name="company"
-        items={results}
+        // The last query's rows leave while a search runs, so the user can't pick one of them.
+        items={pending ? [] : results}
         filter={null}
         value={name}
-        onValueChange={search}
+        onValueChange={(next, { reason }) => {
+          // A pick fills in a name the register has already found, so only typing searches.
+          if (reason === "item-press") {
+            setName(next);
+          } else {
+            search(next);
+          }
+        }}
         itemToStringValue={(company) => company.name}
         placeholder="Name or organization number…"
         status={
