@@ -340,7 +340,7 @@
           "type": "(() => void) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "Called when the action button is clicked. The dialog stays open unless `isAutomaticallyCloseOnActionEnabled` is set, so close it when the action is done.",
+          "description": "Called when the action button is clicked. The dialog stays open unless `isAutomaticallyCloseOnActionEnabled` is set, so close it when the action is done. It is not called for a press while the dialog closes, so a double click that closes the dialog runs the action once.",
           "required": false
         },
         {
