@@ -58,9 +58,9 @@ export type SidebarToggleReason = typeof SidebarToggleReason.Type;
 /**
  * `Toggled` asks for the desktop rail's `open`, and `ToggledMobile` for the phone Sheet's
  * `openMobile`, with the reason: a toggle, or one of the kit Drawer's dismissals. `ToggledTooltip`
- * asks for `tooltip`: a row's key when its tooltip asks to open, and `null` when it asks to close
- * or when the rail stops being the collapsed desktop rail. Store each value and pass it back as
- * the prop.
+ * asks for `tooltip`: a row's key when its tooltip asks to open, and `null` when it asks to close,
+ * when the rail expands, or when the viewport crosses 768px in either direction. Store each value
+ * and pass it back as the prop.
  */
 export const SidebarEvents = UiSchema.TaggedEnum({
   Toggled: { open: Schema.Boolean, reason: SidebarToggleReason },
@@ -167,10 +167,15 @@ export const SidebarState = Html.component({
   init: () => ({ mobile: false }),
   update: {
     // A tooltip shows on the collapsed desktop rail only. When the rail expands or turns into the
-    // phone Sheet, the open tooltip asks to close, as React Fuse's disabled tooltip closes.
+    // phone Sheet, the open tooltip asks to close, as React Fuse's disabled tooltip closes. It also
+    // asks when the Sheet turns back into the rail, since the consumer can store a row's key while
+    // the Sheet stands in for the rail. The first report on a desktop viewport changes nothing, so a
+    // tooltip the consumer opened stays.
     ChangedViewport: ($, { mobile }) => {
       const next = $.evolve({ mobile });
-      return mobile && hasTooltip($.props) ? next.emit(SidebarEvents.ToggledTooltip({ key: null })) : next;
+      return mobile !== $.model.mobile && hasTooltip($.props)
+        ? next.emit(SidebarEvents.ToggledTooltip({ key: null }))
+        : next;
     },
     ChangedRail: ($) =>
       $.props.open && hasTooltip($.props) ? $.emit(SidebarEvents.ToggledTooltip({ key: null })) : $.model,
