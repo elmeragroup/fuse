@@ -13,7 +13,8 @@
  *   `@5xl` container size, `4xl` when left out, or never. The server draws the split layout and CSS
  *   hides the pane in a narrower root; the client follows the same container query through a probe
  *   `<span>`, at the root's layout width and the current root font size, and swaps the pane for the
- *   Sheet below the breakpoint, as in React Fuse.
+ *   Sheet below the breakpoint, as in React Fuse. While an ancestor hides the root, such as a closed
+ *   tab, the root keeps its layout and the detail stays drawn, also as in React Fuse.
  * - Parts: `list-detail`, `list-detail-list`, `list-detail-detail` and `list-detail-title`, as
  *   React Fuse writes them, with `data-layout` on the root and the detail. In the overlay the
  *   detail's slot is on the Sheet's panel, and the Sheet's other parts keep their own slots. The
