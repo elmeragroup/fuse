@@ -1,6 +1,6 @@
 "use client";
 
-import { useMediaQuery } from "./use-media-query";
+import { matchesMediaQuery, useMediaQuery } from "./use-media-query";
 
 // The exact complement of Tailwind's `md:` (`width >= 48rem`). Both sides use rem, so no
 // fractional width or non-16px browser default font size leaves a gap where neither matches.
@@ -15,4 +15,9 @@ const MOBILE_MEDIA_QUERY = "(width < 48rem)";
  */
 export function useIsMobile(): boolean {
   return useMediaQuery(MOBILE_MEDIA_QUERY);
+}
+
+/** Whether the viewport is below 768px now, for an event handler. A render reads {@link useIsMobile}. */
+export function matchesMobile(): boolean {
+  return matchesMediaQuery(MOBILE_MEDIA_QUERY);
 }
