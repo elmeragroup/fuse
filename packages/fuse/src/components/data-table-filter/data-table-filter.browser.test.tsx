@@ -65,7 +65,7 @@ import { User } from "../../icons/generated/user";
 import "../../temporal-polyfill";
 import { DateField } from "../date-field/date-field";
 import { useDataTableFilterChip } from "./data-table-filter-context";
-import type { FilterField, FilterFieldMap } from "./filter-fields";
+import type { FilterField, FilterFieldMap, FilterOption } from "./filter-fields";
 import { DataTableFilter } from "./index";
 
 afterEach(async ({ task }) => {
@@ -196,6 +196,46 @@ describe("DataTableFilter editors", () => {
     // Today is 2026-10-12, the day order 3 was created.
     expect(visibleOrders()).toBe("3");
   });
+
+  // Oracle: `openRows`' contract. An open list's rows keep their places, also when the field stops
+  // offering the first, and new ones follow.
+  it.each([
+    { list: "a chip's list", role: "option" },
+    { list: "the add menu's list", role: "menuitemcheckbox" },
+  ] as const)(
+    "adds options that arrive while $list is open after its rows, which keep their places",
+    async ({ role }) => {
+      const draft = { value: "draft", label: "Draft" };
+      const pending = { value: "pending", label: "Pending" };
+      const paid = { value: "paid", label: "Paid" };
+      let arrive: (options: readonly FilterOption[]) => void = () => undefined;
+      function Host(): ReactElement {
+        const [options, setOptions] = useState<readonly FilterOption[]>([draft, paid]);
+        arrive = setOptions;
+        return (
+          <Orders
+            initial={[{ id: "status", value: { kind: "option", operator: "is", values: ["paid"] } }]}
+            fields={{ ...FIELDS, status: { kind: "option", label: "Status", options } }}
+          />
+        );
+      }
+      renderThemed(withLocale("en-US", <Host />));
+      if (role === "option") {
+        await userEvent.click(roleNamed("button", "Paid"));
+      } else {
+        await userEvent.click(roleNamed("button", "Filter"));
+        await userEvent.click(page.getByRole("menuitem", { name: "Status" }));
+      }
+      const rows = () =>
+        page
+          .getByRole(role)
+          .elements()
+          .map((row) => row.getAttribute("data-value"));
+      await expect.poll(rows).toEqual(["paid", "draft"]);
+      arrive([pending, draft]);
+      await expect.poll(rows).toEqual(["paid", "draft", "pending"]);
+    }
+  );
 });
 
 describe("DataTableFilter removal and focus", () => {

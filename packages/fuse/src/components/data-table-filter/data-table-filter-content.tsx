@@ -20,6 +20,7 @@ import {
   isListField,
   listSource,
   matchOptions,
+  openRows,
   OPTION_LIMIT,
   pickedValues,
   quickSearch,
@@ -575,9 +576,10 @@ function FieldSubmenu({
 }
 
 /**
- * The submenu's body. It fixes its order as the submenu opens, so a tick never moves a row, and
- * picked values sit first under a separator. Each tick applies at once, and the chip appears in
- * the bar under the open menu. The FieldList's children follow the list, in its value list context.
+ * The submenu's body. It fixes its order as the submenu opens, so a tick never moves a row, picked
+ * values sit first under a separator, and options the host sends later follow the rest. Each tick
+ * applies at once, and the chip appears in the bar under the open menu. The FieldList's children
+ * follow the list, in its value list context.
  */
 function OptionMenuBody({
   fieldId,
@@ -593,9 +595,9 @@ function OptionMenuBody({
   const { state, meta } = useFilterInternals("DataTableFilter.FieldList");
   const picked = pickedValues(field, findFilter(state.filters, fieldId));
   const counts = meta.facets.counts(fieldId);
-  const [order] = useState(() =>
-    snapshotOrder(listSource(field, { yes: meta.format("yes"), no: meta.format("no") }), picked, counts)
-  );
+  const source = listSource(field, { yes: meta.format("yes"), no: meta.format("no") });
+  const [openedOrder] = useState(() => snapshotOrder(source, picked, counts));
+  const order = openRows(openedOrder, source.options);
   const contains = useContains(meta.locale);
   const matches = matchOptions(order, query, contains, OPTION_LIMIT);
   const searchLabel = meta.format("searchValues", { field: field.label });

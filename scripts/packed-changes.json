@@ -1,4 +1,3 @@
 {
-  "fuse types declaration core/components/data-table-filter/filter-model.d.ts": "68e67ce565beb85780059d9a1ab85773dc254b4e90c1bf1ed4ff6712f9425376 -> 561009367dea738e1478f6d0a760ddc5fa4b528244d59016d5660cd32fda2b9d",
-  "fuse-effect types declaration core/components/data-table-filter/filter-model.d.ts": "68e67ce565beb85780059d9a1ab85773dc254b4e90c1bf1ed4ff6712f9425376 -> 561009367dea738e1478f6d0a760ddc5fa4b528244d59016d5660cd32fda2b9d"
+  "fuse types declaration core/components/data-table-filter/option-list.d.ts": "412eb6c833da83eae7d49569e3519a74a454bea6386a4731eefef1d0f0888212 -> 59a449eb00c85e8fd40543d7bb56087a82d2377ba60d62c4242d51a6065501fa"
 }
