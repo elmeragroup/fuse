@@ -296,6 +296,78 @@ describe("Command", () => {
     expect(page.getByRole("combobox").elements()).toEqual([customers]);
   });
 
+  it("starts a fresh search in the focused input when one Page around Command.Content shows the next id", async () => {
+    function TreePalette(): ReactElement {
+      const [pages, setPages] = useState(["Archive"]);
+      const top = pages.at(-1) ?? "Archive";
+      return (
+        <Command.Root pages={pages} onPagesChange={setPages}>
+          <Command.Trigger>Open palette</Command.Trigger>
+          <Command.Page
+            id={top}
+            label={top}
+            items={top === "Archive" ? ["Invoices", "Contracts"] : ["2025", "2026"]}>
+            <Command.Content>
+              <Command.Input />
+              <Command.List>
+                {(folder: string) => (
+                  <Command.PageTrigger key={folder} value={folder} page={folder}>
+                    {folder}
+                  </Command.PageTrigger>
+                )}
+              </Command.List>
+            </Command.Content>
+          </Command.Page>
+        </Command.Root>
+      );
+    }
+    renderPalette(<TreePalette />);
+    await userEvent.click(roleNamed("button", "Open palette"));
+    (await mountedInput("Archive")).focus();
+    await userEvent.keyboard("inv");
+    await expect.poll(highlightedLabel).toBe("Invoices");
+    await userEvent.click(roleNamed("option", "Invoices"));
+    const invoices = await mountedInput("Invoices");
+    expect(invoices.value).toBe("");
+    expect(document.activeElement).toBe(invoices);
+    await expect.poll(highlightedLabel).toBe("2025");
+  });
+
+  it("opens the first row of the page an effect redirects one Page to", async () => {
+    function RedirectingPalette(): ReactElement {
+      const [pages, setPages] = useState(["Home"]);
+      const top = pages.at(-1) ?? "Home";
+      useEffect(() => {
+        if (top === "Archive") {
+          // oxlint-disable-next-line react/set-state-in-effect -- the redirect in an effect is the point: it changes the page while the search still resets for the last one
+          setPages(["Home", "Invoices"]);
+        }
+      }, [top]);
+      return (
+        <Command.Root pages={pages} onPagesChange={setPages}>
+          <Command.Page id={top} label={top} items={top === "Home" ? ["Archive"] : ["2025", "2026"]}>
+            <Command.Input />
+            <Command.List>
+              {(folder: string) => (
+                <Command.PageTrigger key={folder} value={folder} page={folder}>
+                  {folder}
+                </Command.PageTrigger>
+              )}
+            </Command.List>
+          </Command.Page>
+        </Command.Root>
+      );
+    }
+    renderPalette(<RedirectingPalette />);
+    (await mountedInput("Home")).focus();
+    await expect.poll(highlightedLabel).toBe("Archive");
+    await userEvent.keyboard("{Enter}");
+    await mountedInput("Invoices");
+    await expect.poll(highlightedLabel).toBe("2025");
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(await mountedInput("2025"));
+  });
+
   it("leaves focus where the user moved it when an Activity shows a pushed page again", async () => {
     const view = (mode: "visible" | "hidden") =>
       withLocale(

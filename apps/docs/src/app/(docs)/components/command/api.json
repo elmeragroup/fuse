@@ -386,7 +386,7 @@
           "type": "string | number | readonly string[] | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The query, to control the search with `onValueChange`. A `Command.Page` mounts fresh each time it comes on top, with an empty query. To keep a page's query when the user goes back, hold it above `Command.Root` and pass it here. A query held there also lasts from one opening of `Command.Content` to the next.",
+          "description": "The query, to control the search with `onValueChange`. A `Command.Page` starts fresh each time it comes on top, with an empty query. To keep a page's query when the user goes back, hold it above `Command.Root` and pass it here. A query held there also lasts from one opening of `Command.Content` to the next.",
           "required": false
         },
         {
@@ -1311,7 +1311,7 @@
           "type": "string",
           "shortType": null,
           "defaultValue": null,
-          "description": "The id `Command.PageTrigger` pushes and the Root's stack holds. The page renders only while its id is on top.",
+          "description": "The id `Command.PageTrigger` pushes and the Root's stack holds. The page renders only while its id is on top. One `Command.Page` can show a whole tree by changing its `id`. Each new id starts its search and its `Command.List` fresh, and keeps the other parts mounted.",
           "required": true
         },
         {
@@ -1485,7 +1485,7 @@
           "type": "string | number | readonly string[] | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The query, to control the search with `onValueChange`. A `Command.Page` mounts fresh each time it comes on top, with an empty query. To keep a page's query when the user goes back, hold it above `Command.Root` and pass it here. A query held there also lasts from one opening of `Command.Content` to the next.",
+          "description": "The query, to control the search with `onValueChange`. A `Command.Page` starts fresh each time it comes on top, with an empty query. To keep a page's query when the user goes back, hold it above `Command.Root` and pass it here. A query held there also lasts from one opening of `Command.Content` to the next.",
           "required": false
         },
         {
