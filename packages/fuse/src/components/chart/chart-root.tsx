@@ -48,7 +48,7 @@ import {
   slotOf,
   slotX,
 } from "@elmeragroup/fuse-core/components/chart/layout/x-domain";
-import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { createChartFollowers, stepCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import type { ActiveSlot, ChartFollowers } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import { createChartLabels } from "@elmeragroup/fuse-core/dom/chart/chart-labels";
@@ -72,6 +72,7 @@ import type { ChartLayoutContextValue, ChartRootContextValue } from "./chart-con
 import { useOpenDrawing } from "./chart-draw-gate";
 import { useEntrance } from "./chart-entrance";
 import { useIssueWarnings } from "./chart-issue-warnings";
+import { useLegendHighlight } from "./chart-legend-highlight";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
 import { usePanelSpan } from "./chart-plot";
 import { useMeasuredPlot } from "./chart-plot-measure";
@@ -686,16 +687,8 @@ export function ChartRoot<
   }, []);
   const getRoot = useCallback((): HTMLElement | null => rootRef.current, []);
   const hasToggles = useCallback((): boolean => toggleGroups.current > 0, []);
-  const highlight = useCallback(
-    (key: string | null): void => {
-      const root = rootRef.current;
-      if (root === null) return;
-      const seriesIndex = key === null ? -1 : Object.keys(modelConfig).indexOf(key);
-      writeAttribute(root, "data-highlight", seriesIndex === -1 ? null : "");
-      writeStyle(root, "--chart-highlight", seriesIndex === -1 ? null : String(seriesIndex));
-    },
-    [modelConfig]
-  );
+  const configKeys = useMemo(() => Object.keys(modelConfig), [modelConfig]);
+  const highlight = useLegendHighlight(rootRef, configKeys);
   const registerBar = useCallback(
     (key: string, grouped: boolean, layout: FrameOwner): (() => void) => {
       const token = {};

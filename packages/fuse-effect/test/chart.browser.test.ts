@@ -469,6 +469,23 @@ describe("Chart legend", () => {
     await expect.element(first).toHaveFocus();
   });
 
+  it("drops the highlight for good when the hovered toggle's series leaves the config", async () => {
+    const figure = await mountChart([1, 3, 3, 2], "none", "bar", true);
+    const toggle = page.getByRole("button", { name: "B", exact: true });
+    const highlighted = () => figure?.style.getPropertyValue("--chart-highlight");
+    // The event is sent with no pointer move, so no toggle the new layout puts there takes the hover.
+    toggle.element().dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    await expect.poll(highlighted).toBe("1");
+    const press = () => document.querySelector<HTMLButtonElement>("#toggle-b")?.click();
+    press();
+    await expect.poll(() => toggle.elements()).toHaveLength(0);
+    // B comes back with a new toggle, which no pointer has entered.
+    press();
+    await expect.poll(() => toggle.elements()).toHaveLength(1);
+    await nextFrames(2);
+    expect(highlighted()).toBe("");
+  });
+
   it("dims the legend items of the series not selected", async () => {
     await mountChart([1, 3, 3, 2], "none", "bar", true);
     await userEvent.click(page.getByRole("button", { name: "B" }));

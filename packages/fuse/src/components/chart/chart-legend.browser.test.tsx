@@ -13,6 +13,7 @@ import { LocaleProvider } from "../../intl/locale-context";
 import { DENSITIES } from "../../theme";
 import { Chart } from "./chart-namespace";
 import "./chart.css";
+import { PieChart } from "./pie-chart-namespace";
 
 afterEach(async ({ task }) => {
   await saveFailure(task);
@@ -96,6 +97,64 @@ describe("legend toggles", () => {
     const style = getComputedStyle(toggle);
     expect(style.outlineStyle).toBe("solid");
     expect(style.outlineWidth).toBe("1px");
+  });
+});
+
+describe("a highlighted series whose toggle changes", () => {
+  const SERIES = {
+    day: { label: "Dag", color: "chart-1" },
+    night: { label: "Natt", color: "chart-2" },
+  } as const;
+  const { day, night } = SERIES;
+
+  const cartesian = (toggles: boolean, config: Partial<typeof SERIES> = SERIES) => (
+    <LocaleProvider locale="nb-NO">
+      <Chart.Root
+        data={[{ month: "jan", day: 2, night: 1 }]}
+        config={config}
+        xKey="month"
+        aria-label="Forbruk">
+        {toggles ? <Chart.LegendToggleGroup /> : null}
+      </Chart.Root>
+    </LocaleProvider>
+  );
+  const pie = (toggles: boolean) => (
+    <LocaleProvider locale="nb-NO">
+      <PieChart.Root
+        data={[
+          { part: "day", kwh: 2 },
+          { part: "night", kwh: 1 },
+        ]}
+        config={SERIES}
+        nameKey="part"
+        valueKey="kwh"
+        aria-label="Forbruk">
+        {toggles ? <PieChart.LegendToggleGroup /> : null}
+      </PieChart.Root>
+    </LocaleProvider>
+  );
+
+  /** The highlighted series' index, which the chart's figure carries for every mark to dim by. */
+  const highlighted = (host: HTMLElement) =>
+    host.querySelector<HTMLElement>("figure")?.style.getPropertyValue("--chart-highlight");
+
+  it.each([
+    ["cartesian", cartesian],
+    ["pie", pie],
+  ])("ends the highlight when the hovered toggle leaves a %s chart", async (_family, chart) => {
+    const { host, rerender } = renderThemed(chart(true));
+    await userEvent.hover(page.getByRole("button", { name: "Natt" }));
+    await expect.poll(() => highlighted(host)).toBe("1");
+    rerender(chart(false));
+    expect(highlighted(host)).toBe("");
+  });
+
+  it("follows the focused toggle's series to its new place in the config", () => {
+    const { host, rerender } = renderThemed(cartesian(true));
+    page.getByRole("button", { name: "Natt" }).element().focus();
+    expect(highlighted(host)).toBe("1");
+    rerender(cartesian(true, { night, day }));
+    expect(highlighted(host)).toBe("0");
   });
 });
 

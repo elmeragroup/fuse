@@ -26,7 +26,7 @@ import { paintedOf } from "@elmeragroup/fuse-core/components/chart/chart-polar-p
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import { POLAR_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/polar-strings";
 import { sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { chartSurface, writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartSurface } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { createChartFollowers, stepCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import type { ActiveSlot } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import { markActive } from "@elmeragroup/fuse-core/dom/chart/chart-polar-active";
@@ -40,6 +40,7 @@ import { definedProps } from "../../internal/defined-props";
 import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { useOpenDrawing } from "./chart-draw-gate";
 import { useIssueWarnings } from "./chart-issue-warnings";
+import { useLegendHighlight } from "./chart-legend-highlight";
 import { StatusRegion } from "./chart-listbox";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
 import { PolarContext } from "./chart-polar-context";
@@ -355,20 +356,7 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
     };
   }, []);
   const hasToggles = useCallback((): boolean => toggleGroups.current > 0, []);
-  const keysRef = useRef(model.selectable);
-  useLayoutEffect(() => {
-    keysRef.current = model.selectable;
-  });
-  const highlight = useCallback(
-    (key: string | null): void => {
-      const root = rootRef.current;
-      if (root === null) return;
-      const index = key === null ? -1 : keysRef.current.indexOf(key);
-      writeAttribute(root, "data-highlight", index === -1 ? null : "");
-      writeStyle(root, "--chart-highlight", index === -1 ? null : String(index));
-    },
-    [rootRef]
-  );
+  const highlight = useLegendHighlight(rootRef, model.selectable);
   // The data update's commit paints the followers after it, so the subscriber paints no step here.
   const reconcileNear = useCallback(
     (near: number | null): void => {

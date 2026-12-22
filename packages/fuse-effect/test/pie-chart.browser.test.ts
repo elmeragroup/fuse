@@ -633,7 +633,7 @@ describe("the legend", () => {
   });
 
   it("drops the highlight when the hovered toggle's category leaves the data", async () => {
-    const host = mountPie({ body: "toggles", data: "seven", swaps: ["halves"] });
+    const host = mountPie({ body: "toggles", data: "seven", swaps: ["halves", "seven"] });
     // A pointer that enters G's toggle, which the data then drops from under it. The event is sent
     // with no pointer move, so no other toggle the new layout puts there takes the hover.
     page
@@ -645,6 +645,11 @@ describe("the legend", () => {
     await nextFrames(2);
     // G has no slice now, so no slice holds the highlight and none dims, as React Fuse's Root reads
     // a key outside the selectable ones.
+    expect(figureOf(host).style.getPropertyValue("--chart-highlight")).toBe("");
+    // G comes back with a new toggle, which no pointer has entered.
+    press("data-seven");
+    await expect.poll(() => page.getByRole("button", { name: "G" }).elements()).toHaveLength(1);
+    await nextFrames(2);
     expect(figureOf(host).style.getPropertyValue("--chart-highlight")).toBe("");
   });
 

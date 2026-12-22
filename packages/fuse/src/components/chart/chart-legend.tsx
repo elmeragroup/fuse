@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect } from "react";
+import { use, useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { mergeProps } from "@base-ui/react/merge-props";
@@ -353,6 +353,24 @@ export function ChartLegendToggle({
   const readout = useChartReadout("Chart.LegendToggle");
   readout.assertKey("Chart.LegendToggle", dataKey);
   const item = readout.item(dataKey);
+  const { highlight } = readout;
+  const lit = useRef(false);
+  const light = (): void => {
+    lit.current = true;
+    highlight(dataKey);
+  };
+  const clear = (): void => {
+    lit.current = false;
+    highlight(null);
+  };
+  // React sends no pointerleave and no blur to a toggle that unmounts, and no event to one that
+  // takes another key.
+  useLayoutEffect(() => {
+    if (lit.current) highlight(dataKey);
+    return () => {
+      if (lit.current) highlight(null);
+    };
+  }, [highlight, dataKey]);
   return (
     <ToggleGroupItem
       value={dataKey}
@@ -361,10 +379,11 @@ export function ChartLegendToggle({
       data-series={item?.index}
       className={className}
       style={style}
-      onPointerEnter={() => readout.highlight(dataKey)}
-      onPointerLeave={() => readout.highlight(null)}
-      onFocus={() => readout.highlight(dataKey)}
-      onBlur={() => readout.highlight(null)}>
+      // React sends no pointerenter to a toggle that a new order puts under a resting pointer.
+      onPointerOver={light}
+      onPointerLeave={clear}
+      onFocus={light}
+      onBlur={clear}>
       <ChartRowContext value={dataKey}>
         {children ?? (
           <>

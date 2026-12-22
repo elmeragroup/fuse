@@ -35,6 +35,7 @@ import { paintStep } from "@elmeragroup/fuse-core/dom/chart/chart-step-snap";
 import { introPace } from "@elmeragroup/fuse-core/dom/chart/polar-pace";
 import { isElement, isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
+import { watchHighlightedToggle } from "./chart-legend-highlight";
 import { ActiveSource } from "./chart-model";
 import { motionHost } from "./chart-motion-host";
 import { ownedBy, depthOf } from "./chart-own";
@@ -397,7 +398,13 @@ export const DrawPolar = Mount.makeStream(
           emphasis = text;
           send(PolarCoreMessage.ChangedEmphasis({ emphasis: next }));
         };
+        const watchHighlight = watchHighlightedToggle(
+          figure,
+          () => send(PolarCoreMessage.Highlighted({ key: null })),
+          yield* Effect.abortSignal
+        );
         const watchToggles = () => {
+          watchHighlight();
           const present = [...frame.querySelectorAll(`[${PART}="legend-toggle-group"]`)].some((group) =>
             own(group)
           );
