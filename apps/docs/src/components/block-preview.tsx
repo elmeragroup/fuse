@@ -105,7 +105,9 @@ export function BlockPreview({ title, src, folder, files, id }: BlockPreviewProp
     return () => observer.disconnect();
   }, []);
 
-  // The iframe asks for the theme once its block listens, and reports every path it reaches.
+  // The iframe asks for the theme once its block listens, and reports every path it reaches. It can
+  // load again while Next keeps this page hidden and the listener is off, so its path is read when
+  // the listener comes back. A document from another origin reads as `null`.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
@@ -120,6 +122,10 @@ export function BlockPreview({ title, src, folder, files, id }: BlockPreviewProp
       }
     };
     window.addEventListener("message", onMessage);
+    const location = frame.current?.contentDocument?.location;
+    if (location?.origin === window.location.origin) {
+      setPath(`${location.pathname}${location.search}`);
+    }
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
