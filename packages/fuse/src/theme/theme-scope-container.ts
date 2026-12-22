@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useReducer, useSyncExternalStore } from "react";
+import { createContext, use, useEffect, useSyncExternalStore } from "react";
 import type { RefObject } from "react";
 
 import { useOverlayExcluded } from "../internal/overlay-exclusion";
@@ -102,47 +102,112 @@ function isElementRef(
   return "current" in value && !("nodeType" in value);
 }
 
+// React sets a ref without telling anyone, and may do so in a commit that does not render the
+// overlay. A container that mounts or is replaced changes the document's nodes, so every overlay
+// with a container ref reads its ref again then. One observer serves them all.
+const refReaders = new Set<() => void>();
+let nodeObserver: MutationObserver | undefined;
+
+function readRefsAgain(): void {
+  for (const read of refReaders) {
+    read();
+  }
+}
+
+function subscribeToNodeChanges(read: () => void): () => void {
+  refReaders.add(read);
+  if (nodeObserver === undefined) {
+    nodeObserver = new MutationObserver(readRefsAgain);
+    nodeObserver.observe(document, { childList: true, subtree: true });
+  }
+  return () => {
+    refReaders.delete(read);
+    if (refReaders.size === 0) {
+      nodeObserver?.disconnect();
+      nodeObserver = undefined;
+    }
+  };
+}
+
+const lastElements = new WeakMap<RefObject<HTMLElement | null>, HTMLElement>();
+
+/**
+ * The element `ref` holds, or else the last one it held. React clears the ref while a Suspense
+ * boundary or an Activity hides the element, and once the element unmounts. An open overlay stays
+ * in that element, so it can also finish closing there. Base UI ends a close only on a mounted popup.
+ */
+function readContainerRef(ref: RefObject<HTMLElement | null>): HTMLElement | null {
+  if (ref.current !== null) {
+    lastElements.set(ref, ref.current);
+  }
+  return lastElements.get(ref) ?? null;
+}
+
+function noElementYet(): null {
+  return null;
+}
+
+const CONTAINER_POLL_MS = 100;
+
+/**
+ * Reads the container refs every 100 ms while the calling component is mounted. React also attaches
+ * a ref when it hydrates server HTML or shows an `Activity`, which adds and removes no node.
+ * `OverlayPortal` calls it from inside a portal that waits for its container.
+ */
+export function useAwaitedContainer(): void {
+  useEffect(() => {
+    readRefsAgain();
+    const timer = setInterval(readRefsAgain, CONTAINER_POLL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+}
+
 /**
  * Resolves the portal target for one overlay, in this order: an explicit `container` element or
  * ref, then the nearest `ThemeScope` element, then the primitive's default. The three return values
  * are the whole contract, and every overlay reads them the same way:
  *
  * - An `HTMLElement` means the overlay portals there.
- * - `null` means an explicit ref or an enclosing `ThemeScope` exists but its element is not
- *   attached yet, or the scope's element left the document. The overlay renders nothing and waits,
- *   and it must never briefly escape to `document.body`. A scope element that a Suspense boundary
- *   only hides stays the target. An overlay that mounts in the same commit as its scope sees the
- *   element after that commit's passive effects, since the scope never updates state while it
- *   commits.
+ * - `null` means an explicit ref has never held an element, or an enclosing `ThemeScope` has none
+ *   attached or its element left the document. The overlay shows nothing and waits, and it must never
+ *   briefly escape to `document.body`. An element that a Suspense boundary only hides stays the
+ *   target. An overlay that mounts in the same commit as its scope sees the element after that
+ *   commit's passive effects, since the scope never updates state while it commits.
  * - `undefined` means there is no scope and no explicit container, so the primitive's own default,
  *   `document.body`, stays in place.
+ *
+ * React does not say when it sets a ref. The hook reads an explicit ref again after each render of
+ * the overlay and after the document's nodes change. While a ref has never held an element,
+ * `OverlayPortal` also has it read every 100 ms as long as Base UI mounts the portal. Once it has
+ * held one, that element stays the target until the ref holds another, even after it left the
+ * document. No timer runs then, so a new element that changes no node of the document waits for one
+ * of the other reads: one inside a shadow root, whose nodes the document's observer does not see,
+ * and one that was already on the page.
  *
  * Inside an overlay exclusion, which `internal/overlay-exclusion.ts` defines, it is always `null`.
  * Content that must open no overlay therefore mounts no popup, focus trap, backdrop or anchored
  * scroll lock.
  *
- * The canonical call site is `if (resolved === null) return null;`, followed by forwarding the
- * value to the primitive's portal or container prop. It is package-private, and neither this hook
- * nor the underlying context is exported.
+ * `OverlayPortal` is the one call site, and forwards the value to the primitive's portal. The hook
+ * is package-private, and neither it nor the underlying context is exported.
  */
 export function useResolvedPortalContainer(
   container?: HTMLElement | RefObject<HTMLElement | null>
 ): HTMLElement | null | undefined {
   const excluded = useOverlayExcluded();
   const store = use(ThemeScopeContainerContext);
+  const ref = container !== undefined && isElementRef(container) ? container : undefined;
   const scope = container === undefined ? (store ?? NO_SCOPE) : NO_SCOPE;
-  const scopeElement = useSyncExternalStore(scope.subscribe, scope.getSnapshot, scope.getServerSnapshot);
-  const [, refresh] = useReducer((version: number) => version + 1, 0);
-  const resolved =
-    container === undefined ? scopeElement : isElementRef(container) ? container.current : container;
-
-  // React attaches sibling refs during commit. One post-commit comparison makes
-  // that attachment observable without polling or ever choosing a body fallback.
-  useEffect(() => {
-    if (container !== undefined && isElementRef(container) && container.current !== resolved) {
-      refresh();
-    }
-  }, [container, resolved]);
+  const attached = useSyncExternalStore(
+    ref === undefined ? scope.subscribe : subscribeToNodeChanges,
+    // React reads the snapshot again after a commit whose render passed a new function, as this one
+    // is for a ref.
+    ref === undefined ? scope.getSnapshot : () => readContainerRef(ref),
+    ref === undefined ? scope.getServerSnapshot : noElementYet
+  );
+  const resolved = container === undefined || isElementRef(container) ? attached : container;
 
   // Content that must open no overlay, such as a SkeletonReveal's ghost, renders no portal.
   return excluded ? null : resolved;
