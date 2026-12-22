@@ -61,6 +61,9 @@
  *   Core's `keepTourFocusInView` scrolls the popup to keep the keyboard-focused control in view
  *   until the step changes or the user scrolls the popup. React Fuse's parts call the same three
  *   functions and reset the scroll on the same changes.
+ * - Element that goes away: while the shown step's element is off the page or hidden, the popup, the
+ *   lit hole and the ring keep its last box, as in React Fuse. The popup shows for one or two frames
+ *   in the viewport's corner first, since the kit places it before its new anchor renders.
  * - Failures: a part of the popup that throws ends the run as `error`, and the `Tour` emits `Failed`
  *   with the source `part`. The popup then draws nothing until another step shows, so a part that
  *   throws on every draw cannot loop, as in React Fuse.

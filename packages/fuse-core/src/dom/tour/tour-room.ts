@@ -127,8 +127,8 @@ const SIDES: ReadonlyArray<TourRoomSide> = ["top", "right", "bottom", "left"];
  * the same wherever the positioner puts it and however it caps it.
  *
  * @param popup - The tour's popup.
- * @param element - Returns the step's element, or `null` while it is not on the page, which keeps
- *   the last answer.
+ * @param element - Returns the step's element, or `null` while there is none. An element that left
+ *   the page or is hidden keeps the last answer.
  * @param options - Return the positioner's `sideOffset` per side and its `collisionPadding`.
  * @param onChange - Called with `true` while the popup has room beside the element.
  * @returns A function that stops watching.

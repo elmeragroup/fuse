@@ -21,6 +21,7 @@ import {
   NO_ROOM_COLLISION_AVOIDANCE,
 } from "@elmeragroup/fuse-core/components/tour/tour-popup";
 import { keepTourFocusInView } from "@elmeragroup/fuse-core/dom/tour/tour-focus";
+import { followTourElement } from "@elmeragroup/fuse-core/dom/tour/tour-frame";
 import { glideTourPopup } from "@elmeragroup/fuse-core/dom/tour/tour-glide";
 import { followTourHighlight } from "@elmeragroup/fuse-core/dom/tour/tour-highlight";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
@@ -140,6 +141,7 @@ const TourPopupMessage = UiSchema.TaggedEnum({
   Pressed: { control: Schema.Literals(["next", "prev", "skip"]) },
   PressedArrow: { direction: Direction },
   MeasuredRoom: { step: Schema.String, hasRoom: Schema.Boolean },
+  HeldAnchor: { anchor: Schema.String, box: Schema.NullOr(Positioning.Rect) },
 });
 
 type TourPopupMessage = typeof TourPopupMessage.Type;
@@ -164,10 +166,20 @@ const sameRoom = (a: typeof RoomArgs.Type, b: typeof RoomArgs.Type): boolean =>
 // moves the anchor, so the glide starts from where the popup was. Each step opens scrolled to its
 // top. Core's `keepTourFocusInView` keeps keyboard focus in view until the step changes, the popup
 // unmounts or the user scrolls the popup. Core's `watchTourRoom` reports whether the step's element
-// leaves the popup room on any side, while `room` names the element.
+// leaves the popup room on any side, while `room` names the element. While `anchor`, the popup's
+// element, is off the page or hidden, the popup holds its last box, since the kit's `Positioning`
+// places a popup whose anchor has no box in the viewport's corner.
 const PopupBehavior = Mount.makeStream(
   "FuseTourPopup",
-  { args: { showsDone: Schema.Boolean, step: Schema.String, room: RoomArgs }, beforeCommit: true },
+  {
+    args: {
+      showsDone: Schema.Boolean,
+      step: Schema.String,
+      room: RoomArgs,
+      anchor: Schema.NullOr(Schema.String),
+    },
+    beforeCommit: true,
+  },
   (node: HTMLElement, args, changes) =>
     Stream.callback<TourPopupMessage>((queue) => {
       let current = args;
@@ -189,6 +201,26 @@ const PopupBehavior = Mount.makeStream(
         );
       };
       watchRoom(args);
+      let stopHolding: (() => void) | undefined;
+      const holdAnchor = (anchor: string | null): void => {
+        stopHolding?.();
+        stopHolding = undefined;
+        if (anchor === null) return;
+        let last: DOMRect | null = null;
+        // Unset at first, so the first frame clears a box held from before the popup closed.
+        let held: boolean | undefined;
+        stopHolding = followTourElement(
+          () => treeOf(node).getElementById(anchor),
+          (box) => {
+            last = box ?? last;
+            const holds = box === null && last !== null;
+            if (holds === held) return;
+            held = holds;
+            Queue.offerUnsafe(queue, TourPopupMessage.HeldAnchor({ anchor, box: holds ? last : null }));
+          }
+        );
+      };
+      holdAnchor(args.anchor);
       const onKeyDown = (event: KeyboardEvent): void => {
         if (
           event.defaultPrevented ||
@@ -213,6 +245,7 @@ const PopupBehavior = Mount.makeStream(
       const follow = (next: typeof args): void => {
         const previous = current.step;
         if (previous !== next.step || !sameRoom(current.room, next.room)) watchRoom(next);
+        if (current.anchor !== next.anchor) holdAnchor(next.anchor);
         current = next;
         if (previous === next.step) return;
         stopKeeping?.();
@@ -233,6 +266,7 @@ const PopupBehavior = Mount.makeStream(
             node.removeEventListener("keydown", onKeyDown);
             stopKeeping?.();
             stopRoom?.();
+            stopHolding?.();
             stopGlide?.();
           })
         ),
@@ -302,6 +336,8 @@ export const TourPopupReader = Html.component({
      * popup stays at it after another tour's step takes the shared target.
      */
     anchor: Schema.NullOr(Schema.String),
+    /** The last box of `anchor`'s element, while that element is off the page or hidden. */
+    held: Schema.NullOr(Positioning.Rect),
     failed: Schema.Boolean,
     failures: Schema.Finite,
     /**
@@ -323,7 +359,7 @@ export const TourPopupReader = Html.component({
   },
   restore: false,
 }).make({
-  init: () => ({ last: null, anchor: null, failed: false, failures: 0, hasRoom: true }),
+  init: () => ({ last: null, anchor: null, held: null, failed: false, failures: 0, hasRoom: true }),
   update: {
     // The parts keep showing the last step while the popup closes. A step that shows after a part
     // failed draws the popup afresh under a new key.
@@ -333,9 +369,10 @@ export const TourPopupReader = Html.component({
       if (shown?.tourId !== $.props.tour.id) return $.model;
       const anchor = targetOf(shown, target);
       if (shown === $.model.last && anchor === $.model.anchor) return $.model;
+      const held = anchor === $.model.anchor ? $.model.held : null;
       return $.model.failed
-        ? $.evolve({ last: shown, anchor, failed: false, failures: (count) => count + 1 })
-        : $.evolve({ last: shown, anchor });
+        ? $.evolve({ last: shown, anchor, held, failed: false, failures: (count) => count + 1 })
+        : $.evolve({ last: shown, anchor, held });
     },
     // A part that throws fails the kit popover's child, which stays blank until its key changes. The
     // run ends as `error`, and the popup draws nothing until another step shows, as React Fuse's
@@ -376,6 +413,7 @@ export const TourPopupReader = Html.component({
       const current = shown?.tourId === $.props.tour.id ? tourStepKey(shown.tourId, shown.stepId) : "";
       return step !== current || hasRoom === $.model.hasRoom ? $.model : $.evolve({ hasRoom });
     },
+    HeldAnchor: ($, { anchor, box }) => (anchor === $.model.anchor ? $.evolve({ held: box }) : $.model),
     PressedArrow: ($, { direction }) =>
       $.send(
         Tour,
@@ -415,7 +453,7 @@ export const TourPopupReader = Html.component({
     const popupPart = p.part("div", (b) =>
       b
         .attr("data-placement", centered ? "center" : "target")
-        .onMount(PopupBehavior({ showsDone, step: stepKey, room }))
+        .onMount(PopupBehavior({ showsDone, step: stepKey, room, anchor: centered ? null : target }))
     );
     const highlight = p.part("div", (b, padding: number) =>
       b
@@ -440,7 +478,7 @@ export const TourPopupReader = Html.component({
         collisionAvoidance:
           p.props.collisionAvoidance ??
           (centered ? CENTER_COLLISION_AVOIDANCE : model.hasRoom ? undefined : NO_ROOM_COLLISION_AVOIDANCE),
-        anchor: view === null ? undefined : centered ? centerId : (target ?? undefined),
+        anchor: view === null ? undefined : centered ? centerId : (model.held ?? target ?? undefined),
       },
       onEmit: {
         RequestedOpen: () => undefined,

@@ -20,8 +20,8 @@ export function followTourHighlight(node: HTMLElement, element: Element | null, 
   // late image or an opening banner, so every frame of core's tour frame loop reads its box, and the
   // highlight writes it only when it changed.
   const measure = (read: DOMRect | null): void => {
-    // An element that left the page, such as a Beacon that unmounts when its tip ends, keeps its last
-    // box while the highlight fades, as the popup's anchor does.
+    // An element that left the page, such as a Beacon that unmounts when its tip ends, or that the
+    // page hides keeps its last box, as the popup's anchor does.
     if (element !== null && read === null && written !== "") {
       return;
     }
