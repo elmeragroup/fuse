@@ -40,6 +40,9 @@
  * - Field: as `Calendar`'s.
  * - Focus and keys: as `Calendar`'s, plus Escape on a day, which drops a range in progress. Holding
  *   Enter anchors once, as in React Fuse; its auto-repeat neither completes nor drops the range.
+ * - A resting pointer: a day drawn under a pointer that has not moved, as after Page Down, does not
+ *   take the end of a range in progress until the pointer moves, as in React Fuse. The kit previews
+ *   on `pointerenter`, so the root holds those back with `StillPointerGuard`.
  *
  * **Decided differences from React Fuse**
  *

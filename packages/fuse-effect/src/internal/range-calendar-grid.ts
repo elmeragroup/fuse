@@ -1,7 +1,7 @@
 /**
  * How Fuse draws the kit's range calendar, for Fuse's RangeCalendar and the calendar in its
  * DateRangePicker: React Fuse's range attributes on each day, the range's description in its ends'
- * names, the hidden prompt, and the held-Enter guard.
+ * names, the hidden prompt, and the held-Enter and still-pointer guards.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import * as DateTime from "effect/DateTime";
@@ -29,6 +29,7 @@ import type { GridMonth, GridParts, KitDay } from "./calendar-grid";
 import { EnterRepeatGuard } from "./enter-repeat-guard";
 import { failureBoundary } from "./failure-boundary";
 import type { FailureBoundary } from "./failure-boundary";
+import { StillPointerGuard } from "./still-pointer-guard";
 import { styled } from "./styled";
 import type { Keyed } from "./styled";
 
@@ -133,9 +134,10 @@ export type RangeCalendarContext = {
 };
 
 /**
- * Draws a kit range calendar's parts from Fuse's calendar recipe, inside the held-Enter guard.
- * The guard and the prompt take the kit call's `fallback` and `onFailure`. If the view throws, the
- * innermost layer shows the consumer's `fallback` and calls its `onFailure`.
+ * Draws a kit range calendar's parts from Fuse's calendar recipe, inside the still-pointer guard
+ * and the held-Enter guard. The guards and the prompt take the kit call's `fallback` and
+ * `onFailure`. If the view throws, the innermost layer shows the consumer's `fallback` and calls
+ * its `onFailure`.
  *
  * @template Msg - The message the view sends.
  * @template RV - What the view requires.
@@ -144,7 +146,7 @@ export type RangeCalendarContext = {
  * @param options - The kit call's `fallback` and `onFailure` from `failureBoundary`, the kit range
  *   calendar's parts, the locale, bounds, value and state, and the consumer's view over the styled
  *   parts.
- * @returns The guard around the consumer's view.
+ * @returns The guards around the consumer's view.
  */
 export const rangeCalendarView = <Msg, RV, RF = never>(
   h: Html.H<Msg>,
@@ -193,82 +195,91 @@ export const rangeCalendarView = <Msg, RV, RF = never>(
     },
   });
   const promptText = strings.format(choosing ? "finishRangeSelectionPrompt" : "startRangeSelectionPrompt");
+  // Paging draws new days under a resting pointer, and the kit previews to the day a pointer enters,
+  // so the root holds that enter back until the pointer moves, as React Fuse's day does.
+  //
   // A held Enter would anchor and complete a range in turn on each repeat, so the root cancels
   // repeats, as React Fuse's day does.
-  return EnterRepeatGuard(h, {
+  return StillPointerGuard(h, {
     ...boundary,
-    view: (guard) =>
-      RangePrompt(h, {
+    view: (still) =>
+      EnterRepeatGuard(h, {
         ...boundary,
-        view: (prompt) => {
-          /**
-           * The tab-stop day: described by the prompt while the user can pick it, and with
-           * `autofocus`, the kit popover's `initialFocus` marker, when a popover that opens focuses
-           * it, as the kit's DatePicker does.
-           */
-          const tabStop = (day: AnyElement): AnyElement => {
-            const { attrs } = day;
-            if (attrs.tabindex !== "0") return day;
-            const pickable =
-              !inert && attrs["data-unavailable"] === undefined && attrs["data-disabled"] === undefined;
-            // Joins a Field's description rather than replacing it.
-            const describedBy = !pickable
-              ? attrs["aria-describedby"]
-              : attrs["aria-describedby"] === undefined
-                ? prompt.id
-                : `${attrs["aria-describedby"]} ${prompt.id}`;
-            return withPresent(day, {
-              "aria-describedby": describedBy,
-              autofocus: focusTabStop ? "" : undefined,
-            });
-          };
-          const month = (drawn: GridMonth): GridMonth => ({
-            ...drawn,
-            day: View.wrapPart(
-              drawn.day,
-              <B extends Keyed<"button">>(options: {
-                readonly element: B;
-                readonly date: DateTime.DateTime;
-                readonly unavailable?: boolean | undefined;
-              }): ReturnType<B["attr"]> => editBuilt(drawn.day(options), tabStop)
-            ),
-          });
-          const [first, ...rest] = parts.months;
-          // The prompt goes first, so the consumer's last child stays the root's last. A `forward`
-          // hook adds children only after the consumer's, which is upstream debt (#1434), so the
-          // root is built to put the prompt in front.
-          const root: KitParts["root"] = View.wrapPart(
-            calendar.root,
-            <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-              editBuilt(
-                guard.root(
-                  calendar.root(
-                    styledRoot(
-                      rootClass === undefined ? element : styled(element, rootClass),
-                      "range-calendar",
-                      {
-                        "data-invalid": invalid,
-                        "data-selecting": choosing,
-                      }
-                    )
-                  )
+        view: (guard) =>
+          RangePrompt(h, {
+            ...boundary,
+            view: (prompt) => {
+              /**
+               * The tab-stop day: described by the prompt while the user can pick it, and with
+               * `autofocus`, the kit popover's `initialFocus` marker, when a popover that opens focuses
+               * it, as the kit's DatePicker does.
+               */
+              const tabStop = (day: AnyElement): AnyElement => {
+                const { attrs } = day;
+                if (attrs.tabindex !== "0") return day;
+                const pickable =
+                  !inert && attrs["data-unavailable"] === undefined && attrs["data-disabled"] === undefined;
+                // Joins a Field's description rather than replacing it.
+                const describedBy = !pickable
+                  ? attrs["aria-describedby"]
+                  : attrs["aria-describedby"] === undefined
+                    ? prompt.id
+                    : `${attrs["aria-describedby"]} ${prompt.id}`;
+                return withPresent(day, {
+                  "aria-describedby": describedBy,
+                  autofocus: focusTabStop ? "" : undefined,
+                });
+              };
+              const month = (drawn: GridMonth): GridMonth => ({
+                ...drawn,
+                day: View.wrapPart(
+                  drawn.day,
+                  <B extends Keyed<"button">>(options: {
+                    readonly element: B;
+                    readonly date: DateTime.DateTime;
+                    readonly unavailable?: boolean | undefined;
+                  }): ReturnType<B["attr"]> => editBuilt(drawn.day(options), tabStop)
                 ),
-                (built) => ({
-                  ...built,
-                  children: [
-                    View.build(h.span.attr("id", prompt.id).attr("hidden", "").children(promptText), []),
-                    ...built.children,
-                  ],
-                })
-              )
-          );
-          return view({
-            ...parts,
-            months: [month(first), ...rest.map(month)] as const,
-            root,
-            anchor: calendar.anchor,
-          });
-        },
+              });
+              const [first, ...rest] = parts.months;
+              // The prompt goes first, so the consumer's last child stays the root's last. A `forward`
+              // hook adds children only after the consumer's, which is upstream debt (#1434), so the
+              // root is built to put the prompt in front.
+              const root: KitParts["root"] = View.wrapPart(
+                calendar.root,
+                <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+                  editBuilt(
+                    still.root(
+                      guard.root(
+                        calendar.root(
+                          styledRoot(
+                            rootClass === undefined ? element : styled(element, rootClass),
+                            "range-calendar",
+                            {
+                              "data-invalid": invalid,
+                              "data-selecting": choosing,
+                            }
+                          )
+                        )
+                      )
+                    ),
+                    (built) => ({
+                      ...built,
+                      children: [
+                        View.build(h.span.attr("id", prompt.id).attr("hidden", "").children(promptText), []),
+                        ...built.children,
+                      ],
+                    })
+                  )
+              );
+              return view({
+                ...parts,
+                months: [month(first), ...rest.map(month)] as const,
+                root,
+                anchor: calendar.anchor,
+              });
+            },
+          }),
       }),
   });
 };

@@ -793,6 +793,10 @@ export function CalendarDayButton({
   const selectable = !disabled && !unavailable && !settings.readOnly;
   const ref = useRef<HTMLButtonElement>(null);
   const registerWithOwner = use(CalendarDayRegistryContext);
+  // Paging draws new days under a resting pointer, and WebKit then reports that pointer entering one,
+  // or moving by nothing. So a day hovers on the pointer's first real move since it entered, not on
+  // the enter.
+  const awaitsMove = useRef(true);
 
   useLayoutEffect(() => {
     if (requested && !disabled) {
@@ -830,8 +834,13 @@ export function CalendarDayButton({
     onFocus() {
       actions.focusDay(date);
     },
-    onPointerEnter(event) {
-      if (!disabled) {
+    onPointerEnter() {
+      awaitsMove.current = true;
+    },
+    onPointerMove(event) {
+      const moved = event.movementX !== 0 || event.movementY !== 0;
+      if (!disabled && moved && awaitsMove.current) {
+        awaitsMove.current = false;
         selection.hover(date, event.nativeEvent);
       }
     },
@@ -902,6 +911,7 @@ export function CalendarDayButton({
     stateAttributesMapping: DAY_STATE_ATTRIBUTES,
     props: {
       "data-slot": "calendar-day-button",
+      // oxlint-disable-next-line react/refs -- the pointer handlers read `awaitsMove` on an event, not during render
       ...mergeProps<"button">({ ...own, className: cn(styles.day(), className) }, props),
     },
   });

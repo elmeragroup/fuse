@@ -9,6 +9,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
+import { pointerEntering } from "../../fuse/test/resting-pointer.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { LocaleProvider } from "../src/locale-provider";
@@ -234,6 +235,22 @@ describe("RangeCalendar selection", () => {
     await expect.element(picked()).toHaveTextContent("2026-10-19..2026-10-22");
     expect(daysWith("data-highlighted")).toEqual([]);
     expect(daysWith("data-in-range")).toHaveLength(4);
+  });
+
+  it("previews to the day Page Down moved to, not to the day drawn under a resting pointer", async () => {
+    mount();
+    // The third Tuesday of the grid, where November shows the 17th.
+    await userEvent.click(dayButton("Tuesday, October 13, 2026"));
+    const entering = pointerEntering("Tuesday, November 17, 2026");
+    await userEvent.keyboard("{PageDown}");
+    await expect.element(dayButton("Friday, November 13, 2026 selected")).toHaveFocus();
+    await entering;
+
+    // A message the app hears after the enter, so once it is drawn, a preview the enter sent is too.
+    page.getByRole("button", { name: "Name the locale" }).element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("button", { name: "Locale named" })).toBeInTheDocument();
+    expect(daysWith("data-selection-end")).toEqual(["13"]);
   });
 
   it("anchors once while Enter is held, so a repeat neither completes nor drops the range", async () => {
