@@ -13,7 +13,7 @@
  * the listbox sets `aria-activedescendant` to the option's id. Names, positions, descriptions, keys
  * and the status region stay as they are, so a switch ships as a patch with no public change.
  */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { FocusEvent, ReactElement, RefObject } from "react";
 
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
@@ -21,6 +21,7 @@ import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import type { TapLift } from "./chart-tap-lift";
 
 /** One rendered option: the family's own state, its element id, and whether it carries the description. */
@@ -77,7 +78,8 @@ export function useOptionHandoff<T extends object>(
     counter.current += 1;
     return `${id}-option-${String(counter.current)}`;
   };
-  const [options, setOptions] = useState<readonly HandoffOption<T>[]>(() => [
+  // Surfaces call `revise` during render, which `fuse/render-adjusted-state` cannot see from here.
+  const [options, setOptions] = useRenderAdjustedState<readonly HandoffOption<T>[]>(() => [
     { ...initial(), id: `${id}-option-0`, entry: true },
   ]);
   const focusTarget = useRef<string | null>(null);

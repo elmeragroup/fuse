@@ -26,6 +26,7 @@ import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme"
 
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { useFieldDisabled } from "../../internal/field-set-disabled";
 import { FileUploadContext } from "./file-upload-context";
 import type { FileUploadActions, FileUploadContextValue, FileUploadState } from "./file-upload-context";
@@ -229,7 +230,7 @@ export function FileUploadRoot({
   // picks. It holds the controlled files whenever it is mounted: to post them, or to judge them.
   const postingRef = useRef<HTMLInputElement>(null);
   const posted = files ?? NO_FILES;
-  const [dropTargets, setDropTargets] = useState<ReadonlySet<string>>(NO_DROP_TARGETS);
+  const [dropTargets, setDropTargets] = useRenderAdjustedState<ReadonlySet<string>>(NO_DROP_TARGETS);
   // Disabling ends every drag at once. Adjusted while rendering, so no frame shows a stale target.
   if (disabled && dropTargets.size > 0) {
     setDropTargets(NO_DROP_TARGETS);
@@ -291,20 +292,23 @@ export function FileUploadRoot({
     [deliver]
   );
 
-  const setDropTarget = useCallback((zone: string, shown: boolean) => {
-    setDropTargets((zones) => {
-      if (zones.has(zone) === shown) {
-        return zones;
-      }
-      const next = new Set(zones);
-      if (shown) {
-        next.add(zone);
-      } else {
-        next.delete(zone);
-      }
-      return next;
-    });
-  }, []);
+  const setDropTarget = useCallback(
+    (zone: string, shown: boolean) => {
+      setDropTargets((zones) => {
+        if (zones.has(zone) === shown) {
+          return zones;
+        }
+        const next = new Set(zones);
+        if (shown) {
+          next.add(zone);
+        } else {
+          next.delete(zone);
+        }
+        return next;
+      });
+    },
+    [setDropTargets]
+  );
 
   // Counted per id, so a second Description with the same id changes nothing, and the id stays
   // listed until the last one unregisters.

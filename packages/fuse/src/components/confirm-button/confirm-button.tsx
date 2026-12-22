@@ -1,12 +1,13 @@
 "use client";
 
 import type { MouseEvent, ReactElement, ReactNode } from "react";
-import { Children, Fragment, cloneElement, isValidElement, useState } from "react";
+import { Children, Fragment, cloneElement, isValidElement } from "react";
 
 import { confirmButtonVariants } from "@elmeragroup/fuse-core/components/confirm-button/confirm-button-variants";
 import { guardImplicitSubmit } from "@elmeragroup/fuse-core/dom/implicit-submit";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { isTextNode, isTextValueNode } from "../../internal/is-text-node";
 import type { ButtonProps, LabelButtonProps } from "../button/button";
 import { Button } from "../button/button";
@@ -124,7 +125,7 @@ export function ConfirmButton({
   ...rest
 }: ConfirmButtonProps): ReactElement {
   const mergedRef = useMergedRefs(ref, guardImplicitSubmit);
-  const [isArmedRaw, setIsArmedRaw] = useState(false);
+  const [isArmedRaw, setIsArmedRaw] = useRenderAdjustedState(false);
 
   // `isVisuallyDisabled` keeps Button activatable, so it must gate arming here too.
   const inert = disabled === true || isPending || isVisuallyDisabled;

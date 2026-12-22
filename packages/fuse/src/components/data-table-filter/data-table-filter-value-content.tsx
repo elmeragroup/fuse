@@ -37,6 +37,7 @@ import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { CaretDown } from "../../icons/generated/caret-down";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { definedProps } from "../../internal/defined-props";
@@ -296,7 +297,7 @@ function EditorFrame({
   const titleId = useId();
   const filter = findFilter(state.filters, fieldId);
   const range = meta.facets.range(fieldId);
-  const [draft, setDraftState] = useState<EditorDraft>(() => draftFor(field, filter, range));
+  const [draft, setDraftState] = useRenderAdjustedState<EditorDraft>(() => draftFor(field, filter, range));
   // Keep the draft object on its own write so a second exit still sees it as settled.
   const [seenFilter, setSeenFilter] = useState(filter);
   const decision = followFilter(field.kind, draft, seenFilter, filter);
@@ -314,10 +315,13 @@ function EditorFrame({
   // overlay that holds the editor. No settle or commit from an ended session writes, such as a
   // focused field's blur as it closes.
   const ended = useRef(false);
-  const write = useCallback((next: EditorDraft) => {
-    latest.current = { ...latest.current, draft: next };
-    setDraftState(next);
-  }, []);
+  const write = useCallback(
+    (next: EditorDraft) => {
+      latest.current = { ...latest.current, draft: next };
+      setDraftState(next);
+    },
+    [setDraftState]
+  );
   const setDraft = useCallback(
     (next: DraftValues) => {
       if (ended.current) {

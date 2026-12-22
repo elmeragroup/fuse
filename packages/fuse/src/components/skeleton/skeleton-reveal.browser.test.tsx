@@ -35,12 +35,12 @@ import {
   finishAnimations,
   currentPane,
   scriptAnimations,
-  createSuspender,
   leavingPanes,
   renderSuspendingHost,
 } from "../../../test/skeleton-reveal-fixtures";
 import type { Invoice } from "../../../test/skeleton-reveal-fixtures";
 import { heightAnimation } from "../../../test/skeleton-reveal-fixtures";
+import { createSuspender } from "../../../test/suspender";
 import { effectiveOpacity, renderThemed, roleNamed, fkasPrivate } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { ThemeScope } from "../../theme/theme-scope";

@@ -16,6 +16,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { SkeletonPane } from "./skeleton-pane";
 import { PaneExclusion } from "./skeleton-reveal-exclusion";
 
@@ -246,7 +247,9 @@ type DrawnPane = {
  * list with that node, during render. The last data shown stays inside, for a reload's skeleton.
  */
 function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
-  const [state, setState] = useState<RevealState<T>>(() => ({
+  // The exit callbacks below also set this state, after a commit, so the panes of a render React
+  // discarded must not reach them.
+  const [state, setState] = useRenderAdjustedState<RevealState<T>>(() => ({
     current: { id: 0, kind: viewOf(props, null).kind, overSkeleton: false },
     exiting: [],
     last: null,
@@ -296,10 +299,13 @@ function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
 
   const clearExiting = useCallback(() => {
     setState((latest) => ({ ...latest, exiting: [] }));
-  }, []);
-  const removeExiting = useCallback((id: number) => {
-    setState((latest) => ({ ...latest, exiting: latest.exiting.filter((pane) => pane.id !== id) }));
-  }, []);
+  }, [setState]);
+  const removeExiting = useCallback(
+    (id: number) => {
+      setState((latest) => ({ ...latest, exiting: latest.exiting.filter((pane) => pane.id !== id) }));
+    },
+    [setState]
+  );
 
   return {
     current: { ...next.current, node },

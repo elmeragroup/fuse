@@ -30,6 +30,7 @@ import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { ArrowLeft } from "../../icons/generated/arrow-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
@@ -225,7 +226,7 @@ export function CommandRoot<
   ...search
 }: CommandRootProps<Item, Groups, Grouped>): ReactElement {
   const [handle] = useState(() => DialogPrimitive.createHandle<unknown>());
-  const [session, setSession] = useState(0);
+  const [session, setSession] = useRenderAdjustedState(0);
   const [hasContent, setHasContent] = useState(false);
   const registerContent = useCallback(() => {
     setHasContent(true);
@@ -252,7 +253,7 @@ export function CommandRoot<
   // instead, during render as React's docs adjust state from a changed prop. Only a mounted
   // `Command.Content` enters the closing phase, so `open` flipping on an inline palette, or
   // before a late Content mounts, starts nothing.
-  const [phase, setPhase] = useState<"open" | "closing" | "closed">(isOpen ? "open" : "closed");
+  const [phase, setPhase] = useRenderAdjustedState<"open" | "closing" | "closed">(isOpen ? "open" : "closed");
   if ((phase === "open") !== isOpen) {
     if (isOpen && phase === "closing") {
       startSession();

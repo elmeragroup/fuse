@@ -10,6 +10,7 @@ import type {
   AutocompleteRootProps,
 } from "@base-ui/react";
 
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { useLocale } from "../../intl/locale-context";
 import { CommandCompositionError } from "./command-error";
 import { CommandSearchContext } from "./command-list-context";
@@ -199,7 +200,7 @@ export function CommandSearch({
 }): ReactElement {
   assertGrouping(part, grouped, virtualized, props.items ?? props.filteredItems);
   const { locale } = useLocale();
-  const [ownQuery, setOwnQuery] = useState(defaultValue ?? "");
+  const [ownQuery, setOwnQuery] = useRenderAdjustedState(defaultValue ?? "");
   // Each new session starts fresh. The state changes during render, not in an effect, as React's
   // docs adjust state from a changed prop.
   // Autocomplete keeps its highlighted row in its own store, above any rows that remount. Base UI
@@ -212,7 +213,7 @@ export function CommandSearch({
   // row. It fires `onItemHighlighted`, not `onValueChange`. After a finished close it clears a
   // highlight the next opening would reset anyway, and after an opening that interrupted a close
   // it is the only reset the highlight gets.
-  const [resetting, setResetting] = useState(false);
+  const [resetting, setResetting] = useRenderAdjustedState(false);
   const [seenSession, setSeenSession] = useState(session);
   if (seenSession !== session) {
     setSeenSession(session);

@@ -1096,6 +1096,14 @@ export const repository = defineConfig({
       },
     },
     {
+      // A component a test writes stands for app code, which keeps `useState`.
+      files: ["packages/fuse/src/**/*.{ts,tsx,js,jsx}"],
+      excludeFiles: ["**/*.test.{ts,tsx}"],
+      rules: {
+        "fuse/render-adjusted-state": "error",
+      },
+    },
+    {
       files: [
         "packages/fuse/src/components/*/index.ts",
         "packages/fuse/src/components/chart/*-namespace.ts",

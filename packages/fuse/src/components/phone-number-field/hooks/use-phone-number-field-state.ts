@@ -19,6 +19,8 @@ import type {
 import type { PhoneNumberCountry } from "@elmeragroup/fuse-core/components/phone-number-field/phone-engine";
 import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 
+import { useRenderAdjustedState } from "../../../hooks/use-render-adjusted-state";
+
 /** The editor's props, the field's two callbacks and the number input it restores the caret in. */
 export type UsePhoneNumberFieldStateOptions = PhoneEditorProps & {
   /**
@@ -63,7 +65,7 @@ export function usePhoneNumberFieldState({
   inputRef,
   ...props
 }: UsePhoneNumberFieldStateOptions): UsePhoneNumberFieldStateReturn {
-  const [stored, setState] = useState(() => PhoneEditor.create(props));
+  const [stored, setState] = useRenderAdjustedState(() => PhoneEditor.create(props));
 
   // Props are folded in during render so external replacement is visible in the same
   // pass, including server rendering. The store catches up on commit.
