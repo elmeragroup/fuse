@@ -125,6 +125,7 @@ export function ActionBarRoot({
   className,
   ref,
   onFocus,
+  onBlur,
   "aria-label": ariaLabel,
   ...props
 }: ActionBarRootProps): ReactElement {
@@ -133,6 +134,7 @@ export function ActionBarRoot({
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const mergedRef = useMergedRefs(toolbarRef, ref);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const lastBlurredRef = useRef<EventTarget | null>(null);
   const [shownCount, setShownCount] = useState(count);
   if (open && count !== shownCount) {
     setShownCount(count);
@@ -173,11 +175,18 @@ export function ActionBarRoot({
   }, [open]);
 
   // Focus entering from outside records where it came from, for the return when the bar leaves.
+  // React sends the bar the focus events of an overlay opened from it too, such as a menu. An
+  // element the bar has just seen lose focus is part of the bar, wherever its DOM sits.
   const handleFocus: ActionBarRootProps["onFocus"] = (event) => {
-    if (isHTMLElement(event.relatedTarget) && !isInside(toolbarRef.current, event.relatedTarget)) {
-      returnFocusRef.current = event.relatedTarget;
+    const from = event.relatedTarget;
+    if (isHTMLElement(from) && from !== lastBlurredRef.current && !isInside(toolbarRef.current, from)) {
+      returnFocusRef.current = from;
     }
     onFocus?.(event);
+  };
+  const handleBlur: ActionBarRootProps["onBlur"] = (event) => {
+    lastBlurredRef.current = event.target;
+    onBlur?.(event);
   };
 
   const label = props["aria-labelledby"] === undefined ? (ariaLabel ?? strings.format("label")) : ariaLabel;
@@ -201,6 +210,7 @@ export function ActionBarRoot({
               aria-label={label}
               className={mergeClassName(className, slots.root())}
               onFocus={handleFocus}
+              onBlur={handleBlur}
               {...props}
               ref={mergedRef}
             />

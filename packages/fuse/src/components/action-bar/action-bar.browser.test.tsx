@@ -191,6 +191,34 @@ describe("ActionBar", () => {
     expect(document.activeElement).toBe(roleNamed("checkbox", "Order 3"));
   });
 
+  it("returns focus to where it came from after focus moved within an overlay opened from the bar", async () => {
+    function OverlaySelection(): ReactElement {
+      const [checked, setChecked] = useState(true);
+      return (
+        <div style={{ position: "relative", width: 400, height: 240 }}>
+          <button type="button">Order 1</button>
+          <ActionBar.Root count={checked ? 1 : 0}>
+            <ActionBar.Clear onClick={() => setChecked(false)} />
+            {createPortal(
+              <>
+                <button type="button">Move</button>
+                <button type="button">Copy</button>
+              </>,
+              document.body
+            )}
+          </ActionBar.Root>
+        </div>
+      );
+    }
+    renderEnglish(<OverlaySelection />);
+    // The overlay stays in the page, so focus also comes back to the bar from an element of it.
+    for (const name of ["Order 1", "Clear selection", "Move", "Copy", "Clear selection"]) {
+      roleNamed("button", name).focus();
+    }
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(roleNamed("button", "Order 1"));
+  });
+
   it("drops focus to the body after Clear when only an earlier selection knows where focus came from", async () => {
     renderEnglish(<Selection />);
     await check("Order 3");
