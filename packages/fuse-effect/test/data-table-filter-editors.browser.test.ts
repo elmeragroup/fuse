@@ -37,6 +37,7 @@ import {
   focusIs,
   htmlElement,
   menuOpen,
+  editFromCode,
   mountSuiteOrders,
   openMenu,
   popoverOpen,
@@ -414,18 +415,26 @@ describe("DataTableFilter locale switch", () => {
 });
 
 describe("DataTableFilter removal and focus", () => {
-  it("closes Status's popover when the app restores filters without Status, and keeps it closed when Status comes back", async () => {
-    mountSuiteOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
-    await userEvent.click(chipValue("Status"));
-    await expect.poll(() => popoverOpen("Status")).toBe(true);
-    restoreFromCode("bolt");
-    await pollFrames(() => popoverOpen("Status"), false);
-    await finishMotion();
-    restoreFromCode("status");
-    await expect.element(page.getByRole("group", { name: "Status filter" })).toBeInTheDocument();
-    await finishMotion();
-    expect(popoverOpen("Status")).toBe(false);
-  });
+  it.each([
+    { name: "a press", fromCode: false },
+    { name: "the app", fromCode: true },
+  ])(
+    "closes Status's popover, which $name opened, when the app restores filters without Status, moves focus to the next chip, and keeps it closed when Status comes back",
+    async ({ fromCode }) => {
+      mountSuiteOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
+      if (fromCode) editFromCode("status");
+      else await userEvent.click(chipValue("Status"));
+      await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
+      restoreFromCode("bolt");
+      await pollFrames(() => popoverOpen("Status"), false);
+      await finishMotion();
+      await expect.poll(active).toBe(roleNamed("combobox", "Customer operator"));
+      restoreFromCode("status");
+      await expect.element(page.getByRole("group", { name: "Status filter" })).toBeInTheDocument();
+      await finishMotion();
+      expect(popoverOpen("Status")).toBe(false);
+    }
+  );
 
   it("keeps Status's popover closed when the app restores Status as soon as its chip leaves", async () => {
     mountSuiteOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
@@ -437,6 +446,23 @@ describe("DataTableFilter removal and focus", () => {
     await expect.element(page.getByRole("group", { name: "Status filter" })).toBeInTheDocument();
     await finishMotion();
     expect(popoverOpen("Status")).toBe(false);
+  });
+
+  // Oracle: React Fuse's Root, whose ghost ends on the render that shows its filter again.
+  it("closes an emptied Status's popover once the app restores Status and then drops it", async () => {
+    mountSuiteOrders({ initial: [...STATUS_PAID, ...CUSTOMER_NORD] });
+    await userEvent.click(chipValue("Status"));
+    await settleOpen();
+    await userEvent.click(roleNamed("option", "Paid"));
+    const status = page.getByRole("group", { name: "Status filter" });
+    const hasGhost = () => status.query()?.hasAttribute("data-ghost");
+    await expect.poll(hasGhost).toBe(true);
+    restoreFromCode("status");
+    await expect.poll(hasGhost).toBe(false);
+    expect(popoverOpen("Status")).toBe(true);
+    restoreFromCode("bolt");
+    await expect.poll(() => status.query()).toBeNull();
+    await expect.poll(() => popoverOpen("Status")).toBe(false);
   });
 
   it("opens no operator list when the app restores Status after dropping it with its list open", async () => {

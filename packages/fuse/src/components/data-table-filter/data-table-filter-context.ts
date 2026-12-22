@@ -172,8 +172,8 @@ export type DataTableFilterInternals = {
      */
     readonly registerSegment: (fieldId: string, element: HTMLElement) => () => void;
     /**
-     * Registers an editor's draft owner, which exits settle and a Clear or a Remove discards.
-     * Returns the cleanup.
+     * Registers an editor's draft owner, which exits settle, and which a Clear, a Remove or the app
+     * removing the filter discards. Returns the cleanup.
      */
     readonly registerDraft: (key: string, owner: DraftOwner) => () => void;
     /** Clears the editing field and the ghost chip once the value popover finishes closing. */
@@ -242,7 +242,8 @@ export type DraftOwner = {
   readonly settle: () => void;
   /**
    * Ends the editing session for good, without writing. Its controls' late blurs and commits write
-   * nothing. A Clear or a Remove of the edited filter ends it.
+   * nothing. A Clear or a Remove of the edited filter ends it, and so does the app removing that
+   * filter.
    */
   readonly discard: () => void;
 };

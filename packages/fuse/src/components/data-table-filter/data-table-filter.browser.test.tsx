@@ -1,8 +1,8 @@
 import { Activity } from "react";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import type { ReactElement } from "react";
 
-import type { ColumnFiltersState } from "@tanstack/react-table";
+import type { ColumnFiltersState, Updater } from "@tanstack/react-table";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -250,6 +250,83 @@ describe("DataTableFilter value popover", () => {
     await userEvent.click(chip.getByRole("button").first());
     await expect.poll(() => chip.query()).toBeNull();
     await expect.poll(active).toBe(roleNamed("combobox", "Customer operator"));
+  });
+
+  // Oracle: a ghost keeps the popover of a chip its editor emptied, and a filter a host drops takes
+  // its popover with it. The host gives Status back, then drops it, with no write by the user between.
+  it.each([
+    { name: "at once", late: false },
+    { name: "in a later render", late: true },
+  ])(
+    "keeps the popover of an emptied chip whose host takes the write $name, and closes it once the host restores and drops the filter",
+    async ({ late }) => {
+      const paid: ColumnFiltersState = [
+        { id: "status", value: { kind: "option", operator: "is", values: ["paid"] } },
+        ...CUSTOMER_NORD,
+      ];
+      const waiting: Array<() => void> = [];
+      let write: (updater: Updater<ColumnFiltersState>) => void = () => undefined;
+      function Host(): ReactElement {
+        const [filters, setFilters] = useState(paid);
+        write = setFilters;
+        return (
+          <Orders
+            initial={paid}
+            hostFilters={filters}
+            onColumnFiltersChange={(updater) => {
+              if (late) waiting.push(() => setFilters(updater));
+              else setFilters(updater);
+            }}
+          />
+        );
+      }
+      renderThemed(withLocale("en-US", <Host />));
+      const status = page.getByRole("group", { name: "Status filter" });
+      const hasGhost = () => status.query()?.hasAttribute("data-ghost");
+      await userEvent.click(status.getByRole("button").first());
+      await finishMotion();
+      await userEvent.click(roleNamed("option", "Paid"));
+      if (late) {
+        await nextFrames(2);
+        expect(columnFilters()).toEqual(paid);
+        for (const take of waiting) take();
+      }
+      await expect.poll(columnFilters).toEqual(CUSTOMER_NORD);
+      await nextFrames(2);
+      expect({ ghost: hasGhost(), open: popoverOpen("Status") }).toEqual({ ghost: true, open: true });
+
+      write(paid);
+      await expect.poll(hasGhost).toBe(false);
+      write(CUSTOMER_NORD);
+      await expect.poll(() => status.query()).toBeNull();
+      await expect.poll(() => popoverOpen("Status")).toBe(false);
+      await expect.poll(active).toBe(roleNamed("combobox", "Customer operator"));
+    }
+  );
+
+  it("keeps the popover of a chip that a write inside a transition empties", async () => {
+    const { Capture, act } = captureActions();
+    renderOrders({
+      initial: [...STATUS_THREE, ...CUSTOMER_NORD],
+      children: (
+        <>
+          <DataTableFilter.Bar />
+          <DataTableFilter.ValueContent />
+          <Capture />
+        </>
+      ),
+    });
+    await userEvent.click(roleNamed("button", "Paid, Pending +1"));
+    await finishMotion();
+    // The table's store renders the write at once, and React the rest of the transition later.
+    startTransition(() => {
+      act().setValues("status", "isAnyOf", []);
+    });
+    const status = page.getByRole("group", { name: "Status filter" });
+    await expect.poll(() => status.query()?.hasAttribute("data-ghost")).toBe(true);
+    await finishMotion();
+    expect(columnFilters()).toEqual(CUSTOMER_NORD);
+    expect(popoverOpen("Status")).toBe(true);
   });
 
   /** The value popover's positioner, while it is mounted. */

@@ -182,7 +182,13 @@ export type DataTableFilterRootProps<TFields extends FilterFieldMap = FilterFiel
   children?: ReactNode;
 };
 
-type Ghost = { readonly id: string; readonly value: FilterValue; readonly index: number };
+type Ghost = {
+  readonly id: string;
+  readonly value: FilterValue;
+  readonly index: number;
+  /** Whether a render has shown the ghost, with its field's filter gone from the table. */
+  readonly shown: boolean;
+};
 
 type FocusTarget = { readonly chip: string; readonly edge: "first" | "last" } | { readonly trigger: true };
 
@@ -263,8 +269,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     };
   }, []);
   // Each open editor's draft, by editor key. Every exit path settles them, each in at most one
-  // write, and a Clear or a Remove of the edited filter discards them, so a closing editor never
-  // writes a filter back.
+  // write. A Clear or a Remove of the edited filter discards them, and so does the app removing that
+  // filter, so a closing editor never writes a filter back.
   const drafts = useRef(new Map<string, DraftOwner>());
   const registerDraft = useCallback((key: string, owner: DraftOwner) => {
     drafts.current.set(key, owner);
@@ -393,6 +399,24 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
 
   const activeGhost = ghost?.id === editing ? ghost : null;
   const chips = filterChips(filters, (id) => fields[id], activeGhost);
+  // A shown ghost ends once its filter is back, whoever wrote it. A controlled table can take a
+  // write in a later render, so the ghost waits for the filter to go, and stays until it is back.
+  if (ghost !== null) {
+    const applied = findFilter(filters, ghost.id) !== undefined;
+    if (applied && ghost.shown) setGhost(null);
+    if (!applied && !ghost.shown) setGhost({ ...ghost, shown: true });
+  }
+  // A filter the host drops takes its value popover with it, and the editor's draft applies nothing.
+  // A write inside a transition renders the table before its ghost, so the session that emptied its
+  // own chip keeps its popover until the ghost shows.
+  const orphaned = editing !== null && !chips.some((chip) => chip.id === editing);
+  const emptiedIn = useRef<typeof editRequest>(null);
+  useLayoutEffect(() => {
+    if (activeGhost !== null) emptiedIn.current = null;
+    if (!orphaned || !valueHandle.isOpen || emptiedIn.current === editRequest) return;
+    discardDrafts([editKey(editing)]);
+    valueHandle.close();
+  });
 
   /**
    * Commits one user decision in one `setColumnFilters` call. The updater reads TanStack's latest
@@ -402,7 +426,11 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   const commit = (reducer: (state: DataTableFilterState) => DataTableFilterEntry[]) => {
     if (editing !== null) {
       const next = ghostAfterWrite(filters, reducer(filters), editing, activeGhost);
-      if (next !== activeGhost) setGhost(next === null ? null : { id: editing, ...next });
+      // The render that shows a refilled chip ends its ghost.
+      if (next !== null && next !== activeGhost) {
+        emptiedIn.current = editRequest;
+        setGhost({ id: editing, ...next, shown: false });
+      }
     }
     table.setColumnFilters((previous) => {
       const foreign = previous.filter((entry) => !Object.hasOwn(fields, entry.id));

@@ -82,7 +82,8 @@
  *   submenus and the option editor alike.
  * - Focus: a removal that takes away the focused control moves focus to the chip now in the removed
  *   chip's place, its first segment, else the chip before it, its last segment, else the Trigger,
- *   and Clear sends it to the Trigger, as React Fuse's Root does. Focus that has left the bar stays
+ *   and Clear sends it to the Trigger, as React Fuse's Root does. A chip the app removes while focus
+ *   is in its popover moves focus the same way. Focus that has left the bar and its overlays stays
  *   where it went.
  * - Strings: in the `locale` option, else the nearest `LocaleProvider`'s locale, else `en-US`.
  *   `formatOperator` relabels an operator for one field.
@@ -99,8 +100,8 @@
  *   state. Effect UI sends no message when a prop changes, so a draft that follows the applied
  *   filter, and a ghost that keeps its chip's place, live beside the filters that `update` changes.
  *   A refill reads its place from the ghost, so the intent that refills carries no position. An
- *   open editor that draws a filter a host restored sends `FilterShown`, so its draft ends then,
- *   as React Fuse's editor drops it on that render, however many restores follow.
+ *   open editor that draws a filter a host restored sends `FilterShown`, so its draft and its
+ *   chip's ghost end then, as React Fuse drops them on that render, however many restores follow.
  * - The add menu's popup is the kit's menu popup, `presentation` around its search, with the
  *   `dialog` named "Add filter" inside it. React Fuse's popup is itself the dialog. A value
  *   submenu's dialog is named by its field the same way.

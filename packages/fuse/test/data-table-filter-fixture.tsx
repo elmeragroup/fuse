@@ -208,7 +208,12 @@ export type OrdersProps = {
    * Controls `columnFilters` and hears every `onColumnFiltersChange` call TanStack makes, one per
    * write the filter sends.
    */
-  readonly onColumnFiltersChange?: () => void;
+  readonly onColumnFiltersChange?: (updater: Updater<ColumnFiltersState>) => void;
+  /**
+   * With `onColumnFiltersChange`, the filters the host holds, which it alone writes. Without it the
+   * fixture holds the controlled filters and takes every write.
+   */
+  readonly hostFilters?: ColumnFiltersState;
   /**
    * With `onColumnFiltersChange`, republishes the controlled filters as deep copies at this
    * interval in ms, as a host does that parses them from the URL on every change. A status line
@@ -231,6 +236,7 @@ export function Orders({
   fields,
   onActiveFieldChange,
   onColumnFiltersChange,
+  hostFilters,
   republishEvery,
   formatOperator,
   children,
@@ -257,12 +263,12 @@ export function Orders({
     initialState: { columnFilters: initial },
     manualFiltering: manual,
     ...definedProps({
-      state: onColumnFiltersChange === undefined ? undefined : { columnFilters: controlled },
+      state: onColumnFiltersChange === undefined ? undefined : { columnFilters: hostFilters ?? controlled },
       onColumnFiltersChange:
         onColumnFiltersChange === undefined
           ? undefined
           : (updater: Updater<ColumnFiltersState>) => {
-              onColumnFiltersChange();
+              onColumnFiltersChange(updater);
               setControlled((previous) => functionalUpdate(updater, previous));
             },
     }),
