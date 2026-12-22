@@ -38,6 +38,8 @@
  *   selected value from a hidden input, never the input's text, as React Fuse does.
  * - Focus: it stays in the input. The highlighted option is named by `aria-activedescendant`, and
  *   presses on the trigger, the clear button, the chips and the options do not take it.
+ * - Chips: Backspace in the empty input removes the last chip. A held Backspace removes at most one,
+ *   and none when it cleared the text first.
  * - Pointer: the first move onto an option highlights it, as in Base UI. The guard on the list
  *   works inline and in a popup. It keeps the highlight in place when the list opens
  *   or scrolls under a resting pointer.
@@ -72,6 +74,9 @@
  *   buttons, where React Fuse's `Combobox.Input` also takes its own.
  * - The caret button is out of the Tab order, as the kit's trigger is beside an input, where
  *   React Fuse's caret is a tab stop after the input.
+ * - A consumer's `keydown` handler on `chipsInput` does not get the repeats of a Backspace held in
+ *   the empty input, because the kit has no way to refuse a key. React Fuse's `onKeyDown` still
+ *   gets them.
  * - The separator is `role="presentation"`, as Base UI's is, over the kit's `role="separator"`,
  *   which a listbox may not own.
  * - With `name`, `required` or `autoComplete`, the kit wraps the input in a `display: contents`
@@ -332,7 +337,7 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
         view: (combobox) =>
           withListOwners(h, {
             ...failureBoundary(kit),
-            view: ({ focus, adapter, still }) => {
+            view: ({ focus, adapter, still, backspace }) => {
               type Parts = KitParts<V>;
               const inputGroup: Parts["inputGroup"] = (element) =>
                 combobox.inputGroup(focus.root(fieldBoxGroup(element, size)));
@@ -535,7 +540,7 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
                 },
                 chipsInput: (element) =>
                   combobox.input(
-                    styled(element, chipsInputClass, {
+                    styled(backspace.root(element), chipsInputClass, {
                       "data-slot": "combobox-chip-input",
                       "data-focus-ring-control": "",
                     })

@@ -61,7 +61,7 @@ export function keepKeysFromToolbar(event: KeyboardEvent<HTMLElement>): void {
  * @param event - The submenu search's keydown.
  */
 export function closeSubmenuOnBackspace(event: KeyboardEvent<HTMLInputElement>): void {
-  if (event.repeat || !isBackspaceOnEmpty(event)) {
+  if (!isBackspaceOnEmpty(event)) {
     return;
   }
   const input = event.currentTarget;

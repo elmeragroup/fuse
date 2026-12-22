@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { expectFocusRing } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
 import { finishPopupEntrance } from "../../fuse/test/screenshot-pixels.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
@@ -457,6 +458,19 @@ describe("Combobox with chips", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(chip("Apple")));
     await userEvent.keyboard("{ArrowRight}");
     await expect.element(input()).toHaveFocus();
+  });
+
+  it("keeps the chips when a held Backspace clears the text, and removes the last on a fresh press", async () => {
+    mount({ multiple: true, value: ["apple", "banana", "cherry"] });
+    inputElement().focus();
+    await userEvent.keyboard("a");
+    await whileKeyHeld("Backspace", async (repeat) => {
+      await repeat();
+      await repeat();
+    });
+    await expect.element(input()).toHaveValue("");
+    await userEvent.keyboard("{Backspace}");
+    await expect.poll(() => picks().element().textContent).toBe("apple+banana");
   });
 
   it("draws a chip label with a false hole in the label span and names its remove button with the whole label", async () => {

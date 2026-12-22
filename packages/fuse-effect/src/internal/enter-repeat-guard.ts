@@ -2,7 +2,12 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 
-import { isHTMLElement, isKeyboardEvent, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
+import {
+  isHTMLElement,
+  isHTMLElementNamed,
+  isKeyboardEvent,
+  isShadowRoot,
+} from "@elmeragroup/fuse-core/dom/dom-node";
 import { guardImplicitSubmit } from "@elmeragroup/fuse-core/dom/implicit-submit";
 
 import { listenerMount, mountPart } from "./element-mount";
@@ -56,18 +61,18 @@ export const GuardRepeatedEnter = Mount.makeStream(
 export const EnterRepeatGuard = mountPart("FuseEnterRepeatGuard", GuardRepeatedEnter);
 
 /**
- * The guard for a kit input that picks its highlighted row on Enter. The kit picks on a canceled
- * keydown too, so this guard also stops each repeat before the kit's handlers run. The host calls
- * them from a capture listener on the app's container, so the guard listens above it: on the
- * document, or on the host of the shadow root the input is in, because that shadow root can be the
- * container itself. No handler in the app gets the repeat.
+ * Cancels the keydowns of a focused kit input that `matches` names and stops them before the kit's
+ * handlers run, because the kit acts on a canceled keydown too. The host calls those handlers from
+ * a capture listener on the app's container, so this one listens above it: on the document, or on
+ * the host of the shadow root the input is in, because that shadow root can be the container
+ * itself. No handler in the app gets the keydown.
  */
-export const StopRepeatedEnter = listenerMount("Fuse.StopRepeatedEnter", (input) => {
+const stopKeys = (input: HTMLElement, matches: (event: KeyboardEvent) => boolean) => {
   const tree = treeOf(input);
   const root = isShadowRoot(tree) ? tree.host : tree;
   const stop = (event: Event) => {
     // On a shadow root's host the event's target is the host, so read which element has focus.
-    if (tree.activeElement !== input || !isKeyboardEvent(event, input) || !isRepeatedEnter(event)) return;
+    if (tree.activeElement !== input || !isKeyboardEvent(event, input) || !matches(event)) return;
     event.preventDefault();
     event.stopPropagation();
   };
@@ -75,4 +80,27 @@ export const StopRepeatedEnter = listenerMount("Fuse.StopRepeatedEnter", (input)
   return () => {
     root.removeEventListener("keydown", stop, true);
   };
-});
+};
+
+/**
+ * The guard for a kit input that picks its highlighted row on Enter. It stops each repeat of a held
+ * Enter, so the key picks only the row its first press chose.
+ */
+export const StopRepeatedEnter = listenerMount("Fuse.StopRepeatedEnter", (input) =>
+  stopKeys(input, isRepeatedEnter)
+);
+
+const StopRepeatedBackspace = listenerMount("Fuse.StopRepeatedBackspace", (input) =>
+  stopKeys(
+    input,
+    (event) =>
+      event.key === "Backspace" && event.repeat && isHTMLElementNamed(input, "input") && input.value === ""
+  )
+);
+
+/**
+ * The guard for the kit's chips input as a headless part, as the kit draws its own behavior. The
+ * kit removes a chip on every Backspace in the empty input. `root`, on that input, stops the
+ * repeats, so a Backspace held to clear the text removes no chip.
+ */
+export const BackspaceRepeatGuard = mountPart("FuseBackspaceRepeatGuard", StopRepeatedBackspace);

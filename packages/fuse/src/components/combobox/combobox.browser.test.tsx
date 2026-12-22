@@ -7,6 +7,7 @@ import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { expectFocusRing } from "../../../test/assert-focus-ring";
 import { expectStateFill, insetOutline } from "../../../test/forced-highlight";
+import { whileKeyHeld } from "../../../test/key-hold";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
 import { finishPopupEntrance, pixelContrast } from "../../../test/screenshot-pixels";
@@ -456,6 +457,35 @@ describe("Combobox", () => {
 
     await userEvent.keyboard("{ArrowRight}");
     await expect.element(page.getByRole("combobox", { name: "Fruit", exact: true })).toHaveFocus();
+  });
+
+  it("keeps the chips when a held Backspace clears the text, and removes the last on a fresh press", async () => {
+    const onValueChange = vi.fn<(value: string[]) => void>();
+    renderCombobox(
+      <Combobox.Root
+        items={[...FRUITS]}
+        multiple
+        defaultValue={["Apple", "Banana", "Cherry"]}
+        onValueChange={onValueChange}>
+        <Combobox.Chips aria-label="Selected fruit">
+          <Combobox.Value>
+            {(value: string[]) => value.map((item) => <Combobox.Chip key={item}>{item}</Combobox.Chip>)}
+          </Combobox.Value>
+          <Combobox.ChipsInput aria-label="Fruit" />
+        </Combobox.Chips>
+      </Combobox.Root>
+    );
+    const input = comboboxNamed("Fruit");
+    input.focus();
+    await userEvent.keyboard("a");
+    await whileKeyHeld("Backspace", async (repeat) => {
+      await repeat();
+      await repeat();
+    });
+    expect(input.value).toBe("");
+    expect(onValueChange).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Backspace}");
+    expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([["Apple", "Banana"]]);
   });
 
   it("names the chip-remove button Remove alone when neither children nor itemToStringLabel yield text", () => {

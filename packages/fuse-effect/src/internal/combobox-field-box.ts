@@ -10,6 +10,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import type { InputGroupSize } from "../input-group";
 import { ENABLED, drawButton, nativeButtonAttributes } from "./button-surface";
 import type { ButtonStatus } from "./button-surface";
+import { BackspaceRepeatGuard } from "./enter-repeat-guard";
 import { failureBoundary } from "./failure-boundary";
 import type { FailureBoundary } from "./failure-boundary";
 import { AddonFocus, drawInputGroupRoot } from "./input-group-root";
@@ -159,11 +160,13 @@ export type ListOwners = {
   readonly adapter: Component.Headless.Parts<typeof Positioner>;
   /** The guard on the list, inline or in a popup, that keeps a resting pointer from moving the highlight. */
   readonly still: Component.Headless.Parts<typeof StillPointerGuard>;
+  /** The guard on a chips input that keeps a held Backspace from removing chips. Only chips use it. */
+  readonly backspace: Component.Headless.Parts<typeof BackspaceRepeatGuard>;
 };
 
 /**
  * Draws a combobox's or an autocomplete's parts inside the owners both share, the field box's addon
- * click, the list's positioner and the still-pointer guard, so each component's view stays one
+ * click, the list's positioner and the pointer and Backspace guards, so each component's view stays one
  * level deep. None of them re-renders on its own, so they sit inside the kit's view. Each owner
  * takes the kit call's `fallback` and `onFailure`. If the view throws, the innermost owner shows the
  * consumer's `fallback` and calls its `onFailure`.
@@ -187,7 +190,14 @@ export const withListOwners = <Msg, R, RF>(
       Positioner(h, {
         ...boundary,
         view: (adapter) =>
-          StillPointerGuard(h, { ...boundary, view: (still) => options.view({ focus, adapter, still }) }),
+          StillPointerGuard(h, {
+            ...boundary,
+            view: (still) =>
+              BackspaceRepeatGuard(h, {
+                ...boundary,
+                view: (backspace) => options.view({ focus, adapter, still, backspace }),
+              }),
+          }),
       }),
   });
 };
