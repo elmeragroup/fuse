@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { Activity, useLayoutEffect } from "react";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -132,6 +132,27 @@ describe("useColorScheme", () => {
 });
 
 describe("forced color-scheme", () => {
+  it("forces the document only while an Activity shows the ForceColorScheme", async () => {
+    const tree = (mode: "visible" | "hidden") => (
+      <ThemeProvider theme={fkasPrivate} defaultColorScheme="light" enableSystem={false}>
+        <Activity mode={mode}>
+          <ForceColorScheme value="dark" />
+        </Activity>
+        <ColorSchemeOutput />
+      </ThemeProvider>
+    );
+    const scheme = () => document.documentElement.getAttribute("data-theme");
+    const { host, rerender } = render(tree("hidden"));
+    await mountedColorScheme(host, "neutral-fkas-private:light/light");
+    expect(scheme()).toBe("light");
+    rerender(tree("visible"));
+    await mountedColorScheme(host, "neutral-fkas-private:light/dark");
+    expect(scheme()).toBe("dark");
+    rerender(tree("hidden"));
+    await mountedColorScheme(host, "neutral-fkas-private:light/light");
+    expect(scheme()).toBe("light");
+  });
+
   it("applies the innermost lock on the first commit of nested ForceColorScheme", async () => {
     window.localStorage.setItem(DEFAULT_COLOR_SCHEME_STORAGE_KEY, "dark");
     document.documentElement.setAttribute("data-theme", "dark");
