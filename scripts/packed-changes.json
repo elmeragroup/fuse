@@ -1,4 +1,4 @@
 {
-  "fuse-effect types declaration internal/polar-core.d.ts": "57f1fdd474bb3ac70c2d225595b3c0f92b4a6e5d892ef1d64901d50af1ec7288 -> c41fc37b89f7bed39af899d815d38dc1e1fcd45d930a246b194d8f0b44ff02d6",
-  "fuse-effect types declaration internal/polar-model.d.ts": "355139fea1c7b745403c1796b2a32e709a79299a80abd1b40522812036e7c89e -> d82647dab417f8181a631930478a331a0ed077551b09475eb9293d53d7f1d122"
+  "fuse types declaration components/carousel/carousel-context.d.ts": "c4c5517c5016a46bf8ce766933945f541c331d8dc0955a0d131cdb1817a374f6 -> e3e47dad903c6056fec36bb3da263eab17cac5cb173cce470ab25eca567c6b29",
+  "fuse types declaration components/carousel/carousel-rotation.d.ts": "absent -> b15cefb13eb386c047377c871777f2c9ce45f04b67f13c6f1c1440edf9d0b74a"
 }

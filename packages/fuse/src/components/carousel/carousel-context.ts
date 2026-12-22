@@ -7,6 +7,8 @@ import type {
   CarouselSnapshot,
 } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
 
+import type { AutoplayMount } from "./carousel-rotation";
+
 /** Why the page changed, as `onIndexChange` reports it. */
 export type CarouselIndexChangeReason =
   /** A swipe, wheel turn, keyboard scroll or focus scroll of the viewport. */
@@ -88,8 +90,8 @@ export type CarouselWiring = {
   readonly registerSlide: (element: HTMLElement) => () => void;
   /** Changes the page for a control's reason. A control press stops rotation. */
   readonly navigate: (index: number, reason: CarouselControlReason) => void;
-  /** Mounts `Carousel.Autoplay`. The returned function unmounts it. */
-  readonly mountAutoplay: () => () => void;
+  /** Mounts `Carousel.Autoplay`, new or shown again. The returned function unmounts it. */
+  readonly mountAutoplay: (reason: AutoplayMount) => () => void;
   /** Sets the rotation's delay, in milliseconds. It keeps the user's choice to play or stop. */
   readonly setAutoplayDelay: (delay: number) => void;
   /**

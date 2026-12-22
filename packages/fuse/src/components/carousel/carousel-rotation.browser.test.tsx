@@ -5,7 +5,7 @@
  * from the rotation control, which then keeps it running. Under WCAG 2.2.2, rotation the user did
  * not ask for stays stopped.
  */
-import { useState, createElement } from "react";
+import { Activity, useState, createElement } from "react";
 import type { ReactElement } from "react";
 
 import { createPortal } from "react-dom";
@@ -173,6 +173,29 @@ describe("Carousel autoplay", () => {
     await clickHeld(roleNamed("button", "Slower"));
     await nextFrames(2);
     expect(roleNamed("button", "Start automatic slide show")).toBeInstanceOf(HTMLButtonElement);
+    await staysOnFirstPage();
+  });
+
+  it("stays stopped when an Activity hides the carousel and shows it again", async () => {
+    function Hideable(): ReactElement {
+      const [hidden, setHidden] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setHidden((current) => !current)}>
+            Toggle
+          </button>
+          <Activity mode={hidden ? "hidden" : "visible"}>
+            <AutoplayFixture />
+          </Activity>
+        </>
+      );
+    }
+    renderThemed(<Hideable />);
+    roleNamed("button", "Stop automatic slide show").click();
+    await clickHeld(roleNamed("button", "Toggle"));
+    await pollFrames(() => page.getByRole("region", { name: "Offers" }).query() === null, true);
+    await clickHeld(roleNamed("button", "Toggle"));
+    await pollFrames(() => rotationControl("Start") !== null, true);
     await staysOnFirstPage();
   });
 

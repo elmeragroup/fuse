@@ -35,9 +35,16 @@ function serverDocumentHidden(): boolean {
  * `unread` comes first. It means an Autoplay mounted and the Root has not yet read whether keyboard
  * focus is already inside it, so nothing rotates. Mounting an Autoplay returns to it; the Root's next
  * layout effect reads the Root and settles it as `stopped` or `auto`. Changing the delay keeps
- * the choice.
+ * the choice, and so does hiding the Autoplay and showing it again.
  */
 type RotationChoice = "unread" | "auto" | "playing" | "stopped";
+
+/**
+ * Why an Autoplay's effects run: it is `new`, or React ran them before and runs them again, as when
+ * an `Activity` or a Suspense boundary that hid it shows it. React keeps a hidden Autoplay's state
+ * and tears down only its effects, so an effect alone cannot tell the two apart.
+ */
+export type AutoplayMount = "new" | "again";
 
 /** What the Root reads from its rotation. */
 export type Rotation = {
@@ -49,8 +56,11 @@ export type Rotation = {
   readonly play: () => void;
   /** Stops rotation until `play`. */
   readonly stop: () => void;
-  /** Mounts a `Carousel.Autoplay`, which resets the choice. The returned function unmounts it. */
-  readonly mount: () => () => void;
+  /**
+   * Mounts a `Carousel.Autoplay`. A new one resets the choice, and one that shows again keeps what
+   * the user chose. The returned function unmounts it.
+   */
+  readonly mount: (reason: AutoplayMount) => () => void;
   /** Sets how long each page shows, in milliseconds. It keeps the user's choice. */
   readonly setDelay: (delay: number) => void;
   /** The Root's element, which an Autoplay mounting late reads hover and focus from. */
@@ -144,9 +154,10 @@ export function useCarouselRotation(
   // finds no Autoplay mounted. So mounting only marks the choice `unread`, which rotates nothing,
   // and the Root reads itself in its own layout effect after the commit that mounted the Autoplay.
   // That commit has attached every ref and applied every `autoFocus`, and the read comes before
-  // paint and before any rotation timer, which waits for a settled choice.
-  const mount = useCallback(() => {
-    setChoice("unread");
+  // paint and before any rotation timer, which waits for a settled choice. An Autoplay that shows
+  // again reads the Root again too, unless the user had started or stopped it.
+  const mount = useCallback((reason: AutoplayMount) => {
+    setChoice((current) => (reason === "new" || current === "auto" ? "unread" : current));
     return () => setDelay(null);
   }, []);
   useLayoutEffect(() => {

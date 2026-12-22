@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { MouseEvent, ReactElement, ReactNode } from "react";
 
 import { mergeProps } from "@base-ui/react/merge-props";
@@ -356,8 +356,14 @@ export function CarouselAutoplay({
   const strings = useLocalizedStrings(carouselStrings);
   const { mountAutoplay, setAutoplayDelay } = wiring;
 
-  // Mounting resets the user's choice; a new delay keeps it, so a stopped carousel stays stopped.
-  useLayoutEffect(() => mountAutoplay(), [mountAutoplay]);
+  // Mounting resets the user's choice. A new delay keeps it, and so does showing a hidden Autoplay
+  // again, which reruns this effect, so a stopped carousel stays stopped.
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    const reason = mounted.current ? "again" : "new";
+    mounted.current = true;
+    return mountAutoplay(reason);
+  }, [mountAutoplay]);
   useLayoutEffect(() => setAutoplayDelay(delay), [setAutoplayDelay, delay]);
 
   return (
