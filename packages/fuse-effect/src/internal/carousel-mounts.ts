@@ -227,8 +227,9 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
  * Runs rotation on the root, as React Fuse's `useCarouselRotation` does. While `autoplay` is on it
  * reports a mouse or pen over the root, keyboard focus moving into it, the document's visibility
  * and the motion preference. Turning `autoplay` on reads the root as it is: hover already over it
- * pauses rotation, and keyboard focus already inside stops it. While `running`, each page's delay
- * ends in `Rotated`, counted afresh whenever the page, the page count or the delay changes.
+ * pauses rotation, and keyboard focus already inside stops it. While `running`, every delay ends in
+ * `Rotated`, so a consumer that keeps its page is asked again after each one. The delay counts afresh
+ * whenever the page, the page count or the delay changes.
  */
 export const TrackRotation = Mount.makeStream(
   "Fuse.Carousel.TrackRotation",
@@ -261,7 +262,10 @@ export const TrackRotation = Mount.makeStream(
         clearTimeout(timer);
         timer =
           current.enabled && current.running
-            ? setTimeout(() => send(CarouselMessage.Rotated()), current.delay)
+            ? setTimeout(() => {
+                arm();
+                send(CarouselMessage.Rotated());
+              }, current.delay)
             : undefined;
       };
       // A touch enters and leaves with the finger, so it never hovers; its drag stops rotation.

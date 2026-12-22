@@ -82,7 +82,8 @@ export type CarouselRootProps = Omit<
     /**
      * Called on every page change, with its reason: `"scroll"`, `"previous"`, `"next"`,
      * `"indicator"`, `"autoplay"` or `"action"`. A controlled Root that does not take the new
-     * `index` scrolls back to its own once the user's scroll ends.
+     * `index` scrolls back to its own once the user's scroll ends. An app that keeps its page gets
+     * the `"autoplay"` call again after every delay.
      */
     onIndexChange?: (index: number, details: CarouselIndexChangeDetails) => void;
     /**
