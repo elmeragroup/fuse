@@ -1,4 +1,4 @@
-import { Activity, Suspense, use, useState } from "react";
+import { Activity, Suspense, use, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { MetadataJson } from "libphonenumber-js/core";
@@ -369,6 +369,38 @@ describe("PhoneNumberField country order", () => {
     expect(roleNamed("button", "+43 Østerrike").textContent).toContain("+43");
     expect(change).not.toHaveBeenCalled();
     expect(countryChange).not.toHaveBeenCalled();
+  });
+
+  it("highlights the selected country when the app opens the picker from an effect", async () => {
+    const change = vi.fn();
+    const countryChange = vi.fn();
+    function Onboarding() {
+      useEffect(() => roleNamed("button", "+43 Österrike").click(), []);
+      return (
+        <PhoneNumberField
+          label="Mobile"
+          metadata={threeCountries}
+          defaultCountryCode="AT"
+          defaultValue="+43123456789"
+          onChange={change}
+          onCountryChange={countryChange}
+        />
+      );
+    }
+    renderField(<Onboarding />, "sv-SE");
+    await expect.element(page.getByRole("listbox")).toBeInTheDocument();
+    // Sydafrika, Åland, Österrike
+    expect(optionFlagCodes()).toEqual(["ZA", "AX", "AT"]);
+    await expect.poll(() => highlightedFlagCode("sv-SE")).toBe("AT");
+
+    await expect.element(countrySearch(SEARCH_COUNTRIES_COPY["sv-SE"])).toHaveFocus();
+    // Enter picks the highlighted row, so it keeps the country and its number.
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => {
+      expect(page.getByRole("listbox").query()).toBeNull();
+    });
+    expect(countryChange).not.toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
   });
 
   it("selects the sorted row the keyboard lands on", async () => {

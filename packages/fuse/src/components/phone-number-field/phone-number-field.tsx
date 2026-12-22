@@ -10,7 +10,6 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import { useFormContext } from "@base-ui/react/internals/form-context";
 import { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 import type { CountryCode, MetadataJson } from "libphonenumber-js/core";
-import { flushSync } from "react-dom";
 
 import {
   countryNameResolver,
@@ -362,6 +361,71 @@ function isSameCountry(left: PhoneNumberCountry, right: PhoneNumberCountry): boo
   return left.code === right.code;
 }
 
+type CountryPickerRootProps = Omit<
+  ComboboxPrimitive.Root.Props<PhoneNumberCountry>,
+  "items" | "itemToStringLabel" | "open" | "onOpenChange"
+> & {
+  /** The countries on offer, in metadata order. */
+  readonly countries: readonly PhoneNumberCountry[];
+  readonly locale: string;
+};
+
+/**
+ * The country picker's Combobox root, with its open state, row order and row labels. A field with
+ * one country renders no picker, so this state goes with it and the picker comes back closed.
+ */
+function CountryPickerRoot({ countries, locale, ...props }: CountryPickerRootProps): ReactElement {
+  // Combobox.Root stringifies the selected item on mount; names are only needed
+  // once the popup is open, for the list rows and the filter. It stays true: Base UI still filters
+  // with itemToStringLabel through the exit transition; setting it back to false as the picker
+  // closes would switch labels from names to ISO codes and flash the empty state.
+  const countryPickerOpenRef = useRef(false);
+  // The locale whose name order the picker rows follow, taken as the picker opens; null until
+  // the first open. A locale change shows in the order at the next open, so it cannot move
+  // the highlight of an open picker onto another country.
+  const [rowOrderLocale, setRowOrderLocale] = useState<string | null>(null);
+  // Whether the picker shows. Base UI finds the selected row's index only while the popup is
+  // closed, so an opening picker first commits its sorted rows as `ordering`, and opens in the next
+  // commit. The popup then highlights the selected country rather than whichever took its old index.
+  const [picker, setPicker] = useState<"closed" | "ordering" | "open">("closed");
+  // Stable between keystrokes: a new identity makes Base UI re-filter and re-scan every row,
+  // though the picker is closed. Names are only needed once the popup is open (rows and filter).
+  const countryToStringLabel = useCallback(
+    (country: PhoneNumberCountry) =>
+      countryPickerOpenRef.current ? countryNameResolver(locale)(country.code) : country.code,
+    [locale]
+  );
+  // Metadata order resolves no name, so it holds until the first open. The field's state hook keeps
+  // that order for its own lookups; only the rows the picker shows are sorted.
+  const pickerCountries = useMemo(
+    () => (rowOrderLocale === null ? countries : sortByCountryName(countries, rowOrderLocale)),
+    [rowOrderLocale, countries]
+  );
+
+  useLayoutEffect(() => {
+    if (picker !== "ordering") return;
+    // On the first open the labels switch to names only after the sorted rows commit: switching
+    // them in that commit too loses the highlight.
+    countryPickerOpenRef.current = true;
+    // oxlint-disable-next-line react/set-state-in-effect -- the render after this commit is the point: Base UI has to see the sorted rows committed while the popup is closed
+    setPicker("open");
+  }, [picker]);
+
+  return (
+    <ComboboxPrimitive.Root
+      {...props}
+      items={pickerCountries}
+      itemToStringLabel={countryToStringLabel}
+      locale={locale}
+      open={picker === "open"}
+      onOpenChange={(open) => {
+        if (open) setRowOrderLocale(locale);
+        setPicker(open ? "ordering" : "closed");
+      }}
+    />
+  );
+}
+
 /**
  * A labeled phone number field with a country picker, over Field and InputGroup. The country
  * popup is the library's `Combobox.Content`, `List`, `Item` and `Empty`. Its Root, the flag
@@ -409,13 +473,6 @@ export function PhoneNumberField({
   // Anchor the country popover to the whole field box (InputGroup), not the flag
   // trigger, so its left edge lines up with the field rather than inset to the flag.
   const inputGroupRef = useRef<HTMLDivElement>(null);
-  // Combobox.Root stringifies the selected item on mount; names are only needed
-  // once the popup is open, for the list rows and the filter.
-  const countryPickerOpenRef = useRef(false);
-  // The locale whose name order the picker rows follow, taken as the picker opens; null until
-  // the first open. A locale change shows in the order at the next open, so it cannot move
-  // the highlight of an open picker onto another country.
-  const [rowOrderLocale, setRowOrderLocale] = useState<string | null>(null);
   const strings = useLocalizedStrings(phoneNumberFieldStrings);
   const resolvedSelectCountryLabel = selectCountryLabel ?? strings.format("selectCountry");
   const resolvedSearchCountriesLabel = searchCountriesLabel ?? strings.format("searchCountries");
@@ -434,13 +491,6 @@ export function PhoneNumberField({
   });
   useFormReset(numberInputRef, phone.onReset);
   const getCountryName = useMemo(() => countryNameResolver(locale), [locale]);
-  // Stable between keystrokes: a new identity makes Base UI re-filter and re-scan every row,
-  // though the picker is closed. Names are only needed once the popup is open (rows and filter).
-  const countryToStringLabel = useCallback(
-    (country: PhoneNumberCountry) =>
-      countryPickerOpenRef.current ? getCountryName(country.code) : country.code,
-    [getCountryName]
-  );
 
   // A Form reads the submitted number at submit time, after the commit that last changed it.
   const submittedValueRef = useRef(phone.outputValue);
@@ -459,13 +509,6 @@ export function PhoneNumberField({
     clearedValueRef.current = phone.outputValue;
     if (name) clearErrors(name);
   }, [phone.outputValue, name, clearErrors]);
-
-  // Metadata order resolves no name, so it holds until the first open. The hook keeps that
-  // order for its own lookups; only the rows the picker shows are sorted.
-  const pickerCountries = useMemo(
-    () => (rowOrderLocale === null ? phone.countries : sortByCountryName(phone.countries, rowOrderLocale)),
-    [rowOrderLocale, phone.countries]
-  );
 
   // Input drops the undefined keys, so they cannot erase its Field id, label or description.
   const ariaProps = {
@@ -538,33 +581,16 @@ export function PhoneNumberField({
           </InputGroupAddon>
         ) : (
           <CountryPickerScope>
-            <ComboboxPrimitive.Root
-              items={pickerCountries}
+            <CountryPickerRoot
+              countries={phone.countries}
               value={phone.country}
               onValueChange={(next) => {
                 if (!isEditable) return;
                 phone.selectCountry(next?.code);
                 requestAnimationFrame(() => numberInputRef.current?.focus());
               }}
-              itemToStringLabel={countryToStringLabel}
               itemToStringValue={countryCodeOf}
               isItemEqualToValue={isSameCountry}
-              onOpenChange={(open) => {
-                // Only latch open. Base UI still filters with itemToStringLabel through
-                // the exit transition; flipping this back to false here would switch
-                // labels from names to ISO codes and flash the empty state.
-                if (open) {
-                  // Base UI calls this before it commits `open`, and finds the selected row's
-                  // index only while the popup is closed. The sorted rows commit first, in their
-                  // own render, so the popup opens highlighting the selected country rather than
-                  // whichever took its old index. On the first open the labels switch to names
-                  // only after that render: switching them in it too loses the highlight.
-                  if (rowOrderLocale !== locale) {
-                    flushSync(() => setRowOrderLocale(locale));
-                  }
-                  countryPickerOpenRef.current = true;
-                }
-              }}
               disabled={isDisabled}
               readOnly={isReadOnly}
               autoComplete={autoComplete}
@@ -618,7 +644,7 @@ export function PhoneNumberField({
                   )}
                 </ComboboxList>
               </ComboboxContent>
-            </ComboboxPrimitive.Root>
+            </CountryPickerRoot>
           </CountryPickerScope>
         )}
         <SubmittedValueControl getSubmittedValue={getSubmittedValue}>
