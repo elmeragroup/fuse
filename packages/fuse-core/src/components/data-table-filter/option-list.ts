@@ -277,11 +277,9 @@ export type ValueOrder = {
 };
 
 /**
- * A list's order against the field's current options, for an action that must reach every option
- * while the list stays open. Options that are still offered keep their place, taken as the list
- * opened, with their current labels. Options offered since then follow the rest in config order,
- * and options the field no longer offers drop out. The rows the list renders keep the order it
- * opened with.
+ * A list's order against the field's current options. Options that are still offered keep their
+ * place, taken as the list opened, with their current labels. Options offered since then follow the
+ * rest in config order, and options the field no longer offers drop out.
  *
  * @param order - The list's order, taken as it opened.
  * @param options - The field's current options.
@@ -302,6 +300,22 @@ export function currentOrder<TIcon>(
     pinned: kept(order.pinned),
     rest: [...kept(order.rest), ...options.filter((option) => !seen.has(option.value))],
   };
+}
+
+/**
+ * An open list's rows: `currentOrder`, with every option the list opened with. One the field no
+ * longer offers keeps its row until the list closes, so the rows below it, and a highlight on one
+ * of them, do not move.
+ *
+ * @param order - The list's order, taken as it opened.
+ * @param options - The field's current options.
+ * @returns The rows' order.
+ */
+export function openRows<TIcon>(
+  order: OptionOrder<TIcon>,
+  options: readonly FilterOption<string, TIcon>[]
+): OptionOrder<TIcon> {
+  return currentOrder(order, [...order.pinned, ...order.rest, ...options]);
 }
 
 /**

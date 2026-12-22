@@ -419,7 +419,7 @@ export type ValueList = {
   readonly fieldId: string;
   /** The listed field. */
   readonly field: ListField<ReactNode>;
-  /** The list's order, fixed as it opened. */
+  /** The order of the list's rows: the one it took as it opened, then options offered since. */
   readonly order: OptionOrder<ReactNode>;
   /** The list's search. */
   readonly query: string;

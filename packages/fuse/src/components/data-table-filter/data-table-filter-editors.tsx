@@ -31,6 +31,7 @@ import {
   LIST_KINDS,
   listSource,
   matchOptions,
+  openRows,
   OPTION_LIMIT,
   pickedValues,
   snapshotOrder,
@@ -112,8 +113,9 @@ function OptionEditorBody({
   const picked = pickedValues(field, filter);
   const source = listSource(field, { yes: meta.format("yes"), no: meta.format("no") });
   // The order is taken once, as the editor mounts, so a toggle never moves a row. Counts that
-  // arrive later update in place.
-  const [order] = useState(() => snapshotOrder(source, picked, counts));
+  // arrive later update in place, and options that arrive later follow the rest.
+  const [openedOrder] = useState(() => snapshotOrder(source, picked, counts));
+  const order = openRows(openedOrder, source.options);
   const [query, setQuery] = useState("");
   const contains = useContains(meta.locale);
   const matches = matchOptions(order, query, contains, OPTION_LIMIT);

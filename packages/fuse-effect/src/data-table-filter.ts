@@ -135,8 +135,9 @@
  *   keyboard stays down. The kit's menu keeps a submenu open only while focus stays on its row or
  *   inside it.
  * - An open value list keeps the order it took as it opened, its picked values and the rest, as
- *   React Fuse's does, with the current labels and live counts. An option the field offers only since the list opened follows the others, where
- *   React Fuse's open list leaves it out.
+ *   React Fuse's does, with the current labels and live counts. An option the list opened
+ *   with that the field no longer offers leaves at once, where React Fuse's open list keeps its row
+ *   until it closes.
  * - Each editor marks its first control `autofocus`, which the kit popover's and menu's initial
  *   focus read, where Base UI's `initialFocus` takes a ref.
  * - `valuesFooter` draws one footer for every value list, the submenus' and the option editor's, as
