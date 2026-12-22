@@ -7,7 +7,7 @@ import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-i
 /** How many values one source keeps, so two charts on one array keep their own. */
 const KEPT_PER_SOURCE = 4;
 
-/** The values one source keeps, newest first, each with the inputs it was built from. */
+/** The values one source keeps, last used first, each with the inputs it was built from. */
 export type KeptEntries<V> = readonly {
   readonly key: string;
   readonly icons: readonly unknown[];
@@ -16,7 +16,8 @@ export type KeptEntries<V> = readonly {
 
 /**
  * Finds the value kept for a source, its other inputs serialized as a key, and its icon functions,
- * which no key can hold and which match by identity. On a miss it builds the value and keeps it.
+ * which no key can hold and which match by identity. On a miss it builds the value and keeps it, and
+ * drops the one used longest ago once the source holds more than `KEPT_PER_SOURCE`.
  */
 export type Kept<S extends WeakKey, V> = (
   source: S,
@@ -37,7 +38,10 @@ export const createKept =
   (source, key, icons, make) => {
     const entries = store.get(source) ?? [];
     const found = entries.find((entry) => entry.key === key && sameItems(entry.icons, icons));
-    if (found !== undefined) return found.value;
+    if (found !== undefined) {
+      if (found !== entries[0]) store.set(source, [found, ...entries.filter((entry) => entry !== found)]);
+      return found.value;
+    }
     const value = make();
     store.set(source, [{ key, icons, value }, ...entries].slice(0, KEPT_PER_SOURCE));
     return value;
