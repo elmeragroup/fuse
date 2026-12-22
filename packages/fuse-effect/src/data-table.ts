@@ -210,19 +210,19 @@
  *   does. A native listener around it hears the keys the handle leaves alone, as a React Fuse
  *   handler does.
  * - The page the table shows is the state's held to the last page of a known total, the client's
- *   count or the server's `total`, and the status and every move read that page. React Fuse reads
- *   the state's own index, so a server total that shrinks under a later page shows "Page 9 of 2"
- *   there. `derive` holds only the index it shows, in the snapshot's `state`, and leaves the
- *   consumer's index as it is, so the server request still reads it.
+ *   count or the server's `total`, and the status and every move read that page, as in React Fuse's
+ *   pagination. `derive` also holds the index in the snapshot's `state`, where React Fuse's table
+ *   keeps its own. It leaves the consumer's index as it is, so the server request still reads it.
  * - Under manual paging, a state index past the server's known last page names that last page in
  *   the snapshot's `refetch`. Until the state names it, the snapshot holds no rows, even rows the
  *   server sent for the later page, the table shows as loading, and Last moves to it. The consumer
  *   reads `refetch` where the server's answer arrives, sets the state's page index to it and fetches
- *   that page, or waits for Last. React Fuse shows "No results." there, with Last disabled.
+ *   that page, or waits for Last. React Fuse shows the rows the server sent there, or "No results."
+ *   for none, and its Last moves to that page too.
  * - Under manual paging without a `total`, the total is unknown with no page after this one. The
  *   status reads "Page N", Previous follows the page index, and Next and Last stay disabled. React
- *   Fuse counts the pages the source's one page of rows fills against the state's own index there,
- *   so it reads "Page 4 of 1" with the same moves open. Give a server-paged table its `total`.
+ *   Fuse counts the pages the source's one page of rows fills there, so it reads "Page 1 of 1" with
+ *   only Last open past the first page. Give a server-paged table its `total`.
  * - A page move lands on the page the status names, without TanStack's page mutators, since the
  *   gate has already decided it. A move or a page-size pick that would land past the largest safe
  *   page index does nothing, and the pager disables that move.
@@ -612,6 +612,8 @@ export type Source<Row> = {
    * The page total under manual paging, which alone decides Next and Last. `{ kind: "known",
    * pageCount }` reads "Page N of M". `{ kind: "unknown", hasMore }`, for a cursor API, reads "Page
    * N" and keeps Last disabled. Left out, it reads as an unknown total with no page after this one.
+   * Keep passing the last known total while a page loads, because a count of zero reads as one empty
+   * page, which the snapshot's `refetch` then names from any later page.
    */
   readonly total?: PaginationTotal | undefined;
   /**

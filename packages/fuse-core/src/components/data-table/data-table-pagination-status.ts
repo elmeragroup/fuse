@@ -20,7 +20,7 @@ export type PaginationTotal =
 export type PageStatus =
   | {
       readonly kind: "known";
-      /** One-based current page. */
+      /** One-based current page, at most `pageCount`. */
       readonly page: number;
       /** Total pages, at least one. */
       readonly pageCount: number;
@@ -42,11 +42,13 @@ function knownPageCount(pageCount: number): number {
 /**
  * Resolves the controls for a page. The total is the only source of Next and Last, because
  * TanStack's `getCanNextPage()` reads the `-1` unknown-count sentinel as "always another page".
+ * An index past a known total's last page, as after the total shrank, shows as the last page.
  *
  * @param pageIndex - The zero-based current page index.
  * @param total - The known page count or the unknown total's `hasMore`.
- * @returns The one-based page, the page count when known, and which moves are available. Last is
- * available exactly when the total is known and Next is.
+ * @returns The one-based page, the page count when known, and which moves are available from that
+ * page. With a known total, Last is available when Next is, and also when `pageIndex` lies past the
+ * last page.
  */
 export function pageStatus(pageIndex: number, total: PaginationTotal): PageStatus {
   const index = Number.isFinite(pageIndex) && pageIndex > 0 ? Math.floor(pageIndex) : 0;
@@ -54,11 +56,12 @@ export function pageStatus(pageIndex: number, total: PaginationTotal): PageStatu
     return { kind: "unknown", page: index + 1, canPrevious: index > 0, canNext: total.hasMore };
   }
   const pageCount = knownPageCount(total.pageCount);
+  const shown = Math.min(index, pageCount - 1);
   return {
     kind: "known",
-    page: index + 1,
+    page: shown + 1,
     pageCount,
-    canPrevious: index > 0,
-    canNext: index < pageCount - 1,
+    canPrevious: shown > 0,
+    canNext: shown < pageCount - 1,
   };
 }
