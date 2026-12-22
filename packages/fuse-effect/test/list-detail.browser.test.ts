@@ -11,7 +11,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { pollFrames } from "../../fuse/test/animation-frames.ts";
+import { nextTaskAfterFrame, pollFrames } from "../../fuse/test/animation-frames.ts";
 import { saveFailure } from "../../fuse/test/failure-capture.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -398,6 +398,13 @@ const resize = (width: number, target: HTMLElement = frameIn()): void => {
   void target.offsetWidth;
 };
 
+/** Hides or shows the root's parent, as a tab does its panel, past the size reports of that change. */
+const setHidden = async (hidden: boolean): Promise<void> => {
+  frameIn().style.display = hidden ? "none" : "flex";
+  await nextTaskAfterFrame();
+  await nextTaskAfterFrame();
+};
+
 const openState = (): string | null => page.getByTestId("open-state").element().textContent;
 
 const complementary = () => page.getByRole("complementary");
@@ -526,6 +533,26 @@ describe("ListDetail", () => {
 
     await expect.poll(() => dialog().elements()).toHaveLength(0);
     expect(document.activeElement).toBe(refresh);
+  });
+
+  it("keeps the pane and the draft in it while hidden, and reads its width once shown", async () => {
+    mount();
+    await expect.element(complementary()).toBeVisible();
+    await userEvent.fill(named("textbox", "Comment"), "Call back");
+
+    await setHidden(true);
+
+    // Focus was in the pane, which opens the Sheet when the root narrows. Hiding is no narrowing.
+    expect(openState()).toBe("closed");
+    await setHidden(false);
+    await expect.element(page.getByRole("textbox", { name: "Comment" })).toHaveValue("Call back");
+
+    await setHidden(true);
+    resize(SPLIT_PX - 1);
+    await setHidden(false);
+    await expect.poll(() => complementary().elements()).toHaveLength(0);
+    await userEvent.click(named("button", "Order 4012"));
+    await expect.element(dialog()).toBeVisible();
   });
 
   describe("crossing the breakpoint", () => {

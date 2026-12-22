@@ -126,7 +126,8 @@ export type ListDetailRootProps = useRender.ComponentProps<"div"> & {
  * A list with the detail of its open item: a pane beside the list from the `split` width of the
  * root, and a Sheet over the list below it. The client follows the same container query as the
  * server-rendered CSS, at the root's layout width and the current root font size, and swaps the
- * pane for the Sheet below the breakpoint.
+ * pane for the Sheet below the breakpoint. While an ancestor hides the root, such as a closed tab,
+ * the root keeps its layout and the detail stays mounted.
  */
 export function ListDetailRoot({
   open,
@@ -138,6 +139,7 @@ export function ListDetailRoot({
   children,
   ...props
 }: ListDetailRootProps): ReactElement {
+  const root = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLSpanElement>(null);
   const detail = useRef<HTMLElement | null>(null);
   // The layout the client last read from the container query, unset until its first reading.
@@ -194,6 +196,8 @@ export function ListDetailRoot({
   );
   // The layout the container query last gave, unset until the client first reads it.
   const queried = useRef<ListDetailLayout | undefined>(undefined);
+  // Whether a reading was skipped while the root had no box.
+  const skipped = useRef(false);
   const styled = listDetailVariants({ split, settled: read !== undefined });
 
   // Follows the container query through the probe, which has a box only while it matches. The
@@ -201,6 +205,12 @@ export function ListDetailRoot({
   const reconcile = useStableCallback(() => {
     const element = probe.current;
     if (element === null) {
+      return;
+    }
+    // A root hidden by an ancestor, such as a closed tab, has no width to read a layout from. It
+    // keeps the layout it had, with the draft and the focus in it, until it shows again.
+    skipped.current = root.current?.getClientRects().length === 0;
+    if (skipped.current) {
       return;
     }
     const next: ListDetailLayout = getComputedStyle(element).display === "none" ? "overlay" : "split";
@@ -238,8 +248,20 @@ export function ListDetailRoot({
     if (element === null) {
       return;
     }
-    const observer = new ResizeObserver(reconcile);
+    // The probe has no box in a hidden root or in a narrow one, so it does not report a root that
+    // shows again too narrow for the pane. The root's own box does. The root also reports every
+    // resize, and each reading can call `onOpenChange` again, so its entries count only after a
+    // skipped reading.
+    const observer = new ResizeObserver((entries) => {
+      if (skipped.current || entries.some(({ target }) => target === element)) {
+        reconcile();
+      }
+    });
     observer.observe(element);
+    // A `render` component that drops the ref leaves no root to observe, only the probe.
+    if (root.current !== null) {
+      observer.observe(root.current);
+    }
     return () => {
       observer.disconnect();
     };
@@ -260,7 +282,7 @@ export function ListDetailRoot({
 
   const element = useRender({
     defaultTagName: "div",
-    ref,
+    ref: ref === undefined ? root : [ref, root],
     props: {
       "data-slot": "list-detail",
       "data-layout": layout,

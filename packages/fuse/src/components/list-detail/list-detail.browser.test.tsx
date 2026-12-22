@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
-import { nextFrames } from "../../../test/animation-frames";
+import { nextFrames, nextTaskAfterFrame } from "../../../test/animation-frames";
 import { saveFailure } from "../../../test/failure-capture";
 import { withLocale } from "../../../test/locale-matrix";
 import { popupFocusRestored } from "../../../test/popup-focus";
@@ -213,6 +213,13 @@ function resize(width: number, target: HTMLElement = frame()): void {
   void target.offsetWidth;
 }
 
+/** Hides or shows the root's parent, as a tab does its panel, past the size reports of that change. */
+async function setHidden(hidden: boolean): Promise<void> {
+  frame().style.display = hidden ? "none" : "flex";
+  await nextTaskAfterFrame();
+  await nextTaskAfterFrame();
+}
+
 function openState(): string | null {
   return page.getByTestId("open-state").element().textContent;
 }
@@ -337,6 +344,26 @@ describe("ListDetail", () => {
     await expect
       .element(page.getByTestId("viewport").getByRole("dialog", { name: "Henrik Aasen" }))
       .toBeVisible();
+  });
+
+  it("keeps the pane and the draft in it while hidden, and reads its width once shown", async () => {
+    renderThemed(withLocale("en-US", <Harness width={SPLIT_PX} />));
+    await userEvent.fill(roleNamed("textbox", "Comment"), "Call back");
+
+    await setHidden(true);
+
+    // Focus was in the pane, which opens the Sheet when the root narrows. Hiding is no narrowing.
+    expect(openState()).toBe("closed");
+    expect(dialog().elements()).toHaveLength(0);
+    await setHidden(false);
+    await expect.element(page.getByRole("textbox", { name: "Comment" })).toHaveValue("Call back");
+
+    await setHidden(true);
+    resize(SPLIT_PX - 1);
+    await setHidden(false);
+    await expect.poll(() => complementary().elements()).toHaveLength(0);
+    await userEvent.click(roleNamed("button", "Order 4012"));
+    await expect.element(dialog()).toBeVisible();
   });
 
   describe("crossing the breakpoint", () => {

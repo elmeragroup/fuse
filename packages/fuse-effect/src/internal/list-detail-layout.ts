@@ -139,9 +139,14 @@ const TrackLayout = Mount.makeStream(
       /** The layout the root's width gives now, or `null` without a probe. */
       const layoutNow = (): ListDetailLayoutName | null =>
         isHTMLElement(probe) ? (getComputedStyle(probe).display === "none" ? "overlay" : "split") : null;
+      // Whether a reading was skipped while the root had no box.
+      let skipped = false;
       const measure = (): void => {
         const layout = layoutNow();
-        if (layout === null) return;
+        // A root hidden by an ancestor, such as a closed tab, has no width to read a layout from. It
+        // keeps the layout it had, with the draft and the focus in it, until it shows again.
+        skipped = root.getClientRects().length === 0;
+        if (layout === null || skipped) return;
         const rising = current.open && !wasOpen;
         wasOpen = current.open;
         Queue.offerUnsafe(
@@ -178,11 +183,18 @@ const TrackLayout = Mount.makeStream(
           });
         measure();
       };
-      const observer = new ResizeObserver(measure);
+      // The probe has no box in a hidden root or in a narrow one, so it does not report a root that
+      // shows again too narrow for the pane. The root's own box does. The root also reports every
+      // resize, and each reading can ask for the Sheet to close again, so its entries count only
+      // after a skipped reading.
+      const observer = new ResizeObserver((entries) => {
+        if (skipped || entries.some(({ target }) => target === probe)) measure();
+      });
       return Effect.acquireRelease(
         Effect.sync(() => {
           root.addEventListener("focusin", onFocusIn, { capture: true });
           if (isHTMLElement(probe)) observer.observe(probe);
+          observer.observe(root);
           measure();
         }).pipe(
           Effect.andThen(
