@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { usePathname } from "next/navigation";
 
@@ -98,6 +98,15 @@ export function retryStudio(retry: () => void, session: "keep" | "discard"): voi
   retry();
 }
 
+/** Tells the visitor why a share link changed nothing, and what the studio shows in its place. */
+function toastUnreadableLink(outcome: string): void {
+  studioToasts.add({
+    type: "warning",
+    title: "The link's edits could not be read",
+    description: `It may be damaged or from an older studio. ${outcome}`,
+  });
+}
+
 function isPristine(document: StudioDocument, opening: StudioDocument): boolean {
   return themeSlug(document.theme) === themeSlug(opening.theme) && !hasEdits(document.overrides);
 }
@@ -111,6 +120,10 @@ function isPristine(document: StudioDocument, opening: StudioDocument): boolean 
  * same text. A pristine session clears both. A
  * session the share codec refuses, such as one too large to share, writes neither: both keep the
  * last good text, and a toast says so once until the session fits again.
+ *
+ * A share link that arrives in the open tab, pasted into the address bar or picked from the
+ * bookmarks, opens over the session as one undo step. A toast says so when it replaces edits. The
+ * link of the session already on screen changes nothing.
  *
  * The session outlives the page, but a page link drops the hash, and Back or Forward brings back
  * the hash of an older entry. This hook remembers the last text it wrote, and after every
@@ -145,11 +158,7 @@ export function useStudioPersistence(
     if (hash !== "") {
       loaded = decodeShare(hash);
       if (loaded === undefined) {
-        studioToasts.add({
-          type: "warning",
-          title: "The link's edits could not be read",
-          description: "It may be damaged or from an older studio. The studio opened without them.",
-        });
+        toastUnreadableLink("The studio opened without them.");
       }
     }
     if (loaded === undefined) {
@@ -210,6 +219,27 @@ export function useStudioPersistence(
     }
   }, [pathname]);
 
+  const openLink = useEffectEvent((text: string) => {
+    const linked = decodeShare(text);
+    if (linked === undefined) {
+      toastUnreadableLink("Your edits have not changed.");
+      return;
+    }
+    shared.current = text;
+    // The link of the session on screen changes nothing, so it adds no step and keeps Redo.
+    const current = encodeShare(document);
+    if (current.ok && current.text === text) {
+      return;
+    }
+    if (!isPristine(document, opening)) {
+      studioToasts.add({
+        title: "The link's edits are open",
+        description: "Undo brings back the edits they replaced.",
+      });
+    }
+    dispatch({ type: "open", document: linked });
+  });
+
   useEffect(() => {
     let frame = 0;
     let until = 0;
@@ -224,18 +254,30 @@ export function useStudioPersistence(
         frame = requestAnimationFrame(step);
       }
     };
+    // Next's router and `writeHash` keep a state on every entry they write, so an entry without one
+    // is a fragment the visitor just opened. Back or Forward to an older share hash carries one. The
+    // write without a state makes the router give the entry its own, so a later Back or Forward to it
+    // moves the page and does not open the link again.
+    const onPopState = (event: PopStateEvent) => {
+      const fragment = window.location.hash.slice(1);
+      if (event.state === null && isShareFragment(fragment)) {
+        window.history.replaceState(null, "", window.location.href);
+        openLink(fragment);
+      }
+      follow();
+    };
     const onClick = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest("a[href]") !== null) {
         follow();
       }
     };
     const navigation = "navigation" in window ? window.navigation : undefined;
-    window.addEventListener("popstate", follow);
+    window.addEventListener("popstate", onPopState);
     window.document.addEventListener("click", onClick);
     navigation?.addEventListener("currententrychange", follow);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("popstate", follow);
+      window.removeEventListener("popstate", onPopState);
       window.document.removeEventListener("click", onClick);
       navigation?.removeEventListener("currententrychange", follow);
     };
