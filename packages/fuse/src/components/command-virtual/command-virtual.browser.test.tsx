@@ -140,6 +140,39 @@ describe("CommandVirtual", () => {
     await expect.poll(() => isInView(roleNamed("option", "Meter point 0001"))).toBe(true);
   });
 
+  it("stays where the user scrolled when a refetch returns the same rows as fresh objects", async () => {
+    type Point = { readonly label: string };
+    const fetchPoints = (): Point[] => METER_POINTS.map((label) => ({ label }));
+    const highlighted: (Point | undefined)[] = [];
+    const view = (items: readonly Point[]) =>
+      withLocale(
+        "en-US",
+        <Command.Root
+          items={items}
+          virtualized
+          highlightItemOnHover={false}
+          itemToStringValue={(point) => point.label}
+          onItemHighlighted={(point) => {
+            highlighted.push(point);
+          }}>
+          <Command.Input aria-label="Meter points" />
+          <Command.List render={<CommandVirtual.List />}>
+            {(point: Point) => <Command.Item value={point}>{point.label}</Command.Item>}
+          </Command.List>
+        </Command.Root>
+      );
+    const { rerender } = renderThemed(view(fetchPoints()));
+    await focusInput();
+    await highlightThirdRowAndWheelAway();
+    const scrolled = listbox().scrollTop;
+    const refetched = fetchPoints();
+    rerender(view(refetched));
+    // Base UI reports the third row again, now as the new object.
+    expect(highlighted.at(-1)).toBe(refetched[2]);
+    await nextFrames(2);
+    expect(listbox().scrollTop).toBe(scrolled);
+  });
+
   it("takes the lazy element React Flight hands over for a Server Component's render prop", async () => {
     // React Flight passes a client component this lazy wrapper in place of an element that a
     // Server Component created. React's children utilities unwrap it through `_init(_payload)`.
