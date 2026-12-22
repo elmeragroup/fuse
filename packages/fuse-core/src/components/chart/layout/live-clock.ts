@@ -18,10 +18,11 @@
  * The loop runs only while the chart is live, shown and subscribed, and requestAnimationFrame stops
  * in a hidden tab, so a chart in a background tab or scrolled out of view costs no frames. On its
  * return, as after a pause or under a new window length, the first frame draws the wall clock's
- * window at rest, every reading it missed on its own value. Under reduced motion the clock is
- * still. No loop runs, each feed redraws once at the wall clock, and the domain and the tip snap. A
- * paused clock holds its frame until it resumes. The clock takes its wall clock and frames from its
- * host and reads no browser API itself.
+ * window at rest, every reading it missed on its own value. Out of view each feed still redraws
+ * once, because the table and the description read the shown feed and can be on screen without the
+ * plot. Under reduced motion the clock is still. No loop runs, each feed redraws once at the wall
+ * clock, and the domain and the tip snap. A paused clock holds its frame until it resumes. The
+ * clock takes its wall clock and frames from its host and reads no browser API itself.
  */
 import type { MotionHost } from "../chart-motion";
 import {
@@ -392,6 +393,9 @@ export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClo
     show(compose(wallNow(), host.now(), false));
   };
 
+  /** Whether the clock takes feeds with no loop to show them: under reduced motion or out of view. */
+  const drawsOnFeed = (): boolean => mode === "still" || (mode === "live" && !visible);
+
   const tick = (): void => {
     handle = null;
     show(compose(wallNow(), host.now(), true));
@@ -426,13 +430,13 @@ export function createLiveClock(host: LiveClockHost, initial: LiveFeed): LiveClo
         feed = next;
       measure();
       if (mode === "paused") refitPaused();
-      else if (mode === "still" || (mode === "live" && wasEmpty)) redraw();
+      else if (drawsOnFeed() || (mode === "live" && wasEmpty)) redraw();
     },
     setMode(next) {
       if (next === mode) return;
       mode = next;
       if (mode === "paused") refitPaused();
-      else if (mode === "still") redraw();
+      else if (drawsOnFeed()) redraw();
       schedule();
     },
     setVisible(next) {

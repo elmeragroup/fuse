@@ -131,7 +131,6 @@ describe("createLiveClock", () => {
       duration: 30 * SECOND,
       finestStep: 0.1,
     });
-    clock.setVisible(false);
     clock.feed({ ...RISEN, finestStep: 1 });
     clock.setMode("paused");
     expect(clock.get().domain).toEqual([-2.5, 1.5]);
@@ -346,6 +345,26 @@ describe("createLiveClock", () => {
     expect(pending()).toBe(1);
     stop();
     expect(pending()).toBe(0);
+  });
+
+  it("shows each new feed once while out of view, and what a pause held back once it resumes there", () => {
+    // The table and the description read the shown feed, and can be on screen without the plot.
+    const { advance, clock } = runningClock(FEED);
+    clock.setVisible(false);
+    let drawn = 0;
+    clock.subscribe(() => {
+      drawn += 1;
+    });
+    advance(SECOND);
+    clock.feed(RISEN);
+    expect(clock.get().feed).toBe(RISEN);
+    clock.setMode("paused");
+    clock.feed(FEED);
+    expect(clock.get().feed).toBe(RISEN);
+    clock.setMode("live");
+    expect(clock.get().feed).toBe(FEED);
+    advance(SECOND);
+    expect(drawn).toBe(2);
   });
 
   it("settles the domain and the tip on their targets when reduced motion takes over mid-glide", () => {
