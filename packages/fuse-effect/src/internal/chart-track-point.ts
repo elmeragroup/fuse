@@ -181,7 +181,10 @@ export const TrackPoint = Mount.makeStream(
         send(ChartCoreMessage.Pressed({ slot, shown: started.shown && slot === started.slot }));
       };
       const onPointerCancel = () => {
+        // A touch that turns into a scroll ends here, with no lift and no leave. A pin stays, and so
+        // does `sent`, which names the slot a later tap opens again after a press closed it.
         gesture = null;
+        send(ChartCoreMessage.PointerLeft());
       };
       const onPointerLeave = (event: PointerEvent) => {
         if (popupOf(event.relatedTarget) !== null || event.pointerType !== "mouse") return;

@@ -310,7 +310,9 @@ export function PolarSurface(): ReactElement | null {
         press(index, store.get().near ?? -1, "plot", event.nativeEvent);
       }}
       onPointerCancel={() => {
+        // A touch that turns into a pinch ends here, with no lift and no leave. A pin stays.
         gesture.current = null;
+        store.set(Point.leave(store.get()));
       }}
       onPointerLeave={(event) => {
         const intoPopup =

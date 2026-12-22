@@ -251,7 +251,10 @@ export const TrackPolarPoint = Mount.makeStream(
         send(PolarCoreMessage.Pressed({ slot: index, focus: near ?? -1, reason: "plot" }));
       };
       const onPointerCancel = () => {
+        // A touch that turns into a pinch ends here, with no lift and no leave. A pin stays, and so
+        // does `sent`, which names the slot a later tap opens again after a press closed it.
         gesture = null;
+        send(PolarCoreMessage.PointerLeft());
       };
       const onPointerLeave = (event: PointerEvent) => {
         if (popupOf(event.relatedTarget) !== null || event.pointerType !== "mouse") return;

@@ -270,7 +270,9 @@ export function ChartSurface({
         press(event, slot, started.shown && slot === started.slot);
       }}
       onPointerCancel={() => {
+        // A touch that turns into a scroll ends here, with no lift and no leave. A pin stays.
         gesture.current = null;
+        store.set(Point.leave(store.get()));
       }}
       onPointerLeave={(event) => {
         // A pointer that moves into the tooltip keeps the slot, so the popup stays hoverable.

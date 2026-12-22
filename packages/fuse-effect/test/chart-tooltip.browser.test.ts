@@ -15,7 +15,7 @@ import { withTouchscreen } from "../../fuse/test/touch-input.ts";
 import "../dist/chart.css";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { BarChart } from "../src/chart";
+import { BarChart, PieChart, ScatterChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { Popover } from "../src/popover";
 import { expectShadowTooltip } from "./chart-shadow";
@@ -471,6 +471,92 @@ describe("the popup's hover and close", () => {
     surface.element().addEventListener("mousedown", (event) => event.preventDefault(), { once: true });
     await userEvent.click(surface, { position });
     await pollFrames(() => dialog.query() === null, true);
+  });
+});
+
+const TOUCH_ROWS = [
+  { name: "a", v: 40, w: 1, s: "v" },
+  { name: "b", v: 30, w: 5, s: "v" },
+  { name: "c", v: 20, w: 9, s: "v" },
+];
+
+const SLICES = {
+  a: { label: "A", color: "chart-1" },
+  b: { label: "B", color: "chart-2" },
+  c: { label: "C", color: "chart-3" },
+} as const satisfies ChartConfig;
+
+/** A bar, pie or scatter chart with its tooltip, in a scroller with room below it. */
+const TouchFixture = Html.component({
+  name: "ChartTouchScene",
+  props: Schema.Struct({ kind: Schema.Literals(["bar", "pie", "scatter"]) }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => {
+    const shared = { selectedKey: null, locale: "en-US", intro: "none", data: TOUCH_ROWS } as const;
+    const chart = {
+      bar: () =>
+        BarChart(h, {
+          label: "Touch",
+          props: { ...shared, config: CONFIG, xKey: "name" },
+          view: (parts) => parts.root(h.figure, parts.bar({ dataKey: "v" }), parts.tooltip()),
+        }),
+      pie: () =>
+        PieChart(h, {
+          label: "Touch",
+          props: { ...shared, config: SLICES, nameKey: "name", valueKey: "v" },
+          view: (parts) => parts.root(h.figure, parts.pie(), parts.tooltip()),
+        }),
+      scatter: () =>
+        ScatterChart(h, {
+          label: "Touch",
+          props: {
+            data: TOUCH_ROWS,
+            locale: "en-US",
+            intro: "none",
+            config: CONFIG,
+            xKey: "w",
+            yKey: "v",
+            seriesKey: "s",
+          },
+          view: (parts) => parts.root(h.figure, parts.points({ dataKey: "v" }), parts.tooltip()),
+        }),
+    };
+    return h.div
+      .attr("style", "height:400px;overflow:auto")
+      .children(h.div.attr("style", "width:320px;padding:120px 24px 1000px").children(chart[h.props.kind]()));
+  },
+});
+
+describe("the popup under a touch the browser takes over", () => {
+  // Each chart's plot handles its own pointers. A finger on a dial scrubs and never pans, so the
+  // browser takes a dial's touch over for a pinch alone.
+  it.each([
+    ["bar", "a scroll", 1],
+    ["pie", "a pinch", 2],
+    ["scatter", "a scroll", 1],
+  ] as const)("closes over a %s chart once the touch turns into %s", async (kind, _gesture, count) => {
+    mountEffect((container, key) => BrowserHost.mount(TouchFixture, { kind }, container, { key }));
+    await nextFrames(2);
+    // Just right of the center: the middle bar, the first slice and the middle point.
+    const plot = surfaceBox();
+    const x = plot.left + plot.width * 0.54;
+    const y = plot.top + plot.height * 0.5;
+    const fingers = (step: number) =>
+      [
+        { x, y: y - step },
+        { x, y: y + 6 + step },
+      ].slice(0, count);
+    const open = () => popup()?.hasAttribute("data-open") ?? false;
+    await withTouchscreen(async (screen) => {
+      await screen.place(fingers(0));
+      await pollFrames(open, true);
+      for (const step of [6, 12, 18, 24, 30, 36]) await screen.move(fingers(step));
+      await pollFrames(open, false);
+    });
   });
 });
 
