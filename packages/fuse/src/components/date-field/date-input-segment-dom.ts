@@ -22,8 +22,8 @@ export type SegmentInputHandlers = {
   readonly dayPeriod: boolean;
   /** Backspace or Delete from a virtual keyboard. */
   readonly erase: (event: InputEvent) => void;
-  /** A typed character. */
-  readonly type: (key: string, event: InputEvent) => void;
+  /** The text of one input event: a typed character, or several inserted at once. */
+  readonly type: (text: string, event: InputEvent) => void;
 };
 
 /**
@@ -63,9 +63,7 @@ export function useSegmentInput(handlers: SegmentInputHandlers): RefCallback<HTM
           return;
         default:
           event.preventDefault();
-          for (const character of event.data ?? "") {
-            latest.current.type(character, event);
-          }
+          latest.current.type(event.data ?? "", event);
       }
     }
 

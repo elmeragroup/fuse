@@ -15,8 +15,8 @@ export type DateInputActions = {
   readonly keyDown: (segment: DateInputSegmentData, event: KeyboardEvent<HTMLElement>) => void;
   /** Backspace or Delete from a virtual keyboard's `beforeinput`. */
   readonly erase: (segment: DateInputEditableSegmentData, event: Event, target: HTMLElement) => void;
-  /** A character typed into a segment. */
-  readonly type: (type: EditableSegmentType, key: string, event: Event, target: HTMLElement) => void;
+  /** Text typed into a segment in one input event. */
+  readonly type: (type: EditableSegmentType, text: string, event: Event, target: HTMLElement) => void;
   /** A segment took focus. */
   readonly segmentFocused: () => void;
   /**

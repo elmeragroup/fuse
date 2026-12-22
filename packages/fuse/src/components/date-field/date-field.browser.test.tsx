@@ -15,7 +15,7 @@ import type { ReactElement } from "react";
 
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -151,6 +151,20 @@ describe("DateField segments", () => {
     await expect
       .element(page.getByRole("spinbutton", { name: "year, Birth date", exact: true }))
       .toHaveFocus();
+  });
+
+  it("reads a year inserted as one text as that year, and reports it once", async () => {
+    const reported: string[] = [];
+    renderThemed(
+      withLocale("en-US", <DateField label="Start date" onChange={(next) => reported.push(String(next))} />)
+    );
+    await userEvent.click(spin("month, Start date"));
+    await userEvent.keyboard("1005");
+    // One trusted input event with the whole text, as dictation and input methods send it.
+    await cdp().send("Input.insertText", { text: "2026" });
+
+    await expect.poll(segmentTexts).toEqual(["10", "05", "2026"]);
+    expect(reported).toEqual(["2026-10-05"]);
   });
 
   it("clears a segment with Backspace, keeps the committed value, then moves to the previous segment", async () => {

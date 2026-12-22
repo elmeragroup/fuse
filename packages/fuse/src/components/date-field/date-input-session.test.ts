@@ -20,7 +20,7 @@ import {
   paste,
   rebase,
   step,
-  typeKey,
+  typeText,
 } from "./date-input-session";
 import type { SessionSettings, SessionState } from "./date-input-session";
 
@@ -49,21 +49,21 @@ const OCT_5 = Temporal.PlainDate.from("2026-10-05");
 const DATE_FIELDS = ["year", "month", "day"] as const;
 const MINUTE_FIELDS = ["year", "month", "day", "hour", "dayPeriod", "minute"] as const;
 
-describe("typeKey", () => {
+describe("typeText", () => {
   it("keeps a month digit that may still grow, and restarts on a digit past the maximum", () => {
-    const first = typeKey(session(OCT_5), "month", "1", settings(OCT_5));
+    const first = typeText(session(OCT_5), "month", "1", settings(OCT_5));
     expect(first.focus).toBeUndefined();
     expect(first.state.entered).toBe("1");
     expect(first.commit).toEqual({ value: Temporal.PlainDate.from("2026-01-05"), reason: "input-change" });
 
-    const second = typeKey(first.state, "month", "3", settings(Temporal.PlainDate.from("2026-01-05")));
+    const second = typeText(first.state, "month", "3", settings(Temporal.PlainDate.from("2026-01-05")));
     expect(second.focus).toBe("next");
     expect(second.state.entered).toBe("");
     expect(second.commit?.value?.toString()).toBe("2026-03-05");
   });
 
   it("holds a lone zero as a draft without committing", () => {
-    const outcome = typeKey(session(OCT_5), "month", "0", settings(OCT_5));
+    const outcome = typeText(session(OCT_5), "month", "0", settings(OCT_5));
     expect(outcome.commit).toBeUndefined();
     expect(outcome.state.draft?.month).toBe(0);
   });
@@ -74,7 +74,7 @@ describe("typeKey", () => {
       ...settings(value),
       fields: ["year", "month", "day", "hour", "dayPeriod", "minute"] as const,
     };
-    const outcome = typeKey(session(value), "dayPeriod", "p", zoned);
+    const outcome = typeText(session(value), "dayPeriod", "p", zoned);
     expect(outcome.commit?.value?.toString()).toBe("2026-10-05T21:30:00");
     expect(outcome.focus).toBe("next");
   });
@@ -125,7 +125,7 @@ describe("drafts and committed values", () => {
 
   it("commits a whole draft on confirm, constrained", () => {
     const january = Temporal.PlainDate.from("2026-01-30");
-    const typed = typeKey(session(january), "month", "2", settings(january));
+    const typed = typeText(session(january), "month", "2", settings(january));
     expect(typed.commit).toBeUndefined();
     const confirmed = confirm(typed.state, settings(january));
     expect(confirmed.commit?.value?.toString()).toBe("2026-02-28");
@@ -142,7 +142,7 @@ describe("drafts and committed values", () => {
     // that commit restores the state before it, whose partial draft must give way to the value.
     const cleared = erase(session(OCT_5), { type: "day", text: "05", isPlaceholder: false }, settings(OCT_5));
     expect(draftOver(cleared.state, basisOf(OCT_5, "h12", DATE_FIELDS, "date-time"))?.day).toBeNull();
-    const typed = typeKey(cleared.state, "day", "1", settings(OCT_5));
+    const typed = typeText(cleared.state, "day", "1", settings(OCT_5));
     expect(typed.commit?.value?.toString()).toBe("2026-10-01");
 
     const restored = canceled(cleared.state);
@@ -155,7 +155,7 @@ describe("drafts and committed values", () => {
     // October 1 committed; a "1" typed into its day forms October 1 again, so nothing commits and
     // the segments show the value, while the digit stays ready for a second one.
     const october1 = Temporal.PlainDate.from("2026-10-01");
-    const typed = typeKey(session(october1), "day", "1", settings(october1));
+    const typed = typeText(session(october1), "day", "1", settings(october1));
     expect(typed.commit).toBeUndefined();
     expect(typed.state.draft).toBeNull();
     expect(typed.state.entered).toBe("1");
@@ -164,7 +164,7 @@ describe("drafts and committed values", () => {
       value: october1,
     });
 
-    const second = typeKey(typed.state, "day", "5", settings(october1));
+    const second = typeText(typed.state, "day", "5", settings(october1));
     expect(second.commit?.value?.toString()).toBe("2026-10-15");
   });
 
@@ -194,7 +194,7 @@ describe("drafts and committed values", () => {
       ["year", "2"],
       ["year", "6"],
     ] as const) {
-      const typed = typeKey(state, type, key, minuteSettings);
+      const typed = typeText(state, type, key, minuteSettings);
       expect(typed.commit).toBeUndefined();
       state = typed.state;
     }
