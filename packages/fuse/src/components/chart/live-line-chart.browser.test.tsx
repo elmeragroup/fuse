@@ -27,6 +27,7 @@ import { pointerAt } from "../../../test/chart/marks";
 import { saveFailure } from "../../../test/failure-capture";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
+import { switchWindowAndBack } from "../../../test/window-focus";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
 import "./chart.css";
@@ -909,6 +910,19 @@ describe("the readout", () => {
     const focusedNode = axFocused(await axNodes());
     expect(focusedNode?.role?.value).toBe("option");
     expect(axProperty(focusedNode ?? { nodeId: "" }, "selected")).toBe(false);
+  });
+
+  it("walks on from the reading it left when the window loses focus and gets it back", async () => {
+    renderThemed(<Live />);
+    await enterChart();
+    await userEvent.keyboard("{Home}");
+    const option = document.activeElement;
+    if (option === null) throw new Error("no focused option");
+    switchWindowAndBack(option);
+    await nextFrames(1);
+    expect(document.activeElement).toBe(option);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(focused()).toEqual(["kl.\u00a014:00:10, Pris: 50", "2", "3"]);
   });
 
   it("counts only the readings the window shows in the option's position and set size", async () => {

@@ -13,6 +13,7 @@ import type { LiveStep } from "@elmeragroup/fuse-core/components/chart/layout/li
 import { walkStepOf } from "@elmeragroup/fuse-core/components/chart/layout/walk-step";
 import { liveOptionName } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
 import {
+  enterLive,
   followLiveFrame,
   liveNamedIndex,
   liveStepTime,
@@ -121,8 +122,7 @@ export function LiveSurface({
       handoff.prune();
       return;
     }
-    const newest = clock.get().feed.points.at(-1);
-    if (newest !== undefined) store.activate({ time: newest.time, source: "keyboard" });
+    enterLive(clock.get(), store);
   };
 
   const onBlur = (event: FocusEvent<HTMLDivElement>): void => {

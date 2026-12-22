@@ -32,6 +32,7 @@ import {
 import type { LiveSizerFit, LiveWidest } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
 import {
   createLiveStore,
+  enterLive,
   followLiveFrame,
   liveStepTime,
   pickLiveAt,
@@ -523,8 +524,7 @@ export const DrawLive = Mount.makeStream(
             send(LiveCoreMessage.Focused());
             return;
           }
-          const newest = clock.get().feed.points.at(-1);
-          if (newest !== undefined) store.activate({ time: newest.time, source: "keyboard" });
+          enterLive(clock.get(), store);
         };
         const onFocusOut = (event: FocusEvent) => {
           const plane = surfaceOf(event.target);

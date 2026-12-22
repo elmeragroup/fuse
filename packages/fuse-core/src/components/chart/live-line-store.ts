@@ -128,6 +128,20 @@ export function pickLiveAt(frame: LiveFrame, store: LiveStore, share: number): v
 }
 
 /**
+ * Makes the latest reading active as focus enters the plot from outside. A keyboard reading stays.
+ * A blur that leaves the plot ends it, so one that is still active means the window lost focus and
+ * gave it back, and the reader returns to the reading they left.
+ *
+ * @param frame - The frame the plot shows.
+ * @param store - Root's store.
+ */
+export function enterLive(frame: LiveFrame, store: LiveStore): void {
+  if (store.active()?.source === "keyboard") return;
+  const newest = frame.feed.points.at(-1);
+  if (newest !== undefined) store.activate({ time: newest.time, source: "keyboard" });
+}
+
+/**
  * The reading the option names. It is the keyboard's reading, or the latest one when no key has
  * picked one or the feed has dropped it.
  *
