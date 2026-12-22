@@ -7,7 +7,7 @@
 import { createRef, useLayoutEffect, useState } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
-import type { ColumnFiltersState } from "@tanstack/react-table";
+import type { ColumnFiltersState, Updater } from "@tanstack/react-table";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
@@ -26,7 +26,8 @@ import {
 import type { CountedRender } from "../../../test/data-table-filter-fixture";
 import { finishMotion } from "../../../test/document-motion";
 import { saveFailure } from "../../../test/failure-capture";
-import { inputNamed, roleNamed } from "../../../test/themed-browser-render";
+import { withLocale } from "../../../test/locale-matrix";
+import { inputNamed, renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { DataTableFilter } from "./index";
 
 afterEach(async ({ task }) => {
@@ -92,6 +93,81 @@ describe("DataTableFilter draft ownership", () => {
     await pollFrames(() => focusIs("textbox", "Minimum"), true);
     await finishMotion();
     expect(focusIs("textbox", "Minimum")).toBe(true);
+  });
+
+  /** The customer contains `text`. */
+  const customer = (text: string): ColumnFiltersState => [
+    { id: "customer", value: { kind: "text", operator: "contains", values: [text] } },
+  ];
+
+  /**
+   * Opens Customer's popover under a host that takes a write only when the test says so, as one
+   * does that applies filters in a transition or from the URL.
+   */
+  async function openLateCustomer() {
+    const waiting: Array<() => void> = [];
+    let write: (next: Updater<ColumnFiltersState>) => void = () => undefined;
+    function Host(): ReactElement {
+      const [filters, setFilters] = useState(CUSTOMER_NORD);
+      write = setFilters;
+      return (
+        <Orders
+          initial={CUSTOMER_NORD}
+          hostFilters={filters}
+          onColumnFiltersChange={(updater) => {
+            waiting.push(() => {
+              setFilters(updater);
+            });
+          }}>
+          <DataTableFilter.Bar />
+          <DataTableFilter.ValueContent />
+          <Capture />
+        </Orders>
+      );
+    }
+    renderThemed(withLocale("en-US", <Host />));
+    await openChip("Customer filter", "Customer");
+    return {
+      waiting,
+      /** Applies the oldest write still waiting. */
+      takeOne: () => waiting.shift()?.(),
+      write: (next: ColumnFiltersState) => {
+        write(next);
+      },
+    };
+  }
+
+  it("keeps newer text when the host applies the editor's earlier write late, and takes a filter from elsewhere", async () => {
+    const { waiting, takeOne, write } = await openLateCustomer();
+    await fillHeld(inputNamed("Customer"), "fjell");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(waiting).toHaveLength(1);
+    await fillHeld(inputNamed("Customer"), "fjellstue");
+    takeOne();
+    await pollFrames(columnFilters, customer("fjell"));
+    expect(inputNamed("Customer").value).toBe("fjellstue");
+
+    await vi.advanceTimersByTimeAsync(300);
+    expect(waiting).toHaveLength(1);
+    takeOne();
+    await pollFrames(columnFilters, customer("fjellstue"));
+    // The editor wrote this text before, but the table has shown that write, so this is a new one.
+    write(customer("fjell"));
+    await pollFrames(() => inputNamed("Customer").value, "fjell");
+  });
+
+  it("applies text typed back to the applied filter while the host still holds the write between", async () => {
+    const { waiting, takeOne } = await openLateCustomer();
+    await fillHeld(inputNamed("Customer"), "fjell");
+    await vi.advanceTimersByTimeAsync(300);
+    await fillHeld(inputNamed("Customer"), "nord");
+    act().close();
+    await pollFrames(() => popoverOpen("Customer"), false);
+    expect(waiting).toHaveLength(2);
+    takeOne();
+    await pollFrames(columnFilters, customer("fjell"));
+    takeOne();
+    await pollFrames(columnFilters, CUSTOMER_NORD);
   });
 
   /** Opens Customer's popover in a fixture with the given bar and types unapplied text. */

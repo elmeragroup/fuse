@@ -32,7 +32,10 @@ export type EditorContextValue = {
   readonly field: FilterField;
   /** The applied filter, if any. */
   readonly filter: FilterValue | undefined;
-  /** The draft, which follows the applied filter whenever that changes to something it does not say. */
+  /**
+   * The draft. It follows the applied filter whenever that changes to something it does not say,
+   * except to a filter this editor wrote before the user's latest edit.
+   */
   readonly draft: EditorDraft;
   /** Applies a user's change. It replaces the draft's values, marks it edited, and opens a new session. */
   readonly setDraft: (draft: DraftValues) => void;
