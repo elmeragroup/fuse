@@ -31,6 +31,9 @@
  *   press Cancel or the action; a fresh press still does. The guard is on the `popup` part, so a
  *   dialog composed from `portal` and `popup` has it too. React Fuse moves the popup to the end of
  *   its theme scope.
+ * - Closing: a press on the action `content` draws sends nothing while the popup closes, so a double
+ *   press that closes the dialog sends `onAction` once, as in React Fuse. A button the consumer
+ *   draws in a dialog composed from the parts has no such guard.
  * - Strings: Cancel's text is `cancelLabel` when given, else the `cancel` string in the `locale`
  *   option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  * - Moved content: inside a ListDetail's detail, an alert the consumer's model holds open when the
@@ -143,7 +146,7 @@ export type AlertDialogContentOptions<Msg> = DialogBackdropOptions &
     readonly actionLabel: string;
     /**
      * The message the action button sends. The dialog stays open, so the consumer's `update` sets
-     * `open` to `false` once the action is done.
+     * `open` to `false` once the action is done. A press while the dialog closes sends nothing.
      */
     readonly onAction?: Msg | undefined;
     /**
@@ -309,7 +312,9 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                         size: "sm",
                         pending: performing,
                         props: { disabled: isActionDisabled },
-                        onPress: contentOptions.onAction,
+                        // The kit makes a closing popup inert, but the browser can leave focus on the
+                        // action until the next frame, so a second Enter would still press it.
+                        onPress: dialog.open ? contentOptions.onAction : undefined,
                       }).children(contentOptions.actionLabel);
                       const icon =
                         contentOptions.icon ??

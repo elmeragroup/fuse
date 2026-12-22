@@ -204,6 +204,33 @@ describe("AlertDialog", () => {
     expect(onAction).toHaveBeenCalledTimes(2);
   });
 
+  it("runs the action once when a second press lands while the dialog closes", async () => {
+    const onAction = vi.fn();
+    renderThemed(
+      withLocale(
+        "en-US",
+        <AlertDialog.Root>
+          <AlertDialog.Trigger>Delete order</AlertDialog.Trigger>
+          <AlertDialog.Content
+            title={TITLE}
+            actionLabel={ACTION}
+            onAction={onAction}
+            isAutomaticallyCloseOnActionEnabled
+            // The exit outlasts the test, so the second press always lands in it.
+            style={{ transition: "opacity 60s" }}>
+            {BODY}
+          </AlertDialog.Content>
+        </AlertDialog.Root>
+      )
+    );
+    const dialog = await openConfirm();
+    const action = roleNamed("button", ACTION);
+    action.click();
+    await expect.element(dialog).toHaveAttribute("data-closed");
+    action.click();
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
   it("fires onCancel and always closes from the cancel button", async () => {
     const onCancel = vi.fn();
     renderThemed(withLocale("en-US", <ConfirmDialog onCancel={onCancel} />));

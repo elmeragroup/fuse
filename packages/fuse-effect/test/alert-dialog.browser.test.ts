@@ -57,6 +57,8 @@ const ConfirmProps = Schema.Struct({
   provider: Schema.NullOr(Schema.Literals(LOCALES)),
   /** Whether the action starts running when pressed, ended by a Finish button in the body. */
   runsAction: Schema.Boolean,
+  /** Whether the action closes the dialog, which then stays in its exit. */
+  closesOnAction: Schema.Boolean,
 });
 
 type ConfirmOptions = typeof ConfirmProps.Type;
@@ -71,6 +73,7 @@ const DEFAULTS: ConfirmOptions = {
   locale: null,
   provider: null,
   runsAction: false,
+  closesOnAction: false,
 };
 
 /**
@@ -105,6 +108,7 @@ const Confirm = Html.component({
     RequestedClose: ($, { reason }) => $.evolve({ open: () => false, closes: (all) => [...all, reason] }),
     Acted: ($) =>
       $.evolve({
+        open: (open) => open && !$.props.closesOnAction,
         actions: (count) => count + 1,
         performing: (performing) => performing || $.props.runsAction,
       }),
@@ -116,7 +120,7 @@ const Confirm = Html.component({
   view: (h, model) => {
     const props = h.props;
     const dialog = AlertDialog(h, {
-      props: { open: model.open },
+      props: { open: model.open, holdExit: props.closesOnAction },
       locale: props.locale ?? undefined,
       isPerformingAction: model.performing,
       onEmit: {
@@ -269,11 +273,11 @@ async function popup(): Promise<HTMLElement> {
 
 /**
  * The record once every message sent so far has landed. A later message marks that moment: the
- * checkpoint's press while the dialog is closed, or Escape while it is open, since the modal makes
- * the checkpoint inert. Escape then adds `escape-key` to the closes it prints.
+ * checkpoint's press while the dialog is closed or closing, or Escape while it is open, since the
+ * modal makes the checkpoint inert. Escape then adds `escape-key` to the closes it prints.
  */
 async function record(): Promise<string> {
-  const open = page.getByRole("alertdialog").query() !== null;
+  const open = page.getByRole("alertdialog").query()?.hasAttribute("data-open") === true;
   if (open) await userEvent.keyboard("{Escape}");
   else await userEvent.click(page.getByRole("button", { name: "Checkpoint" }));
   // Found by its label, not its role: the open modal takes the page out of the accessibility tree.
@@ -364,6 +368,17 @@ describe("AlertDialog", () => {
       expect(page.getByRole("alertdialog").query()).toBeNull();
     });
     expect(await record()).toBe("Checked closes=close-press actions=1 submits=0");
+  });
+
+  it("sends the action's message once when a second press lands while the dialog closes", async () => {
+    mount({ closesOnAction: true });
+    const dialog = await open();
+    const action = named(ACTION).element();
+    await userEvent.click(action);
+    await expect.element(dialog).toHaveAttribute("data-closed");
+    // Enter's click on the action, whose focus the browser clears only on the next frame.
+    action.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(await record()).toBe("Checked closes= actions=1 submits=0");
   });
 
   it("disables the action natively and leaves Cancel enabled", async () => {

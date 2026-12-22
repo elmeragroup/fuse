@@ -35,6 +35,13 @@ function ignoreRepeatedEnter(event: KeyboardEvent<HTMLDivElement>): void {
   }
 }
 
+// The popup keeps its enabled buttons through its exit transition, so a second press can land on the
+// action after the first one closed the dialog. Base UI writes `data-closed` on the popup in the
+// commit that closes it. A dialog that opens again during the exit loses the attribute.
+function isInClosingPopup(button: HTMLButtonElement): boolean {
+  return button.closest('[role="alertdialog"]')?.hasAttribute("data-closed") === true;
+}
+
 // Whether the root's Content is performing its action. Content writes it, and the root reads it
 // when Base UI asks to close. It is a ref, not state, because nothing renders from it.
 const PerformingActionContext = createContext<RefObject<boolean> | null>(null);
@@ -111,7 +118,9 @@ export type AlertDialogContentProps = Omit<DialogContentProps, "showCloseButton"
   cancelLabel?: string;
   /**
    * Called when the action button is clicked. The dialog stays open unless
-   * `isAutomaticallyCloseOnActionEnabled` is set, so close it when the action is done.
+   * `isAutomaticallyCloseOnActionEnabled` is set, so close it when the action is done. It is not
+   * called for a press while the dialog closes, so a double click that closes the dialog runs the
+   * action once.
    */
   onAction?: () => void;
   /**
@@ -203,7 +212,11 @@ export function AlertDialogContent({
       variant={variant === "destructive" ? "destructive" : "default"}
       isPending={isPerformingAction}
       disabled={isActionDisabled}
-      onClick={onAction}
+      onClick={(event) => {
+        if (!isInClosingPopup(event.currentTarget)) {
+          onAction?.();
+        }
+      }}
       data-dialog-action-type="primary">
       {actionLabel}
     </Button>
