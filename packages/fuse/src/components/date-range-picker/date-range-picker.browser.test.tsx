@@ -2115,6 +2115,35 @@ describe("DateRangePicker held ranges", () => {
     expect(values).toEqual(["2026-10-12T00:00:00..2026-10-16T00:00:00"]);
   });
 
+  it("commits a half-picked range at midnight when a press on a button outside closes the popup", async () => {
+    const values: string[] = [];
+    renderThemed(
+      withLocale(
+        "en-US",
+        <>
+          <DateRangePickerField
+            label="Window"
+            granularity="minute"
+            shouldCloseOnSelect={false}
+            onChange={(value) =>
+              values.push(value === null ? "null" : `${value.start.toString()}..${value.end.toString()}`)
+            }
+          />
+          <button type="button">Save</button>
+        </>
+      )
+    );
+    await userEvent.click(roleNamed("button", "Calendar Window"));
+    await waitForPopupSettled();
+    await userEvent.click(roleNamed("button", "Monday, October 12, 2026"));
+    await userEvent.hover(roleNamed("button", "Friday, October 16, 2026"));
+
+    // The button takes focus, so the popup closes before the calendar completes the range.
+    await userEvent.click(roleNamed("button", "Save"));
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    expect(values).toEqual(["2026-10-12T00:00:00..2026-10-16T00:00:00"]);
+  });
+
   it("commits a range held in an empty time picker once both ends have a time typed in the popup", async () => {
     const values: string[] = [];
     // The statistics period's options: zoned minutes on a 24-hour clock, with no zone name.

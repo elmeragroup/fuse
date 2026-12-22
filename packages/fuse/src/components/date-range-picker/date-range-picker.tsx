@@ -524,6 +524,7 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
       // Each end keeps its time: its value's, the one typed in the popup, or midnight.
       const next = pickRange(now.draft, range, kind);
       if (
+        now.open &&
         kind.kind !== "PlainDate" &&
         now.value.start === null &&
         now.value.end === null &&
@@ -531,7 +532,8 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
         !shouldCloseOnSelect
       ) {
         // As the single picker's day: an empty time range is held until both ends have a time
-        // typed in the popup, or until the popup closes.
+        // typed in the popup, or until the popup closes. Focus leaving the picker closes the popup
+        // before the calendar completes its open range, and that range commits at once.
         hold(next, { reason: details.reason, event: details.event, trigger: details.trigger });
         return;
       }
