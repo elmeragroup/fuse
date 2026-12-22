@@ -59,8 +59,10 @@ export type PickerSessionOptions<V, C, R extends string> = {
   readonly onReset: () => void;
 };
 
-/** The committed value and the held selection as they are now, for a gesture. */
+/** The open state, the committed value and the held selection as they are now, for a gesture. */
 export type PickerSessionNow<V, C, R extends string> = {
+  /** Whether the popup is open. It turns `false` once a close is accepted, before that close renders. */
+  readonly open: boolean;
   /** The committed value. */
   readonly value: C;
   /** The held selection over it, or `null`. */
@@ -189,7 +191,12 @@ export function usePickerSession<V, C, R extends string>(
     const current = store.get();
     const builtOn = committedNow(current);
     const heldNow = heldFor(current, builtOn.basis);
-    return { value: builtOn.value, held: heldNow, draft: heldNow?.value ?? draftOf(builtOn.value) };
+    return {
+      open: latest.current.open,
+      value: builtOn.value,
+      held: heldNow,
+      draft: heldNow?.value ?? draftOf(builtOn.value),
+    };
   }, [store, draftOf]);
 
   const requestOpen = useCallback<PickerOpenRequest>(
