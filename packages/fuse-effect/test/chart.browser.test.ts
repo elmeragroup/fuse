@@ -620,7 +620,7 @@ describe("Chart table", () => {
     await expect.poll(() => document.activeElement).toBe(page.getByRole("table").element());
     expect(page.getByRole("table").element().getAttribute("tabindex")).toBe("0");
     // Shown, the enabled controls take their natural place in the Tab order again.
-    const enabled = controls.filter((control) => !control.hasAttribute("disabled"));
+    const enabled = controls.filter((control) => control.getAttribute("aria-disabled") !== "true");
     expect(enabled.length).toBe(2);
     for (const control of enabled) expect(control.getAttribute("tabindex") ?? "0").toBe("0");
     await userEvent.click(page.getByRole("button", { name: "Skjul tabell" }));
@@ -643,6 +643,21 @@ describe("Chart table", () => {
     expect(rebuilt()).toEqual([]);
     expect(await twoTabs(host)).toEqual(["chart-table-toggle", "after"]);
     await stop();
+  });
+
+  it("keeps focus on the pager's button at the last page and at the first", async () => {
+    await mountYear();
+    await userEvent.click(page.getByRole("button", { name: "Vis som tabell" }));
+    const last = page.getByRole("button", { name: "Gå til siste side" });
+    last.element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(pageText).toBe("Side 53 av 53 · uke\u00a040");
+    await expect.element(last).toHaveFocus();
+    const first = page.getByRole("button", { name: "Gå til første side" });
+    first.element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(pageText).toBe("Side 1 av 53 · uke\u00a040");
+    await expect.element(first).toHaveFocus();
   });
 
   it("pages 8,760 hours by ISO week into 53 pages, with a 169-row fall-back week", async () => {

@@ -95,6 +95,21 @@ describe("the hourly year's pages", () => {
     expect(status(host)).toBe("Side 53 av 53 · uke 40");
   });
 
+  it("keeps focus on the pager's button at the last page and at the first", async () => {
+    const { host } = renderThemed(yearChart());
+    await userEvent.click(page.getByRole("button", { name: "Vis som tabell" }));
+    const last = page.getByRole("button", { name: "Gå til siste side" });
+    last.element().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(status(host)).toBe("Side 53 av 53 · uke\u00a040");
+    await expect.element(last).toHaveFocus();
+    const first = page.getByRole("button", { name: "Gå til første side" });
+    first.element().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(status(host)).toBe("Side 1 av 53 · uke\u00a040");
+    await expect.element(first).toHaveFocus();
+  });
+
   it("announces the spoken week, not the visible abbreviation", async () => {
     // Status messages read the spoken field, and the judge's
     // hand-written en-US list gives "Page 2 of 53 · week 41" where the pagination shows W41. The

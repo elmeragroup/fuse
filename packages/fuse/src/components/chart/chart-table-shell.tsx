@@ -192,6 +192,7 @@ function TablePagination({
             aria-label={tableStrings.format(label)}
             tabIndex={shown ? undefined : -1}
             disabled={!enabled}
+            focusableWhenDisabled
             onClick={() => {
               go(target);
             }}>

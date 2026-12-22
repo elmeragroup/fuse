@@ -394,7 +394,7 @@ const pagination = <Msg>(
     return Button(h, {
       variant: "outline",
       size: "icon-xs",
-      props: { disabled: !enabled },
+      props: { disabled: !enabled, focusableWhenDisabled: true },
       // The status region reads the spoken period, such as `week 41` for the visible `W41`.
       element: !enabled || page === undefined ? base : port.tablePage(base, page.key, status(target, true)),
     }).children(icon(h));
