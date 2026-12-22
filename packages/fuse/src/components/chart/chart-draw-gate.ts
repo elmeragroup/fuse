@@ -5,9 +5,11 @@
  * open for the Root's life. Every chart family's Root owns one gate, so this module reads no Root
  * context.
  */
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 import { flushSync } from "react-dom";
+
+import { useClientMount } from "../../hooks/use-client-mount";
 
 /**
  * Whether a Root's plot parts may draw: closed on the server and while Root hydrates, then open
@@ -85,24 +87,6 @@ function openDrawingSoon(gate: DrawGate): void {
 }
 
 /**
- * Whether this part first rendered in a browser mount, as opposed to on the server or while it
- * hydrated server HTML. The server and hydration snapshot is `false`, and the first value stays,
- * so Root opens its draw gate in its first commit after a browser mount, and in a microtask after
- * a hydration commit.
- *
- * @returns `true` for a part that mounted in the browser without server HTML.
- */
-export function useClientMount(): boolean {
-  const client = useSyncExternalStore(
-    subscribeNever,
-    () => true,
-    () => false
-  );
-  const [first] = useState(client);
-  return first;
-}
-
-/**
  * Opens a Root's draw gate after its first commit. A browser mount opens it in that commit's layout
  * effect, so the marks draw in the render right after, which reads the measured plot. A hydrating
  * Root opens it through `openDrawingSoon`, in a microtask after its hydration commit, so its marks
@@ -117,9 +101,4 @@ export function useOpenDrawing(gate: DrawGate): void {
     if (clientMount) gate.openNow();
     else openDrawingSoon(gate);
   }, [gate, clientMount]);
-}
-
-/** A store subscription for a value that never changes after hydration. */
-export function subscribeNever(): () => void {
-  return () => undefined;
 }

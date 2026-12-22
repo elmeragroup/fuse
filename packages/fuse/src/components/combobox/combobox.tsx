@@ -21,6 +21,7 @@ import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { withinStateFaceControlClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { withinFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { useEarlyInputRef } from "../../hooks/use-early-input-ref";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CaretDown } from "../../icons/generated/caret-down";
@@ -636,8 +637,10 @@ function ComboboxChipRemove({ label }: { label: string }): ReactElement {
 /** The text input inside `Combobox.Chips`, after the chips. */
 export function ComboboxChipsInput({
   className,
+  ref,
   ...props
 }: ComponentProps<typeof ComboboxPrimitive.Input>): ReactElement {
+  const inputRef = useEarlyInputRef(ref);
   return (
     <ComboboxPrimitive.Input
       data-slot="combobox-chip-input"
@@ -662,6 +665,7 @@ export function ComboboxChipsInput({
         withinStateFaceControlClass
       )}
       {...definedProps(props)}
+      ref={inputRef}
     />
   );
 }

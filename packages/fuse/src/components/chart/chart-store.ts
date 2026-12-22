@@ -23,7 +23,8 @@ import { introFor } from "@elmeragroup/fuse-core/components/chart/chart-store";
 import { trackPointer } from "@elmeragroup/fuse-core/components/chart/layout/pointer-speed";
 import type { TrackedPointer } from "@elmeragroup/fuse-core/components/chart/layout/pointer-speed";
 
-import { createDrawGate, subscribeNever } from "./chart-draw-gate";
+import { subscribeNever } from "../../hooks/use-client-mount";
+import { createDrawGate } from "./chart-draw-gate";
 import type { DrawGate } from "./chart-draw-gate";
 
 /** The pointer and key rate state. */

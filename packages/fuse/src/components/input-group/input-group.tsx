@@ -19,6 +19,7 @@ import { OWN_CLICK_SELECTOR } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { fieldReads } from "@elmeragroup/fuse-core/styles/field-size";
 
+import { useEarlyInputRef } from "../../hooks/use-early-input-ref";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { Button } from "../button/button";
 import { InputControl } from "../input/input";
@@ -246,13 +247,15 @@ export function InputGroupInput({ className, ...props }: InputGroupInputProps): 
  * such as `Combobox.Input`. `InputGroup.Input` renders `Field.Control`, which would name the input
  * after the Field and submit its text beside the part's own hidden input.
  */
-export function InputGroupPlainInput({ className, ...props }: ComponentProps<"input">): ReactElement {
+export function InputGroupPlainInput({ className, ref, ...props }: ComponentProps<"input">): ReactElement {
+  const inputRef = useEarlyInputRef(ref);
   return (
     <input
       data-slot="input-group-control"
       className={cn(inputClass, inputGroupInputControlClass, className)}
       {...props}
       {...INPUT_GROUP_CONTROL_ATTRIBUTES}
+      ref={inputRef}
     />
   );
 }

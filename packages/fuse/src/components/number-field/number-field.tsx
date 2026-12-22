@@ -9,6 +9,7 @@ import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field
 import { numberFieldStrings } from "@elmeragroup/fuse-core/components/number-field/intl/index";
 import { numberFieldVariants } from "@elmeragroup/fuse-core/components/number-field/number-field-variants";
 
+import { useEarlyInputRef } from "../../hooks/use-early-input-ref";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useResetRemount } from "../../hooks/use-reset-remount";
 import { Minus } from "../../icons/generated/minus";
@@ -167,6 +168,7 @@ export function NumberField({
   const { locale } = useLocale();
   const strings = useLocalizedStrings(numberFieldStrings);
   const numberInputRef = useRef<HTMLInputElement>(null);
+  const mergedInputRef = useEarlyInputRef(numberInputRef);
   const isControlled = value !== undefined;
   // Base UI does not observe a native form reset, so the hook remounts the Base UI root instead.
   const reset = useResetRemount(numberInputRef, !isControlled);
@@ -219,7 +221,7 @@ export function NumberField({
           <NumberFieldPrimitive.Input
             // The reset hook needs the visible control; Root's `inputRef` prop is the
             // validation input, not this one.
-            ref={numberInputRef}
+            ref={mergedInputRef}
             {...definedProps({ "aria-label": ariaLabel })}
             // Base UI hard-codes the English "Number field"; announce it in the provider locale.
             aria-roledescription={strings.format("roleDescription")}

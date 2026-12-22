@@ -10,6 +10,7 @@ import { insertDigitsOnly, stripNonDigits } from "@elmeragroup/fuse-core/dom/num
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
+import { useEarlyInputRef } from "../../hooks/use-early-input-ref";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
@@ -75,7 +76,8 @@ export function InputControl({
   ...props
 }: InputControlProps): ReactElement {
   const isNumeric = filter === "numeric";
-  const inputRef = useMergedRefs(ref, isNumeric ? listenForMixedInsertions : null);
+  const consumerRef = useMergedRefs(ref, isNumeric ? listenForMixedInsertions : null);
+  const inputRef = useEarlyInputRef(consumerRef);
 
   useEffect(() => {
     if (!isNumeric) {

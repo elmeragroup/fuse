@@ -8,10 +8,10 @@ import { useFormContext } from "@base-ui/react/internals/form-context";
 
 import { searchFieldStrings } from "@elmeragroup/fuse-core/components/search-field/intl/index";
 
-import { useEarlyInputValue } from "../../hooks/use-early-input-value";
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useRefWrittenValue } from "../../hooks/use-ref-written-value";
 import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
 import { X } from "../../icons/generated/x";
 import { definedProps } from "../../internal/defined-props";
@@ -215,8 +215,8 @@ export function SearchField({
     onChange?.(next);
   }
 
-  // Text typed or autofilled before hydration is proposed as an edit.
-  useEarlyInputValue(inputRef, currentValue, isReadOnly || isDisabled ? null : commit);
+  // A value that a consumer's ref wrote into the input is proposed as an edit.
+  useRefWrittenValue(inputRef, currentValue, isReadOnly || isDisabled ? null : commit);
 
   function clear(): void {
     commit("");
