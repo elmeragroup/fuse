@@ -54,9 +54,10 @@ export const CarouselEvents = UiSchema.TaggedEnum({
 export type CarouselEvents = typeof CarouselEvents.Type;
 
 /**
- * What the user chose about rotation: `unread` until the carousel reads hover and keyboard focus,
- * `auto` to follow the motion preference, `playing` after a press of the rotation control, and
- * `stopped`. React Fuse's rotation keeps the same four.
+ * What the user chose about rotation: `unread` until the user acts or the carousel reads hover and
+ * keyboard focus, `auto` to follow the motion preference, `playing` after a press of the rotation
+ * control, and `stopped`. It stays `unread` while `autoplay` is off. React Fuse's rotation keeps the
+ * same four.
  */
 const RotationChoice = Schema.Literals(["unread", "auto", "playing", "stopped"]);
 

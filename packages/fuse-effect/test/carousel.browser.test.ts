@@ -724,6 +724,30 @@ describe("Carousel autoplay", () => {
     expect(shadow instanceof ShadowRoot ? shadow.activeElement : null).toBe(field);
   });
 
+  it("stays stopped after a control press that comes with the click that turns it on", async () => {
+    mount({ count: 3 });
+    await pollFrames(() => indicators().length, 3);
+    await hoverHeld(named("button", "Outside"));
+    // Both clicks land in one task, so the press comes before the carousel reads hover and focus.
+    named("button", "Outside").click();
+    named("button", "Slide 3 of 3").click();
+    await pollFrames(currentIndicator, 2);
+    vi.advanceTimersByTime(DELAY * 5);
+    await nextFrames(2);
+    expect(named("button", "Start automatic slide show")).toBeInstanceOf(HTMLButtonElement);
+    expect(currentIndicator()).toBe(2);
+  });
+
+  it("rotates when it turns on after a control press made while it was off", async () => {
+    mount({ count: 3 });
+    await pollFrames(() => indicators().length, 3);
+    named("button", "Slide 2 of 3").click();
+    await pollFrames(currentIndicator, 1);
+    await hoverHeld(named("button", "Outside"));
+    named("button", "Outside").click();
+    await turn(2);
+  });
+
   it("starts paused when it turns on with the pointer already over the carousel", async () => {
     mount({ count: 3 });
     await pollFrames(() => indicators().length, 3);

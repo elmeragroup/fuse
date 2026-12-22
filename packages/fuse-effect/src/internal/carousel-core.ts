@@ -40,6 +40,19 @@ const waiting = (changes: number, wanted: number, from: number, reason: ChangeRe
   pending: { seq: changes + 1, wanted, from, reason },
 });
 
+/**
+ * The rotation choice after a press or a gesture. While `autoplay` is off there is no rotation to
+ * choose about, so the choice stays, and turning `autoplay` on still finds it `unread`.
+ *
+ * @param $ - The update's props and model.
+ * @param choice - What the user chose.
+ * @returns The choice to store.
+ */
+const chosen = (
+  $: { readonly props: CarouselProps; readonly model: CarouselModel },
+  choice: CarouselModel["choice"]
+): CarouselModel["choice"] => ($.props.autoplay === undefined ? $.model.choice : choice);
+
 /** Whether the consumer gave a part children of its own. */
 export const hasContent = (node: { readonly content: ReadonlyArray<unknown> | undefined }): boolean =>
   node.content !== undefined && node.content.length > 0;
@@ -68,7 +81,7 @@ export const CarouselCore = Html.component({
         : $.emit(CarouselEvents.RequestedIndex({ index: next, reason: "scroll" }));
     },
     // The user acting on the viewport stops rotation, whether or not the page changes.
-    Interacted: ($) => $.evolve({ choice: "stopped" }),
+    Interacted: ($) => $.evolve({ choice: chosen($, "stopped") }),
     Settled: ($) => $.evolve({ settled: $.model.settled + 1 }),
     // A press or a turn waits for the viewport to measure, as React Fuse's Root measures before it
     // resolves one, since an inherited layout change can move the pages without any report.
@@ -77,14 +90,17 @@ export const CarouselCore = Html.component({
       // Previous and Next stay focusable at their ends, where a press does nothing.
       if (step < 0 ? !state.canPrevious : !state.canNext) return $.model;
       return $.evolve({
-        choice: "stopped",
+        choice: chosen($, "stopped"),
         ...waiting($.model.changes, state.index + step, state.index, step < 0 ? "previous" : "next"),
       });
     },
     // A press is the user's, so it stops rotation, even when the page stays.
     PressedIndicator: ($, { index }) => {
       const from = stateOf($.props, $.model).index;
-      return $.evolve({ choice: "stopped", ...waiting($.model.changes, index, from, "indicator") });
+      return $.evolve({
+        choice: chosen($, "stopped"),
+        ...waiting($.model.changes, index, from, "indicator"),
+      });
     },
     Resolved: ($, { seq, pageCount }) => {
       const pending = $.model.pending;
@@ -95,15 +111,25 @@ export const CarouselCore = Html.component({
         ? resolved
         : resolved.emit(CarouselEvents.RequestedIndex({ index: next, reason: pending.reason }));
     },
-    PressedAutoplay: ($) => $.evolve({ choice: stateOf($.props, $.model).rotating ? "stopped" : "playing" }),
+    PressedAutoplay: ($) =>
+      $.evolve({ choice: chosen($, stateOf($.props, $.model).rotating ? "stopped" : "playing") }),
     Rotated: ($) => {
       const state = stateOf($.props, $.model);
       if (!state.running) return $.model;
       const next = state.index >= state.pageCount - 1 ? 0 : state.index + 1;
       return $.evolve(waiting($.model.changes, next, state.index, "autoplay"));
     },
-    ReadRotation: ($, { hovered, focused, hidden, reduced }) =>
-      $.evolve({ hovered, hidden, reduced, choice: focused ? "stopped" : "auto" }),
+    // The read settles only a choice still `unread`, as React Fuse's layout effect does, so a press
+    // that landed before it stands.
+    ReadRotation: ($, { hovered, focused, hidden, reduced }) => {
+      const read = focused ? "stopped" : "auto";
+      return $.evolve({
+        hovered,
+        hidden,
+        reduced,
+        choice: $.model.choice === "unread" ? read : $.model.choice,
+      });
+    },
     LeftRotation: ($) => $.evolve({ choice: "unread", hovered: false }),
     Hovered: ($, { hovered }) => $.evolve({ hovered }),
     FocusedByKeyboard: ($) => ($.model.choice === "playing" ? $.model : $.evolve({ choice: "stopped" })),
