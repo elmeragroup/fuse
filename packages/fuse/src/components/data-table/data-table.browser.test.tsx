@@ -160,20 +160,16 @@ function ClientPagedTable({ data }: { readonly data: Order[] }): ReactElement {
   );
 }
 
-function ServerPager(): ReactElement {
+function ServerPager({ pageIndex = 1283, pageCount = 12840 }): ReactElement {
   const table = useTable({
     features,
     columns: plainColumns,
     data: ORDERS,
     manualPagination: true,
-    initialState: { pagination: { pageIndex: 1283, pageSize: 10 } },
+    initialState: { pagination: { pageIndex, pageSize: 10 } },
   });
   return (
-    <DataTable.Pagination
-      table={table}
-      total={{ kind: "known", pageCount: 12840 }}
-      pageSizes={[10, 100, 1000]}
-    />
+    <DataTable.Pagination table={table} total={{ kind: "known", pageCount }} pageSizes={[10, 100, 1000]} />
   );
 }
 
@@ -259,6 +255,23 @@ describe("DataTable pagination", () => {
     expect(page.getByText("Page 1 of 1", { exact: true }).element()).toBeTruthy();
     expect(disabledMoves()).toEqual([true, true, true, true]);
     expect(roleNamed("cell", "No results.")).toBeInstanceOf(HTMLTableCellElement);
+  });
+
+  it("shows the last page of a server total that shrank below the page index, and moves from there", async () => {
+    const { unmount } = renderInEnglish(<ServerPager pageIndex={5} pageCount={2} />);
+
+    expect(pageStatusRegion().textContent).toBe("Page 2 of 2");
+    expect(disabledMoves()).toEqual([false, false, true, false]);
+    // The status already names the last page, so Last moves only the table's index.
+    await userEvent.click(pageButtons().last);
+    await expect.poll(disabledMoves).toEqual([false, false, true, true]);
+    expect(pageStatusRegion().textContent).toBe("Page 2 of 2");
+    unmount();
+
+    renderInEnglish(<ServerPager pageIndex={5} pageCount={2} />);
+    await userEvent.click(pageButtons().previous);
+    await expect.element(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+    expect(disabledMoves()).toEqual([true, true, false, false]);
   });
 
   it("changes the page size through the labelled rows-per-page select", async () => {

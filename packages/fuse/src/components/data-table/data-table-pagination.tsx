@@ -42,7 +42,10 @@ export type DataTablePaginationProps = Omit<ComponentProps<"div">, "children"> &
    * The page total, which alone decides Next and Last. Pass it when the server pages the rows.
    * Without it the table's own page count is the known total. `{ kind: "known", pageCount }` reads
    * "Page N of M". `{ kind: "unknown", hasMore }`, for a cursor API, reads "Page N" and keeps Last
-   * disabled.
+   * disabled. When a known total shrinks below the table's page index, the pagination shows the last
+   * page, and Last moves the index there. The index stays as it is until the app or a press moves it.
+   * Keep passing the last known total while a page loads, because a count of zero reads as one empty
+   * page.
    */
   total?: PaginationTotal;
   /**
@@ -67,7 +70,10 @@ export type DataTablePaginationProps = Omit<ComponentProps<"div">, "children"> &
    * opens or closes.
    */
   onPageSizeOpenChange?: SelectRootType.Props<number>["onOpenChange"];
-  /** Formats the page status. Defaults to the locale dictionary's "Page N of M" and "Page N". */
+  /**
+   * Formats the page status, whose `page` is never past a known total's last page. Defaults to the
+   * locale dictionary's "Page N of M" and "Page N".
+   */
   formatStatus?: (status: PageStatus) => string;
   /** Accessible name of the first-page button. Defaults to the locale dictionary. */
   firstPageLabel?: string;
@@ -148,7 +154,11 @@ export function DataTablePagination({
       key: "last",
       label: lastPageLabel ?? strings.format("goToLastPage"),
       Icon: CaretDoubleRight,
-      target: status.kind === "known" && status.canNext ? status.pageCount - 1 : undefined,
+      // An index past the last page shows as that page, and Last moves the index to it.
+      target:
+        status.kind === "known" && (status.canNext || state.pageIndex >= status.pageCount)
+          ? status.pageCount - 1
+          : undefined,
     },
   ];
 
