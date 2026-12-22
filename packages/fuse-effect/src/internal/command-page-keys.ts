@@ -48,7 +48,8 @@ export const CommandPageKeysEvents = UiSchema.TaggedEnum({ Popped: {} });
 /**
  * The page keys of a palette's input, as a headless part, so its handler and mount sit in a layer
  * of their own beside the kit's and the consumer's. Backspace in the empty input on a page above
- * the first emits `Popped`, unless an input method is composing text or a modifier is held, and the
+ * the first emits `Popped`, unless an input method is composing text, a modifier is held or the key
+ * repeats, since a held Backspace may have just cleared the text, and the
  * input takes focus as `TrackInputFocus` says. A click on `back` also emits `Popped`, so the
  * palette asks for the page below only when an event arrives. `heldEnter`, on the same input, drops
  * the repeats of a held Enter. It is a part of its own because a layer takes one mount.
@@ -73,8 +74,16 @@ export const CommandPageKeys = Html.component({
         b
           .on(
             "keydown",
-            ({ alt, composing, ctrl, key, meta, shift }) =>
-              key === "Backspace" && canGoBack && queryEmpty && !composing && !alt && !ctrl && !meta && !shift
+            ({ alt, composing, ctrl, key, meta, repeat, shift }) =>
+              key === "Backspace" &&
+              !repeat &&
+              canGoBack &&
+              queryEmpty &&
+              !composing &&
+              !alt &&
+              !ctrl &&
+              !meta &&
+              !shift
                 ? CommandPageKeysMessage.PressedBackspace()
                 : undefined,
             { preventDefault: true }

@@ -315,6 +315,24 @@ describe("Command", () => {
     await expect.element(page.getByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
+  it("stays on the page when a held Backspace clears its search, and goes back on a fresh press", async () => {
+    mount({ paged: true });
+    combobox("Commands").element().focus();
+    await expect.poll(highlightedLabel).toBe("Customers");
+    await userEvent.keyboard("{Enter}");
+    const customers = combobox("Customers");
+    await expect.element(customers).toHaveFocus();
+    await userEvent.keyboard("a");
+    await whileKeyHeld("Backspace", async (repeat) => {
+      await expect.element(customers).toHaveValue("");
+      await repeat();
+      await repeat();
+    });
+    await expect.element(customers).toHaveFocus();
+    await userEvent.keyboard("{Backspace}");
+    await expect.element(combobox("Commands")).toHaveFocus();
+  });
+
   it("ignores the repeats of the Enter that opened a page, and runs its first row on a fresh press", async () => {
     mount({ paged: true });
     combobox("Commands").element().focus();

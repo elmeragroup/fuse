@@ -287,7 +287,7 @@ function TextEditorBody({
               // Settled before the overlay closes or goes back, so a focus target sees the chip it
               // keeps.
               settle();
-            } else if (editor.back !== undefined && !event.repeat && isBackspaceOnEmpty(event)) {
+            } else if (editor.back !== undefined && isBackspaceOnEmpty(event)) {
               // In the add menu a fresh Backspace in an empty input goes back a step, as Command's
               // search does. A held Backspace that has just emptied the input is still deleting.
               event.preventDefault();

@@ -390,6 +390,20 @@ describe("Command", () => {
     expect(document.activeElement).toBe(tab);
   });
 
+  it("stays on the page when a held Backspace clears its search, and goes back on a fresh press", async () => {
+    renderPalette(<PagedPalette />);
+    const customers = await openCustomers();
+    await userEvent.keyboard("a");
+    await whileKeyHeld("Backspace", async (repeat) => {
+      await repeat();
+      await repeat();
+    });
+    expect(customers.value).toBe("");
+    expect(document.activeElement).toBe(customers);
+    await userEvent.keyboard("{Backspace}");
+    expect(document.activeElement).toBe(await mountedInput("Commands"));
+  });
+
   it("ignores the repeats of the Enter that opened a page, and runs its first row on a fresh press", async () => {
     const onRun = vi.fn();
     renderPalette(<PagedPalette onRun={onRun} />);

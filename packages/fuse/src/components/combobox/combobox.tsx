@@ -634,10 +634,14 @@ function ComboboxChipRemove({ label }: { label: string }): ReactElement {
   );
 }
 
-/** The text input inside `Combobox.Chips`, after the chips. */
+/**
+ * The text input inside `Combobox.Chips`, after the chips. Backspace in the empty input removes the
+ * last chip. A held Backspace removes at most one chip, and none when it cleared the text first.
+ */
 export function ComboboxChipsInput({
   className,
   ref,
+  onKeyDown,
   ...props
 }: ComponentProps<typeof ComboboxPrimitive.Input>): ReactElement {
   const inputRef = useEarlyInputRef(ref);
@@ -664,6 +668,14 @@ export function ComboboxChipsInput({
         withinFocusRingControlClass,
         withinStateFaceControlClass
       )}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        // Base UI removes a chip on every Backspace in the empty input, the repeats of the press
+        // that cleared the text included.
+        if (event.key === "Backspace" && event.repeat && event.currentTarget.value === "") {
+          event.preventBaseUIHandler();
+        }
+      }}
       {...definedProps(props)}
       ref={inputRef}
     />

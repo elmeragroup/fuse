@@ -35,7 +35,8 @@
  *   search filters in it.
  * - Keys: the arrow keys move the highlight and wrap, Enter runs the highlighted row, Escape closes
  *   `CommandDialog` from any page, and Backspace in the empty input on a page above the first asks
- *   for the page below, unless an input method is composing text. The first match stays
+ *   for the page below, unless an input method is composing text. A held Backspace asks at most
+ *   once, and not when it cleared the text first. The first match stays
  *   highlighted (`autoHighlight: "always"`), and the highlight stays when the pointer leaves the
  *   list (`keepHighlight: true`). A held Enter runs only the row its first press chose, so it
  *   cannot run a row of the page or the dialog it opened.

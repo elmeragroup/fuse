@@ -498,7 +498,8 @@ export type CommandInputProps = Omit<
  * The palette's search field, an InputGroup around Base UI's Autocomplete input. Its name is
  * `aria-label`, else the enclosing `Command.Page`'s `label`, else the locale dictionary's. Its
  * placeholder defaults to the dictionary's. On a page above the first, Backspace in the empty
- * input goes back a page, and does nothing while an input method is composing text. When a
+ * input goes back a page, and does nothing while an input method is composing text. A held Backspace
+ * goes back at most one page, and none when it cleared the text first. When a
  * different page comes on top while the palette shows, that page's input takes focus as it
  * mounts, even after Suspense. It takes focus once, so a page that React's Activity or Suspense
  * hides and shows again leaves focus alone. An input that mounts when the page loads or the dialog opens
