@@ -227,6 +227,10 @@ export function CommandSearch({
     }
   }, [resetting]);
   const scroller = useRef<CommandVirtualScroller | null>(null);
+  const query = value ?? ownQuery;
+  // The highlight Base UI last reported and the query it belonged to, which tell a jump from a
+  // report that only names a new object at the same row.
+  const lastHighlight = useRef<{ readonly index: number; readonly query: typeof query } | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState<number | undefined>(undefined);
   const state = useMemo<CommandSearchState>(
     () => ({ virtualized, highlightedIndex, scroller }),
@@ -246,7 +250,7 @@ export function CommandSearch({
         autoHighlight={autoHighlight}
         keepHighlight={keepHighlight}
         virtualized={virtualized}
-        value={value ?? ownQuery}
+        value={query}
         onValueChange={(next: string, details) => {
           setOwnQuery(next);
           onValueChange?.(next, details);
@@ -257,8 +261,16 @@ export function CommandSearch({
             return;
           }
           setHighlightedIndex(item === undefined ? undefined : details.index);
+          const previous = lastHighlight.current;
+          lastHighlight.current = item === undefined ? null : { index: details.index, query };
           const list = scroller.current;
           if (item === undefined || list === null) {
+            return;
+          }
+          // Base UI compares the highlighted item by identity, so a refetch that returns the same
+          // rows as fresh objects reports the row again. The highlight has not moved, so the list
+          // stays where the user scrolled it.
+          if (details.reason === "none" && previous?.index === details.index && previous.query === query) {
             return;
           }
           const align = highlightScrollAlign(details.reason, details.index, list.options.count);
