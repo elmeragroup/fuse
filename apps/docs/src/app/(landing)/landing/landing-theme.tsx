@@ -84,6 +84,9 @@ const REVEAL_EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
  *
  * A re-theme is rare and deliberate, so it earns a longer, explanatory animation than a
  * control would. Reduced motion and browsers without view transitions get the instant swap.
+ *
+ * Only the old page is captured. A captured root takes no presses, so capturing the new page too
+ * would lose a pick made during the reveal and close the picker around it.
  */
 function revealUpdate(update: () => void): void {
   const reduce = window.matchMedia(REDUCED_MOTION).matches;
@@ -93,11 +96,23 @@ function revealUpdate(update: () => void): void {
   }
   const { x, y } = resolveOrigin();
   const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-  const transition = document.startViewTransition(() => flushSync(update));
+  const root = document.documentElement;
+  root.style.viewTransitionName = "root";
+  const transition = document.startViewTransition(() => {
+    flushSync(update);
+    root.style.viewTransitionName = "none";
+  });
   void transition.ready.then(() => {
-    document.documentElement.animate(
-      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-      { duration: REVEAL_MS, easing: REVEAL_EASE, pseudoElement: "::view-transition-new(root)" }
+    const origin = `${x}px ${y}px`;
+    root.animate(
+      { "--landing-reveal": ["0px", `${radius}px`], "--landing-reveal-origin": [origin, origin] },
+      {
+        duration: REVEAL_MS,
+        easing: REVEAL_EASE,
+        // The snapshot outlives the animation by a frame, and must not close over the page again.
+        fill: "forwards",
+        pseudoElement: "::view-transition-old(root)",
+      }
     );
   });
 }

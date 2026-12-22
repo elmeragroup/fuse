@@ -213,6 +213,34 @@ describe("landing theme picker", () => {
     await page.context().close();
   });
 
+  it("takes a second pick while the first one's reveal still runs", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { reducedMotion: "no-preference" });
+    const picker = await openPicker(page);
+    const brand = picker.getByRole("group", { name: "Brand" });
+    const segment = picker.getByRole("group", { name: "Segment" });
+    await brand.getByRole("button", { name: "Fjordkraft", exact: true }).click();
+    // The reveal is held partway, so the second pick lands during it on any machine.
+    await page.waitForFunction(() => {
+      const reveal = document
+        .getAnimations()
+        .filter(
+          ({ effect }) =>
+            effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith("::view-transition") === true
+        );
+      for (const animation of reveal) animation.pause();
+      return reveal.length > 0;
+    });
+    // A press at a point, as a visitor's is: a locator's click would wait for the reveal to end.
+    const company = await box(segment.getByRole("button", { name: "Company", exact: true }));
+    await page.mouse.click(company.x + company.width / 2, company.y + company.height / 2);
+
+    await expect
+      .poll(async () => documentTheme(page))
+      .toEqual({ identity: "branded", brand: "fkas", segment: "company" });
+    expect(await picker.isVisible()).toBe(true);
+    await page.context().close();
+  });
+
   it("keeps announcing while the phone's Sheet hides the rest of the page", async () => {
     const page = await openLanding(PHONE_VIEWPORT);
     await choose(page, FIRST_PICK);
