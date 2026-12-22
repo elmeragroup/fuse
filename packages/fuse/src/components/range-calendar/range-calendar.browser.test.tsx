@@ -235,6 +235,27 @@ describe("RangeCalendar committing an open range", () => {
     expect(reported).toEqual(["focus-out"]);
   });
 
+  it("reports a range once when the handler moves focus out of the calendar", async () => {
+    const reported: string[] = [];
+    mount(
+      <Harness
+        defaultValue={{
+          start: Temporal.PlainDate.from("2026-10-05"),
+          end: Temporal.PlainDate.from("2026-10-09"),
+        }}
+        cancel={(reason) => {
+          reported.push(reason);
+          roleNamed("button", "After").focus();
+          return false;
+        }}
+      />
+    );
+    await userEvent.click(roleNamed("button", "Monday, October 12, 2026"));
+    await userEvent.click(roleNamed("button", "Friday, October 16, 2026"));
+    await expect.element(roleNamed("button", "After")).toHaveFocus();
+    expect(reported).toEqual(["day-press"]);
+  });
+
   it("keeps an open range while focus moves to a month button inside the calendar", async () => {
     mount(
       <Harness

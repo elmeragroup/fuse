@@ -119,26 +119,6 @@ function rangeViews(rules: RangeRules, locale: string, strings: RangeCalendarStr
 }
 
 /**
- * Reports a completed range to the Root's `onValueChange`.
- *
- * @returns Whether the range stands, uncanceled.
- */
-function reportRange(
-  onValueChange: RangeSelectionInput["onValueChange"],
-  rules: RangeRules,
-  range: DayRange,
-  reason: RangeCalendarValueChangeReason,
-  event: Event,
-  trigger: Element | undefined
-): boolean {
-  const details = createChangeEventDetails(reason, event, trigger, {
-    getValidationError: () => rangeValidationError(range, rules),
-  });
-  onValueChange?.(range, details);
-  return !details.isCanceled;
-}
-
-/**
  * Drops an open range's anchor.
  *
  * @returns Whether a range was open.
@@ -197,12 +177,38 @@ export function useRangeSelection(
   // read, and the description of the value it names the range's ends with, written once per value.
   const views = useMemo(() => rangeViews(rules, locale, strings), [rules, locale, strings]);
 
+  // Reports a completed range to the Root's `onValueChange` and returns whether it stands, uncanceled.
+  // The range is still open while the handler runs, so `commit` skips the blur of a handler that
+  // moves focus, or it would report the same range again.
+  const reporting = useRef(false);
+  const report = useCallback(
+    (
+      range: DayRange,
+      reason: RangeCalendarValueChangeReason,
+      event: Event,
+      trigger: Element | undefined
+    ): boolean => {
+      const { rules: current, onValueChange: handler } = latest.current;
+      const details = createChangeEventDetails(reason, event, trigger, {
+        getValidationError: () => rangeValidationError(range, current),
+      });
+      reporting.current = true;
+      try {
+        handler?.(range, details);
+      } finally {
+        reporting.current = false;
+      }
+      return !details.isCanceled;
+    },
+    []
+  );
+
   // A day pressed or chosen with Enter or Space: it anchors a range, or completes the open one. A
   // press anchors on the day pressed. A key anchors, then moves focus on by a day under the
   // anchored bounds, paging if needed; a canceled page leaves focus on the anchor.
   const select = useCallback(
     (date: Temporal.PlainDate, reason: CalendarValueChangeReason, event: Event, trigger: Element) => {
-      const { rules: current, onValueChange: report, controlled: isControlled } = latest.current;
+      const { rules: current, controlled: isControlled } = latest.current;
       const state = store.get();
       const press = pressDay(state.anchor, date, current, reason === "keyboard");
       if (press.kind === "anchored") {
@@ -214,24 +220,22 @@ export function useRangeSelection(
         showDay(press.focus, press.bounds, event, trigger);
         return;
       }
-      if (!reportRange(report, current, press.range, reason, event, trigger)) {
+      if (!report(press.range, reason, event, trigger)) {
         store.set({ ...store.get(), focused: date });
         return;
       }
       const after = store.get();
       store.set({ ...after, anchor: null, focused: date, value: isControlled ? after.value : press.range });
     },
-    [store, showDay]
+    [store, showDay, report]
   );
 
   const commit = useCallback(
     (reason: "outside-press" | "focus-out", event: Event, trigger: Element | undefined) => {
-      const {
-        rules: current,
-        onValueChange: report,
-        commitBehavior: behavior,
-        controlled: isControlled,
-      } = latest.current;
+      if (reporting.current) {
+        return;
+      }
+      const { rules: current, commitBehavior: behavior, controlled: isControlled } = latest.current;
       const state = store.get();
       if (state.anchor === null || state.focused === null || state.visible === null) {
         return;
@@ -239,11 +243,11 @@ export function useRangeSelection(
       // The focused day walks back past unavailable days no further than the first visible day.
       const from = state.visible.start.toPlainDate({ day: 1 });
       const range = commitRange(state.anchor, state.focused, current, from, behavior);
-      const stands = range !== null && reportRange(report, current, range, reason, event, trigger);
+      const stands = range !== null && report(range, reason, event, trigger);
       const after = store.get();
       store.set({ ...after, anchor: null, value: stands && !isControlled ? range : after.value });
     },
-    [store]
+    [store, report]
   );
 
   // Every per-day answer reads the state its selector is handed, so the server and a hydrating day
