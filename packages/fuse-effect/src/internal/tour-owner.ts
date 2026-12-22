@@ -121,6 +121,7 @@ const TourMessage = UiSchema.TaggedEnum({
     targetId: Schema.NullOr(Schema.String),
     now: Schema.Finite,
   },
+  ReplacedTarget: { step: Schema.String, targetId: Schema.String },
 });
 
 type TourMessage = typeof TourMessage.Type;
@@ -321,6 +322,12 @@ const listening = Subscription.make(
 /** The `id` a step's element takes when it has none, so the popup's `Positioning` can find it. */
 export const tourTargetId = (key: string): string => `fuse-tour-target-${key}`;
 
+/** The `id` of the element of the step named `key`, which takes `tourTargetId` when it has none. */
+export const identifyTourTarget = (element: Element, key: string): string => {
+  if (element.id === "") element.id = tourTargetId(key);
+  return element.id;
+};
+
 // Waits for the step's element in the tour's own tree, as React Fuse's controller waits, then
 // scrolls it into view unless most of it shows already. An element with no `id` takes
 // `tourTargetId`, since the kit's `Positioning` anchors to an element by `id` in the popup's tree.
@@ -343,8 +350,8 @@ const resolveStep = Effect.fn("FuseTourResolveStep")(function* (
         })
       );
   const now = yield* Clock.currentTimeMillis;
+  const targetId = element === null ? null : identifyTourTarget(element, key);
   if (element !== null) {
-    if (element.id === "") element.id = tourTargetId(key);
     if (!isMostlyInView(element)) {
       element.scrollIntoView({
         block: "center",
@@ -358,7 +365,7 @@ const resolveStep = Effect.fn("FuseTourResolveStep")(function* (
     stepId,
     index,
     found: center || element !== null,
-    targetId: element === null ? null : element.id,
+    targetId,
     now,
   });
 });
@@ -565,7 +572,7 @@ export const Tour = Html.component({
   shares: {
     value: ({ model, props }) => ({ session: props.session, target: model.target, tree: model.tree }),
     schema: TourShared,
-    receives: ["Requested"],
+    receives: ["Requested", "ReplacedTarget"],
     collects: { schema: TourReport, onChange: () => TourMessage.ChangedReaders() },
   },
   restore: false,
@@ -643,6 +650,13 @@ export const Tour = Html.component({
           );
       return finish($, endedRun(before, after) ? autoStart(after, $.collected, now, cooldownOf($)) : after);
     },
+    // An answer for a step the tour has left arrives late and changes nothing.
+    ReplacedTarget: ($, { step, targetId }) => {
+      const { target } = $.model;
+      return target === null || tourStepKey(target.tourId, target.stepId) !== step
+        ? $.model
+        : $.evolve({ target: { ...target, id: targetId } });
+    },
   },
   subscriptions: ({ model, props }) => {
     const pending = props.session.pending;
@@ -687,5 +701,16 @@ export const Tour = Html.component({
  * @returns The message.
  */
 export const requestTour = (request: TourRequest) => TourMessage.Requested({ request });
+
+/**
+ * The message the popup sends its `Tour` when the page put another element in the place of the shown
+ * step's element.
+ *
+ * @param step - The step's key, from `tourStepKey`.
+ * @param targetId - The `id` of the element there now.
+ * @returns The message.
+ */
+export const replaceTourTarget = (step: string, targetId: string) =>
+  TourMessage.ReplacedTarget({ step, targetId });
 
 export { TourReport };

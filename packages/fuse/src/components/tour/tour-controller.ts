@@ -7,7 +7,7 @@
 // Nothing here runs while React renders. Hooks call `registerStep` and `setWords` from layout
 // effects and the gestures from event handlers. A part may read `wordsOf` and `targetOf` while it
 // renders: the registry is a plain map beside the store, and `contentRev` in the state tells a part
-// when the shown step's words changed.
+// when the shown step's words or its element changed.
 
 import type { ReactNode } from "react";
 
@@ -52,6 +52,7 @@ import { localTourStorage, memoryTourStorage } from "@elmeragroup/fuse-core/dom/
 import type { TourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
 import {
   isMostlyInView,
+  isTourTargetVisible,
   queryTourStepElement,
   waitForTourTarget,
 } from "@elmeragroup/fuse-core/dom/tour/tour-target-dom";
@@ -161,6 +162,12 @@ export type TourController = {
   readonly wordsOf: (tourId: string, stepId: string) => TourStepWords | null;
   /** The element a shown step resolved to, or `null` for a centered step. */
   readonly targetOf: (step: TourShownStep) => Element | null;
+  /**
+   * Points the shown `step` at the visible element that took the place of its own, if there is one.
+   * It checks one element: the newest registration's, else the first in tree order that names the
+   * step. While that one is hidden the step stays where it is, also when a later one is visible.
+   */
+  readonly retarget: (step: TourShownStep) => void;
   /** Starts a run of `tour`. */
   readonly start: (tour: TourDefinition, options: TourStartOptions) => TourStartResult;
   /** Marks a step of `tour` done as a checklist task. */
@@ -564,6 +571,18 @@ export function createTourController({ storage, initialRecords }: TourController
     ),
     wordsOf,
     targetOf: (step) => targets.get(step) ?? null,
+    retarget: guarded(undefined, (step: TourShownStep) => {
+      const element = findElement(step.tourId, step.stepId);
+      if (
+        element !== null &&
+        element !== targets.get(step) &&
+        store.get().shown === step &&
+        isTourTargetVisible(element)
+      ) {
+        targets.set(step, element);
+        store.set(bumpTourContent(store.get()));
+      }
+    }),
     start: guarded("busy", start),
     next: guarded(undefined, (tour: TourDefinition) => {
       apply(nextTourStep(store.get(), tour, Date.now()));

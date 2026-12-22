@@ -761,6 +761,50 @@ describe("Tour whose shown element goes away", () => {
     await nextFrames(3);
     expect(boxes()).toEqual(before);
   });
+
+  it("moves the popup and the ring to the element that takes the step's element's place", async () => {
+    const tour = defineTour({ id: "replaced", steps: ["usage"], content: { usage: { title: "Usage" } } });
+    function Reloading(): ReactElement {
+      const [loads, setLoads] = useState(1);
+      return (
+        <>
+          <Button variant="outline" onClick={() => setLoads(2)}>
+            Reload
+          </Button>
+          <Tour.Target
+            key={loads}
+            tour={tour}
+            step="usage"
+            style={{ ...card, marginBlock: loads === 1 ? "300px 0" : "400px 0" }}>
+            Usage card
+          </Tour.Target>
+        </>
+      );
+    }
+    renderThemed(
+      <Tour.Provider storage={memoryTourStorage()}>
+        <Starter tour={tour} />
+        <Reloading />
+        <Tour.Popup tour={tour}>
+          <Tour.Ring />
+          <Tour.Title />
+          <Tour.Next />
+        </Tour.Popup>
+      </Tour.Provider>
+    );
+    await userEvent.click(roleNamed("button", "Take the tour"));
+    const dialog = await dialogNamed("Usage");
+    await finishPopupEntrance(dialog);
+    await userEvent.click(roleNamed("button", "Reload"));
+    // Unit under test: which element the popup and the ring follow. Oracle: the new element's box with
+    // the default 12px gap below it, and grown by the ring's default 4px padding.
+    await vi.waitFor(() => {
+      const element = page.getByText("Usage card").element().getBoundingClientRect();
+      const ring = document.querySelector('[data-slot="tour-ring"]')?.getBoundingClientRect();
+      expect(dialog.getBoundingClientRect().top).toBeCloseTo(element.bottom + 12, 0);
+      expect(ring?.top).toBeCloseTo(element.top - 4, 0);
+    });
+  });
 });
 
 describe("Tour never throws", () => {

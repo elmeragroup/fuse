@@ -39,6 +39,7 @@ const INERT_CONTROLLER: TourController = {
   registerStep: () => ({ setWords: () => undefined, unregister: () => undefined }),
   wordsOf: () => null,
   targetOf: () => null,
+  retarget: () => undefined,
   start: () => "not-ready",
   completeStep: () => undefined,
   next: () => undefined,

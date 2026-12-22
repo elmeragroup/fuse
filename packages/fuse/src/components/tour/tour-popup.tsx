@@ -1,6 +1,16 @@
 "use client";
 
-import { Component, createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Component,
+  createContext,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
@@ -19,7 +29,7 @@ import {
 import type { TourShownStep } from "@elmeragroup/fuse-core/components/tour/tour-session";
 import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
 import { keepTourFocusInView } from "@elmeragroup/fuse-core/dom/tour/tour-focus";
-import { tourBoxOf } from "@elmeragroup/fuse-core/dom/tour/tour-frame";
+import { followTourElement, tourBoxOf } from "@elmeragroup/fuse-core/dom/tour/tour-frame";
 import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
 import { watchTourRoom } from "@elmeragroup/fuse-core/dom/tour/tour-room";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
@@ -250,12 +260,27 @@ function TourPopupRoot({
   );
   const spotlight = useCalendarStateField(parts, "spotlight");
   const ring = useCalendarStateField(parts, "ring");
-  const target = view === null ? null : controller.targetOf(view);
+  const readTarget = () => (view === null ? null : controller.targetOf(view));
+  const target = useSyncExternalStore(controller.store.subscribe, readTarget, readTarget);
   const anchor = useMemo(() => (view === null ? null : stepAnchor(target)), [view, target]);
   const context = useMemo(
     () => (view === null ? null : { controller, tour, view, parts }),
     [controller, tour, view, parts]
   );
+  // The page can put another element in the shown step's place, as content that loads again does.
+  useLayoutEffect(() => {
+    if (shown === null || target === null) {
+      return undefined;
+    }
+    return followTourElement(
+      () => target,
+      (box) => {
+        if (box === null) {
+          controller.retarget(shown);
+        }
+      }
+    );
+  }, [controller, shown, target]);
   const centered = anchor !== null && anchor.contextElement === undefined;
   const [popup, setPopup] = useState<HTMLElement | null>(null);
   const popupRef = useMergedRefs<HTMLElement>(setPopup, ref);
