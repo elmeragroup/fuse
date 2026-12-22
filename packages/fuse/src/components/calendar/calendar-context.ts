@@ -29,7 +29,7 @@ export type CalendarSharedState = {
   /**
    * Whether DOM focus follows `focused`. A keyboard move sets it, so the focused day's button takes
    * focus once it renders, also after its month remounts. A month button press and focus leaving
-   * the calendar clear it.
+   * the calendar clear it, and so does a day that finds focus elsewhere when it can take it.
    */
   readonly focusRequest: boolean;
   /** Whether keyboard focus is on a day, which quiets the visible-range live region. */
@@ -297,6 +297,12 @@ export type CalendarSettings = {
 export type CalendarActions = {
   /** Called when keyboard focus lands on a day's button. */
   readonly focusDay: (date: Temporal.PlainDate) => void;
+  /**
+   * Focuses the day a pending focus request names, once it can take focus. A day can wait for that
+   * while the calendar is disabled or its month loads. If the user focused something else
+   * meanwhile, focus stays there and the request is dropped.
+   */
+  readonly takeFocus: (day: HTMLElement) => void;
   /**
    * Called when focus leaves the day `left` for `next`, the blur's related target. Leaving the
    * calendar's days for anything else, including a month button, clears `gridFocused` and drops any

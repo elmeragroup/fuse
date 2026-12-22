@@ -8,7 +8,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
-import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
+import { activeElementFrom, deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
 import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { temporal } from "../../temporal/temporal";
@@ -230,14 +230,25 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
       store.set({ ...state, focused: date, visible, focusRequest: true, paged: state.paged || pages });
       return true;
     };
-    // This Root's mounted day buttons. A blur between days moves focus from one of them to another.
-    const days = new Set<Element>();
+    // Every day button this Root has mounted. A blur between days moves focus from one of them to
+    // another. A day stays in it when its ref detaches: a consumer's ref can change on every render,
+    // and React then detaches a day before the layout effects of the days ahead of it run.
+    const days = new WeakSet<Element>();
+    /** Records that focus went to `target`, which drops a focus request unless `target` is a day. */
+    const leaveFor = (target: Element) => {
+      if (days.has(target)) {
+        return;
+      }
+      const state = store.get();
+      if (state.gridFocused || state.focusRequest) {
+        store.set({ ...state, gridFocused: false, focusRequest: false });
+      }
+    };
     const actions: CalendarActions = {
       registerDay(button) {
         days.add(button);
-        return () => {
-          days.delete(button);
-        };
+        // Without a cleanup, the merged ref would call this with `null` on detach.
+        return () => undefined;
       },
       focusDay(date) {
         const state = store.get();
@@ -246,16 +257,17 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
         }
         store.set({ ...state, focused: date, gridFocused: true });
       },
+      takeFocus(day) {
+        const active = activeElementFrom(day);
+        // Focus around the day fell back there when the last day lost it: to the body, or to a
+        // popup, which takes focus itself.
+        if (active === null || days.has(active) || containsAcrossShadowRoots(active, day)) {
+          day.focus();
+          return;
+        }
+        leaveFor(active);
+      },
       blurTo(left, next) {
-        const leaveFor = (target: Element) => {
-          if (days.has(target)) {
-            return;
-          }
-          const state = store.get();
-          if (state.gridFocused || state.focusRequest) {
-            store.set({ ...state, gridFocused: false, focusRequest: false });
-          }
-        };
         if (next !== null) {
           leaveFor(next);
           return;
