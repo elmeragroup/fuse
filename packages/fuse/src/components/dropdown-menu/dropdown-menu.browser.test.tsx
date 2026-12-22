@@ -178,7 +178,8 @@ describe("DropdownMenu", () => {
     await userEvent.click(checkbox);
     expect(onCheckedChange).toHaveBeenCalledWith(false);
     expect(itemNamed("Show toolbar", "menuitemcheckbox").getAttribute("aria-checked")).toBe("false");
-    expect(itemNamed("Show toolbar", "menuitemcheckbox").querySelector("svg")).toBeNull();
+    // Base UI removes the mark a frame or more after the item is unchecked.
+    await expect.poll(() => itemNamed("Show toolbar", "menuitemcheckbox").querySelector("svg")).toBeNull();
   });
 
   it("selects RadioItem within a RadioGroup", async () => {
@@ -210,7 +211,7 @@ describe("DropdownMenu", () => {
     expect(onValueChange).toHaveBeenCalledWith("panel");
     expect(itemNamed("Panel", "menuitemradio").getAttribute("aria-checked")).toBe("true");
     expect(itemNamed("Panel", "menuitemradio").querySelector("svg")).not.toBeNull();
-    expect(itemNamed("Status bar", "menuitemradio").querySelector("svg")).toBeNull();
+    await expect.poll(() => itemNamed("Status bar", "menuitemradio").querySelector("svg")).toBeNull();
   });
 
   it.each(DENSITIES)("centers the check of a checked item on its row at %s density", async (density) => {
