@@ -16,6 +16,7 @@ import { BILL, BILL_CONFIG, SPOKE_CONFIG, SPOKES } from "../../../test/chart/pol
 import { phrasesAfter, startReader as start } from "../../../test/chart/spoken";
 import { pointHeld } from "../../../test/clock-neutral-input";
 import { saveFailure } from "../../../test/failure-capture";
+import { renderBesideSuspender } from "../../../test/suspender";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import "./chart.css";
@@ -156,6 +157,32 @@ describe("a screen reader's key sequence through each family", () => {
       expect(axProperty(focused ?? { nodeId: "" }, "selected")).toBe(false);
     }
   );
+});
+
+// React renders the pie on the shorter bill, which moves its option to the last part left, and
+// discards that render.
+it("keeps the name of the option a key step leaves while a transition to fewer parts is pending", async () => {
+  const { host, startPendingTransition } = renderBesideSuspender((fewer) => (
+    <LocaleProvider locale="nb-NO">
+      <PieChart.Root
+        data={fewer ? BILL.slice(0, 1) : BILL}
+        config={BILL_CONFIG}
+        nameKey="name"
+        valueKey="v"
+        aria-label="Regning"
+      />
+    </LocaleProvider>
+  ));
+  await userEvent.keyboard("{Tab}{ArrowRight}{ArrowRight}");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Avgifter: 15, 15\u00a0prosent");
+  await startPendingTransition();
+  let left: string | null = null;
+  host.addEventListener("focusout", (event) => {
+    if (event.target instanceof HTMLElement) left = event.target.getAttribute("aria-label");
+  });
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.poll(() => left).not.toBeNull();
+  expect(left).toBe("Avgifter: 15, 15\u00a0prosent");
 });
 
 describe("a key step on a clock", () => {

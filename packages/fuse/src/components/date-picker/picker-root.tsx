@@ -11,6 +11,7 @@ import type { FocusEvent, ReactElement, ReactNode, RefCallback, RefObject } from
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { definedProps } from "../../internal/defined-props";
 import { useFieldDisabled } from "../../internal/field-set-disabled";
@@ -465,7 +466,7 @@ export function usePickerRootElement(options: PickerRootElementOptions): ReactEl
  *   next mark replaces it.
  */
 export function useOutsideChanges(basis: string): readonly [number, (picked: string) => void] {
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useRenderAdjustedState<string | null>(null);
   const [seen, setSeen] = useState({ basis, changes: 0 });
   if (seen.basis !== basis) {
     setSeen({ basis, changes: basis === picked ? seen.changes : seen.changes + 1 });

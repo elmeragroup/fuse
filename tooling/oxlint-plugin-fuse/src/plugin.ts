@@ -39,6 +39,7 @@ import { ownedClassTokens } from "./rules/owned-class-tokens.ts";
 import { packedCheckRoot } from "./rules/packed-check-root.ts";
 import { readerFamily } from "./rules/reader-family.ts";
 import { redeclaredProps } from "./rules/redeclared-props.ts";
+import { renderAdjustedState } from "./rules/render-adjusted-state.ts";
 import { renderElementWiring } from "./rules/render-element-wiring.ts";
 import { restrictedImports } from "./rules/restricted-imports.ts";
 import { saveFailureFirst } from "./rules/save-failure-first.ts";
@@ -95,6 +96,7 @@ const plugin: Plugin = {
     "reader-family": readerFamily,
     "owned-class-tokens": ownedClassTokens,
     "redeclared-props": redeclaredProps,
+    "render-adjusted-state": renderAdjustedState,
     "render-element-wiring": renderElementWiring,
     "restricted-imports": restrictedImports,
     "save-failure-first": saveFailureFirst,

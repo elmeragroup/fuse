@@ -22,6 +22,7 @@ import { createTooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tool
 import type { GlideRoute, TooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
 import { watchOverflow } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
 
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import { useActivePoint } from "./chart-active-point";
 import { useChartFollower } from "./chart-followers";
@@ -103,7 +104,7 @@ export function ChartTooltipBody({
   if (open && !kept) setKept(true);
   // The point the popup showed last, its index and its near or focused series together, which its
   // content keeps while it fades out, and drops once it has closed.
-  const [shown, setShown] = useState<HeldPoint | null>(null);
+  const [shown, setShown] = useRenderAdjustedState<HeldPoint | null>(null);
   if (active !== null && (active !== shown?.index || point.near !== shown.near))
     setShown({ index: active, near: point.near });
   const positioner = useRef<HTMLDivElement | null>(null);

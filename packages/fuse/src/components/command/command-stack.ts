@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useMemo, useState } from "react";
 
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
+
 export type CommandStackContextValue = {
   /** The page ids from the first page to the one on top. */
   readonly stack: readonly string[];
@@ -58,13 +60,15 @@ export function useStack(
   showing: boolean,
   open: boolean
 ) {
-  const [ownStack, setOwnStack] = useState<readonly string[]>(defaultPages ?? []);
+  // `Command.Root` calls `reset` during render when an opening interrupts a close, which
+  // `fuse/render-adjusted-state` cannot see from here.
+  const [ownStack, setOwnStack] = useRenderAdjustedState<readonly string[]>(defaultPages ?? []);
   const stack = pages ?? ownStack;
   const top = stack.at(-1);
-  const [seenTop, setSeenTop] = useState(top);
+  const [seenTop, setSeenTop] = useRenderAdjustedState(top);
   const [seenShowing, setSeenShowing] = useState(showing);
   const [seenOpen, setSeenOpen] = useState(open);
-  const [focusPage, setFocusPage] = useState<string | undefined>(undefined);
+  const [focusPage, setFocusPage] = useRenderAdjustedState<string | undefined>(undefined);
   // The state changes during render, as React's docs adjust state from a changed prop, so the
   // input that the same render mounts reads the request.
   if (seenTop !== top || seenShowing !== showing || seenOpen !== open) {
@@ -73,9 +77,12 @@ export function useStack(
     setSeenOpen(open);
     setFocusPage(seenTop !== top && seenShowing && showing && seenOpen === open ? top : undefined);
   }
-  const clearFocusPage = useCallback((page: string) => {
-    setFocusPage((current) => (current === page ? undefined : current));
-  }, []);
+  const clearFocusPage = useCallback(
+    (page: string) => {
+      setFocusPage((current) => (current === page ? undefined : current));
+    },
+    [setFocusPage]
+  );
   const context = useMemo<CommandStackContextValue>(() => {
     const change = (next: string[]) => {
       if (pages === undefined) {
@@ -94,7 +101,7 @@ export function useStack(
         }
       },
     };
-  }, [stack, pages, onPagesChange]);
+  }, [stack, pages, onPagesChange, setOwnStack]);
   const focusRequest = useMemo<CommandFocusRequestValue>(
     () => ({ page: focusPage, clear: clearFocusPage }),
     [focusPage, clearFocusPage]

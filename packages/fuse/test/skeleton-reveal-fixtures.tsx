@@ -1,4 +1,4 @@
-import { Suspense, use, useLayoutEffect, useState } from "react";
+import { Suspense, useLayoutEffect, useState } from "react";
 import type { ReactElement } from "react";
 
 import { afterEach, beforeEach, expect, onTestFinished } from "vitest";
@@ -8,6 +8,7 @@ import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { Button } from "../src/components/button/button";
 import { SkeletonReveal } from "../src/components/skeleton/skeleton-reveal";
 import { saveFailure } from "./failure-capture";
+import { createSuspender } from "./suspender";
 import { renderThemed } from "./themed-browser-render";
 
 /** An invoice: a title and its lines. */
@@ -193,31 +194,6 @@ export function pageScrollState(): string {
     getComputedStyle(html).overflowY,
     getComputedStyle(body).overflowY,
   ].join("|");
-}
-
-/**
- * A sibling that suspends on a promise the test resolves, as a lazy part of the page would.
- *
- * @returns The suspending component, `release` to resolve its promise, and `suspending`, which
- *   settles once a render reaches the component and suspends.
- */
-export function createSuspender() {
-  let release: () => void = () => undefined;
-  const pending = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let reached: () => void = () => undefined;
-  const suspending = new Promise<void>((resolve) => {
-    reached = resolve;
-  });
-  function Suspender({ suspend }: { suspend: boolean }) {
-    if (suspend) {
-      reached();
-      use(pending);
-    }
-    return null;
-  }
-  return { Suspender, release: () => release(), suspending };
 }
 
 /** What a host renders around the reveal under test: the reveal's loading and text, and a sibling. */

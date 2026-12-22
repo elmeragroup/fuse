@@ -52,6 +52,7 @@ import type { StripPress } from "@elmeragroup/fuse-core/dom/data-table-filter/st
 import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
+import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
 import { useLocale } from "../../intl/locale-context";
 import {
   DataTableFilterContext,
@@ -249,7 +250,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   // `edit()` stores a new object, so the reveal below runs again for the same field.
   const [editRequest, setEditRequest] = useState<{ readonly fieldId: string } | null>(null);
   const editing = editRequest?.fieldId ?? null;
-  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const [ghost, setGhost] = useRenderAdjustedState<Ghost | null>(null);
   // The field the person works with now, apart from what stays mounted for an exit.
   const [intent, setIntent] = useState<Intent>(null);
   const [focusRequest, setFocusRequest] = useState<string | null>(null);

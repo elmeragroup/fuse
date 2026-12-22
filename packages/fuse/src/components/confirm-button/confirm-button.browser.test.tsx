@@ -8,6 +8,7 @@ import "../../../dist/styles.css";
 import { expectFocusInsideFill, expectStateFill, focusByKeyboard } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
+import { renderBesideSuspender } from "../../../test/suspender";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { expectVisuallyHidden } from "../../../test/visually-hidden";
 import { Dialog } from "../dialog";
@@ -230,6 +231,28 @@ describe("ConfirmButton", () => {
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onKeyDown).toHaveBeenCalled();
     expect(buttonNamed("Delete").hasAttribute("data-armed")).toBe(false);
+  });
+
+  // React renders the disabled button and discards that render, which must not reach the Escape.
+  it("disarms on Escape, and does not confirm on the next press, while a transition that disables it is pending", async () => {
+    const onConfirm = vi.fn();
+    const { startPendingTransition } = renderBesideSuspender((disabled) => (
+      <ConfirmButton onConfirm={onConfirm} disabled={disabled} armedChildren="Confirm delete">
+        Delete
+      </ConfirmButton>
+    ));
+    const button = buttonNamed("Delete");
+    await userEvent.click(button);
+    await startPendingTransition();
+    expect(button.getAttribute("data-armed")).toBe("true");
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(button);
+
+    expect(onConfirm).not.toHaveBeenCalled();
+    // The press armed it afresh, so the next one confirms.
+    await userEvent.click(button);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it("disarms on the first Escape inside a Dialog and closes the Dialog on the second", async () => {
