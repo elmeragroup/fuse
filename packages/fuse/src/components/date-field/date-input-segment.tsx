@@ -71,9 +71,9 @@ export function DateInputSegment({
         actions.erase(segment, event, event.currentTarget);
       }
     },
-    type(key, event) {
+    type(text, event) {
       if (segment.isEditable && isHTMLElement(event.currentTarget)) {
-        actions.type(segment.type, key, event, event.currentTarget);
+        actions.type(segment.type, text, event, event.currentTarget);
       }
     },
   });

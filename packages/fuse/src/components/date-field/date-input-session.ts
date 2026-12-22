@@ -338,14 +338,8 @@ function startsWith(word: string, typed: string, locale: string): boolean {
  * A key typed into a segment, as React Aria's `onInput`: a day period takes the word its letter
  * starts; a number accumulates digits, restarts at the key when the digits pass the segment's
  * maximum, and moves focus on once no further digit could fit.
- *
- * @param state - The state.
- * @param type - The segment.
- * @param key - The character typed.
- * @param settings - The settings.
- * @returns The transition.
  */
-export function typeKey(
+function typeKey(
   state: SessionState,
   type: EditableSegmentType,
   key: string,
@@ -378,6 +372,42 @@ export function typeKey(
   const next = setSegment(draft, type, segmentValue, settings.placeholder(), settings.hourCycle);
   const full = Number(`${String(number)}0`) > max || typed.length >= String(max).length;
   return full ? { ...apply(state, next, "", settings), focus: "next" } : apply(state, next, typed, settings);
+}
+
+/**
+ * Text typed into a segment in one input event: a key's character, or the several that dictation, an
+ * input method or a keyboard's suggestion inserts at once, up to the one that fills the segment. The
+ * characters edit in turn, each over the value the one before it formed, and the last value is the
+ * one commit, or none when it is the committed value again.
+ *
+ * @param state - The state.
+ * @param type - The segment.
+ * @param text - The characters typed.
+ * @param settings - The settings.
+ * @returns The transition.
+ */
+export function typeText(
+  state: SessionState,
+  type: EditableSegmentType,
+  text: string,
+  settings: SessionSettings
+): SessionTransition {
+  let edit = unchanged(state);
+  let commit: SessionCommit | undefined;
+  for (const key of text) {
+    const over = commit === undefined ? settings : { ...settings, committed: commit.value };
+    edit = typeKey(edit.state, type, key, over);
+    commit = edit.commit ?? commit;
+    if (edit.focus !== undefined) {
+      break;
+    }
+  }
+  // Typing never clears the input, so only a value can be the committed one again.
+  const { commit: _step, ...outcome } = edit;
+  if (commit === undefined || (commit.value !== null && showsCommitted(commit.value, settings))) {
+    return outcome;
+  }
+  return { ...outcome, commit };
 }
 
 /**

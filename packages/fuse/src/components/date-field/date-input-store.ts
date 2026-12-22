@@ -51,7 +51,7 @@ import {
   segmentFocused,
   step,
   toEdge,
-  typeKey,
+  typeText,
 } from "./date-input-session";
 import type { SessionSettings, SessionState, SessionTransition } from "./date-input-session";
 import type { DateInputValue } from "./date-input-types";
@@ -266,8 +266,8 @@ export function useSessionActions<T extends DateInputValue>(
       erase(segment, event, target) {
         run(erase(store.get(), segment, eventProps.current.settings), event, target);
       },
-      type(type, key, event, target) {
-        run(typeKey(store.get(), type, key, eventProps.current.settings), event, target);
+      type(type, text, event, target) {
+        run(typeText(store.get(), type, text, eventProps.current.settings), event, target);
       },
       segmentFocused() {
         store.set(segmentFocused(store.get()));
