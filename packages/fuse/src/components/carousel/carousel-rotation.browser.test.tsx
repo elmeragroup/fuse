@@ -176,6 +176,37 @@ describe("Carousel autoplay", () => {
     await staysOnFirstPage();
   });
 
+  it("asks for the page again after each delay while the parent keeps its page", async () => {
+    const asked: number[] = [];
+    renderThemed(
+      withLocale(
+        "en-US",
+        <>
+          <button type="button">Outside</button>
+          <Carousel.Root
+            aria-label="Offers"
+            style={{ width: WIDTH }}
+            index={0}
+            onIndexChange={(index) => {
+              asked.push(index);
+            }}>
+            <Carousel.Controls>
+              <Carousel.Autoplay delay={DELAY} />
+            </Carousel.Controls>
+            <Carousel.Viewport>{carouselSlides(3, 1)}</Carousel.Viewport>
+          </Carousel.Root>
+        </>
+      )
+    );
+    await hoverHeld(roleNamed("button", "Outside"));
+    await pendingTimeout();
+    vi.advanceTimersByTime(DELAY);
+    expect(asked).toEqual([1]);
+    await pendingTimeout();
+    vi.advanceTimersByTime(DELAY);
+    expect(asked).toEqual([1, 1]);
+  });
+
   it("stays stopped when an Activity hides the carousel and shows it again", async () => {
     function Hideable(): ReactElement {
       const [hidden, setHidden] = useState(false);

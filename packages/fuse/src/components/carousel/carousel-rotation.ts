@@ -102,7 +102,8 @@ export type Rotation = {
  * - it pauses while the document is hidden;
  * - any other user action, a control press or an interaction with the viewport, stops it, which
  *   the Root does through `stop`;
- * - every `delay` milliseconds it advances a page, from the last page back to the first.
+ * - every `delay` milliseconds it advances a page, from the last page back to the first. A
+ *   controlled Root whose parent keeps the page gets the same step again after each delay.
  *
  * @param index - The current page.
  * @param pageCount - The page count; one page or none never rotates.
@@ -135,13 +136,18 @@ export function useCarouselRotation(
   const paused = hovered && choice !== "playing";
   const running = rotating && !paused && !hidden && pageCount > 1;
 
+  // Counts the turns, so each one arms the next even when a controlled parent keeps the page.
+  const [turns, setTurns] = useState(0);
   useEffect(() => {
     if (!running) {
       return;
     }
-    const timer = setTimeout(() => advance(index >= pageCount - 1 ? 0 : index + 1), delay);
+    const timer = setTimeout(() => {
+      advance(index >= pageCount - 1 ? 0 : index + 1);
+      setTurns((count) => count + 1);
+    }, delay);
     return () => clearTimeout(timer);
-  }, [running, delay, index, pageCount, advance]);
+  }, [running, delay, index, pageCount, advance, turns]);
 
   // An Autoplay starts from the Root as it is: paused under the pointer already over it, and
   // stopped, as APG asks, with keyboard focus already inside. Focus inside is either in the Root's

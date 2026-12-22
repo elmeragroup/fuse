@@ -44,7 +44,7 @@ export type CarouselProps = typeof CarouselProps.Type;
 /**
  * `RequestedIndex` asks for the page in `index`, with the reason. Store it and pass it back as the
  * `index` prop. A carousel whose consumer keeps its old `index` scrolls back to it once the user's
- * scroll ends.
+ * scroll ends. A consumer that keeps its page gets the `"autoplay"` request again after every delay.
  */
 export const CarouselEvents = UiSchema.TaggedEnum({
   RequestedIndex: { index: Schema.Finite, reason: CarouselIndexReason },

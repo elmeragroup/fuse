@@ -590,6 +590,24 @@ describe("Carousel autoplay", () => {
     );
   });
 
+  it("asks for the page again after each delay while the consumer keeps its page", async () => {
+    mount({ count: 3, follows: false, autoplay: true });
+    await pollFrames(() => indicators().length, 3);
+    await hoverHeld(named("button", "Outside"));
+    await pendingTimeout();
+    vi.advanceTimersByTime(DELAY);
+    await pollFrames(reports, JSON.stringify([[1, "autoplay"]]));
+    await pendingTimeout();
+    vi.advanceTimersByTime(DELAY);
+    await pollFrames(
+      reports,
+      JSON.stringify([
+        [1, "autoplay"],
+        [1, "autoplay"],
+      ])
+    );
+  });
+
   it("pauses while hovered and resumes when the pointer leaves", async () => {
     mount({ count: 3, autoplay: true });
     await pollFrames(() => indicators().length, 3);
