@@ -74,7 +74,7 @@ import {
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
-import { useIsMobile } from "../../hooks/use-is-mobile";
+import { matchesMobile, useIsMobile } from "../../hooks/use-is-mobile";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useStableCallback } from "../../hooks/use-stable-callback";
@@ -134,8 +134,14 @@ export type SidebarLabels = {
 /** What bounds a Sidebar. See `Sidebar.Provider`'s `bounds` prop. */
 export type SidebarBounds = "page" | "container";
 
+/**
+ * What the Provider shares. It leaves out `isMobile`, which each reader takes from `useIsMobile`.
+ * That value turns true right after hydration on a narrow viewport. When a context value changes
+ * then, React can discard a Suspense boundary under the Provider that is still waiting to hydrate,
+ * with the text typed into it.
+ */
 type SidebarInternalContextValue = {
-  value: SidebarContextValue;
+  value: Omit<SidebarContextValue, "isMobile">;
   labels: SidebarLabels;
   bounds: SidebarBounds;
 };
@@ -157,7 +163,9 @@ function useSidebarInternal(): SidebarInternalContextValue {
  * custom trigger. It throws outside `Sidebar.Provider`.
  */
 export function useSidebar(): SidebarContextValue {
-  return useSidebarInternal().value;
+  const { value } = useSidebarInternal();
+  const isMobile = useIsMobile();
+  return useMemo(() => ({ ...value, isMobile }), [value, isMobile]);
 }
 
 /**
@@ -254,7 +262,6 @@ export function SidebarProvider({
   ...props
 }: SidebarProviderProps): ReactElement {
   const strings = useLocalizedStrings(sidebarStrings);
-  const isMobile = useIsMobile();
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const open = openProp ?? internalOpen;
   const requestOpen = useOpenRequests(open);
@@ -262,11 +269,11 @@ export function SidebarProvider({
   const openMobile = openMobileProp ?? internalOpenMobile;
   const requestOpenMobile = useOpenRequests(openMobile);
 
-  // Stable handlers read only committed props and responsive state. Suspended or
-  // abandoned renders must not change how the visible controls behave.
-  const latest = useRef({ isMobile, setOpenProp, onOpenMobileChange, bounds });
+  // Stable handlers read only committed props. Suspended or abandoned renders must not change how
+  // the visible controls behave.
+  const latest = useRef({ setOpenProp, onOpenMobileChange, bounds });
   useLayoutEffect(() => {
-    latest.current = { isMobile, setOpenProp, onOpenMobileChange, bounds };
+    latest.current = { setOpenProp, onOpenMobileChange, bounds };
   });
 
   const setOpen = useCallback(
@@ -295,7 +302,8 @@ export function SidebarProvider({
   );
 
   const toggleSidebar = useCallback(() => {
-    if (latest.current.isMobile) {
+    // Read at the call, so the Provider does not render when the width crosses the breakpoint.
+    if (matchesMobile()) {
       setOpenMobile((current) => !current);
       return;
     }
@@ -339,7 +347,7 @@ export function SidebarProvider({
 
   const contextValue = useMemo<SidebarInternalContextValue>(
     () => ({
-      value: { state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar },
+      value: { state, open, setOpen, openMobile, setOpenMobile, toggleSidebar },
       labels: { toggle: toggleLabel, title: titleLabel, description: descriptionLabel },
       bounds,
     }),
@@ -347,7 +355,6 @@ export function SidebarProvider({
       state,
       open,
       setOpen,
-      isMobile,
       openMobile,
       setOpenMobile,
       toggleSidebar,
@@ -426,7 +433,8 @@ export function SidebarRoot({
   ...props
 }: SidebarRootProps): ReactElement {
   const { value, labels, bounds } = useSidebarInternal();
-  const { isMobile, state, openMobile, setOpenMobile } = value;
+  const { state, openMobile, setOpenMobile } = value;
+  const isMobile = useIsMobile();
   const panel = sidebarPanelVariants({ variant, bounds });
 
   if (collapsible === "none") {

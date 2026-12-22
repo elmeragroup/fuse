@@ -12,6 +12,7 @@ import {
   resetHashAroundEach,
 } from "../../../test/aria-disabled-activation";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
+import { settleScheduledWork } from "../../../test/browser-render";
 import { saveFailure } from "../../../test/failure-capture";
 import {
   expectFocusInsideFill,
@@ -49,6 +50,7 @@ import {
   withoutShellMotion,
 } from "../../../test/sidebar-browser-fixtures";
 import { DESCRIPTION_COPY, TITLE_COPY, TOGGLE_COPY } from "../../../test/sidebar-contract";
+import { hydrateStreamedPage, serverBoundaryNodes } from "../../../test/streamed-hydration";
 import { fkasPrivate } from "../../../test/theme-fixtures";
 import { px, renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme/theme-scope";
@@ -563,6 +565,38 @@ describe("Sidebar controlled and uncontrolled state", () => {
     // Closed from outside, as a host does after a navigation.
     rerender(frame(false));
     await expect.element(sheet).not.toBeInTheDocument();
+  });
+
+  it("keeps a page section that is still streaming when the phone layout takes over after hydration", async () => {
+    await page.viewport(MOBILE.width, MOBILE.height);
+    function Layout() {
+      return <output>{useSidebar().isMobile ? "mobile" : "desktop"}</output>;
+    }
+    const { host, recoverableErrors } = await hydrateStreamedPage(
+      (boundary) =>
+        withLocale(
+          "en-US",
+          <Sidebar.Provider>
+            <Sidebar.Root>
+              <Sidebar.Content>Menu</Sidebar.Content>
+            </Sidebar.Root>
+            <Layout />
+            {boundary}
+          </Sidebar.Provider>
+        ),
+      <span>Orders</span>
+    );
+    const server = serverBoundaryNodes(host);
+    expect(server.template).not.toBeNull();
+    expect(server.fallback).not.toBeNull();
+
+    await expect.element(page.getByRole("status")).toHaveTextContent("mobile");
+    await settleScheduledWork();
+
+    // A client render deletes the server's markers, and with them what the user typed there.
+    expect(server.template?.isConnected).toBe(true);
+    expect(server.fallback?.isConnected).toBe(true);
+    expect(recoverableErrors).toEqual([]);
   });
 });
 
