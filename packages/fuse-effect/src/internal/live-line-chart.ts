@@ -170,8 +170,10 @@ export type LiveLineChartProps = {
    * Holds the window where it is while the readings keep arriving, so a reader can study it, and
    * stops the live dot's ping. A Root paused from its first render holds the readings it mounted
    * with, so mount it with readings. When it runs again, the window jumps to the clock's window
-   * with the readings it held back. The chart also stops drawing while it is out of view or its
-   * tab is hidden, and draws the clock's window at once on its return.
+   * with the readings it held back. The window also stops scrolling while the chart is out of
+   * view or its tab is hidden, and moves to the clock's window at once on the chart's return. Out
+   * of view, the table and the description of a chart that is not paused still take each new
+   * reading.
    */
   readonly paused?: boolean | undefined;
   /**
