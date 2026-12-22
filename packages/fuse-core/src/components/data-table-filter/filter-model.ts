@@ -610,6 +610,23 @@ export function filterValuesEqual(left: FilterValue | undefined, right: FilterVa
   );
 }
 
+/**
+ * Whether two filter states say the same thing, entry by entry, in order.
+ *
+ * @param left - One filter state.
+ * @param right - The other.
+ * @returns Whether they are equal.
+ */
+export function sameFilters(left: DataTableFilterState, right: DataTableFilterState): boolean {
+  return (
+    left.length === right.length &&
+    left.every((entry, index) => {
+      const other = right[index];
+      return other !== undefined && other.id === entry.id && filterValuesEqual(entry.value, other.value);
+    })
+  );
+}
+
 // The reducers. Every UI write is one of these, applied through one `setColumnFilters` updater. They
 // never reorder entries: a changed filter keeps its chip's place, and a new one goes last.
 

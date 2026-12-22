@@ -38,6 +38,7 @@ import {
   heldAfterWrite,
   isToggleOn,
   removeFilter,
+  sameFilters,
   setFilterOperator,
   setFilterValues,
   setOptionValues,
@@ -433,18 +434,38 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   };
   const heldFor = (fieldId: string) => (openField() === fieldId ? heldOperator.current : null);
 
+  // The filters each write leaves that the table does not show yet, oldest first. A controlled table
+  // can take a write in a later render, after the user has made the next one.
+  const unshown = useRef<readonly DataTableFilterState[]>([]);
+  const shownFilters = useRef<DataTableFilterState>(filters);
+  useLayoutEffect(() => {
+    if (sameFilters(shownFilters.current, filters)) return;
+    shownFilters.current = filters;
+    const shown = unshown.current.findIndex((write) => sameFilters(write, filters));
+    // A host may skip a write that a later one replaced. Filters from elsewhere end them all.
+    unshown.current = shown === -1 ? [] : unshown.current.slice(shown + 1);
+  });
+
   /**
    * Commits one user decision in one `setColumnFilters` call. The updater reads TanStack's latest
    * state, so two quick toggles never lose one. Entries for columns that are not fields stay as
    * they are.
    */
   const commit = (reducer: (state: DataTableFilterState) => DataTableFilterEntry[]) => {
-    const after = reducer(filters);
+    const apply = (state: DataTableFilterState) =>
+      activeGhost === null ? reducer(state) : refillGhost(state, reducer(state), activeGhost.id, activeGhost);
+    const after = apply(filters);
     const listed = openField();
     heldOperator.current =
       listed === undefined ? null : heldAfterWrite(filters, after, listed, heldFor(listed));
+    const written = unshown.current.at(-1) ?? filters;
+    const latest = apply(written);
+    unshown.current = [...unshown.current, latest];
     if (editing !== null) {
-      const next = ghostAfterWrite(filters, after, editing, activeGhost);
+      // A host may drop the earlier writes, and the shown filters are then the ones this empties.
+      const next =
+        ghostAfterWrite(written, latest, editing, activeGhost) ??
+        ghostAfterWrite(filters, after, editing, activeGhost);
       // The render that shows a refilled chip ends its ghost.
       if (next !== null && next !== activeGhost) {
         emptiedIn.current = editRequest;
@@ -453,10 +474,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     }
     table.setColumnFilters((previous) => {
       const foreign = previous.filter((entry) => !Object.hasOwn(fields, entry.id));
-      const applied = reducer(viewColumnFilters(previous, fields));
-      const next =
-        activeGhost === null ? applied : refillGhost(previous, applied, activeGhost.id, activeGhost);
-      return [...foreign, ...next];
+      return [...foreign, ...apply(viewColumnFilters(previous, fields))];
     });
   };
 
