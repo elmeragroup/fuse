@@ -1,13 +1,14 @@
-import { createRef, StrictMode, Suspense, use, useLayoutEffect, useRef } from "react";
+import { createRef, StrictMode, Suspense, use, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { render, settleScheduledWork } from "../../test/browser-render";
 import { distinctSteps, hydrateStreamedPage } from "../../test/streamed-hydration";
+import { Dialog } from "../components/dialog";
 import { Popover } from "../components/popover";
 import { ThemeScope } from "./theme-scope";
 import { useResolvedPortalContainer } from "./theme-scope-container";
@@ -97,6 +98,138 @@ describe("useResolvedPortalContainer", () => {
   });
 });
 
+describe("an explicit ref whose element attaches later", () => {
+  it("shows an open popover in the element once it mounts, and in the one that replaces it, without a render of the popover", async () => {
+    let showPanel: (name: string) => void = () => undefined;
+    // The panel holds its own state, as one that loads its data does, so only it renders again.
+    function Panel({ target }: { target: RefObject<HTMLElement | null> }): ReactNode {
+      const [name, setName] = useState<string | null>(null);
+      useLayoutEffect(() => {
+        showPanel = setName;
+      }, []);
+      return name === null ? <p>Loading</p> : <section key={name} ref={target} aria-label={name} />;
+    }
+    function Host(): ReactNode {
+      const ref = useRef<HTMLElement | null>(null);
+      return (
+        <>
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Content container={ref}>
+              <Popover.Title>Details</Popover.Title>
+            </Popover.Content>
+          </Popover.Root>
+          <Panel target={ref} />
+        </>
+      );
+    }
+    render(<Host />);
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await settleScheduledWork();
+    expect(page.getByRole("dialog").elements()).toHaveLength(0);
+
+    for (const name of ["First panel", "Second panel"]) {
+      showPanel(name);
+      await expect
+        .element(page.getByRole("region", { name }).getByRole("dialog", { name: "Details" }))
+        .toBeVisible();
+    }
+  });
+
+  it("reads the ref after a commit inside a shadow root", async () => {
+    const seen: Resolved[] = [];
+    const host = document.createElement("div");
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const root = createRoot(shadow);
+    onTestFinished(() => {
+      flushSync(() => {
+        root.unmount();
+      });
+      host.remove();
+    });
+    const ref = createRef<HTMLElement>();
+    const renderPanel = (panel: ReactNode) => {
+      flushSync(() => {
+        root.render(
+          <>
+            <Probe
+              container={ref}
+              onResolve={(resolved) => {
+                seen.push(resolved);
+              }}
+            />
+            {panel}
+          </>
+        );
+      });
+    };
+    renderPanel(null);
+    await settleScheduledWork();
+    expect(seen.at(-1)).toBeNull();
+
+    renderPanel(<section ref={ref} />);
+    await expect.poll(() => seen.at(-1)).toBe(shadow.querySelector("section"));
+  });
+
+  it("leaves no closed dialog in the container when the dialog closed while the container was missing", async () => {
+    let closeAndShowPanel: () => void = () => undefined;
+    function Host(): ReactNode {
+      const ref = useRef<HTMLElement | null>(null);
+      const [open, setOpen] = useState(false);
+      const [shown, setShown] = useState(false);
+      useLayoutEffect(() => {
+        closeAndShowPanel = () => {
+          setOpen(false);
+          setShown(true);
+        };
+      }, []);
+      // Saving reloads the panel, which removes the dialog's container as the dialog closes.
+      const save = () => {
+        setOpen(false);
+        setShown(false);
+      };
+      return (
+        <>
+          <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Content container={ref} showCloseButton={false}>
+              <Dialog.Title>Details</Dialog.Title>
+              <button type="button" onClick={save}>
+                Save
+              </button>
+            </Dialog.Content>
+          </Dialog.Root>
+          {shown ? <section ref={ref} aria-label="Panel" /> : <p>Loading</p>}
+        </>
+      );
+    }
+    // The dialog may take a few frames to finish closing. One left behind stays for good.
+    const expectNoDialogOnceLoaded = async () => {
+      await settleScheduledWork();
+      closeAndShowPanel();
+      await expect.element(page.getByRole("region", { name: "Panel" })).toBeInTheDocument();
+      await settleScheduledWork();
+      await expect.poll(() => page.getByRole("dialog").elements()).toEqual([]);
+    };
+    const { unmount } = render(<Host />);
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await userEvent.keyboard("{Escape}");
+    await expectNoDialogOnceLoaded();
+
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await expect.element(page.getByRole("button", { name: "Save" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expectNoDialogOnceLoaded();
+
+    // A new page, whose dialog is still open when one update closes it and first shows the panel.
+    unmount();
+    render(<Host />);
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await expectNoDialogOnceLoaded();
+  });
+});
+
 const scopeTheme = { identity: "neutral", brand: "fkas", segment: "private" } as const;
 
 function scopeElements(seen: Resolved[]): HTMLElement[] {
@@ -148,6 +281,36 @@ describe("ThemeScope's container across a streamed Suspense boundary", () => {
   });
 });
 
+describe("an explicit ref whose element hydrates later", () => {
+  it("shows a popover opened before the container's boundary hydrates", async () => {
+    const ref = createRef<HTMLElement>();
+    const streamed = await hydrateStreamedPage(
+      (boundary) => (
+        <>
+          <Popover.Root>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Content container={ref}>
+              <Popover.Title>Details</Popover.Title>
+            </Popover.Content>
+          </Popover.Root>
+          {boundary}
+        </>
+      ),
+      <section ref={ref} aria-label="Panel" />
+    );
+    await settleScheduledWork();
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await settleScheduledWork();
+
+    await streamed.finishStreaming();
+
+    await expect
+      .element(page.getByRole("region", { name: "Panel" }).getByRole("dialog", { name: "Details" }))
+      .toBeVisible();
+    expect(streamed.recoverableErrors).toEqual([]);
+  });
+});
+
 describe("ThemeScope's container across a Suspense hide and reveal", () => {
   it("keeps the same element and an open overlay in it while the boundary hides and reveals", async () => {
     const seen: Resolved[] = [];
@@ -188,6 +351,43 @@ describe("ThemeScope's container across a Suspense hide and reveal", () => {
     expect(new Set(scopeElements(seen))).toEqual(new Set([scope]));
     expect(host.querySelector("[data-theme-brand]")).toBe(scope);
     expect(scope?.contains(popup.element())).toBe(true);
+  });
+});
+
+describe("an explicit ref's element across a Suspense hide and reveal", () => {
+  it("stays the target while hidden, when the overlay renders meanwhile", async () => {
+    const seen: Resolved[] = [];
+    const ref = createRef<HTMLElement>();
+    const tree = (pending?: Promise<void>) => (
+      <>
+        <Suspense fallback={<span>Hidden</span>}>
+          <section ref={ref} />
+          <SuspendOn pending={pending} />
+        </Suspense>
+        <Probe
+          container={ref}
+          onResolve={(resolved) => {
+            seen.push(resolved);
+          }}
+        />
+      </>
+    );
+    const { host, rerender } = render(tree());
+    const section = host.querySelector("section");
+    await expect.poll(() => seen.at(-1)).toBe(section);
+
+    const { pending, reveal } = suspension();
+    rerender(tree(pending));
+    await expect.element(page.getByText("Hidden")).toBeVisible();
+    // React has cleared the ref by now, so this render of the overlay finds it empty.
+    expect(ref.current).toBeNull();
+    rerender(tree(pending));
+    await settleScheduledWork();
+    reveal();
+    await expect.element(page.getByText("Hidden")).not.toBeInTheDocument();
+    await settleScheduledWork();
+
+    expect(new Set(afterFirstAttach(seen))).toEqual(new Set([section]));
   });
 });
 
