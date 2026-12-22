@@ -13,18 +13,26 @@ import { tv } from "../lib/tv";
 import { DocsCodePre } from "./docs-code-pre";
 import { LiveCodeContext } from "./live-code/lens";
 import { LiveCodeFrame } from "./live-code/live-code-frame";
+import { RetryBoundary } from "./retry-boundary";
 import { CopySourceButton, useHighlightedSource } from "./source-code";
 import { SourceSheet } from "./source-sheet";
 
 // Live code's Code view, with its source scanner and markup patcher, loads when a reader first opens
 // a component demo's Code view, and its stage editor, with its menus, when a stage first comes near
-// the viewport, so no page ships either upfront.
+// the viewport, so no page ships either upfront. A redeploy can remove their chunks while the tab
+// stays open. The reader asks for the Code view, so its panel then offers a reload. The stage editor
+// loads unasked, so its frame goes without the control.
 const LiveCodeView = lazy(async () => ({
   default: (await import("./live-code/live-code-view")).LiveCodeView,
 }));
-const StageEditor = lazy(async () => ({
-  default: (await import("./live-code/stage-editor")).StageEditor,
-}));
+const StageEditor = lazy(async () => {
+  const loaded = await import("./live-code/stage-editor").catch(() => undefined);
+  return { default: loaded?.StageEditor ?? NoStageEditor };
+});
+
+function NoStageEditor(): null {
+  return null;
+}
 
 /** Which Code view a frame has: Live code, or the plain source with its actions. */
 type DemoCodeView = "live" | "static";
@@ -282,16 +290,18 @@ function LiveCodePanels({
         {shown ? (
           // The view's frame around the plain source holds its place while its code loads, so the
           // demo keeps its height when the view arrives.
-          <Suspense
-            fallback={
-              <LiveCodeFrame
-                title={title}
-                file={file}
-                source={<DocsCodePre variant="embedded" code={content} />}
-              />
-            }>
-            <LiveCodeView store={store} title={title} file={file} sourceText={sourceText} html={html} />
-          </Suspense>
+          <RetryBoundary subject="The Code view">
+            <Suspense
+              fallback={
+                <LiveCodeFrame
+                  title={title}
+                  file={file}
+                  source={<DocsCodePre variant="embedded" code={content} />}
+                />
+              }>
+              <LiveCodeView store={store} title={title} file={file} sourceText={sourceText} html={html} />
+            </Suspense>
+          </RetryBoundary>
         ) : (
           // Until the view first shows, the hidden panel holds the plain source alone.
           <div className={code()}>{sourceBlock(sourceText, html)}</div>
