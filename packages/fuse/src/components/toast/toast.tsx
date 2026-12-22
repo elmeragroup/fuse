@@ -111,8 +111,9 @@ export type UseToastManagerReturnValue<Data extends object = object> = {
    * and changes to the settled toast. Without it, the settled toast is the first one shown.
    * The settled status is the `type` that `success` or `error` returns, or else `"success"`
    * or `"error"`. The priority follows that status unless the state sets `priority`. A
-   * `success` factory that throws shows the error toast. If the loading toast closes before
-   * the promise settles, no settled toast appears.
+   * `success` factory that throws shows the error toast. An `error` factory that throws closes
+   * the loading toast and shows no settled toast. If the loading toast closes before the promise
+   * settles, no settled toast appears.
    *
    * @returns A new promise. It resolves with the promise's value, or rejects with its error
    *   or with the error a state factory threw. The error toast does not handle the
@@ -248,9 +249,17 @@ function wrapManagerMethods(manager: PrimitiveManager): CreateToastManagerReturn
           return value;
         })
         .catch((cause: unknown) => {
-          // SAFETY: the public `error` factory has always received the rejection as an
-          // `Error`, as Base UI passed it through untyped; rejections are not re-parsed.
-          settle(settledStateOptions(options.error, cause as Error), "error");
+          try {
+            // SAFETY: the public `error` factory has always received the rejection as an
+            // `Error`, as Base UI passed it through untyped; rejections are not re-parsed.
+            settle(settledStateOptions(options.error, cause as Error), "error");
+          } catch (thrown) {
+            // A loading toast has no timeout, so without a settled state it would spin for good.
+            if (loadingId !== undefined) {
+              manager.close(loadingId);
+            }
+            throw thrown;
+          }
           return Promise.reject(cause);
         });
     },
@@ -268,8 +277,9 @@ function wrapManagerMethods(manager: PrimitiveManager): CreateToastManagerReturn
  * `success` or `error` status, unless that state sets its own `type`. An `error` state that
  * returns `type: "warning"` shows a warning with `low` priority, where an error toast has
  * `high` priority. A state's own `priority` wins over its status. A `success` function that
- * throws shows the error toast. If the user or `close` closes the loading toast before the
- * promise settles, no settled toast appears.
+ * throws shows the error toast. An `error` function that throws closes the loading toast and
+ * shows no settled toast. If the user or `close` closes the loading toast before the promise
+ * settles, no settled toast appears.
  *
  * Name what changed in the title and keep the description to one short sentence. Offer a
  * shortcut such as Undo through `actionProps` only if the action is available elsewhere too.

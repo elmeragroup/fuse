@@ -76,8 +76,9 @@
  * - `withToast` settles on the effect's exit. A typed failure shows the `error` toast. A defect or
  *   an interruption shows no settled toast and closes the loading toast, and a `success` or
  *   `error` function that throws is a defect, where React Fuse's `promise` shows the error toast
- *   for any rejection, a throwing `success` function included. Its `error` function gets the
- *   effect's typed error, where React Fuse's gets the rejection as an `Error`.
+ *   for any rejection, a throwing `success` function included. A throwing `error` function closes
+ *   the loading toast in both. The `error` function of `withToast` gets the effect's typed error,
+ *   where React Fuse's gets the rejection as an `Error`.
  * - No `actionProps` or `data`: `ToastData` holds the text, `type`, `timeout` and `priority`. The
  *   action is the consumer's button, drawn with the `action` part or the `toast` part's `action`
  *   option, and its message goes to the component whose view draws it, with the toast's `id`.

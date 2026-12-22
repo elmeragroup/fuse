@@ -328,6 +328,23 @@ describe("Toast manager", () => {
     expect(queryToastCopy("Loading…")).toBeUndefined();
   });
 
+  it("promise closes the loading toast when the error factory throws, and rejects with that error", async () => {
+    const { manager } = renderToast();
+    const failing = Promise.withResolvers<string>();
+    const broken = manager.promise(failing.promise, {
+      loading: "Loading…",
+      success: "Loaded",
+      error: () => {
+        throw new Error("format failed");
+      },
+    });
+    await waitForToast("Loading…");
+
+    failing.reject(new Error("offline"));
+    await expect(broken).rejects.toThrow("format failed");
+    await expect.poll(() => queryToastCopy("Loading…")).toBeUndefined();
+  });
+
   it("useToastManager keeps add, update, close and promise stable while toasts change", async () => {
     const renders: Array<{ toasts: number; methods: readonly unknown[] }> = [];
     function Recorder() {
