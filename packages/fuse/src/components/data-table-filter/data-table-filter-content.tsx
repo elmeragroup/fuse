@@ -195,8 +195,11 @@ export function DataTableFilterContent({
         modal={false}
         // Escape, an outside press and Tab close the menu, each an exit for the editor. A press on
         // Clear or Remove ended its session first.
-        onOpenChange={(open) => {
+        onOpenChange={(open, { reason }) => {
           if (open) {
+            // The Root moved an open menu to another Bar's Trigger. Its editor and what was typed
+            // there stay. A press on that Trigger counts as an open and focuses the editor again.
+            if (reason === "imperative-action" && meta.menuHandle.isOpen) return;
             actions.noteOpen("menu");
           } else {
             actions.applyDrafts();
