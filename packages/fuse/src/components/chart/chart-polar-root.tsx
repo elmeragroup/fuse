@@ -49,7 +49,7 @@ import { usePolarLifecycle } from "./chart-polar-lifecycle";
 import type { PolarCommitSource } from "./chart-polar-motion";
 import { PolarSurface } from "./chart-polar-surface";
 import { ChartReadoutContext, ChartSelectionContext } from "./chart-readout-port";
-import { applyDefault, carryActive, useChartStore } from "./chart-store";
+import { applyDefault, carryActive, stepOf, useChartStore } from "./chart-store";
 import type { ChartSnapshot, ChartStore, PaintedStep } from "./chart-store";
 import type { ChartChangeEventDetails, ChartFigureProps, ChartSelectionChangeReason } from "./chart-types";
 
@@ -278,6 +278,7 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
     if (held !== null && (model.empty || held >= model.count))
       carryActive(store, paintedRef, model.empty ? null : model.count - 1);
     applyDefault(store, paintedRef, defaultActive, "follow");
+    paintedRef.current = stepOf(store.get());
     const active = activeOf(store.get(), model.count);
     if (rootRef.current) markActive(rootRef.current, { ...store.get(), active });
     follow.retarget(rayAngle(model, active), "commit");
@@ -294,7 +295,7 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
       if (rootRef.current) markActive(rootRef.current, { ...snapshot, active });
       const [was, near, source] = paintedRef.current;
       if (snapshot.active === was && snapshot.near === near && snapshot.source === source) return;
-      paintedRef.current = [snapshot.active, snapshot.near, snapshot.source];
+      paintedRef.current = stepOf(snapshot);
       // A pointer step turns the follower, and a keyboard step lands it at once. A key's move also
       // lands every transition it sets off.
       const cause = stepCause(snapshot.source);
