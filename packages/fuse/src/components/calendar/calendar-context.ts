@@ -307,7 +307,7 @@ export type CalendarActions = {
    * Called when focus leaves the day `left` for `next`, the blur's related target. Leaving the
    * calendar's days for anything else, including a month button, clears `gridFocused` and drops any
    * pending focus request. With no related target, the decision waits a frame for a remounted day
-   * to take focus.
+   * to take focus. A day that a suspending month hid keeps the request for the day it names.
    */
   readonly blurTo: (left: Element, next: Element | null) => void;
   /** Registers a mounted day's button, which `blurTo` uses to recognize a move between days. */

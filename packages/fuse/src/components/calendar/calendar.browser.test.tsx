@@ -18,6 +18,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import { nextFrames } from "../../../test/animation-frames";
 import { render } from "../../../test/browser-render";
 import { MonthsWithDay } from "../../../test/calendar-fixtures";
 import { expectRenderTypeError } from "../../../test/caught-error";
@@ -117,6 +118,20 @@ const visibleChanges = () => page.getByRole("status", { name: "Visible changes" 
 
 async function expectFocusOnDay(name: string): Promise<void> {
   await expect.element(page.getByRole("button", { name, exact: true })).toHaveFocus();
+}
+
+/** A promise that `Gate` suspends on while the gate is held. */
+function createGate() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { held: false, promise, release: () => resolve() };
+}
+
+/** Holds its children back in Suspense on the client until the gate is released. */
+function Gate({ gate, children }: { gate: ReturnType<typeof createGate>; children: ReactNode }): ReactNode {
+  if (gate.held) {
+    use(gate.promise);
+  }
+  return children;
 }
 
 /** Put keyboard focus on one day without a pointer, which would select it. */
@@ -743,6 +758,40 @@ describe("Calendar focus after the days were disabled", () => {
   });
 });
 
+describe("Calendar focus while a month suspends", () => {
+  it("moves focus to the day Page Down reached once a boundary around the calendar shows it again", async () => {
+    const loaded = createGate();
+    const loading = { ...createGate(), held: true };
+    mount(
+      <Suspense fallback={<p>Loading prices</p>}>
+        <Calendar.Root aria-label="Delivery" defaultValue={Temporal.PlainDate.from("2026-10-14")}>
+          <Calendar.Months>
+            {(month) => (
+              <Calendar.Month key={month.toString()} value={month}>
+                <Gate gate={month.month === 10 ? loaded : loading}>
+                  <Calendar.DayGrid>
+                    <Calendar.DayGridBody />
+                  </Calendar.DayGrid>
+                </Gate>
+              </Calendar.Month>
+            )}
+          </Calendar.Months>
+        </Calendar.Root>
+      </Suspense>
+    );
+    await focusDay("Wednesday, October 14, 2026 selected");
+    await userEvent.keyboard("{PageDown}");
+    await expect.element(page.getByText("Loading prices")).toBeVisible();
+    await expect.element(document.body).toHaveFocus();
+    // The calendar decides on the frame after the blur whether focus left it.
+    await nextFrames(2);
+
+    loading.release();
+
+    await expectFocusOnDay("Saturday, November 14, 2026");
+  });
+});
+
 describe("Calendar day buttons a host renders", () => {
   it("keeps keyboard focus on the day a key moved to when the host remounts day buttons that render with their own data-slot", async () => {
     /** Day buttons keyed by `generation`, which a host bumps to remount them, as after a data load. */
@@ -1190,19 +1239,6 @@ describe("Calendar grid names", () => {
 });
 
 describe("Calendar hydrating late", () => {
-  /** A Suspense gate that holds its children back on the client until released. */
-  function createGate() {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    return { held: false, promise, release: () => resolve() };
-  }
-
-  function Gate({ gate, children }: { gate: ReturnType<typeof createGate>; children: ReactNode }): ReactNode {
-    if (gate.held) {
-      use(gate.promise);
-    }
-    return children;
-  }
-
   it.each([
     ["with a value", { defaultValue: Temporal.PlainDate.from("2030-06-10") }],
     ["without a value", {}],
