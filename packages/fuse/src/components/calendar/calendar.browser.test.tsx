@@ -11,6 +11,7 @@ import type { ComponentProps, ReactElement, RefCallback } from "react";
 import { Suspense, use } from "react";
 import type { ReactNode } from "react";
 
+import { flushSync } from "react-dom";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -310,6 +311,32 @@ describe("Calendar selection", () => {
     await userEvent.click(roleNamed("button", "Thursday, October 1, 2026"));
     await expect
       .element(page.getByRole("button", { name: "Thursday, October 1, 2026 selected", exact: true }))
+      .toBeVisible();
+  });
+
+  it.each([
+    ["a month button", () => userEvent.click(page.getByRole("button", { name: "Next" }))],
+    ["a key", () => userEvent.keyboard("{PageDown}")],
+  ] as const)("selects the value its parent sets in flushSync as %s pages the view", async (_case, next) => {
+    /** A calendar whose parent selects the first day of each month the user pages to. */
+    function FirstOfMonth(): ReactElement {
+      const [value, setValue] = useState(Temporal.PlainDate.from("2026-10-14"));
+      return (
+        <Parts
+          value={value}
+          onVisibleRangeChange={(start) => {
+            flushSync(() => setValue(start.toPlainDate({ day: 1 })));
+          }}
+        />
+      );
+    }
+    mount(<FirstOfMonth />);
+    await focusDay("Wednesday, October 14, 2026 selected");
+
+    await next();
+
+    await expect
+      .element(page.getByRole("button", { name: "Sunday, November 1, 2026 selected", exact: true }))
       .toBeVisible();
   });
 
