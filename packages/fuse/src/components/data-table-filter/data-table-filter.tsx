@@ -401,7 +401,11 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   const triggerId = `${rootId}trigger`;
 
   const activeGhost = ghost?.id === editing ? ghost : null;
-  const chips = filterChips(filters, (id) => fields[id], activeGhost);
+  const chipsOf = (state: DataTableFilterState) => filterChips(state, (id) => fields[id], activeGhost);
+  const chips = chipsOf(filters);
+  // An app can call an action from a callback an earlier render made, such as a toast's Undo, whose
+  // `filters` miss what the table took since. So `remove` and `edit` look for the filter in the table.
+  const filtersNow = () => viewColumnFilters(filtersAtom.get(), fields);
   // A shown ghost ends once its filter is back, whoever wrote it. A controlled table can take a
   // write in a later render, so the ghost waits for the filter to go, and stays until it is back.
   if (ghost !== null) {
@@ -628,14 +632,16 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       },
       remove: (fieldId) => {
         discardEditors(fieldId);
-        if (findFilter(filters, fieldId) === undefined) {
+        const current = filtersNow();
+        if (findFilter(current, fieldId) === undefined) {
           // There is nothing to write. A ghost's editor closed with the discard above, and its finalFocus
           // settles focus. Another field's open editor stays.
           return;
         }
+        const shown = chipsOf(current);
         pendingFocus.current = neighborTarget(
-          chips,
-          chips.findIndex((chip) => chip.id === fieldId)
+          shown,
+          shown.findIndex((chip) => chip.id === fieldId)
         );
         commit((state) => removeFilter(state, fieldId));
       },
@@ -649,13 +655,17 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       },
       edit: (fieldId) => {
         const field = fields[fieldId];
+        const current = filtersNow();
         // A toggle that is on has no editor.
-        if (field === undefined || isToggleOn(field, findFilter(filters, fieldId))) {
+        if (field === undefined || isToggleOn(field, findFilter(current, fieldId))) {
           return;
         }
         // A move to another field is an exit for the editor it leaves.
         applyDrafts();
-        if (chips.some((chip) => chip.id === fieldId)) {
+        const shows = (list: readonly ChipFilter[]) => list.some((chip) => chip.id === fieldId);
+        // The table can hold a filter whose chip has not rendered yet, as when one handler applies it and
+        // edits it. That chip has no Value to open on, so a field without a list opens in the add menu.
+        if (shows(chipsOf(current)) && (shows(chips) || valueElement(fieldId) !== null)) {
           // With the menu open or still settling a queued edit, this one replaces any queued edit.
           if (menuHandle.isOpen || intent?.queued === true) {
             setIntent({ field: fieldId, owner: "value", queued: true });
