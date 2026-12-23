@@ -94,6 +94,9 @@ const demoTabs = tv({
     // The vertical scroll area holds the code block to its width, so the block scrolls its long
     // lines itself, under its own horizontal scrollbar.
     code: "h-full",
+    // The source keeps its height while it is hidden, so the frame doesn't move when the view arrives.
+    outdated: "invisible",
+    loadingEdits: "text-xs pe-2 text-muted-foreground",
   },
   variants: {
     // A Live code frame's footer holds the stage control beside the view switch.
@@ -101,7 +104,7 @@ const demoTabs = tv({
   },
 });
 
-const { panel, bleed, codeView, actions, code } = demoTabs();
+const { panel, bleed, codeView, actions, code, outdated, loadingEdits } = demoTabs();
 
 /** The two views a demo frame switches between. */
 type DemoView = "demo" | "code";
@@ -234,6 +237,32 @@ function useStageEditorWanted(frame: RefObject<HTMLElement | null> | null): bool
   return wanted;
 }
 
+type LiveCodePlaceholderProps = {
+  /** The frame's store, whose committed edits the loaded view writes into the source. */
+  store: LiveCodeStore;
+  title: string;
+  file: string;
+  /** The demo's source as its file has it. */
+  source: ReactElement;
+};
+
+/**
+ * Live code's frame while its Code view loads. The view's code writes the stage edits into the
+ * source, so until it loads, the source of an edited demo would show the values from before the
+ * edits. The placeholder then hides the source and says that the edits are loading.
+ */
+function LiveCodePlaceholder({ store, title, file, source }: LiveCodePlaceholderProps): ReactElement {
+  const edited = useSyncExternalStore(store.subscribe, store.getEdits, store.getEdits).size > 0;
+  return (
+    <LiveCodeFrame
+      title={title}
+      file={file}
+      actions={edited ? <span className={loadingEdits()}>Loading your edits…</span> : null}
+      source={edited ? <div className={outdated()}>{source}</div> : source}
+    />
+  );
+}
+
 type LiveCodePanelsProps = DemoPanelsProps & {
   /** The footer slot the stage editor puts its control in, once it should load, else `null`. */
   controlSlot: HTMLElement | null;
@@ -288,12 +317,13 @@ function LiveCodePanels({
         tabIndex={-1}
         data-demo-source>
         {shown ? (
-          // The view's frame around the plain source holds its place while its code loads, so the
+          // The view's frame around the source holds its place while its code loads, so the
           // demo keeps its height when the view arrives.
           <RetryBoundary subject="The Code view">
             <Suspense
               fallback={
-                <LiveCodeFrame
+                <LiveCodePlaceholder
+                  store={store}
                   title={title}
                   file={file}
                   source={<DocsCodePre variant="embedded" code={content} />}
