@@ -44,7 +44,7 @@ import { NO_PARTS, ROOT_OWNER } from "./chart-parts";
 import { frameOf } from "./chart-place";
 import { plotInteraction } from "./chart-spoken";
 import { underStyle } from "./chart-style";
-import { TrackTooltipOutsidePress } from "./chart-tooltip-dismissal";
+import { TrackTooltipDismissal } from "./chart-tooltip-dismissal";
 import { TrackFigure } from "./chart-track-figure";
 import { TrackPoint } from "./chart-track-point";
 
@@ -651,8 +651,8 @@ export const ChartCore = Html.component({
       ),
       /**
        * The tooltip's popup: a tap on a popup that scrolls under touch, which takes touch only while
-       * it scrolls, dismisses the tooltip, as a tap beside the chart would. A press outside the
-       * figure while the popup is open dismisses it too.
+       * it scrolls, dismisses the tooltip, as a tap beside the chart would. While the popup is open,
+       * Escape and a press outside the figure dismiss it too.
        */
       tooltipPopup: p.part("div", (b) =>
         b
@@ -662,7 +662,7 @@ export const ChartCore = Html.component({
               : undefined
           )
           .onMount(
-            TrackTooltipOutsidePress({ open: shown.slot !== null }).pipe(
+            TrackTooltipDismissal({ open: shown.slot !== null }).pipe(
               Mount.map(() => ChartCoreMessage.Dismissed())
             )
           )

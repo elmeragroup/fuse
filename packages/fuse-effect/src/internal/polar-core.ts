@@ -33,7 +33,7 @@ import { LabelBox, LabelInk } from "./chart-label-ink";
 import { FocusTable } from "./chart-measure";
 import { plotInteraction } from "./chart-spoken";
 import { styleOf, underStyle } from "./chart-style";
-import { TrackTooltipOutsidePress } from "./chart-tooltip-dismissal";
+import { TrackTooltipDismissal } from "./chart-tooltip-dismissal";
 import { DrawPolar } from "./polar-draw";
 import { PolarCoreMessage, PolarCoreModel, PolarCoreProps, PolarEvents } from "./polar-model";
 import type { PolarOption } from "./polar-model";
@@ -546,8 +546,8 @@ export const PolarCore = Html.component({
         b.on("click", PolarCoreMessage.ShowedPage({ key, status }))
       ),
       /**
-       * The tooltip's popup: a tap on a popup that scrolls under touch dismisses the tooltip, and so
-       * does a press outside the figure while the popup is open.
+       * The tooltip's popup: a tap on a popup that scrolls under touch dismisses the tooltip, and so do
+       * Escape and a press outside the figure while the popup is open.
        */
       tooltipPopup: p.part("div", (b) =>
         b
@@ -557,7 +557,7 @@ export const PolarCore = Html.component({
               : undefined
           )
           .onMount(
-            TrackTooltipOutsidePress({ open: shown.slot !== null }).pipe(
+            TrackTooltipDismissal({ open: shown.slot !== null }).pipe(
               Mount.map(() => PolarCoreMessage.Dismissed())
             )
           )
