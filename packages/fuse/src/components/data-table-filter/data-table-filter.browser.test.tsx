@@ -276,6 +276,42 @@ describe("DataTableFilter removal and focus", () => {
     expect(page.getByRole("button", { name: "Clear filters" }).query()).toBeNull();
     expect(visibleOrders()).toBe("1 2 3 4 5 6");
   });
+
+  it("opens an editor and moves focus to the Trigger in the bar that stays once a second bar unmounts", async () => {
+    const { Capture, act } = captureActions();
+    function Bars(): ReactElement {
+      const [sticky, setSticky] = useState(true);
+      return (
+        <>
+          <DataTableFilter.Bar />
+          {sticky ? <DataTableFilter.Bar aria-label="Sticky filters" /> : null}
+          <button
+            type="button"
+            onClick={() => {
+              setSticky(false);
+            }}>
+            Scroll to top
+          </button>
+        </>
+      );
+    }
+    renderOrders({
+      initial: STATUS_THREE,
+      children: (
+        <>
+          <Bars />
+          <DataTableFilter.ValueContent />
+          <Capture />
+        </>
+      ),
+    });
+    await userEvent.click(roleNamed("button", "Scroll to top"));
+    await expect.element(page.getByRole("toolbar", { name: "Sticky filters" })).not.toBeInTheDocument();
+    act().edit("status");
+    await expect.poll(() => popoverOpen("Status")).toBe(true);
+    await userEvent.click(roleNamed("button", "Clear filters"));
+    await expect.poll(active).toBe(roleNamed("button", "Filter"));
+  });
 });
 
 describe("DataTableFilter value popover", () => {

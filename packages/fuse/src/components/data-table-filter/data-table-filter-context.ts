@@ -193,15 +193,18 @@ export type DataTableFilterInternals = {
     readonly registerContent: () => () => void;
     /** `ValueContent` calls it in a layout effect, and the cleanup unregisters. */
     readonly registerValueContent: () => () => void;
-    /** `Chip` calls it from its ref, so focus moves and the popover's anchor never search by id. */
-    readonly registerChip: (fieldId: string, element: HTMLElement | null) => void;
+    /**
+     * `Chip` calls it from its ref, so focus moves and the popover's anchor never search by id.
+     * Returns the cleanup.
+     */
+    readonly registerChip: (chip: RegisteredChip) => () => void;
     /**
      * Registers the element rendered by `DataTableFilter.Value` for `edit()` and scrolling. `Value`
-     * calls it from its ref.
+     * calls it from its ref. Returns the cleanup.
      */
-    readonly registerValue: (fieldId: string, element: HTMLElement | null) => void;
-    /** `Trigger` calls it from its ref. */
-    readonly registerTrigger: (element: HTMLElement | null) => void;
+    readonly registerValue: (value: RegisteredValue) => () => void;
+    /** `Trigger` calls it from its ref. Returns the cleanup. */
+    readonly registerTrigger: (trigger: RegisteredTrigger) => () => void;
     /**
      * Registers a popup that counts as part of the add menu or the value popover, its nested popups
      * included, from the popup's ref. Returns the cleanup.
@@ -213,11 +216,7 @@ export type DataTableFilterInternals = {
     readonly valueHandle: PopoverPrimitive.Handle<ValuePayload>;
     readonly locale: SupportedLocale;
     readonly format: (key: DataTableFilterStringKey, vars?: Record<string, string | number>) => string;
-    /** The id the Trigger registers with the menu's handle. */
-    readonly triggerId: string;
-    /** The id each chip's Value registers with the value popover's handle. */
-    readonly valueId: (fieldId: string) => string;
-    /** A chip's element, or `null`. */
+    /** The element of the field's chip that mounted last, or `null`. */
     readonly chipElement: (fieldId: string) => HTMLElement | null;
     /** Whether a `Content` is registered, which the Trigger checks in development. */
     readonly hasContent: () => boolean;
@@ -446,3 +445,22 @@ export function useValueList(part: string): ValueList {
 
 /** The overlays whose focus return asks `ownsFocus`: the add menu and the value popover. */
 export type OverlayKind = "menu" | "value";
+
+/** A mounted Trigger. */
+export type RegisteredTrigger = {
+  readonly element: HTMLElement;
+  /** The id it registers with the add menu's handle. */
+  readonly id: string;
+};
+
+/** A mounted Chip. */
+export type RegisteredChip = {
+  readonly fieldId: string;
+  readonly element: HTMLElement;
+};
+
+/** A mounted Value. */
+export type RegisteredValue = RegisteredChip & {
+  /** The id it registers with the value popover's handle. */
+  readonly id: string;
+};

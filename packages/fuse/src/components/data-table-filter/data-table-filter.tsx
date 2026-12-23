@@ -7,15 +7,7 @@
 // `data-table-filter-context.ts` and writes through `actions`, so only this module knows the state
 // lives in TanStack.
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
@@ -68,6 +60,9 @@ import type {
   DataTableFilterInternals,
   DraftOwner,
   OverlayKind,
+  RegisteredChip,
+  RegisteredTrigger,
+  RegisteredValue,
   ValuePayload,
 } from "./data-table-filter-context";
 import type { FilterTableSource } from "./data-table-filter-source";
@@ -119,6 +114,22 @@ function focusOnMenuOpen(current: string | null, drilled: string | null): string
     return current;
   }
   return drillKey(drilled);
+}
+
+/** Adds `entry` to the mounted parts and returns the cleanup that takes out only that entry. */
+function register<T>(mounted: Set<T>, entry: T): () => void {
+  mounted.add(entry);
+  return () => {
+    mounted.delete(entry);
+  };
+}
+
+/** The field's part that mounted last and is still mounted. */
+function latestOf<T extends { readonly fieldId: string }>(
+  mounted: ReadonlySet<T>,
+  fieldId: string
+): T | undefined {
+  return [...mounted].findLast((entry) => entry.fieldId === fieldId);
 }
 
 /**
@@ -330,7 +341,6 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   // Every open starts a fresh editing session: the editors mount anew, while a closing editor's
   // late callbacks stay with the session that ended.
   const [openCount, setOpenCount] = useState(0);
-  const rootId = useId();
   // This follows the Command.Root pattern: overlays register on mount, so a press with nothing to open can
   // name the missing part. Only press handlers read them, so they are refs, not state.
   const contentRegistered = useRef(false);
@@ -347,19 +357,18 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       valueContentRegistered.current = false;
     };
   }, []);
-  // Elements by field id, from each Chip's ref: a consumer `id` cannot break a focus move.
-  const chipElements = useRef(new Map<string, HTMLElement>());
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const registerChip = useCallback((fieldId: string, element: HTMLElement | null) => {
-    if (element === null) {
-      chipElements.current.delete(fieldId);
-    } else {
-      chipElements.current.set(fieldId, element);
-    }
-  }, []);
-  const registerTrigger = useCallback((element: HTMLElement | null) => {
-    triggerRef.current = element;
-  }, []);
+  // The mounted Triggers, Chips and Values, from their refs, so a consumer `id` cannot break a focus
+  // move or the reveal below. Each Bar in the Root renders its own, and one that unmounts leaves the
+  // others registered.
+  const triggers = useRef(new Set<RegisteredTrigger>());
+  const chipElements = useRef(new Set<RegisteredChip>());
+  const values = useRef(new Set<RegisteredValue>());
+  const registerTrigger = useCallback(
+    (trigger: RegisteredTrigger) => register(triggers.current, trigger),
+    []
+  );
+  const registerChip = useCallback((chip: RegisteredChip) => register(chipElements.current, chip), []);
+  const registerValue = useCallback((entry: RegisteredValue) => register(values.current, entry), []);
   // Each overlay's popups, from their refs, so focus return counts only this Root's own.
   const overlays = useRef({ menu: new Set<HTMLElement>(), value: new Set<HTMLElement>() });
   const registerOverlay = useCallback((kind: OverlayKind, element: HTMLElement) => {
@@ -369,19 +378,11 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       set.delete(element);
     };
   }, []);
-  const chipElement = useCallback((fieldId: string) => chipElements.current.get(fieldId) ?? null, []);
-  // Each chip's Value by field id, from its ref, so neither `edit()` nor the reveal below depends
-  // on attributes a consumer can override.
-  const valueElements = useRef(new Map<string, HTMLElement>());
-  const registerValue = useCallback((fieldId: string, element: HTMLElement | null) => {
-    if (element === null) {
-      valueElements.current.delete(fieldId);
-    } else {
-      valueElements.current.set(fieldId, element);
-    }
-  }, []);
-  const valueElement = useCallback((fieldId: string) => valueElements.current.get(fieldId) ?? null, []);
-  // Each Bar renders its own chip for a field, and `chipElements` keeps only the last one, so each
+  const chipElement = useCallback(
+    (fieldId: string) => latestOf(chipElements.current, fieldId)?.element ?? null,
+    []
+  );
+  // Each Bar renders its own chip for a field, and `chipElement` returns only the last one, so each
   // strip also finds its chip through that field's segments.
   const holdWrittenChip = useCallback(
     (fieldId: string) => {
@@ -396,9 +397,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     },
     [chipElement]
   );
-  const triggerElement = useCallback(() => triggerRef.current, []);
-  const valueId = useCallback((fieldId: string) => `${rootId}value-${fieldId}`, [rootId]);
-  const triggerId = `${rootId}trigger`;
+  const latestTrigger = () => [...triggers.current].at(-1);
 
   const activeGhost = ghost?.id === editing ? ghost : null;
   const chipsOf = (state: DataTableFilterState) => filterChips(state, (id) => fields[id], activeGhost);
@@ -488,8 +487,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   // focus.
   const focusTarget = (target: FocusTarget): HTMLElement | null =>
     "trigger" in target
-      ? focusEdge(undefined, "first", triggerElement())
-      : focusEdge(segments.current.get(target.chip), target.edge, triggerElement());
+      ? focusEdge(undefined, "first", latestTrigger()?.element ?? null)
+      : focusEdge(segments.current.get(target.chip), target.edge, latestTrigger()?.element ?? null);
 
   // Focuses the neighbor of a chip that goes, now rather than after a commit.
   const neighborOf = (list: readonly ChipFilter[], index: number): HTMLElement | null =>
@@ -515,7 +514,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
    * `popupHandle.ts`, so code enters only a chip whose Value is mounted.
    */
   const enterEditor = (fieldId: string, via: "press" | "code") => {
-    if (via === "code" && valueElement(fieldId) === null) {
+    const value = latestOf(values.current, fieldId);
+    if (via === "code" && value === undefined) {
       return;
     }
     applyDrafts();
@@ -528,8 +528,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     setIntent({ field: fieldId, owner: "value", queued: false });
     setGhost((current) => (current?.id === fieldId ? current : null));
     setFocusRequest(valueHandle.isOpen ? editKey(fieldId) : null);
-    if (via === "code") {
-      valueHandle.open(valueId(fieldId));
+    if (via === "code" && value !== undefined) {
+      valueHandle.open(value.id);
     }
   };
 
@@ -547,8 +547,9 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     if (editRequest === null || editRequest === revealedRequest.current) {
       return;
     }
-    for (const element of [chipElement(editRequest.fieldId), valueElement(editRequest.fieldId)]) {
-      if (element !== null && element.getClientRects().length > 0) {
+    const { fieldId } = editRequest;
+    for (const element of [chipElement(fieldId), latestOf(values.current, fieldId)?.element]) {
+      if (element != null && element.getClientRects().length > 0) {
         // `edit()` during a held press would otherwise reveal the chip against the held widths.
         for (const press of pressHolds.current) {
           press.releaseHold();
@@ -557,7 +558,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         revealedRequest.current = editRequest;
       }
     }
-  }, [editRequest, chipElement, valueElement]);
+  }, [editRequest, chipElement]);
 
   const activeField = intent?.field ?? null;
   // The latest callback, so an inline one that sets the host's state never loops. It hears each
@@ -665,7 +666,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         const shows = (list: readonly ChipFilter[]) => list.some((chip) => chip.id === fieldId);
         // The table can hold a filter whose chip has not rendered yet, as when one handler applies it and
         // edits it. That chip has no Value to open on, so a field without a list opens in the add menu.
-        if (shows(chipsOf(current)) && (shows(chips) || valueElement(fieldId) !== null)) {
+        if (shows(chipsOf(current)) && (shows(chips) || latestOf(values.current, fieldId) !== undefined)) {
           // With the menu open or still settling a queued edit, this one replaces any queued edit.
           if (menuHandle.isOpen || intent?.queued === true) {
             setIntent({ field: fieldId, owner: "value", queued: true });
@@ -680,7 +681,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         }
         drill(fieldId, "edit");
         if (!menuHandle.isOpen) {
-          menuHandle.open(triggerId);
+          // Without a mounted Trigger the menu has no anchor, and Base UI throws for the unknown id.
+          menuHandle.open(latestTrigger()?.id ?? "data-table-filter-trigger");
         }
       },
       close: () => {
@@ -793,8 +795,6 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       valueHandle,
       locale,
       format: (key, vars) => strings.format(key, vars),
-      triggerId,
-      valueId,
       chipElement,
       hasContent: () => contentRegistered.current,
       hasValueContent: () => valueContentRegistered.current,

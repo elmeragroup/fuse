@@ -4,7 +4,7 @@
 // is a Toolbar.Group of Toolbar.Buttons. State and wiring sit on the Base UI part, and the Fuse
 // Button is only its `render` element.
 
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useId, useMemo, useState } from "react";
 import type {
   ComponentProps,
   FocusEvent,
@@ -165,13 +165,19 @@ export function DataTableFilterTrigger({
   ...props
 }: DataTableFilterTriggerProps): ReactElement {
   const { state, actions, meta } = useFilterInternals("DataTableFilter.Trigger");
-  const triggerRef = useMergedRefs(ref, actions.registerTrigger);
+  const id = useId();
+  const { registerTrigger } = actions;
+  const register = useCallback(
+    (element: HTMLElement | null) => (element === null ? undefined : registerTrigger({ element, id })),
+    [registerTrigger, id]
+  );
+  const triggerRef = useMergedRefs(ref, register);
   const label = props["aria-label"] ?? meta.format("filter");
   const iconOnly = children == null;
   return (
     <ToolbarPrimitive.Button
       ref={triggerRef}
-      id={meta.triggerId}
+      id={id}
       data-slot="data-table-filter-trigger"
       data-empty={state.filters.length === 0 || undefined}
       // The hidden icon names nothing, so a consumer `render` without its own name takes the label.
@@ -299,9 +305,8 @@ export function DataTableFilterChip({
   const { actions, meta } = useFilterInternals("DataTableFilter.Chip");
   const { registerChip } = actions;
   const register = useCallback(
-    (element: HTMLDivElement | null) => {
-      registerChip(chip.id, element);
-    },
+    (element: HTMLDivElement | null) =>
+      element === null ? undefined : registerChip({ fieldId: chip.id, element }),
     [registerChip, chip.id]
   );
   const chipRef = useMergedRefs(ref, register);
@@ -477,12 +482,12 @@ export function DataTableFilterValue({
 }: DataTableFilterValueProps): ReactElement | null {
   const chip = useChip("DataTableFilter.Value");
   const { state, actions, meta } = useFilterInternals("DataTableFilter.Value");
+  const id = useId();
   const { registerValue } = actions;
   const register = useCallback(
-    (element: HTMLElement | null) => {
-      registerValue(chip.id, element);
-    },
-    [registerValue, chip.id]
+    (element: HTMLElement | null) =>
+      element === null ? undefined : registerValue({ fieldId: chip.id, element, id }),
+    [registerValue, chip.id, id]
   );
   const segmentRef = useSegmentRef(chip.id, useMergedRefs(ref, register));
   // One payload object per chip. Base UI measures the popover again whenever the payload's
@@ -503,7 +508,7 @@ export function DataTableFilterValue({
   return (
     <ToolbarPrimitive.Button
       ref={segmentRef}
-      id={meta.valueId(chip.id)}
+      id={id}
       data-slot="data-table-filter-value"
       data-count={value.values.length}
       render={
