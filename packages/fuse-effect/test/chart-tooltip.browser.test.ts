@@ -486,10 +486,13 @@ const SLICES = {
   c: { label: "C", color: "chart-3" },
 } as const satisfies ChartConfig;
 
-/** A bar, pie or scatter chart with its tooltip, in a scroller with room below it. */
+/**
+ * A bar, pie or scatter chart with its tooltip, in a scroller with room below it. `toggles` adds a
+ * LegendToggleGroup to the bar or pie chart.
+ */
 const TouchFixture = Html.component({
   name: "ChartTouchScene",
-  props: Schema.Struct({ kind: Schema.Literals(["bar", "pie", "scatter"]) }),
+  props: Schema.Struct({ kind: Schema.Literals(["bar", "pie", "scatter"]), toggles: Schema.Boolean }),
   model: Schema.Struct({}),
   message: Schema.Never,
 }).make({
@@ -502,13 +505,25 @@ const TouchFixture = Html.component({
         BarChart(h, {
           label: "Touch",
           props: { ...shared, config: CONFIG, xKey: "name" },
-          view: (parts) => parts.root(h.figure, parts.bar({ dataKey: "v" }), parts.tooltip()),
+          view: (parts) =>
+            parts.root(
+              h.figure,
+              parts.bar({ dataKey: "v" }),
+              parts.tooltip(),
+              h.props.toggles ? parts.legendToggleGroup() : null
+            ),
         }),
       pie: () =>
         PieChart(h, {
           label: "Touch",
           props: { ...shared, config: SLICES, nameKey: "name", valueKey: "v" },
-          view: (parts) => parts.root(h.figure, parts.pie(), parts.tooltip()),
+          view: (parts) =>
+            parts.root(
+              h.figure,
+              parts.pie(),
+              parts.tooltip(),
+              h.props.toggles ? parts.legendToggleGroup() : null
+            ),
         }),
       scatter: () =>
         ScatterChart(h, {
@@ -539,7 +554,9 @@ describe("the popup under a touch the browser takes over", () => {
     ["pie", "a pinch", 2],
     ["scatter", "a scroll", 1],
   ] as const)("closes over a %s chart once the touch turns into %s", async (kind, _gesture, count) => {
-    mountEffect((container, key) => BrowserHost.mount(TouchFixture, { kind }, container, { key }));
+    mountEffect((container, key) =>
+      BrowserHost.mount(TouchFixture, { kind, toggles: false }, container, { key })
+    );
     await nextFrames(2);
     // Just right of the center: the middle bar, the first slice and the middle point.
     const plot = surfaceBox();
@@ -556,6 +573,53 @@ describe("the popup under a touch the browser takes over", () => {
       await pollFrames(open, true);
       for (const step of [6, 12, 18, 24, 30, 36]) await screen.move(fingers(step));
       await pollFrames(open, false);
+    });
+  });
+});
+
+describe("a tap on the slot whose popup Escape closed", () => {
+  // Oracle: React Fuse, where a new tap ends the dismissal and opens the slot under the finger. A tap
+  // also pins it, unless a LegendToggleGroup is there to take the press. The cartesian and the polar
+  // surface each handle their own pointers.
+  it.each([
+    { kind: "bar", toggles: false },
+    { kind: "bar", toggles: true },
+    { kind: "pie", toggles: false },
+    { kind: "pie", toggles: true },
+  ] as const)("opens that slot over a $kind chart, with legend toggles: $toggles", async (props) => {
+    mountEffect((container, key) => BrowserHost.mount(TouchFixture, props, container, { key }));
+    await nextFrames(2);
+    const plot = surfaceBox();
+    // The first bar and the second, or a point in the first slice and one in the second.
+    const spots = {
+      bar: [
+        { x: plot.left + plot.width / 6, y: plot.top + plot.height / 2 },
+        { x: plot.left + plot.width / 2, y: plot.top + plot.height / 2 },
+      ],
+      pie: [
+        { x: plot.left + plot.width * 0.8, y: plot.top + plot.height / 2 },
+        { x: plot.left + plot.width * 0.3, y: plot.top + plot.height * 0.7 },
+      ],
+    }[props.kind];
+    const [first, second] = spots;
+    if (first === undefined || second === undefined) throw new Error("no spots");
+    const surface = page.getByRole("listbox").element();
+    const shown = () => [
+      (popup()?.hasAttribute("data-open") ?? false) ? popup()?.textContent.slice(0, 1).toLowerCase() : null,
+      surface.hasAttribute("data-pinned"),
+    ];
+    await withTouchscreen(async (screen) => {
+      await screen.place([first]);
+      await screen.lift();
+      await pollFrames(shown, ["a", !props.toggles]);
+      await pollFrames(() => surface.contains(document.activeElement), true);
+      await userEvent.keyboard("{Home}{ArrowRight}");
+      await pollFrames(shown, ["b", !props.toggles]);
+      await userEvent.keyboard("{Escape}");
+      await pollFrames(shown, [null, false]);
+      await screen.place([second]);
+      await screen.lift();
+      await pollFrames(shown, ["b", !props.toggles]);
     });
   });
 });

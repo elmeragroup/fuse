@@ -168,7 +168,12 @@ export const TrackPoint = Mount.makeStream(
           slot,
           shown: current.hasToggles && current.source === "pointer" && current.active === slot,
         };
-        if (current.dismissed !== null) send(ChartCoreMessage.ClearedDismissal());
+        if (current.dismissed !== null) {
+          send(ChartCoreMessage.ClearedDismissal());
+          // The core answers after this handler, and the pick below must not find the tap's own slot
+          // still dismissed.
+          current = { ...current, dismissed: null };
+        }
         pick(event);
       };
       const onPointerUp = (event: PointerEvent) => {
@@ -181,9 +186,9 @@ export const TrackPoint = Mount.makeStream(
         send(ChartCoreMessage.Pressed({ slot, shown: started.shown && slot === started.slot }));
       };
       const onPointerCancel = () => {
-        // A touch that turns into a scroll ends here, with no lift and no leave. A pin stays, and so
-        // does `sent`, which names the slot a later tap opens again after a press closed it.
+        // A touch that turns into a scroll ends here, with no lift and no leave. A pin stays.
         gesture = null;
+        sent = null;
         send(ChartCoreMessage.PointerLeft());
       };
       const onPointerLeave = (event: PointerEvent) => {
