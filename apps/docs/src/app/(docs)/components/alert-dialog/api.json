@@ -349,7 +349,7 @@
           "type": "(() => void) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "Called when the cancel button is clicked. Cancel closes the dialog. It is not called while `isPerformingAction` is set, because Cancel is disabled then.",
+          "description": "Called when the cancel button is clicked. Cancel closes the dialog. It is not called while `isPerformingAction` is set, because Cancel is disabled then, or for a press while the dialog closes, so a double click calls it once.",
           "required": false
         },
         {
