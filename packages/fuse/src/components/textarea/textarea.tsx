@@ -1,7 +1,11 @@
+"use client";
+
 import type { ComponentProps, ReactElement } from "react";
 
 import { textareaVariants } from "@elmeragroup/fuse-core/components/textarea/textarea-class";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
+import { useEarlyInputRef } from "../../hooks/use-early-input-ref";
 
 /** Props for {@link Textarea}. */
 export type TextareaProps = Omit<ComponentProps<"textarea">, "aria-label" | "rows" | "autoComplete"> & {
@@ -28,13 +32,15 @@ export type TextareaProps = Omit<ComponentProps<"textarea">, "aria-label" | "row
 };
 
 /** A multiline text input in a field box. */
-export function Textarea({ className, size = "default", ...props }: TextareaProps): ReactElement {
+export function Textarea({ className, size = "default", ref, ...props }: TextareaProps): ReactElement {
+  const textareaRef = useEarlyInputRef(ref);
   return (
     <textarea
       data-slot="textarea"
       data-size={size}
       className={cn(textareaVariants({ size }), className)}
       {...props}
+      ref={textareaRef}
     />
   );
 }
