@@ -303,6 +303,10 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
     sizing.current = null;
   }, [watchContent]);
   const placing = useRef<number | null>(null);
+  // The watch for a popup that an open is waiting on. Base UI mounts the popup in a commit of its
+  // own, and the watch's callback runs in the microtask after it, so the hold starts before the
+  // popup first paints.
+  const mounting = useRef<MutationObserver | null>(null);
   /**
    * The lane fade that runs, which a close, a new open, the next fade or a key step cancels: a script
    * animation composites above the popup's CSS exit and its hold, so it would run out its 120 ms over
@@ -327,7 +331,14 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
   useLayoutEffect(
     () => () => {
       stopSizing();
+      if (placing.current === null && mounting.current === null) return;
+      // A Suspense boundary that hides the Tooltip while it opens reveals the same popup, still
+      // transparent. The reveal must count as an open again, so a new hold shows it once it is placed.
       if (placing.current !== null) cancelAnimationFrame(placing.current);
+      placing.current = null;
+      mounting.current?.disconnect();
+      mounting.current = null;
+      before.current = null;
     },
     [stopSizing]
   );
@@ -361,10 +372,6 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
             : rect.bottom - (dial.center.y + want.y);
     return Math.abs(at) <= 1;
   }, [positioner, dialOf]);
-  // The watch for a popup that an open is waiting on. Base UI mounts the popup in a commit of its
-  // own, and the watch's callback runs in the microtask after it, so the hold starts before the
-  // popup first paints.
-  const mounting = useRef<MutationObserver | null>(null);
   // A popup that opens stays transparent, and lets the pointer through, until Base UI has placed
   // it in its lane, so its first frame never paints or takes the pointer elsewhere. It shows only
   // once an item has been active in the Root's store at two frame checks in a row: the store is the
@@ -429,7 +436,6 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
     },
     [positioner, hold, watchContent]
   );
-  useLayoutEffect(() => () => mounting.current?.disconnect(), []);
   useLayoutEffect(() => {
     // A closing popup keeps its place, its width and its lane while it fades out, from the opacity it
     // reached. The overlay's opacity transition retargets from wherever an entrance has got to, so a
