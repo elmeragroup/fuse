@@ -7,7 +7,7 @@ import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 import { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
+import { useCheckedInputRef } from "../../hooks/use-checked-input-ref";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { markSwitchInput } from "../../internal/control-kind";
 import { definedProps } from "../../internal/defined-props";
@@ -37,7 +37,7 @@ export type SwitchProps = Omit<ComponentProps<typeof SwitchPrimitive.Root>, "cla
  * uncontrolled switch does not return to `defaultChecked`.
  */
 export function Switch({ className, size = "default", inputRef, ...props }: SwitchProps): ReactElement {
-  const syncedInputRef = useCheckedResetSync(useMergedRefs(inputRef, markSwitchInput));
+  const syncedInputRef = useCheckedInputRef(useMergedRefs(inputRef, markSwitchInput));
   const slots = switchVariants({ size });
   return (
     <SwitchPrimitive.Root

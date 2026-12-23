@@ -21,7 +21,7 @@ import {
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { checkboxCardContentShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/card";
 
-import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
+import { useCheckedInputRef } from "../../hooks/use-checked-input-ref";
 import { CheckCircle } from "../../icons/generated/check-circle";
 import { Circle } from "../../icons/generated/circle";
 import { definedProps } from "../../internal/defined-props";
@@ -84,7 +84,7 @@ export function CheckboxCard({
   inputRef,
   ...other
 }: CheckboxCardProps): ReactElement {
-  const syncedInputRef = useCheckedResetSync(inputRef);
+  const syncedInputRef = useCheckedInputRef(inputRef);
   return (
     <FieldPrimitive.Item>
       <Card.Root className={checkboxCardStyles({ variant, isDisabled })}>
