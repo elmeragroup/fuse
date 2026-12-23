@@ -246,7 +246,7 @@ export type SidebarProviderProps = ComponentProps<"div"> & {
 /**
  * Holds the open state, writes it to the `sidebar:state` cookie and toggles it on ⌘B on Apple
  * platforms and Ctrl+B elsewhere. The shortcut ignores a keydown another handler already
- * prevented, one mid-composition and one typed into a text field.
+ * prevented, one mid-composition and one typed into a text field. Holding the keys toggles it once.
  */
 export function SidebarProvider({
   defaultOpen = true,
@@ -314,8 +314,13 @@ export function SidebarProvider({
   // since only that one updates what React ancestors see as `defaultPrevented`.
   const handleShortcut = useStableCallback(
     (event: KeyboardEvent, cancelable: Pick<KeyboardEvent, "preventDefault"> = event) => {
-      if (isSidebarShortcut(event)) {
-        cancelable.preventDefault();
+      if (!isSidebarShortcut(event)) {
+        return;
+      }
+      cancelable.preventDefault();
+      // A held shortcut repeats its keydown. The repeats are canceled too, so the browser does not
+      // run its own ⌘B for them, but only the press toggles.
+      if (!event.repeat) {
         toggleSidebar();
       }
     }

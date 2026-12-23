@@ -16,6 +16,7 @@ import {
   expectTextOnFill,
   focusByKeyboard,
 } from "../../fuse/test/forced-highlight.ts";
+import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
 import { withForcedColors } from "../../fuse/test/media-emulation.ts";
 import { emulateReducedMotion } from "../../fuse/test/reduced-motion.ts";
 import { pixelsAt } from "../../fuse/test/screenshot-pixels.ts";
@@ -164,6 +165,23 @@ describe("Sidebar toggle paths", () => {
     expect(rail().getAttribute("data-collapsible")).toBe("");
     expect((await pressB({})).defaultPrevented).toBe(false);
     expect(record()).toBe("desktop false shortcut, desktop true shortcut");
+  });
+
+  it("toggles once while ⌘B is held, and again on the next press", async () => {
+    mount();
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("expanded");
+    roleNamed("button", "Toggle sidebar").focus();
+
+    await whileKeyHeld("Meta", async () => {
+      await whileKeyHeld("b", async (repeat) => {
+        await expect.poll(record).toBe("desktop false shortcut");
+        await repeat();
+        await repeat();
+      });
+      await whileKeyHeld("b", async () => {
+        await expect.poll(record).toBe("desktop false shortcut, desktop true shortcut");
+      });
+    });
   });
 
   it("toggles from Ctrl+B on Windows and leaves Ctrl+B to the caret on Apple platforms", async () => {

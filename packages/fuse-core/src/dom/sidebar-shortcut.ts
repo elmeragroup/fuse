@@ -26,10 +26,11 @@ const APPLE_PLATFORM = /mac|iphone|ipad|ipod/iu;
  * already handled by another listener, not mid-composition and not typed into a text field, so
  * an editor's own ⌘B for bold and the caret keys keep working. It reads the field from the
  * event's composed path, so a field inside an open shadow root keeps its keys too, and reads the
- * platform per event, so a server render never touches `navigator`.
+ * platform per event, so a server render never touches `navigator`. The repeats of a held shortcut
+ * match as well, so the caller can cancel them. Toggle only when `event.repeat` is `false`.
  *
  * @param event - The keydown.
- * @returns `true` when the press toggles the sidebar.
+ * @returns `true` when the keydown is the shortcut.
  */
 export function isSidebarShortcut(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) {

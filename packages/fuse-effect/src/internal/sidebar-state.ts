@@ -109,7 +109,8 @@ const TrackRail = Mount.makeStream(
       const hear = (page: boolean) => (event: KeyboardEvent) => {
         if (current.excluded || current.page !== page || !isSidebarShortcut(event)) return;
         event.preventDefault();
-        Queue.offerUnsafe(queue, SidebarMessage.Pressed({ reason: "shortcut" }));
+        // The repeats of a held shortcut are canceled as the press is, but only the press toggles.
+        if (!event.repeat) Queue.offerUnsafe(queue, SidebarMessage.Pressed({ reason: "shortcut" }));
       };
       const onWindow = hear(true);
       const onWrapper = hear(false);

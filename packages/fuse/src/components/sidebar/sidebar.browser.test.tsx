@@ -20,6 +20,7 @@ import {
   expectTextOnFill,
   focusByKeyboard,
 } from "../../../test/forced-highlight";
+import { whileKeyHeld } from "../../../test/key-hold";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
@@ -86,6 +87,35 @@ describe("Sidebar toggle paths", () => {
     expect(sidebarRoot().getAttribute("data-state")).toBe("expanded");
     expect(sidebarRoot().getAttribute("data-collapsible")).toBe("");
     expect((await pressB({})).defaultPrevented).toBe(false);
+  });
+
+  it("toggles once while ⌘B is held, and again on the next press", async () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    renderThemed(<Frame provider={{ onOpenChange }} />);
+    const canceled: boolean[] = [];
+    const listening = new AbortController();
+    onTestFinished(() => listening.abort());
+    // Added after the Sidebar's own window listener, so it reads what that one did.
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "b") canceled.push(event.defaultPrevented);
+      },
+      { signal: listening.signal }
+    );
+    roleNamed("button", "Toggle sidebar").focus();
+
+    await whileKeyHeld("Meta", async () => {
+      await whileKeyHeld("b", async (repeat) => {
+        await repeat();
+        await repeat();
+      });
+      expect(canceled).toEqual([true, true, true]);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+
+      await userEvent.keyboard("b");
+      expect(onOpenChange).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("toggles from Ctrl+B on Windows and leaves Ctrl+B to the caret on Apple platforms", async () => {
