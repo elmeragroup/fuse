@@ -87,19 +87,20 @@ export function BlockPreview({ title, src, folder, files, id }: BlockPreviewProp
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const latestTheme = useRef(theme);
+  const measured = useRef(false);
 
   // The window's inner size. The first measure also picks the phone viewport on a narrow screen,
-  // where a scaled desktop would be too small to read.
+  // where a scaled desktop would be too small to read. The effect runs again each time Next shows
+  // this page again, and then the viewport is the reader's.
   useEffect(() => {
     const element = stage.current;
     if (element === null) return;
-    let first = true;
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return;
       const { width, height } = entry.contentRect;
       setSize({ width, height });
-      if (first && width < PHONE_FIRST_BELOW) setViewport("phone");
-      first = false;
+      if (!measured.current && width < PHONE_FIRST_BELOW) setViewport("phone");
+      measured.current = true;
     });
     observer.observe(element);
     return () => observer.disconnect();
