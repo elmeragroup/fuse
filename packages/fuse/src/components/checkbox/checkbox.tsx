@@ -18,7 +18,7 @@ import { selectionGroupOrientationVariants } from "@elmeragroup/fuse-core/compon
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
-import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
+import { useCheckedInputRef } from "../../hooks/use-checked-input-ref";
 import { Check } from "../../icons/generated/check";
 import { Minus } from "../../icons/generated/minus";
 import { definedProps } from "../../internal/defined-props";
@@ -57,7 +57,7 @@ type CheckboxProps = Omit<CheckboxPrimitiveProps, "required"> & {
  * step. An uncontrolled checkbox does not return to `defaultChecked`.
  */
 export function Checkbox({ className, inputRef, required = false, ...props }: CheckboxProps): ReactElement {
-  const syncedInputRef = useCheckedResetSync(inputRef);
+  const syncedInputRef = useCheckedInputRef(inputRef);
   return (
     <CheckboxPrimitive.Root
       inputRef={syncedInputRef}

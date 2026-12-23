@@ -17,7 +17,7 @@ import { selectionGroupOrientationVariants } from "@elmeragroup/fuse-core/compon
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
-import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
+import { useCheckedInputRef } from "../../hooks/use-checked-input-ref";
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
 import { definedProps } from "../../internal/defined-props";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
@@ -40,7 +40,7 @@ export function RadioGroupItem({
   inputRef,
   ...props
 }: ComponentProps<typeof RadioPrimitive.Root>): ReactElement {
-  const syncedInputRef = useCheckedResetSync(inputRef);
+  const syncedInputRef = useCheckedInputRef(inputRef);
   return (
     <RadioPrimitive.Root
       inputRef={syncedInputRef}
@@ -245,7 +245,7 @@ export function RadioIconButton({
   inputRef,
   ...props
 }: RadioIconButtonProps): ReactElement {
-  const syncedInputRef = useCheckedResetSync(inputRef);
+  const syncedInputRef = useCheckedInputRef(inputRef);
   return (
     <RadioPrimitive.Root
       inputRef={syncedInputRef}
