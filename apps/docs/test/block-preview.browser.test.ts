@@ -43,3 +43,27 @@ it("shows where the preview is after the page was left and opened again", async 
   expect(await openInNewTab.getAttribute("href")).toMatch(new RegExp(`^${BLOCK}\\?`, "u"));
   await page.close();
 });
+
+// Unit under test: the viewport a preview shows after its page was left and opened again on a phone.
+// Oracle: the viewport the reader picked. The preview opens on Phone there, by its first measure.
+it("keeps the picked viewport on a phone after the page was left and opened again", async () => {
+  const page = await browser().newPage({ viewport: { width: 390, height: 800 } });
+  await page.goto(`${docsBaseUrl()}/blocks/app-shell`, { waitUntil: "load" });
+  await waitForDocsShellHydration(page);
+  const pressed = page.getByRole("group", { name: "Viewport" }).locator('[aria-pressed="true"]');
+  await expect.poll(async () => pressed.textContent()).toBe("Phone");
+  await page.getByRole("button", { name: "Tablet", exact: true }).click();
+  await expect.poll(async () => pressed.textContent()).toBe("Tablet");
+  const fitted = page.locator("[data-measured]");
+  const before = await fitted.getAttribute("style");
+
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Quick start", exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: "Quick start" }).waitFor();
+  // The new width shows in the preview's style once it has measured itself again.
+  await page.setViewportSize({ width: 410, height: 800 });
+  await page.goBack();
+  await expect.poll(async () => fitted.getAttribute("style")).not.toBe(before);
+  expect(await pressed.textContent()).toBe("Tablet");
+  await page.close();
+});
