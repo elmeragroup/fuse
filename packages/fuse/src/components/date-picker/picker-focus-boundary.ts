@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { FocusEvent, RefCallback, RefObject } from "react";
 
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import {
   documentOrder,
   isElement,
@@ -88,9 +89,12 @@ export function usePickerOpener(containsInput: (node: Node) => boolean, open: bo
       },
     [containsInput]
   );
-  // Runs when `open` changes: an open the picker did not request forgets the last opener.
+  // Runs when `open` changes, before the popup takes focus. An open the picker did not request forgets
+  // the last opener. So does one that finds focus elsewhere: the parent ignored the picker's request,
+  // and something else opened the popup later.
   useLayoutEffect(() => {
-    if (open && !requested.current) {
+    const opener = openerRef.current;
+    if (open && !(requested.current && opener !== null && hasFocus(opener))) {
       openerRef.current = null;
     }
     requested.current = false;
