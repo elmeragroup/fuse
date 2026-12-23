@@ -1,6 +1,7 @@
 import { Suspense, use, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi, beforeEach } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
@@ -564,8 +565,9 @@ describe("Carousel reconciliation", () => {
     // but the parent, so the carousel reports nothing back.
     await clickHeld(roleNamed("button", "Shrink"));
     await settledOn(viewport, 0);
+    // A quiet spell itself takes two frames after its timer, so what it renders comes by the third.
     vi.runOnlyPendingTimers();
-    await nextFrames(2);
+    await nextFrames(3);
     expect(changes).toEqual([]);
     expect(carouselIndicators()).toHaveLength(2);
     expect(currentIndicator()).toBe(0);
@@ -711,10 +713,13 @@ describe("paging", () => {
     useFakeTimeouts();
   });
 
-  /** Runs every timer the carousel left pending and lets the page render what they did. */
+  /**
+   * Runs every timer the carousel left pending and lets the page render what they did. A quiet
+   * spell itself takes two frames after its timer, so the render comes by the third.
+   */
   async function afterPendingTimers(): Promise<void> {
     vi.runOnlyPendingTimers();
-    await nextFrames(2);
+    await nextFrames(3);
   }
 
   /** The slide length on the scroll axis. */
@@ -838,7 +843,8 @@ describe("paging", () => {
   });
 
   describe("Carousel presses in quick succession", () => {
-    it("keeps each press's page when the scroll before it ends after the press", async () => {
+    /** Six slides on their first page, with every change reported to `changes`. */
+    async function renderReporting() {
       const changes: [number, CarouselIndexChangeReason][] = [];
       renderThemed(
         withLocale(
@@ -856,6 +862,49 @@ describe("paging", () => {
       );
       const viewport = carouselViewport(roleNamed("region", "Offers"));
       await pollFrames(currentIndicator, 0);
+      return { changes, viewport };
+    }
+
+    it("goes back to a page whose scroll away has not moved the viewport yet", async () => {
+      const { changes, viewport } = await renderReporting();
+      // A plain scroller scrolls as far from the same task, so once it arrives a scroll the carousel
+      // failed to stop has arrived as well.
+      const other = document.createElement("div");
+      other.style.cssText = `width: ${LENGTH}px; overflow-x: auto; scroll-behavior: smooth`;
+      other.innerHTML = `<div style="width: ${6 * LENGTH}px; height: 1px"></div>`;
+      viewport.after(other);
+
+      // Each press commits at once, before the first one's scroll has moved anything.
+      flushSync(() => roleNamed("button", "Slide 2 of 6").click());
+      flushSync(() => roleNamed("button", "Slide 1 of 6").click());
+      other.scrollTo({ left: LENGTH });
+      await settledOn(other, LENGTH);
+      await settledOn(viewport, 0);
+      await afterPendingTimers();
+      expect(changes).toEqual([
+        [1, "indicator"],
+        [0, "indicator"],
+      ]);
+    });
+
+    it("reports no page it passes when a busy page hears of the scroll late", async () => {
+      const { changes, viewport } = await renderReporting();
+      const moved = new Promise<void>((resolve) => {
+        viewport.addEventListener("scroll", () => resolve(), { once: true });
+      });
+      roleNamed("button", "Slide 6 of 6").click();
+      await moved;
+      // The end of the scroll before it arrives, and the page is then too busy to render until the
+      // quiet spell that end started has run out.
+      viewport.dispatchEvent(new Event("scrollend"));
+      vi.runOnlyPendingTimers();
+      await settledOn(viewport, 5 * LENGTH);
+      await afterPendingTimers();
+      expect(changes).toEqual([[5, "indicator"]]);
+    });
+
+    it("keeps each press's page when the scroll before it ends after the press", async () => {
+      const { changes, viewport } = await renderReporting();
       // Each press comes the moment the scroll before it arrives, before that scroll's `scrollend`,
       // which then reaches the carousel while the next page's scroll is under way.
       const pages = [2, 3, 4, 5, 6];
