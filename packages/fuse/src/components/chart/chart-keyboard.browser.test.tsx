@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import type { ReactNode } from "react";
 
 // The chart's key maps, the Escape rule and the modifier rule, in Chromium.
@@ -30,6 +31,7 @@ import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
 import "./chart.css";
+import { ClockChart } from "./clock-chart-namespace";
 
 const keys: string[] = [];
 const recordKey = (event: KeyboardEvent): void => {
@@ -488,5 +490,72 @@ describe("the tooltip's entrance", () => {
         popupOpen
       )
     ).toEqual(["fade"]);
+  });
+});
+
+describe("a chart that hides and shows again", () => {
+  const config = { kwh: { label: "Forbruk", color: "chart-1" } } as const;
+
+  // The cartesian and the polar Root each record the step they last painted.
+  it.each([
+    [
+      "a line chart's active dot",
+      '[data-slot="chart-active-dot"]',
+      <Chart.Root
+        key="line"
+        data={[
+          { month: "jan", kwh: 2 },
+          { month: "feb", kwh: 1 },
+        ]}
+        config={config}
+        xKey="month"
+        data-intro="none"
+        aria-label="Forbruk">
+        <Chart.Line dataKey="kwh" />
+        <Chart.ActiveDot dataKey="kwh" />
+      </Chart.Root>,
+    ],
+    [
+      "a clock's hand",
+      '[data-part="hand"]',
+      <ClockChart.Root
+        key="clock"
+        data={[
+          { start: Date.parse("2026-03-02T00:00:00+01:00"), kwh: 2 },
+          { start: Date.parse("2026-03-02T01:00:00+01:00"), kwh: 1 },
+        ]}
+        config={config}
+        xKey="start"
+        cycle="day"
+        interval="hour"
+        data-intro="none"
+        aria-label="Forbruk">
+        <ClockChart.Line dataKey="kwh" />
+        <ClockChart.Scrubber />
+      </ClockChart.Root>,
+    ],
+  ])("draws %s when focus comes back to the reading it left", async (_name, selector, chart) => {
+    const page = (mode: "visible" | "hidden") => (
+      <LocaleProvider locale="nb-NO" timeZone="Europe/Oslo">
+        <button type="button">Før</button>
+        <Activity mode={mode}>
+          <div style={{ width: 320 }}>{chart}</div>
+        </Activity>
+      </LocaleProvider>
+    );
+    const { host, rerender } = renderThemed(page("visible"));
+    const follower = host.querySelector(selector);
+    if (follower === null) throw new Error("no follower");
+    const opacity = () => getComputedStyle(follower).opacity;
+    await expect.poll(() => host.querySelector('[role="option"]')?.getAttribute("tabindex")).toBe("0");
+    await enterChart(host);
+    await expect.poll(opacity).toBe("1");
+    rerender(page("hidden"));
+    // The browser takes focus from a hidden option a frame later, which clears the reading.
+    await expect.poll(() => document.activeElement).toBe(document.body);
+    rerender(page("visible"));
+    await expect.poll(opacity).toBe("0");
+    await enterChart(host);
+    await expect.poll(opacity).toBe("1");
   });
 });

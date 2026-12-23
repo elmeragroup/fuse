@@ -87,7 +87,7 @@ import {
 } from "./chart-scope-contexts";
 import { PlotLoader } from "./chart-skeleton";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
-import { applyDefault, carryActive, createChartStore } from "./chart-store";
+import { applyDefault, carryActive, createChartStore, stepOf } from "./chart-store";
 import type { ChartSnapshot, PaintedStep } from "./chart-store";
 import { ChartStatus, ChartSurface } from "./chart-surface";
 import type {
@@ -587,6 +587,7 @@ export function ChartRoot<
       carryActive(store, paintedRef, kept, series);
     }
     applyDefault(store, paintedRef, defaultSlot, "pending");
+    paintedRef.current = stepOf(store.get());
     const slot = activeSlot(store.get(), model);
     if (rootRef.current) markActive(rootRef.current, store.get(), slot);
     // Each follower asks its own commit classifier how to reach the carried-over slot.
@@ -619,7 +620,7 @@ export function ChartRoot<
         if (rootRef.current) markActive(rootRef.current, snapshot, slot);
         const [active, near, source] = paintedRef.current;
         if (snapshot.active === active && snapshot.near === near && snapshot.source === source) return;
-        paintedRef.current = [snapshot.active, snapshot.near, snapshot.source];
+        paintedRef.current = stepOf(snapshot);
         // A pointer step may glide its followers, and a key step lands them, and the tick fades it
         // sets off, at once.
         const cause = stepCause(snapshot.source);

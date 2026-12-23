@@ -185,6 +185,15 @@ export type PaintedStep = readonly [
 ];
 
 /**
+ * The step a Root paints for a snapshot. A Root records it at every paint, its commits' included. A
+ * hide under `<Activity>` or Suspense disconnects the subscriber and clears the point, and the
+ * reveal paints that in a commit, so a record left at the old step would skip the next paint of it.
+ */
+export function stepOf({ active, near, source }: ChartSnapshot): PaintedStep {
+  return [active, near, source];
+}
+
+/**
  * Makes a Root's default slot active while `defaultApplies` holds and the model holds the slot.
  * Each Root finds the slot in its own model and calls this from its model effect. It records the step as painted before the
  * write notifies the store's subscribers. Root's subscriber then paints no reader step for it,
@@ -231,8 +240,7 @@ export function carryActive(
   const state = store.get();
   const patch = slot === null ? Point.empty(state) : { active: slot, near: series };
   if (patch === null) return;
-  const { active, near, source } = { ...state, ...patch };
-  painted.current = [active, near, source];
+  painted.current = stepOf({ ...state, ...patch });
   store.set(patch);
 }
 
