@@ -12,6 +12,7 @@ import { page } from "vitest/browser";
 import { nextFrames, pollFrames, useFakeTimeouts } from "../../fuse/test/animation-frames.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { clickHeld } from "../../fuse/test/clock-neutral-input.ts";
+import { heightAnimation } from "../../fuse/test/height-animation.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Button } from "../src/button";
@@ -235,6 +236,43 @@ describe("SkeletonReveal", () => {
     });
     mountEffect((container, key) => BrowserHost.mount(Provided, {}, container, { key }));
     await expect.poll(() => querySlot("skeleton-reveal-label")?.textContent).toBe("Laddar");
+  });
+
+  it("keeps an inline style the app changes while the root eases to its new height", async () => {
+    const PanelMessage = UiSchema.TaggedEnum({ Loaded: {}, Scrolled: {} });
+    const Panel = Html.component({
+      name: "Panel",
+      model: Schema.Struct({ loading: Schema.Boolean, overflow: Schema.Literals(["visible", "auto"]) }),
+      message: PanelMessage,
+    }).make({
+      init: () => ({ loading: true, overflow: "visible" }),
+      update: {
+        Loaded: ($) => $.evolve({ loading: false }),
+        Scrolled: ($) => $.evolve({ overflow: "auto" }),
+      },
+      view: (h, model) =>
+        h.div.children(
+          SkeletonReveal(h, {
+            props: { loading: model.loading, reveal: "together" },
+            element: h.div.attr("style", `overflow: ${model.overflow}`),
+            content: h.div.attr("style", `height: ${model.loading ? 40 : 240}px`).children("Lines"),
+          }),
+          h.button.on("click", PanelMessage.Loaded()).children("Load"),
+          h.button.on("click", PanelMessage.Scrolled()).children("Scroll")
+        ),
+    });
+    mountEffect((container, key) => BrowserHost.mount(Panel, {}, container, { key }));
+    await press("Load");
+    const root = slot("skeleton-reveal");
+    await expect.poll(() => heightAnimation(root)).toBeDefined();
+    const ease = heightAnimation(root);
+    // Paused, the ease cannot end before the app's change.
+    ease?.pause();
+    expect(getComputedStyle(root).overflowY, "while the root eases").toBe("clip");
+    await page.getByRole("button", { name: "Scroll" }).click();
+    ease?.finish();
+    await expect.poll(() => heightAnimation(root)).toBeUndefined();
+    expect(getComputedStyle(root).overflowY, "after the ease").toBe("auto");
   });
 
   it("shows a held skeleton once the hold passes, and sends onReveal once the content is in", async () => {

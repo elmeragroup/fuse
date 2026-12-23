@@ -1,7 +1,7 @@
-/* SkeletonReveal's ghost and first paint, private to `fuse.css`, which imports this file. The
-   ghost's slots are spelled in `components/skeleton/skeleton-pane.tsx` and the `data-skeleton`
-   hints it reads in `theme/tokens/skeleton-roles.ts`, and the measuring in `skeleton-measure.ts`
-   skips the same ignored subtrees these rules hide. */
+/* SkeletonReveal's ghost, first paint and height ease, private to `fuse.css`, which imports
+   this file. The ghost's slots are spelled in `components/skeleton/skeleton-pane.tsx` and the
+   `data-skeleton` hints it reads in `theme/tokens/skeleton-roles.ts`, and the measuring in
+   `skeleton-measure.ts` skips the same ignored subtrees these rules hide. */
 
 /* SkeletonReveal's ghost: the real content rendered unseen with sample data, so the skeleton takes
    exactly its space. Containers keep their own surface (a card's fill, border and shadow); text is
@@ -89,5 +89,14 @@
       fill: transparent !important;
       stroke: transparent !important;
     }
+  }
+
+  /* The root while its height eases. `skeleton-reveal-height.ts` writes the attribute and says what
+     each token is for. */
+  [data-height-ease~="clip"] {
+    overflow: clip !important;
+  }
+  [data-height-ease~="rigid"] {
+    flex: 0 0 auto !important;
   }
 }

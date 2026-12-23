@@ -2,8 +2,8 @@ import { RESIZE_EASING, RESIZE_MS } from "../../components/skeleton/skeleton-rev
 /**
  * The height of a `SkeletonReveal`'s root through a pane swap. It is package-private. It eases from
  * the height the root showed to the incoming pane's, or snaps, and follows the incoming pane while
- * it eases. It owns the one running ease, the declarations it writes on the root and puts back, and
- * the reader of the root's natural height every ease targets. `RevealMotion` runs the pane fades.
+ * it eases. It owns the one running ease, the attribute that styles the root while it runs, and the
+ * reader of the root's natural height every ease targets. `RevealMotion` runs the pane fades.
  */
 import { windowOf, windowShowing } from "../dom-node";
 import { localHeight, ownHeight } from "./skeleton-geometry";
@@ -20,11 +20,12 @@ const RESIZE_EPSILON = 0.05;
  */
 const SETTLE_EPSILON = 0.5;
 
-/** One inline declaration as the root had it, with its value and priority, empty when undeclared. */
-type InlineDeclaration = { readonly name: string; readonly value: string; readonly priority: string };
-
-/** A declaration a height ease writes on the root, by longhand, with its value. */
-type Override = { readonly name: string; readonly value: string };
+/**
+ * The attribute an ease writes on the root while it runs, with the styles the root needs as tokens.
+ * `styles/skeleton-reveal.css` holds a rule for each. They are rules rather than inline
+ * declarations, so an inline style the app writes during the ease is the app's alone.
+ */
+const EASE_ATTRIBUTE = "data-height-ease";
 
 /**
  * Whether a flex container's main axis runs vertically, as a column across horizontal text or a row
@@ -47,72 +48,34 @@ function layoutParentStyle(root: HTMLElement): CSSStyleDeclaration | null {
 }
 
 /**
- * What a height ease writes on the root so that its keyframes are its used height and nothing
- * else of its layout changes, each by longhand. The `overflow` shorthand reads empty when only
- * one longhand is declared, so saving and restoring it would erase that one.
+ * The value of an ease's attribute: what the root needs so that the ease's keyframes are its used
+ * height and nothing else of its layout changes.
  *
- * - A clip, so the incoming content does not spill while the root is shorter than it, only on a
+ * - `clip`, so the incoming content does not spill while the root is shorter than it, only on a
  *   root whose overflow is `visible` or `clip`. A clip makes no formatting context and no
  *   scrollbar, so it lays such a root out as before. A root that already scrolls or hides its
  *   overflow keeps it. Its content cannot spill, and a clip in its place would let margins
  *   collapse through it and take its scrollbar gutter away, rewrapping its content.
- * - In a flex container whose main axis is vertical, no growing or shrinking from an `auto`
- *   basis. The container would otherwise share its space out again around each keyframe, and a
- *   used height written as `height` would be shrunk or grown a second time.
+ * - `rigid`, in a flex container whose main axis is vertical, for no growing or shrinking from an
+ *   `auto` basis. The container would otherwise share its space out again around each keyframe, and
+ *   a used height written as `height` would be shrunk or grown a second time.
  *
  * The root keeps its own `box-sizing`. The ease writes its heights in that box model instead, so
  * the root's `min-height` and `max-height` bound the ease as they bound the height it ends at.
  */
-function easeOverrides(root: HTMLElement): readonly Override[] {
+function easeStyles(root: HTMLElement): string {
   const style = windowOf(root).getComputedStyle(root);
   const unclipped = (value: string): boolean => value === "visible" || value === "clip";
-  const clip =
-    unclipped(style.overflowX) && unclipped(style.overflowY)
-      ? [
-          { name: "overflow-x", value: "clip" },
-          { name: "overflow-y", value: "clip" },
-        ]
-      : [];
   const parent = layoutParentStyle(root);
-  const flexing =
-    parent !== null && parent.display.endsWith("flex") && verticalMainAxis(parent)
-      ? [
-          { name: "flex-grow", value: "0" },
-          { name: "flex-shrink", value: "0" },
-          { name: "flex-basis", value: "auto" },
-        ]
-      : [];
-  return [...clip, ...flexing];
+  const styles: string[] = [];
+  if (unclipped(style.overflowX) && unclipped(style.overflowY)) styles.push("clip");
+  if (parent !== null && parent.display.endsWith("flex") && verticalMainAxis(parent)) styles.push("rigid");
+  return styles.join(" ");
 }
 
-/** The root's own inline declarations of the properties an ease writes, to put back after it. */
-function saveDeclarations(root: HTMLElement, overrides: readonly Override[]): readonly InlineDeclaration[] {
-  return overrides.map(({ name }) => ({
-    name,
-    value: root.style.getPropertyValue(name),
-    priority: root.style.getPropertyPriority(name),
-  }));
-}
-
-/**
- * Writes an ease's declarations, important so they hold even over an important declaration of the
- * root's own. The saved declarations come back exactly once the ease ends.
- */
-function applyOverrides(root: HTMLElement, overrides: readonly Override[]): void {
-  for (const { name, value } of overrides) root.style.setProperty(name, value, "important");
-}
-
-/** Puts the root's own inline declarations back exactly, removing the ones it did not have. */
-function restoreDeclarations(root: HTMLElement, declarations: readonly InlineDeclaration[]): void {
-  for (const { name, value, priority } of declarations) {
-    if (value === "") root.style.removeProperty(name);
-    else root.style.setProperty(name, value, priority);
-  }
-}
-
-/** A root's running height ease, with the styles it found and the pane whose resizes retarget it. */
+/** A root's running height ease, with the pane whose resizes retarget it. */
 type Resize = {
-  /** The element the ease runs on, whose declarations it saved. Every read and restore is on it. */
+  /** The element the ease runs on. Every read is on it, and it alone has the ease's attribute. */
   readonly root: HTMLElement;
   /** The root's document when the ease started, whose window gives out the retarget frames. */
   readonly document: Document;
@@ -122,10 +85,8 @@ type Resize = {
   frames: Keyframe[];
   /** The root's natural border-box height the ease runs to, in local pixels. */
   to: number;
-  /** What the ease writes on the root. */
-  readonly overrides: readonly Override[];
-  /** The root's own inline declarations of the properties the ease writes. */
-  readonly declarations: readonly InlineDeclaration[];
+  /** The value of the ease's attribute on the root. */
+  readonly styles: string;
   /**
    * Watches the incoming pane while the ease runs. It is only a trigger. What it reports is the
    * pane's size, which the eased root may stretch and a writing mode may turn, so each report
@@ -155,15 +116,15 @@ function heightFrames(root: HTMLElement, from: number, to: number): Keyframe[] {
 
 /**
  * The natural height of a root an ease runs on, which a retarget or a swap under the ease targets.
- * With the ease lifted for the read, its keyframes and the declarations it wrote, its root lays out
- * under its own styles alone. The function then puts the ease back as it was, at the same time,
+ * With the ease lifted for the read, its keyframes and its attribute, its root lays out under its
+ * own styles alone. The function then puts the ease back as it was, at the same time,
  * before anything paints. A root with no ease running is at its natural height already.
  */
 function naturalHeight(resize: Resize): number {
   resize.effect.setKeyframes([]);
-  restoreDeclarations(resize.root, resize.declarations);
+  resize.root.removeAttribute(EASE_ATTRIBUTE);
   const natural = localHeight(resize.root);
-  applyOverrides(resize.root, resize.overrides);
+  resize.root.setAttribute(EASE_ATTRIBUTE, resize.styles);
   resize.effect.setKeyframes(resize.frames);
   return natural;
 }
@@ -191,7 +152,7 @@ export class RootHeight {
   }
 
   /**
-   * Stops any running ease and puts the root's declarations back, telling no one. Calling it again
+   * Stops any running ease and takes its attribute off the root, telling no one. Calling it again
    * does nothing.
    */
   dispose(): void {
@@ -201,7 +162,7 @@ export class RootHeight {
 
   /**
    * Ends a height ease, the one way any ease ends. It stops the ease, stops following its pane and
-   * puts back the root's styles. An ease that `settled`, by running to its end, stopping where the
+   * takes its attribute off the root. An ease that `settled`, by running to its end, stopping where the
    * root already stands or snapping, tells the reveal its height is final, once. One that a new ease
    * `replaced`, or that ends because the owner is `disposed`, does not.
    */
@@ -211,7 +172,7 @@ export class RootHeight {
     resize.observer.disconnect();
     windowShowing(resize.document)?.cancelAnimationFrame(resize.frame);
     resize.animation.cancel();
-    restoreDeclarations(resize.root, resize.declarations);
+    resize.root.removeAttribute(EASE_ATTRIBUTE);
     if (how === "settled" && !this.#disposed) this.#onSettled();
   }
 
@@ -223,9 +184,9 @@ export class RootHeight {
    * the root shows now.
    *
    * A reveal whose `render` element changed has a new root: an ease still running on the old one
-   * ends there first, its declarations put back on the element it saved them from, and counts as
-   * replaced. The old element is no longer the reveal's layout, so its height settling is nothing
-   * to report; the new root starts afresh, as one with no ease running, and reports its own.
+   * ends there first, and counts as replaced. The old element is no longer the reveal's layout, so
+   * its height settling is nothing to report; the new root starts afresh, as one with no ease
+   * running, and reports its own.
    */
   moveTo(root: HTMLElement, incoming: HTMLElement, change: HeightChange): void {
     if (this.#disposed) return;
@@ -245,9 +206,8 @@ export class RootHeight {
       return;
     }
     if (running !== null) this.#endResize(running, "replaced");
-    const overrides = easeOverrides(root);
-    const declarations = saveDeclarations(root, overrides);
-    applyOverrides(root, overrides);
+    const styles = easeStyles(root);
+    root.setAttribute(EASE_ATTRIBUTE, styles);
     const view = windowOf(root);
     const frames = heightFrames(root, from, to);
     const effect = new view.KeyframeEffect(root, frames, { duration: RESIZE_MS, easing: RESIZE_EASING });
@@ -267,8 +227,7 @@ export class RootHeight {
       effect,
       frames,
       to,
-      overrides,
-      declarations,
+      styles,
       observer,
       frame: 0,
     };

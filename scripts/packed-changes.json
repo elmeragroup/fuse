@@ -1,3 +1,8 @@
 {
-  "fuse-effect types declaration internal/carousel-model.d.ts": "37dd1ebe53e78b6bef7c4e4a4be9e56b757b4abfca626b7fe7c1f4d05e451072 -> 919c64a05d757091d0a5fca6123d9a7ef726561b6be987d848487af388eceab3"
+  "fuse css Tailwind": "4bcdb96fcda16cb134c3f4e1851991471899d8238d8568456eb87f2d19dee93b -> 4c7fcf868cbc8b953dff024d91d0fcfec6dc55c1faf68b74947d5f40f92a62e3",
+  "fuse css styles.css": "4c8a553c174f4186632d5b702b5c3f65dfe19fdaf44b2eea0d790a81952f00b2 -> 0a957f9d0277741c2ee1e9cd8a3dba0c678ed95a7add60e67faebcb60898a22f",
+  "fuse css styles/skeleton-reveal.css": "4fb257ccbcd175c9b5df476ace6e1d1686a6919cbc9d54b84467c4407b975b6a -> 67d1a43b54671785ae27f90173421c3ed408b11c860e30767efcfc804df85de4",
+  "fuse-effect css Tailwind": "84d11754e989779b825014292711aa08953aa362bea1d5db49d9f13fbbc55500 -> 6afc46ae98b933a5820aafc148eb306ff1696437ff6d453fa2e37d25aab60628",
+  "fuse-effect css styles.css": "bac497b363dd7cce2974f50701ebbe1c26d28f8ad638503269d483bc56f2ce0b -> a8dcdf74a9f6e0fa3a0ef35fd6f981ea26002892b79c28e637cfad3d106782e6",
+  "fuse-effect css styles/skeleton-reveal.css": "4fb257ccbcd175c9b5df476ace6e1d1686a6919cbc9d54b84467c4407b975b6a -> 67d1a43b54671785ae27f90173421c3ed408b11c860e30767efcfc804df85de4"
 }
