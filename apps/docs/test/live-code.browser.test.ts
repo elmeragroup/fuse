@@ -814,6 +814,30 @@ describe("Live code", () => {
     await closeContext(context);
   });
 
+  // Leaving the page stops the timer that ends "Copied". Oracle: the button's name before a copy.
+  it("offers Copy code again when the reader comes back to a page they left right after copying", async () => {
+    const context = await browser().newContext({
+      viewport: DESKTOP_VIEWPORT,
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    const page = await context.newPage();
+    await page.goto(`${docsBaseUrl()}/components/button`, { waitUntil: "load" });
+    await waitForDocsShellHydration(page);
+    const frame = page.locator("section[data-demo-frame]", { has: page.locator("h3#small") });
+    await waitForDemoHydration(frame);
+    await frame.getByRole("tab", { name: "Code" }).click();
+    await frame.getByRole("button", { name: "Copy code" }).click();
+    await frame.getByRole("button", { name: "Copied" }).waitFor();
+
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await nav.getByRole("link", { name: "Badge", exact: true }).click();
+    await page.getByRole("heading", { level: 1, name: "Badge" }).waitFor();
+    await page.goBack();
+    await page.getByRole("heading", { level: 1, name: "Button" }).waitFor();
+    await frame.getByRole("button", { name: "Copy code" }).waitFor();
+    await closeContext(context);
+  });
+
   // Unit under test: a component page whose tab outlives its build. Oracle: a redeploy removes the
   // old build's chunks, so code the tab has not loaded yet answers 404. The rest of the page stays.
   it("keeps the page when the stage editor's code is gone, and offers a reload where the Code view's is", async () => {
