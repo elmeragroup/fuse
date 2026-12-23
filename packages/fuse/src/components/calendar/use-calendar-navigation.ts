@@ -230,7 +230,9 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
       if (pages && !reportVisible(visible.start, "keyboard", event, trigger)) {
         return false;
       }
-      store.set({ ...state, focused: date, visible, focusRequest: true, paged: state.paged || pages });
+      // Read again: the handler may have set the value in `flushSync`, which is in the store by now.
+      const after = store.get();
+      store.set({ ...after, focused: date, visible, focusRequest: true, paged: after.paged || pages });
       return true;
     };
     // Every day button this Root has mounted. A blur between days moves focus from one of them to
@@ -322,7 +324,8 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
           return;
         }
         store.set({
-          ...state,
+          // Read again, as in `showDay`.
+          ...store.get(),
           visible: target.visible,
           focused: target.focused,
           focusRequest: false,
