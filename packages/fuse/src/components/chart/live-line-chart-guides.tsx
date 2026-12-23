@@ -6,7 +6,11 @@ import type { ReactElement } from "react";
 import type { LiveMode } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import { hairline } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import type { LiveLineChartTimeFormat } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
-import { createLiveSizer, liveSizerFit } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
+import {
+  createLiveSizer,
+  initialLiveFit,
+  liveSizerFit,
+} from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
 import {
   createLiveGrid,
   createLiveTimeAxis,
@@ -198,10 +202,13 @@ export function LiveLineChartYAxis({
   // Root's format is steady already, and inline options that name the same fields are no change.
   const { locale, timeZone, valueFormat: rootFormat } = context.text;
   const valueFormat = useSteady(format, sameShallow) ?? rootFormat;
-  const { clock, mode, finestStep } = context;
+  const { clock, initialFeed, mode, finestStep } = context;
   const labels = useMemo(() => createLiveSizer(locale, valueFormat), [locale, valueFormat]);
-  const snapshot = () => labels(liveSizerFit(clock.get(), mode, finestStep));
-  const sizer = useSyncExternalStore(clock.subscribe, snapshot, snapshot);
+  const sizer = useSyncExternalStore(
+    clock.subscribe,
+    () => labels(liveSizerFit(clock.get(), mode, finestStep)),
+    () => labels(initialLiveFit(initialFeed))
+  );
   useLiveFrame(context, plot, (frame, geometry) => {
     const node = axis.current;
     if (node === null) return;

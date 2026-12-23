@@ -230,7 +230,8 @@ export function LiveLineChartRoot({
     (): LiveFeed => ({ points, tip, duration: windowMs, finestStep }),
     [points, tip, windowMs, finestStep]
   );
-  const [clock] = useState(() => createLiveClock(LIVE_FRAMES, feed));
+  const [initialFeed] = useState(feed);
+  const [clock] = useState(() => createLiveClock(LIVE_FRAMES, initialFeed));
   const [store] = useState(createLiveStore);
   const [drawing] = useState(createDrawGate);
   const id = useId();
@@ -289,6 +290,7 @@ export function LiveLineChartRoot({
     (): LiveLineRootContextValue => ({
       text,
       clock,
+      initialFeed,
       store,
       id,
       name,
@@ -298,7 +300,7 @@ export function LiveLineChartRoot({
       registerAxisStep,
       finestStep,
     }),
-    [text, clock, store, id, name, drawing, mode, announce, registerAxisStep, finestStep]
+    [text, clock, initialFeed, store, id, name, drawing, mode, announce, registerAxisStep, finestStep]
   );
   // The description reads the feed the plot shows, as every readout does, so a paused chart's
   // description holds still with it.

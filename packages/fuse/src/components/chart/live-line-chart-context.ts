@@ -31,6 +31,11 @@ import { LiveLinePlotContext, LiveLineRootContext } from "./chart-scope-contexts
 export type LiveLineRootContextValue = {
   readonly text: LiveText;
   readonly clock: LiveClock;
+  /**
+   * The feed Root mounted with, which the server rendered. The clock moves on before a part in a
+   * Suspense boundary of its own hydrates, so a hydrating part reads this feed to match its HTML.
+   */
+  readonly initialFeed: LiveFeed;
   readonly store: LiveStore;
   /** The id prefix every generated id of this Root starts with. */
   readonly id: string;
@@ -127,15 +132,19 @@ export function useLiveFrame(
  * The feed the plot shows, as a part renders it. It is Root's latest feed once the clock takes it,
  * and the feed it held while paused. Every readout that names a reading, its value or the latest value
  * reads it, so the words never name a reading the plot doesn't show. It changes only when the
- * clock takes a feed, never as the window scrolls.
+ * clock takes a feed, never as the window scrolls. The server and a hydrating part read the feed
+ * Root mounted with.
  *
  * @param context - The Root.
  * @returns The shown feed.
  */
 export function useShownFeed(context: LiveLineRootContextValue): LiveFeed {
-  const { clock } = context;
-  const shown = () => clock.get().feed;
-  return useSyncExternalStore(clock.subscribe, shown, shown);
+  const { clock, initialFeed } = context;
+  return useSyncExternalStore(
+    clock.subscribe,
+    () => clock.get().feed,
+    () => initialFeed
+  );
 }
 
 /**
