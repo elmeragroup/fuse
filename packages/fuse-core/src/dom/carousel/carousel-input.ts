@@ -16,6 +16,9 @@
  * a frame after the turn, so it ends then. A turn that arrives while one is held moves that end to
  * two frames after it, so a trackpad gesture is held once, from its first turn to two frames after
  * its last. The document listeners exist only while input is held, so an idle carousel adds none.
+ *
+ * On a Mac, a key released while Command is down sends no key up. Command's own release therefore
+ * ends every held key. A key that is still down is held again from its next repeat.
  */
 import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 
@@ -138,7 +141,13 @@ export function createCarouselInput(
   }
 
   function onKeyUp(event: KeyboardEvent): void {
-    change(() => keys.delete(event.code), false);
+    change(() => {
+      if (event.key === "Meta") {
+        keys.clear();
+      } else {
+        keys.delete(event.code);
+      }
+    }, false);
   }
 
   function onLostCapture(event: PointerEvent): void {
