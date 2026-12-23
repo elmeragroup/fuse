@@ -70,7 +70,14 @@ export function CopySourceButton({
   const [state, setState] = useState<CopyState>("idle");
   const resetTimer = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => window.clearTimeout(resetTimer.current), []);
+  // Next keeps a page the reader left mounted but hidden, so the state goes with its timer.
+  useEffect(
+    () => () => {
+      window.clearTimeout(resetTimer.current);
+      setState("idle");
+    },
+    []
+  );
 
   async function copy(): Promise<void> {
     setState((await copyText(sourceText)) ? "copied" : "failed");
