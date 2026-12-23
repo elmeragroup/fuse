@@ -315,6 +315,31 @@ describe("DataTableFilter removal and focus", () => {
 });
 
 describe("DataTableFilter value popover", () => {
+  it("opens below the pressed chip when a second bar shows the same filter", async () => {
+    renderOrders({
+      initial: STATUS_THREE,
+      children: (
+        <div style={{ display: "grid", gap: 400 }}>
+          <DataTableFilter.Bar />
+          <DataTableFilter.Bar aria-label="Sticky filters" />
+          <DataTableFilter.ValueContent />
+        </div>
+      ),
+    });
+    const [first, second] = page
+      .getByRole("group", { name: "Status filter" })
+      .elements()
+      .map((chip) => chip.getBoundingClientRect());
+    if (first === undefined || second === undefined) throw new Error("expected a Status chip in each bar");
+    await userEvent.click(page.getByRole("button", { name: "Paid, Pending +1" }).first());
+    const openBelow = () => {
+      const { top } = roleNamed("dialog", "Status").getBoundingClientRect();
+      if (top >= second.bottom) return "the second bar's chip";
+      return top >= first.bottom ? "the first bar's chip" : "neither chip";
+    };
+    await expect.poll(openBelow).toBe("the first bar's chip");
+  });
+
   it("returns focus to the chip's Value when the editor closes", async () => {
     renderOrders({ initial: STATUS_THREE });
     await userEvent.click(roleNamed("button", "Paid, Pending +1"));
