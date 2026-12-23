@@ -61,16 +61,20 @@ export type CarouselEvents = typeof CarouselEvents.Type;
  */
 const RotationChoice = Schema.Literals(["unread", "auto", "playing", "stopped"]);
 
+/** A press or a turn: Previous and Next name no page, an indicator and rotation name theirs. */
+const PageChange = Schema.Union([
+  Schema.Struct({ reason: Schema.Literals(["previous", "next"]) }),
+  Schema.Struct({ reason: Schema.Literals(["indicator", "autoplay"]), index: Schema.Finite }),
+]);
+
+/** A press or a turn. */
+export type PageChange = typeof PageChange.Type;
+
 /**
- * A page change waiting for the viewport to measure: the page it names, the page it was pressed on,
- * and its reason. Its `seq` tells the viewport's mount a new one is waiting.
+ * The page changes waiting for the viewport to measure, in the order they were made. `seq` tells
+ * the viewport's mount a new one is waiting.
  */
-const PendingChange = Schema.Struct({
-  seq: Schema.Finite,
-  wanted: Schema.Finite,
-  from: Schema.Finite,
-  reason: Schema.Literals(["previous", "next", "indicator", "autoplay"]),
-});
+const PendingChanges = Schema.Struct({ seq: Schema.Finite, asked: Schema.Array(PageChange) });
 
 export const CarouselModel = Schema.Struct({
   /** Whether the viewport has reported a measurement, even one that found no slides. */
@@ -82,8 +86,8 @@ export const CarouselModel = Schema.Struct({
   /** How many scrolls have ended, so a carousel whose consumer kept its page applies it again. */
   settled: Schema.Finite,
   choice: RotationChoice,
-  /** The latest press or turn, until the viewport resolves it against a fresh measurement. */
-  pending: Schema.NullOr(PendingChange),
+  /** The presses and turns made since the viewport last resolved them against a fresh measurement. */
+  pending: Schema.NullOr(PendingChanges),
   /** How many presses and turns have waited, so each one's `seq` is new. */
   changes: Schema.Finite,
   hovered: Schema.Boolean,

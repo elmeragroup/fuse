@@ -27,7 +27,8 @@
  * - Presses: Previous, Next, an indicator and each turn of rotation measure the viewport before
  *   they resolve their page, as React Fuse's Root does, since an inherited layout change can move
  *   the slides without any report. The viewport's mount measures, so a press resolves once the
- *   view draws the `viewport` part.
+ *   view draws the `viewport` part. Presses made before it measures resolve in order, each from
+ *   the page the one before it asked for.
  * - Pages: Previous is disabled on the first page and Next on the last, and both are disabled while
  *   the viewport's last measurement found no slides. A disabled Previous or Next stays focusable.
  *   The current page's indicator is `aria-disabled` with `data-current`. `indicators` draws one dot

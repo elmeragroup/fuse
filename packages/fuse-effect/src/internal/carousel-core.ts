@@ -16,29 +16,37 @@ import {
   initialModel,
   stateOf,
 } from "./carousel-model";
+import type { PageChange } from "./carousel-model";
 import { SLIDE_MARKER, TrackRotation, TrackViewport } from "./carousel-mounts";
 import { DEFAULT_LOCALE } from "./locale-reader";
 
 /** The flag attributes Fuse writes: an empty value while on, absent while off. */
 const flag = (on: boolean): string | undefined => (on ? "" : undefined);
 
-/** Why a press or a turn asks for another page. */
-type ChangeReason = "previous" | "next" | "indicator" | "autoplay";
-
 /**
- * A press or a turn, waiting for the viewport to measure. It replaces one still waiting, which
- * would resolve against the same pages.
+ * Adds a press or a turn to those waiting for the viewport to measure. The earlier ones stay, since
+ * Previous and Next move from the page those lead to.
  *
- * @param changes - How many have waited so far.
- * @param wanted - The page it names.
- * @param from - The page it was made on.
- * @param reason - Why.
+ * @param model - The carousel's model.
+ * @param change - The press or the turn.
  * @returns The model's fields that hold it.
  */
-const waiting = (changes: number, wanted: number, from: number, reason: ChangeReason) => ({
-  changes: changes + 1,
-  pending: { seq: changes + 1, wanted, from, reason },
+const waiting = (model: CarouselModel, change: PageChange): Pick<CarouselModel, "changes" | "pending"> => ({
+  changes: model.changes + 1,
+  pending: { seq: model.changes + 1, asked: [...(model.pending?.asked ?? []), change] },
 });
+
+/** The page a press or a turn asks for when the carousel is on `page`, before it is clamped. */
+const targetOf = (change: PageChange, page: number): number => {
+  switch (change.reason) {
+    case "previous":
+      return page - 1;
+    case "next":
+      return page + 1;
+    default:
+      return change.index;
+  }
+};
 
 /**
  * The rotation choice after a press or a gesture. While `autoplay` is off there is no rotation to
@@ -87,29 +95,33 @@ export const CarouselCore = Html.component({
     // resolves one, since an inherited layout change can move the pages without any report.
     PressedEdge: ($, { step }) => {
       const state = stateOf($.props, $.model);
-      // Previous and Next stay focusable at their ends, where a press does nothing.
-      if (step < 0 ? !state.canPrevious : !state.canNext) return $.model;
+      // Previous and Next stay focusable at their ends, where a press does nothing. While a change
+      // waits, the page shown is not the one this press moves from, so `Resolved` decides.
+      if ($.model.pending === null && (step < 0 ? !state.canPrevious : !state.canNext)) return $.model;
       return $.evolve({
         choice: chosen($, "stopped"),
-        ...waiting($.model.changes, state.index + step, state.index, step < 0 ? "previous" : "next"),
+        ...waiting($.model, { reason: step < 0 ? "previous" : "next" }),
       });
     },
     // A press is the user's, so it stops rotation, even when the page stays.
-    PressedIndicator: ($, { index }) => {
-      const from = stateOf($.props, $.model).index;
-      return $.evolve({
+    PressedIndicator: ($, { index }) =>
+      $.evolve({
         choice: chosen($, "stopped"),
-        ...waiting($.model.changes, index, from, "indicator"),
-      });
-    },
+        ...waiting($.model, { reason: "indicator", index }),
+      }),
     Resolved: ($, { seq, pageCount }) => {
       const pending = $.model.pending;
       if (pending?.seq !== seq) return $.model;
-      const resolved = $.evolve({ pending: null });
-      const next = clampIndex(pending.wanted, pageCount);
-      return next === pending.from
-        ? resolved
-        : resolved.emit(CarouselEvents.RequestedIndex({ index: next, reason: pending.reason }));
+      let page = stateOf($.props, $.model).index;
+      let resolved = $.evolve({ pending: null });
+      // Each change makes its own request, from the page the one before it asked for.
+      for (const change of pending.asked) {
+        const next = clampIndex(targetOf(change, page), pageCount);
+        if (next === page) continue;
+        page = next;
+        resolved = resolved.emit(CarouselEvents.RequestedIndex({ index: next, reason: change.reason }));
+      }
+      return resolved;
     },
     PressedAutoplay: ($) =>
       $.evolve({ choice: chosen($, stateOf($.props, $.model).rotating ? "stopped" : "playing") }),
@@ -117,7 +129,7 @@ export const CarouselCore = Html.component({
       const state = stateOf($.props, $.model);
       if (!state.running) return $.model;
       const next = state.index >= state.pageCount - 1 ? 0 : state.index + 1;
-      return $.evolve(waiting($.model.changes, next, state.index, "autoplay"));
+      return $.evolve(waiting($.model, { reason: "autoplay", index: next }));
     },
     // The read settles only a choice still `unread`, as React Fuse's layout effect does, so a press
     // that landed before it stands.
