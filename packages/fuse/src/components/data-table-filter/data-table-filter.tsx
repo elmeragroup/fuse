@@ -132,6 +132,14 @@ function latestOf<T extends { readonly fieldId: string }>(
   return [...mounted].findLast((entry) => entry.fieldId === fieldId);
 }
 
+/** The mounted part with this id. */
+function withId<T extends { readonly id: string }>(
+  mounted: ReadonlySet<T>,
+  id: string | undefined
+): T | undefined {
+  return [...mounted].find((entry) => entry.id === id);
+}
+
 /**
  * Props for `DataTableFilter.Root`.
  *
@@ -194,6 +202,13 @@ export type DataTableFilterRootProps<TFields extends FilterFieldMap = FilterFiel
    * editor.
    */
   children?: ReactNode;
+};
+
+/** A request to show a field's editor in the value popover. */
+type EditRequest = {
+  readonly fieldId: string;
+  /** The id of the Value the popover opens from, since each Bar in the Root renders its own. */
+  readonly valueId: string;
 };
 
 type Ghost = {
@@ -261,8 +276,9 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   const [valueHandle] = useState(() => PopoverPrimitive.createHandle<ValuePayload>());
   // The field the value popover keeps mounted, through its exit animation too. Each open, move or
   // `edit()` stores a new object, so the reveal below runs again for the same field.
-  const [editRequest, setEditRequest] = useState<{ readonly fieldId: string } | null>(null);
+  const [editRequest, setEditRequest] = useState<EditRequest | null>(null);
   const editing = editRequest?.fieldId ?? null;
+  const openerId = editRequest?.valueId;
   const [ghost, setGhost] = useRenderAdjustedState<Ghost | null>(null);
   // The field the person works with now, apart from what stays mounted for an exit.
   const [intent, setIntent] = useState<Intent>(null);
@@ -378,11 +394,20 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       set.delete(element);
     };
   }, []);
+  // Each Bar renders its own chip for a field, so the one around the Value the popover opened from
+  // comes first.
   const chipElement = useCallback(
-    (fieldId: string) => latestOf(chipElements.current, fieldId)?.element ?? null,
-    []
+    (fieldId: string) => {
+      const opener = withId(values.current, openerId)?.element ?? null;
+      const chip =
+        [...chipElements.current].find(
+          ({ fieldId: id, element }) => id === fieldId && element.contains(opener)
+        ) ?? latestOf(chipElements.current, fieldId);
+      return chip?.element ?? null;
+    },
+    [openerId]
   );
-  // Each Bar renders its own chip for a field, and `chipElement` returns only the last one, so each
+  // Each Bar renders its own chip for a field, and `chipElement` returns only one of them, so each
   // strip also finds its chip through that field's segments.
   const holdWrittenChip = useCallback(
     (fieldId: string) => {
@@ -513,23 +538,26 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
    * the handle opens on the chip. `handle.open(id)` throws for a trigger id nothing registered, in
    * `popupHandle.ts`, so code enters only a chip whose Value is mounted.
    */
-  const enterEditor = (fieldId: string, via: "press" | "code") => {
-    const value = latestOf(values.current, fieldId);
-    if (via === "code" && value === undefined) {
+  const enterEditor = (
+    fieldId: string,
+    via: "press" | "code",
+    valueId = latestOf(values.current, fieldId)?.id
+  ) => {
+    if (valueId === undefined) {
       return;
     }
     applyDrafts();
-    const closesOpenChip = via === "press" && valueHandle.isOpen && editing === fieldId;
+    const closesOpenChip = via === "press" && valueHandle.isOpen && openerId === valueId;
     // A closing press keeps the current request through the exit, so no reveal runs and the strip
     // stays where it is.
     if (!closesOpenChip) {
-      setEditRequest({ fieldId });
+      setEditRequest({ fieldId, valueId });
     }
     setIntent({ field: fieldId, owner: "value", queued: false });
     setGhost((current) => (current?.id === fieldId ? current : null));
     setFocusRequest(valueHandle.isOpen ? editKey(fieldId) : null);
-    if (via === "code" && value !== undefined) {
-      valueHandle.open(value.id);
+    if (via === "code") {
+      valueHandle.open(valueId);
     }
   };
 
@@ -547,8 +575,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     if (editRequest === null || editRequest === revealedRequest.current) {
       return;
     }
-    const { fieldId } = editRequest;
-    for (const element of [chipElement(fieldId), latestOf(values.current, fieldId)?.element]) {
+    const { fieldId, valueId } = editRequest;
+    for (const element of [chipElement(fieldId), withId(values.current, valueId)?.element]) {
       if (element != null && element.getClientRects().length > 0) {
         // `edit()` during a held press would otherwise reveal the chip against the held widths.
         for (const press of pressHolds.current) {
@@ -709,8 +737,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     state: { ...value.state, focusRequest, drillOrigin, returnTo, openCount },
     actions: {
       ...value.actions,
-      beginEdit: (fieldId) => {
-        enterEditor(fieldId, "press");
+      beginEdit: (fieldId, valueId) => {
+        enterEditor(fieldId, "press", valueId);
       },
       drill: (fieldId) => {
         drill(fieldId, "list");

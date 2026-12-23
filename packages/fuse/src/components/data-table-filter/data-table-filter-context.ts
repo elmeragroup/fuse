@@ -122,8 +122,8 @@ export type DataTableFilterInternals = {
     readonly openCount: number;
   };
   readonly actions: DataTableFilterContextValue["actions"] & {
-    /** Opens a field's editor after a press on its chip's Value. */
-    readonly beginEdit: (fieldId: string) => void;
+    /** Opens a field's editor after a press on its chip's Value, whose own id is `valueId`. */
+    readonly beginEdit: (fieldId: string, valueId: string) => void;
     /**
      * Replaces the field list in the add menu with a field's editor, after a press on a text,
      * number or date row.
@@ -216,7 +216,10 @@ export type DataTableFilterInternals = {
     readonly valueHandle: PopoverPrimitive.Handle<ValuePayload>;
     readonly locale: SupportedLocale;
     readonly format: (key: DataTableFilterStringKey, vars?: Record<string, string | number>) => string;
-    /** The element of the field's chip that mounted last, or `null`. */
+    /**
+     * The element of the field's chip, or `null`. With several Bars it is the chip whose Value opened
+     * the value popover, else the one that mounted last.
+     */
     readonly chipElement: (fieldId: string) => HTMLElement | null;
     /** Whether a `Content` is registered, which the Trigger checks in development. */
     readonly hasContent: () => boolean;

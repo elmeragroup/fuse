@@ -522,7 +522,7 @@ export function DataTableFilterValue({
       className={mergeClassName(className, slots.segment(), slots.value())}
       onClick={chain((_event: MouseEvent<HTMLElement>) => {
         assertOverlay("DataTableFilter.Value", meta.hasValueContent(), "no-value-content");
-        actions.beginEdit(chip.id);
+        actions.beginEdit(chip.id, id);
       }, onClick)}
       {...definedProps(props)}>
       {children ?? (
