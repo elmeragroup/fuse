@@ -128,12 +128,6 @@ export type SearchFieldOptions<Msg, R> = FieldFrameOptions<Msg> & {
   readonly className?: string | undefined;
 };
 
-/** What the input's keys ask for: a submit of the value, or a clear. */
-const KeyRequest = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("submit"), value: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("clear") }),
-]);
-
 /** What the keys read, kept current from the mount's args. */
 const KeysArgs = Schema.Struct({ value: Schema.String, submits: Schema.Boolean, readOnly: Schema.Boolean });
 
@@ -151,6 +145,10 @@ const isComposing = (event: KeyboardEvent): boolean => event.isComposing || even
  * Takes the input's Enter and Escape natively, as React Fuse's handler does, because an Effect UI
  * handler cancels a key only when it sends a message, and a held or modified Enter must be canceled
  * without one. Escape on text also stops there, so no overlay's listener sees it.
+ *
+ * Escape clicks the clear button, whose handler sends the clear before the next key arrives. A
+ * message from the mount waits for a later task, and on a busy page it would empty the field after
+ * the text typed next.
  */
 const TakeKeys = Mount.makeStream(
   "Fuse.SearchField.TakeKeys",
@@ -159,15 +157,14 @@ const TakeKeys = Mount.makeStream(
   (input: unknown, args, changes) => {
     if (!isHTMLElementNamed(input, "input")) return Stream.empty;
     let latest = args;
-    const requests = Stream.callback<typeof KeyRequest.Type>((queue) =>
+    const requests = Stream.callback<string>((queue) =>
       Effect.acquireRelease(
         Effect.sync(() => {
           const onKeyDown = (event: KeyboardEvent) => {
             if (event.defaultPrevented || latest.readOnly || isComposing(event)) return;
             if (event.key === "Enter" && latest.submits) {
               event.preventDefault();
-              if (!isRepeatOrModified(event))
-                Queue.offerUnsafe(queue, { kind: "submit", value: latest.value });
+              if (!isRepeatOrModified(event)) Queue.offerUnsafe(queue, latest.value);
               return;
             }
             if (isRepeatOrModified(event)) return;
@@ -177,7 +174,11 @@ const TakeKeys = Mount.makeStream(
               event.preventDefault();
               event.stopPropagation();
               if (latest.value === "") input.value = "";
-              Queue.offerUnsafe(queue, { kind: "clear" });
+              // The click does not bubble, so only a capture listener outside the field hears it.
+              input
+                .closest('[data-slot="input-group"]')
+                ?.querySelector("button")
+                ?.dispatchEvent(new MouseEvent("click"));
             }
           };
           input.addEventListener("keydown", onKeyDown);
@@ -231,21 +232,18 @@ const FocusInputOnClear = Mount.makeStream("Fuse.SearchField.FocusInputOnClear",
 const SearchFieldMessage = UiSchema.TaggedEnum({
   /** A plain Enter in an editable field with `onSubmit`, with the value. */
   PressedSubmit: { value: Schema.String },
-  /** Escape on a field holding text. */
-  PressedClear: {},
 });
 
-/** What the input's keys ask the consumer for: a submit of the value, or a clear. */
+/** What Enter asks the consumer for: a submit of the value. */
 const SearchFieldEvents = UiSchema.TaggedEnum({
   RequestedSubmit: { value: Schema.String },
-  RequestedClear: {},
 });
 
 /**
  * The field's owner, a headless component. It holds the value the field mounted with, as Base UI's
  * Field keeps its initial value, so the Field writes `data-dirty` while the model's value differs
  * from it. Its `input` part takes the input's Enter and Escape on a layer of its own, so a mount
- * the consumer sets on `element` keeps its slot and both run, and it emits what the keys ask for.
+ * the consumer sets on `element` keeps its slot and both run, and it emits the submit.
  */
 const SearchFieldOwner = Html.component({
   name: "FuseSearchField",
@@ -257,20 +255,11 @@ const SearchFieldOwner = Html.component({
   init: ({ props }) => ({ initial: props.value }),
   update: {
     PressedSubmit: ($, { value }) => $.emit(SearchFieldEvents.RequestedSubmit({ value })),
-    PressedClear: ($) => $.emit(SearchFieldEvents.RequestedClear()),
   },
   parts: (p, model) => ({
     initial: model.initial,
     input: p.part("input", (b) =>
-      b.onMount(
-        TakeKeys(p.props).pipe(
-          Mount.map((request) =>
-            request.kind === "submit"
-              ? SearchFieldMessage.PressedSubmit({ value: request.value })
-              : SearchFieldMessage.PressedClear()
-          )
-        )
-      )
+      b.onMount(TakeKeys(p.props).pipe(Mount.map((value) => SearchFieldMessage.PressedSubmit({ value }))))
     ),
   }),
 });
@@ -368,10 +357,7 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
   return SearchFieldOwner<Msg, R>(h, {
     key,
     props: { value: props.value, submits: onSubmit !== undefined, readOnly },
-    onEmit: {
-      RequestedSubmit: ({ value }) => onSubmit?.({ value }),
-      RequestedClear: () => cleared(),
-    },
+    onEmit: { RequestedSubmit: ({ value }) => onSubmit?.({ value }) },
     view: (owner) =>
       LocaleReader(h, { view: (reader) => draw(owner, locale ?? reader.locale ?? DEFAULT_LOCALE) }),
   });

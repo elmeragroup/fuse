@@ -337,6 +337,18 @@ describe("SearchField", () => {
     expect(input().value).toBe("");
   });
 
+  it("keeps text typed right after Escape on a page too busy to answer in between", async () => {
+    mount();
+    await expect.element(searchbox()).toHaveValue("735");
+    // On a busy page the browser runs a queued Escape and the next key back to back, so one task
+    // sends both: Escape, then the edit that "x" makes in the emptied field.
+    input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    input().value = "x";
+    input().dispatchEvent(new InputEvent("input", { bubbles: true, data: "x", inputType: "insertText" }));
+    await expect.poll(events).toBe("update:,update:x");
+    await expect.element(searchbox()).toHaveValue("x");
+  });
+
   it("clears from the clear button through onClear, keeping focus on the input and the button out of the tab order", async () => {
     mount({ clears: true });
     await userEvent.click(searchbox());
