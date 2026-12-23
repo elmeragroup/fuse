@@ -257,6 +257,41 @@ describe("DatePicker opening and closing", () => {
     expect(document.activeElement).not.toBe(year);
   });
 
+  it("returns focus to the button that opened the popup after the parent ignored an open from a segment", async () => {
+    function GatedOpen(): ReactElement {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <DatePickerField
+            label="Start date"
+            defaultValue={Temporal.PlainDate.from("2026-10-05")}
+            isOpen={open}
+            // Only the button below opens the popup.
+            onOpenChange={(next) => {
+              if (!next) {
+                setOpen(false);
+              }
+            }}
+          />
+          <button type="button" onClick={() => setOpen(true)}>
+            Show calendar
+          </button>
+        </>
+      );
+    }
+    renderThemed(withLocale("en-US", <GatedOpen />));
+    await userEvent.click(roleNamed("spinbutton", "year, Start date"));
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+
+    await userEvent.click(roleNamed("button", "Show calendar"));
+    await expect
+      .element(page.getByRole("button", { name: "Monday, October 5, 2026 selected", exact: true }))
+      .toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(page.getByRole("button", { name: "Show calendar" })).toHaveFocus();
+  });
+
   it("shows the month of a value the parent sets while the open calendar has focus, and keeps focus on its day", async () => {
     freezeToday(AWAY_TODAY);
     const parent = parentHandle<Temporal.PlainDate>();
