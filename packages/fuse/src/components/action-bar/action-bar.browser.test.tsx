@@ -18,6 +18,7 @@ import { Trash } from "../../icons/generated/trash";
 import { Tray } from "../../icons/generated/tray";
 import type { SupportedLocale } from "../../intl/locale-context";
 import { DENSITIES } from "../../theme";
+import { AlertDialog } from "../alert-dialog";
 import { ActionBar } from "./index";
 
 const ROWS = ["Order 1", "Order 2", "Order 3"] as const;
@@ -217,6 +218,35 @@ describe("ActionBar", () => {
     }
     await userEvent.keyboard("{Enter}");
     expect(document.activeElement).toBe(roleNamed("button", "Order 1"));
+  });
+
+  it("returns focus to where it came from after a confirmation opened from the bar ends the selection", async () => {
+    function ConfirmedSelection(): ReactElement {
+      const [checked, setChecked] = useState(true);
+      return (
+        <div style={{ position: "relative", width: 400, height: 240 }}>
+          <button type="button">Order 1</button>
+          <ActionBar.Root count={checked ? 1 : 0}>
+            <AlertDialog.Root>
+              <AlertDialog.Trigger render={<ActionBar.Button />}>Archive</AlertDialog.Trigger>
+              <AlertDialog.Content
+                title="Archive the order?"
+                actionLabel="Confirm"
+                isAutomaticallyCloseOnActionEnabled
+                onAction={() => setChecked(false)}>
+                It moves to the archive.
+              </AlertDialog.Content>
+            </AlertDialog.Root>
+          </ActionBar.Root>
+        </div>
+      );
+    }
+    renderEnglish(<ConfirmedSelection />);
+    roleNamed("button", "Order 1").focus();
+    roleNamed("button", "Archive").focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(page.getByRole("button", { name: "Confirm" }));
+    await expect.poll(() => document.activeElement).toBe(roleNamed("button", "Order 1"));
   });
 
   it("drops focus to the body after Clear when only an earlier selection knows where focus came from", async () => {

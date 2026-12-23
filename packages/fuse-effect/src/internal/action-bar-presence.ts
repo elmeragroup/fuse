@@ -30,8 +30,9 @@ const finite = (animation: Animation): boolean =>
  * Follows the bar's `open` across renders. It reports when the bar shows, when its first open frame
  * has painted, and when its exit transitions have finished. Focus entering the bar from outside
  * records where it came from, and a close with focus inside the bar returns it there, or blurs it
- * when that element is gone. It runs before the host commits, so focus moves before the closing
- * bar turns `inert`.
+ * when that element is gone. It asks to run before the host commits, so focus moves before the
+ * closing bar turns `inert`. A menu item's pick still commits first, and the `inert` bar then drops
+ * the focus, which the close returns too.
  */
 const TrackPresence = Mount.makeStream(
   "Fuse.ActionBar.TrackPresence",
@@ -53,12 +54,17 @@ const TrackPresence = Mount.makeStream(
       let current = args;
       let generation = 0;
       let returnTo: HTMLElement | null = null;
+      let droppedByInert = false;
       const bar = (): HTMLElement | null =>
         region.querySelector<HTMLElement>(`[${BAR_MARKER}="${CSS.escape(args.bar)}"]`);
       const onFocusIn = (event: FocusEvent): void => {
         const from = event.relatedTarget;
         const own = bar();
         if (own !== null && isHTMLElement(from) && !own.contains(from)) returnTo = from;
+        droppedByInert = false;
+      };
+      const onFocusOut = (event: FocusEvent): void => {
+        droppedByInert = event.relatedTarget === null && bar()?.closest("[inert]") != null;
       };
       const settle = (): void => {
         const mine = ++generation;
@@ -90,10 +96,10 @@ const TrackPresence = Mount.makeStream(
           // The record belongs to this selection, so every close ends it.
           const target = returnTo;
           returnTo = null;
-          if (own !== null && isHTMLElement(focused) && own.contains(focused)) {
-            if (target?.isConnected === true) target.focus();
-            else focused.blur();
-          }
+          const held = own !== null && isHTMLElement(focused) && own.contains(focused);
+          const dropped = droppedByInert && (focused === null || focused === region.ownerDocument.body);
+          if ((held || dropped) && target?.isConnected === true) target.focus();
+          else if (held) focused.blur();
           settle();
         }
         // The open bar shows the count it is drawn with; the model keeps it for the leaving bar.
@@ -105,7 +111,10 @@ const TrackPresence = Mount.makeStream(
         }
       };
       return Effect.acquireRelease(
-        Effect.sync(() => region.addEventListener("focusin", onFocusIn)).pipe(
+        Effect.sync(() => {
+          region.addEventListener("focusin", onFocusIn);
+          region.addEventListener("focusout", onFocusOut);
+        }).pipe(
           Effect.andThen(
             Effect.forkScoped(Stream.runForEach(changes, (next) => Effect.sync(() => onChange(next))))
           )
@@ -114,6 +123,7 @@ const TrackPresence = Mount.makeStream(
           Effect.sync(() => {
             generation++;
             region.removeEventListener("focusin", onFocusIn);
+            region.removeEventListener("focusout", onFocusOut);
           })
       );
     })

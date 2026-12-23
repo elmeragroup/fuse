@@ -9,19 +9,15 @@ import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 
 import { actionBarVariants } from "@elmeragroup/fuse-core/components/action-bar/action-bar-variants";
 import { actionBarStrings } from "@elmeragroup/fuse-core/components/action-bar/intl/index";
-import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
-import {
-  containsAcrossShadowRoots,
-  isFocusRoot,
-  isHTMLElement,
-  isNode,
-} from "@elmeragroup/fuse-core/dom/dom-node";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
+import { containsAcrossShadowRoots, isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { X } from "../../icons/generated/x";
+import { finalFocusUnlessMoved } from "../../internal/final-focus";
 import { Button } from "../button/button";
 
 const slots = actionBarVariants();
@@ -38,8 +34,9 @@ export type ActionBarRootProps = Omit<
    * How many items the selection holds. While it is above zero, the bar rises into place and a
    * visually hidden live region beside it announces the count politely, such as "3 selected", each
    * time it changes. When it returns to zero, the bar falls away and unmounts. If focus was in the
-   * bar, as after Clear, focus returns to the element it came from, such as a row checkbox. If that
-   * element is gone, as after deleting the selected rows, focus falls to the page.
+   * bar, as after Clear, or in an overlay rendered inside the bar, such as a confirmation dialog,
+   * focus returns to the element it came from, such as a row checkbox. If that element is gone, as
+   * after deleting the selected rows, focus falls to the page.
    */
   count: number;
   /**
@@ -134,6 +131,8 @@ export function ActionBarRoot({
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const mergedRef = useMergedRefs(toolbarRef, ref);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const overlayReturnRef = useRef<HTMLElement | null>(null);
+  const lastFocusedRef = useRef<EventTarget | null>(null);
   const lastBlurredRef = useRef<EventTarget | null>(null);
   const [shownCount, setShownCount] = useState(count);
   if (open && count !== shownCount) {
@@ -153,18 +152,38 @@ export function ActionBarRoot({
 
   useLayoutEffect(() => {
     if (open) {
+      overlayReturnRef.current = null;
+      return;
+    }
+    if (!mounted) {
+      const target = overlayReturnRef.current;
+      overlayReturnRef.current = null;
+      if (target?.isConnected === true) {
+        finalFocusUnlessMoved(
+          target,
+          () => false,
+          () => {
+            target.focus();
+          }
+        );
+      }
       return;
     }
     // The record belongs to this selection, so every close ends it.
     const target = returnFocusRef.current;
     returnFocusRef.current = null;
     const toolbar = toolbarRef.current;
-    const root = toolbar?.getRootNode();
-    if (root === undefined || !isFocusRoot(root)) {
+    if (toolbar === null) {
       return;
     }
-    const active = deepActiveElement(root);
+    const active = activeElementFrom(toolbar);
     if (!isInside(toolbar, active)) {
+      // Focus in an overlay opened from the bar, such as a confirmation, stays there while the
+      // overlay is open. The overlay returns focus to its trigger, which the inert bar refuses, and
+      // leaves with the bar at the latest. So the bar returns focus once it has left.
+      if (active !== null && active === lastFocusedRef.current) {
+        overlayReturnRef.current = target;
+      }
       return;
     }
     if (target?.isConnected === true) {
@@ -172,7 +191,7 @@ export function ActionBarRoot({
     } else if (isHTMLElement(active)) {
       active.blur();
     }
-  }, [open]);
+  }, [open, mounted]);
 
   // Focus entering from outside records where it came from, for the return when the bar leaves.
   // React sends the bar the focus events of an overlay opened from it too, such as a menu. An
@@ -182,6 +201,7 @@ export function ActionBarRoot({
     if (isHTMLElement(from) && from !== lastBlurredRef.current && !isInside(toolbarRef.current, from)) {
       returnFocusRef.current = from;
     }
+    lastFocusedRef.current = event.target;
     onFocus?.(event);
   };
   const handleBlur: ActionBarRootProps["onBlur"] = (event) => {

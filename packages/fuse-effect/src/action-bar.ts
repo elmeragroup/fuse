@@ -17,10 +17,12 @@
  *   `<div>` with `display: contents`, where React Fuse renders them as siblings.
  * - Presence: while `count` is above zero the bar rises into place, and when it returns to zero the
  *   bar falls away and leaves the page once its transitions finish. The leaving bar is `inert`, and
- *   its count keeps the last value above zero. If focus was in the bar, as after Clear, it returns
- *   to the element it came from in this selection, or leaves the page when there is none or it is
- *   gone, as in React Fuse. The router's Back restores none of the bar's motion, so a bar whose
- *   `count` changed while its page was closed shows for the new count.
+ *   its count keeps the last value above zero. If focus was in the bar, as after Clear, or in a
+ *   menu drawn inside it, it returns to the element it came from in this selection, or leaves the
+ *   page when there is none or it is gone, as in React Fuse. A modal dialog drawn inside the bar
+ *   that is still open when the selection ends drops focus to the page, where React Fuse returns it.
+ *   The router's Back restores none of the bar's motion, so a bar whose `count` changed while its
+ *   page was closed shows for the new count.
  *   The presence finds the bar by `data-fuse-action-bar`, which carries the bar's own id, so a bar
  *   whose `data-slot` the consumer renames still settles its exit. React Fuse holds the bar in a
  *   ref and writes no such attribute. Row F records it without gating.
