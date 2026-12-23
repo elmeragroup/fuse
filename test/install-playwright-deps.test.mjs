@@ -58,7 +58,7 @@ for deb in "\${debs[@]}"; do
   [[ "$deb" == "$PWD/archives/"* && -f "$deb" ]] || { echo "$deb is not in apt's archive" >&2; exit 2; }
 done
 for need in ${NEEDS.join(" ")}; do
-  printf '%s\\n' "\${debs[@]}" | grep -qxF "$PWD/archives/$need.deb" || { echo "E: Unable to fetch some archives" >&2; exit 100; }
+  [[ " \${debs[*]} " == *" $PWD/archives/$need.deb "* ]] || { echo "E: Unable to fetch some archives" >&2; exit 100; }
 done
 touch installed`;
 
