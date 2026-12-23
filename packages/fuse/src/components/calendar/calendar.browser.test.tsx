@@ -783,6 +783,85 @@ describe("Calendar focus after the days were disabled", () => {
     await expect.element(paged).toBeEnabled();
     expect(roleNamed("textbox", "Note")).toHaveFocus();
   });
+
+  /**
+   * Mounts a calendar on a page that scrolls. Its app saves on a pick, or as focus leaves a day, and
+   * disables it until the save is done.
+   *
+   * @returns A call that ends the save.
+   */
+  function mountSaving(saveOn: "pick" | "blur") {
+    let finishSaving: (() => void) | undefined;
+
+    function Page(): ReactElement {
+      const [saving, setSaving] = useState(false);
+      useEffect(() => {
+        finishSaving = () => flushSync(() => setSaving(false));
+      }, []);
+      return (
+        <div style={{ height: 4000 }}>
+          <div onBlur={() => setSaving((current) => current || saveOn === "blur")}>
+            <Parts
+              defaultValue={Temporal.PlainDate.from("2026-10-14")}
+              disabled={saving}
+              onValueChange={() => setSaving(saveOn === "pick")}
+            />
+          </div>
+          <input aria-label="Note" />
+          <p>Blank space</p>
+        </div>
+      );
+    }
+    mount(<Page />);
+    return () => finishSaving?.();
+  }
+
+  /** Picks October 20 in a calendar that saves on a pick. */
+  async function pickAndSave() {
+    const finishSaving = mountSaving("pick");
+    // Named "selected" too while it is enabled.
+    const day = page.getByRole("button", { name: /^Tuesday, October 20, 2026/u });
+    await userEvent.click(day);
+    await expect.element(day).toBeDisabled();
+    await expect.element(document.body).toHaveFocus();
+    return { day, finishSaving };
+  }
+
+  it("keeps the page where the user scrolled it as the picked day takes focus again", async () => {
+    const { day, finishSaving } = await pickAndSave();
+    window.scrollTo(0, 1500);
+
+    finishSaving();
+
+    await expect.element(day).toHaveFocus();
+    expect(window.scrollY).toBe(1500);
+  });
+
+  it("leaves focus on the page when the user went to a field and then blank space during the save", async () => {
+    const { day, finishSaving } = await pickAndSave();
+    await userEvent.click(page.getByRole("textbox", { name: "Note" }));
+    await userEvent.click(page.getByText("Blank space"));
+
+    finishSaving();
+
+    await expect.element(day).toBeEnabled();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("leaves focus on the page when the calendar saves because the user clicked blank space", async () => {
+    const finishSaving = mountSaving("blur");
+    await focusDay("Wednesday, October 14, 2026 selected");
+    await userEvent.click(page.getByText("Blank space"));
+    const day = page.getByRole("button", { name: /^Wednesday, October 14, 2026/u });
+    await expect.element(day).toBeDisabled();
+    // The calendar decides on the frame after the blur whether focus left it.
+    await nextFrames(2);
+
+    finishSaving();
+
+    await expect.element(day).toBeEnabled();
+    expect(document.body).toHaveFocus();
+  });
 });
 
 describe("Calendar focus while a month suspends", () => {

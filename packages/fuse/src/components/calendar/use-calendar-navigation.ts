@@ -9,7 +9,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
 import { activeElementFrom, deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
-import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
+import { containsAcrossShadowRoots, isElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { temporal } from "../../temporal/temporal";
 import { today as readToday } from "../../temporal/today";
@@ -205,6 +205,40 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
     store.set({ ...state, focused, visible, focusRequest: heldFocus && (state.focusRequest || moved) });
   }, [store, bounds, visibleMonths, rootRef]);
 
+  // Disabling the calendar takes focus off its day. The day asks for it back, so it takes focus once
+  // the calendar is enabled. A press outside the calendar, or focus moving to anything that does not
+  // hold it, ends that request, also when that focus is gone again by then. A pick must not end its
+  // own: the second press of a double-click lands in the calendar, and a popup takes focus itself
+  // when its day goes away.
+  const { disabled } = settings;
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const held = store.get();
+    if (!disabled || root === null || !holdsDayFocus(held, root)) {
+      return;
+    }
+    store.set({ ...held, focusRequest: true });
+    const { ownerDocument } = root;
+    const leave = (event: Event) => {
+      const path = event.composedPath();
+      const [target] = path;
+      const own =
+        event.type === "focusin"
+          ? isElement(target) && containsAcrossShadowRoots(target, root)
+          : path.includes(root);
+      if (own) {
+        return;
+      }
+      store.set({ ...store.get(), gridFocused: false, focusRequest: false });
+    };
+    ownerDocument.addEventListener("focusin", leave, true);
+    ownerDocument.addEventListener("pointerdown", leave, true);
+    return () => {
+      ownerDocument.removeEventListener("focusin", leave, true);
+      ownerDocument.removeEventListener("pointerdown", leave, true);
+    };
+  }, [store, disabled, rootRef]);
+
   // The day that took focus last. While a request names another day, that day has not taken it yet.
   const reached = useRef<Temporal.PlainDate | null>(null);
 
@@ -268,7 +302,9 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
         // Focus around the day fell back there when the last day lost it: to the body, or to a
         // popup, which takes focus itself.
         if (active === null || days.has(active) || containsAcrossShadowRoots(active, day)) {
-          day.focus();
+          // A day that had focus before is no new place to show, so the page keeps its scroll position.
+          const again = reached.current !== null && store.get().focused?.equals(reached.current) === true;
+          day.focus({ preventScroll: again });
           return;
         }
         leaveFor(active);
@@ -285,11 +321,18 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
         // the day in place of removing it when the month a key pages to suspends, so a hidden day
         // keeps the request until the requested day renders and decides in `takeFocus`.
         const { ownerDocument } = left;
+        // Read as the blur arrives. WebKit blurs a day that is disabled under focus, and that day's
+        // request waits for the calendar. A calendar that is disabled after the blur, by an app that
+        // saves as the user leaves, has lost its focus to the user.
+        const { disabled: disabledFirst } = latest.current.settings;
         ownerDocument.defaultView?.requestAnimationFrame(() => {
           if (!left.isConnected || !ownerDocument.hasFocus()) {
             return;
           }
           const { focused, focusRequest } = store.get();
+          if (focusRequest && disabledFirst) {
+            return;
+          }
           const waiting =
             focusRequest && reached.current !== null && focused?.equals(reached.current) !== true;
           if (waiting && left.getClientRects().length === 0) {

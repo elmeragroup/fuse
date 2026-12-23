@@ -28,8 +28,10 @@ export type CalendarSharedState = {
   readonly today: Temporal.PlainDate | null;
   /**
    * Whether DOM focus follows `focused`. A keyboard move sets it, so the focused day's button takes
-   * focus once it renders, also after its month remounts. A month button press and focus leaving
-   * the calendar clear it, and so does a day that finds focus elsewhere when it can take it.
+   * focus once it renders, also after its month remounts. Disabling the calendar while a day has
+   * focus sets it too, so that day takes focus again once it is enabled. A month button press and
+   * focus leaving the calendar clear it, and so does a press outside a disabled calendar, or a day
+   * that finds focus elsewhere when it can take it.
    */
   readonly focusRequest: boolean;
   /** Whether keyboard focus is on a day, which quiets the visible-range live region. */
@@ -300,14 +302,16 @@ export type CalendarActions = {
   /**
    * Focuses the day a pending focus request names, once it can take focus. A day can wait for that
    * while the calendar is disabled or its month loads. If the user focused something else
-   * meanwhile, focus stays there and the request is dropped.
+   * meanwhile, focus stays there and the request is dropped. A day that had focus last takes it
+   * again without scrolling the page.
    */
   readonly takeFocus: (day: HTMLElement) => void;
   /**
    * Called when focus leaves the day `left` for `next`, the blur's related target. Leaving the
    * calendar's days for anything else, including a month button, clears `gridFocused` and drops any
    * pending focus request. With no related target, the decision waits a frame for a remounted day
-   * to take focus. A day that a suspending month hid keeps the request for the day it names.
+   * to take focus. A day that a suspending month hid keeps the request for the day it names, and so
+   * does one in a disabled calendar.
    */
   readonly blurTo: (left: Element, next: Element | null) => void;
   /** Registers a mounted day's button, which `blurTo` uses to recognize a move between days. */

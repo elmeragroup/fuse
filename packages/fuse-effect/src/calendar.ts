@@ -56,6 +56,8 @@
  *
  * - Home and End move to the week's first and last day, as the kit's grid does. React Fuse's move
  *   to the month's.
+ * - A calendar disabled while a day has focus gives that focus up, as the kit's does, and focus
+ *   stays on the page body when the calendar is enabled again. React Fuse's day takes focus back.
  * - React Fuse's `PlainDateTime` and `ZonedDateTime` value kinds, its Temporal values and its
  *   `pageBehavior` are absent. The month buttons step one month, as the kit's do.
  * - No `defaultValue`, `onValueChange`, `onVisibleRangeChange` or change details: the model owns
