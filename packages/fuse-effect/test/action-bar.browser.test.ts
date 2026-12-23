@@ -13,6 +13,7 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { ActionBar } from "../src/action-bar";
+import { DropdownMenu } from "../src/dropdown-menu";
 import { Trash } from "../src/icons";
 import { mountEffect } from "./mount";
 
@@ -128,6 +129,55 @@ const NestedBars = Html.component({
                     .children(review.button({ element: h.button, value: "review" }).children("Review")),
               }),
               orders.root(h.div).children(orders.clear({ value: "clear", onPress: "cleared" }))
+            ),
+        })
+      )
+    ),
+});
+
+const MenuMessage = UiSchema.TaggedEnum({ Selected: {}, Opened: {}, Closed: {}, Archived: {} });
+
+/** A bar whose "More" opens a menu with an "Archive" item that ends the selection. */
+const MenuBar = Html.component({
+  name: "ActionBarMenuTest",
+  model: Schema.Struct({ selected: Schema.Boolean, open: Schema.Boolean }),
+  message: MenuMessage,
+}).make({
+  init: () => ({ selected: false, open: false }),
+  update: {
+    Selected: ($) => $.evolve({ selected: () => true }),
+    Opened: ($) => $.evolve({ open: () => true }),
+    Closed: ($) => $.evolve({ open: () => false }),
+    Archived: ($) => $.evolve({ selected: () => false }),
+  },
+  view: (h, model) =>
+    h.div.children(
+      h.button.attr("type", "button").on("click", MenuMessage.Selected()).children("Select"),
+      h.div.class("relative h-60 w-[36rem]").children(
+        ActionBar(h, {
+          count: model.selected ? 1 : 0,
+          items: [{ value: "more" }],
+          locale: "en-US",
+          view: (bar) =>
+            bar.root(h.div).children(
+              DropdownMenu(h, {
+                props: { open: model.open, items: [{ value: "archive", label: "Archive" }] },
+                onEmit: {
+                  RequestedOpen: () => MenuMessage.Opened(),
+                  RequestedClose: () => MenuMessage.Closed(),
+                  RequestedQuery: () => undefined,
+                  Picked: () => MenuMessage.Archived(),
+                  Highlighted: () => undefined,
+                  Settled: () => undefined,
+                },
+                view: (menu) =>
+                  h.div.children(
+                    bar
+                      .button({ element: menu.trigger({ element: h.button }), value: "more" })
+                      .children("More"),
+                    menu.content({}, menu.item({ element: h.div, value: "archive" }).children("Archive"))
+                  ),
+              })
             ),
         })
       )
@@ -325,6 +375,17 @@ describe("ActionBar", () => {
     await userEvent.click(button("Clear selection"));
     await expect.poll(() => document.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("returns focus to where it came from after a menu item ends the selection", async () => {
+    mountEffect((container, key) => BrowserHost.mount(MenuBar, {}, container, { key }));
+    await userEvent.click(button("Select"));
+    await expect.element(page.getByRole("toolbar")).toBeVisible();
+    button("Select").focus();
+    button("More").focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(page.getByRole("menuitem", { name: "Archive" }));
+    await expect.poll(() => document.activeElement).toBe(button("Select"));
   });
 
   it("shows on Back when the selection was made while its page was closed", async () => {
