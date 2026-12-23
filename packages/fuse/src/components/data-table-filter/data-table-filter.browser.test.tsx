@@ -239,6 +239,36 @@ describe("DataTableFilter editors", () => {
 });
 
 describe("DataTableFilter removal and focus", () => {
+  it("edits and removes a filter through the actions of a render before it was applied", async () => {
+    const { Capture, act } = captureActions();
+    renderOrders({
+      initial: CUSTOMER_NORD,
+      children: (
+        <>
+          <DataTableFilter.Bar />
+          <DataTableFilter.Content />
+          <DataTableFilter.ValueContent />
+          <Capture />
+        </>
+      ),
+    });
+    // A toast's Undo keeps the actions of the render that applied the filter.
+    const kept = act();
+    kept.setValues("status", "is", ["paid"]);
+    await expect.element(page.getByRole("group", { name: "Status filter" })).toBeVisible();
+    kept.edit("status");
+    await expect.poll(() => popoverOpen("Status")).toBe(true);
+    kept.remove("status");
+    await expect.poll(columnFilters).toEqual(CUSTOMER_NORD);
+    await expect.poll(active).toBe(roleNamed("button", "Remove Customer filter"));
+    // The chip has not rendered when one handler applies a filter and edits it, so the add menu opens.
+    kept.setValues("amount", "isGreaterThan", [500]);
+    kept.edit("amount");
+    await expect
+      .element(page.getByRole("dialog", { name: "Add filter" }).getByRole("textbox", { name: "Amount" }))
+      .toHaveFocus();
+  });
+
   it("clears every filter from the bar, moves focus to the Trigger and then renders no Clear", async () => {
     renderOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
     await userEvent.click(roleNamed("button", "Clear filters"));
