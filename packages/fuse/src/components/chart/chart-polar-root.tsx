@@ -43,7 +43,7 @@ import { useIssueWarnings } from "./chart-issue-warnings";
 import { useLegendHighlight } from "./chart-legend-highlight";
 import { StatusRegion } from "./chart-listbox";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
-import { PolarContext } from "./chart-polar-context";
+import { carrySeries, PolarContext } from "./chart-polar-context";
 import type { PolarContextValue, PolarKernel, PolarModel } from "./chart-polar-context";
 import { usePolarLifecycle } from "./chart-polar-lifecycle";
 import type { PolarCommitSource } from "./chart-polar-motion";
@@ -248,6 +248,7 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
   useOpenDrawing(store.drawing);
 
   // The active option keeps its place across new data while it still exists, and leaves otherwise.
+  // Its series keeps its key.
   const countRef = useRef(model.count);
   const latestModel = useRef(model);
   // The active option, series and source last painted. A key that takes over the option a pointer
@@ -271,12 +272,17 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
   }, [follow, cellRef]);
 
   useLayoutEffect(() => {
+    const previous = latestModel.current;
     countRef.current = model.count;
     latestModel.current = model;
-    const held = store.get().active;
-    // A pie whose values are all 0 is empty while its count is not 0.
-    if (held !== null && (model.empty || held >= model.count))
-      carryActive(store, paintedRef, model.empty ? null : model.count - 1);
+    const { active: held, near, source } = store.get();
+    if (held !== null) {
+      // A pie whose values are all 0 is empty while its count is not 0.
+      const slot = model.empty ? null : Math.min(held, model.count - 1);
+      // The surface has already carried the keyboard's series with its option.
+      const series = source === "keyboard" ? near : carrySeries(previous, model, near);
+      if (slot !== held || series !== near) carryActive(store, paintedRef, slot, series);
+    }
     applyDefault(store, paintedRef, defaultActive, "follow");
     paintedRef.current = stepOf(store.get());
     const active = activeOf(store.get(), model.count);

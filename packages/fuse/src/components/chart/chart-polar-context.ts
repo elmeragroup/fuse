@@ -113,6 +113,20 @@ export function usePolarContext(part: string, families: readonly PolarFamily[]):
   return value;
 }
 
+/**
+ * Finds a series in the next model by its key, since a new config order gives it another index.
+ *
+ * @param from - The model the index belongs to.
+ * @param to - The model that replaces it.
+ * @param index - The series' index in `from`, or null for every series.
+ * @returns Its index in `to`, or null for every series, which a series `to` lacks gives way to.
+ */
+export function carrySeries(from: PolarModel, to: PolarModel, index: number | null): number | null {
+  const key = index === null ? undefined : from.selectable[index];
+  const next = key === undefined ? -1 : to.selectable.indexOf(key);
+  return next === -1 ? null : next;
+}
+
 /** Each family's Root, as an error names it. */
 const ROOTS = {
   pie: "PieChart.Root",
