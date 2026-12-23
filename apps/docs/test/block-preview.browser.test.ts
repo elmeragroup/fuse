@@ -4,7 +4,7 @@
 import type { Page } from "playwright";
 import { expect, it } from "vitest";
 
-import { DESKTOP_VIEWPORT, waitForDocsShellHydration } from "./demo-page";
+import { DESKTOP_VIEWPORT, waitForBlockPreviewHydration, waitForDocsShellHydration } from "./demo-page";
 import { docsBaseUrl } from "./docs-server";
 import { launchSuiteBrowser } from "./suite-browser";
 
@@ -65,5 +65,21 @@ it("keeps the picked viewport on a phone after the page was left and opened agai
   await page.goBack();
   await expect.poll(async () => fitted.getAttribute("style")).not.toBe(before);
   expect(await pressed.textContent()).toBe("Tablet");
+  await page.close();
+});
+
+// Unit under test: the App shell block's Ctrl+K. Oracle: one press of a toggle opens the menu once,
+// however long the keys stay down. Every `down` of a held key after the first is a repeat.
+it("opens the App shell's command menu once while its shortcut is held", async () => {
+  const page = await browser().newPage({ viewport: DESKTOP_VIEWPORT });
+  await page.goto(`${docsBaseUrl()}${BLOCK}`, { waitUntil: "load" });
+  await waitForBlockPreviewHydration(page);
+  await page.keyboard.down("Control");
+  await page.keyboard.down("k");
+  await page.keyboard.down("k");
+  await page.keyboard.up("k");
+  await page.keyboard.up("Control");
+  // A menu that is closing is a dialog too, without `data-open`.
+  await page.locator('[role="dialog"][data-open]').waitFor();
   await page.close();
 });
