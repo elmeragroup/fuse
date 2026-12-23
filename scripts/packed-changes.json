@@ -1,3 +1,4 @@
 {
-  "fuse-effect types declaration internal/scatter-core.d.ts": "6feb49f0c0d19b8a934833add93a326011dfb0c4bac6ed6e697e6ce4c9c1459c -> 36ccf8dd19ab7dbeb8a78ce5be7fbe96019f62538478470228e7d4b6d52325df"
+  "fuse-effect types declaration internal/polar-core.d.ts": "c41fc37b89f7bed39af899d815d38dc1e1fcd45d930a246b194d8f0b44ff02d6 -> 3c6e65d09e6dea958e15018508093462e6965b5298f2e0b85a18eb93225767d7",
+  "fuse-effect types declaration internal/polar-model.d.ts": "d82647dab417f8181a631930478a331a0ed077551b09475eb9293d53d7f1d122 -> 867dd9d41bdc9fa2a8f657b608545923471b1d4a5ea075df0ecc02a4d2bc998a"
 }

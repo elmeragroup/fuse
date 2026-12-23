@@ -10,8 +10,10 @@
 // mount, active by its row's name once rows that name it arrive, kept on that row while rows
 // arrive before it, and named by the option in the same commit, so the first Tab or a focus in that
 // commit lands on it.
+import { useState } from "react";
+
 import { describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -126,6 +128,64 @@ describe("the pick and hover", () => {
       }
     }
     expect(checked).toBeGreaterThan(30);
+  });
+});
+
+/** A radar whose app draws the selected series last, over the other, so a selection reorders `config`. */
+function SelectedLast() {
+  const [selected, setSelected] = useState<keyof typeof TWO | null>(null);
+  const { a, b } = TWO;
+  return (
+    <LocaleProvider locale="nb-NO">
+      <div style={{ width: 320 }}>
+        <RadarChart.Root
+          data={rows([4, 4, 4], [1, 1, 1])}
+          config={selected === "a" ? { b, a } : { a, b }}
+          nameKey="spoke"
+          selectedKey={selected}
+          onSelectedKeyChange={setSelected}
+          data-intro="none"
+          aria-label="Radar">
+          <RadarChart.Line dataKey="a" />
+          <RadarChart.Line dataKey="b" />
+          <RadarChart.LegendToggleGroup />
+        </RadarChart.Root>
+      </div>
+    </LocaleProvider>
+  );
+}
+
+describe("a selection that changes the config order", () => {
+  // Oracle: a press on the selected series clears the selection, and the reader never left it.
+  const selected = () =>
+    page
+      .getByRole("button", { pressed: true })
+      .elements()
+      .map((toggle) => toggle.textContent);
+
+  it("clears when the pointer presses again in place", async () => {
+    const { host } = renderThemed(<SelectedLast />);
+    await nextFrames(1);
+    // Near the top of spoke 0, where a's 4 lies and b's 1 does not.
+    const [x, y] = clientPoint(radarLayer(host, "radar-chart-line"), 0, -0.95);
+    const surface = page.getByRole("listbox");
+    const box = surface.element().getBoundingClientRect();
+    await userEvent.click(surface, { position: { x: x - box.left, y: y - box.top } });
+    await expect.poll(selected).toEqual(["A"]);
+    // The mouse stays where it is, so no move picks again.
+    await commands.pointerDown();
+    await commands.pointerUp();
+    await expect.poll(selected).toEqual([]);
+  });
+
+  it("clears on a second Enter, with focus still on the series", async () => {
+    renderThemed(<SelectedLast />);
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect.poll(selected).toEqual(["A"]);
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("A 4, s0");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(selected).toEqual([]);
   });
 });
 

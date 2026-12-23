@@ -58,13 +58,13 @@ export type PolarEvents = typeof PolarEvents.Type;
 /**
  * One option of the surface's listbox. Each keyboard step mounts a new option with a new number,
  * so a screen reader reads the new name, as React Fuse's option handoff does. `focus` is the focused
- * series by config order, or -1 for every series. `entry` marks the option focus enters on, which
- * carries the chart's description.
+ * series, or null for every series. It is kept by key, so a new config order keeps the series. `entry`
+ * marks the option focus enters on, which carries the chart's description.
  */
 export const PolarOption = Schema.Struct({
   n: Schema.Finite,
   index: Schema.Finite,
-  focus: Schema.Finite,
+  focus: Schema.NullOr(Schema.String),
   order: OptionOrder,
   entry: Schema.Boolean,
 });
@@ -75,8 +75,11 @@ export type PolarOption = typeof PolarOption.Type;
 export const PolarCoreModel = Schema.Struct({
   /** The active option by index, kept on its index in new data while it exists. */
   active: Schema.NullOr(Schema.Finite),
-  /** The nearest or focused series, by index, or null for every series. */
-  near: Schema.NullOr(Schema.Finite),
+  /**
+   * The nearest or focused series, or null for every series. It is kept by key, so a new config order
+   * keeps the series.
+   */
+  near: Schema.NullOr(Schema.String),
   source: Schema.NullOr(ActiveSource),
   /** The default, read once at mount. */
   defaultActive: Schema.NullOr(ChartXSchema),

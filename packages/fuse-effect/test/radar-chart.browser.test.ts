@@ -11,7 +11,7 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import { nextFrames, pollFrames, wait } from "../../fuse/test/animation-frames";
 import { clientPoint, hoverAt } from "../../fuse/test/chart/pie";
@@ -401,6 +401,71 @@ describe("the pick and hover", () => {
       }
     }
     expect(checked).toBeGreaterThan(30);
+  });
+});
+
+const Selection = UiSchema.TaggedEnum({ Selected: { key: Schema.NullOr(Schema.String) } });
+
+/** A radar whose app draws the selected series last, over the other, so a selection reorders `config`. */
+const SelectedLast = Html.component({
+  name: "SelectedLast",
+  props: Schema.Struct({}),
+  model: Schema.Struct({ selected: Schema.NullOr(Schema.Literals(["a", "b"])) }),
+  message: Selection,
+}).make({
+  init: () => ({ selected: null }),
+  update: { Selected: ($, { key }) => $.evolve({ selected: key === "a" || key === "b" ? key : null }) },
+  view: (h, { selected }) =>
+    h.div.attr("style", "width:320px").children(
+      RadarChart(h, {
+        label: "Radar",
+        props: {
+          data: rows([4, 4, 4], [1, 1, 1]),
+          config: selected === "a" ? { b: TWO.b, a: TWO.a } : TWO,
+          nameKey: "spoke",
+          selectedKey: selected,
+          intro: "none",
+          locale: "nb-NO",
+        },
+        onEmit: ({ key }) => Selection.Selected({ key }),
+        view: (radar) => radar.root(h.figure, ...body(radar, "lines"), radar.legendToggleGroup()),
+      })
+    ),
+});
+
+describe("a selection that changes the config order", () => {
+  // Oracle: a press on the selected series clears the selection, and the reader never left it.
+  const selected = () =>
+    page
+      .getByRole("button", { pressed: true })
+      .elements()
+      .map((toggle) => toggle.textContent);
+  const mountSelectedLast = () =>
+    mountEffect((container, key) => BrowserHost.mount(SelectedLast, {}, container, { key })).host;
+
+  it("clears when the pointer presses again in place", async () => {
+    const host = mountSelectedLast();
+    await nextFrames(2);
+    // Near the top of spoke 0, where a's 4 lies and b's 1 does not.
+    const [x, y] = clientPoint(radarLayer(host, "radar-chart-line"), 0, -0.95);
+    const surface = page.getByRole("listbox");
+    const box = surface.element().getBoundingClientRect();
+    await userEvent.click(surface, { position: { x: x - box.left, y: y - box.top } });
+    await expect.poll(selected).toEqual(["A"]);
+    // The mouse stays where it is, so no move picks again.
+    await commands.pointerDown();
+    await commands.pointerUp();
+    await expect.poll(selected).toEqual([]);
+  });
+
+  it("clears on a second Enter, with focus still on the series", async () => {
+    mountSelectedLast();
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect.poll(selected).toEqual(["A"]);
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("A 4, s0");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(selected).toEqual([]);
   });
 });
 

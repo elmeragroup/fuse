@@ -21,7 +21,7 @@ import type { ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip
 
 import { useDrawGateOpen } from "./chart-draw-gate";
 import { listboxProps, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
-import { PolarContext } from "./chart-polar-context";
+import { carrySeries, PolarContext } from "./chart-polar-context";
 import { ChartSelectionContext } from "./chart-readout-port";
 import { useChartStore } from "./chart-store";
 import { useTapLift } from "./chart-tap-lift";
@@ -110,7 +110,7 @@ export function PolarSurface(): ReactElement | null {
     const latest = handoff.current;
     if (latest !== undefined && model.count > 0) {
       const index = defaultIndex ?? Math.min(latest.index, model.count - 1);
-      const focus = latest.focus < model.series ? latest.focus : -1;
+      const focus = carrySeries(seen, model, latest.focus === -1 ? null : latest.focus) ?? -1;
       if (index !== latest.index || focus !== latest.focus)
         handoff.revise({ index, focus, order: latest.order });
     }

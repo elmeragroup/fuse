@@ -82,18 +82,26 @@ export type PolarPoint = {
   readonly source: PolarCoreModel["source"];
 };
 
+/** The key of the series at an index, or null for every series. */
+const seriesKey = (polar: PolarModel, index: number | null): string | null =>
+  index === null ? null : (polar.selectable[index] ?? null);
+
+/** The index of the series with a key, or -1 for every series. */
+const seriesIndex = (polar: PolarModel, key: string | null): number =>
+  key === null ? -1 : polar.selectable.indexOf(key);
+
 /**
  * The active option in the current data. The default follows its item until a reader moves the
  * point. A reader's option keeps its index or takes the last one if the index no longer exists.
- * A keyboard focus on a series the new model lacks falls back to every series.
+ * The series is found by its key, and one the new model lacks falls back to every series.
  *
  * @param model - The core's model.
  * @param polar - The family's model.
  * @returns The point.
  */
 export const activePoint = (model: PolarCoreModel, polar: PolarModel): PolarPoint => {
-  const near =
-    model.source === "keyboard" && model.near !== null && model.near >= polar.series ? null : model.near;
+  const index = seriesIndex(polar, model.near);
+  const near = index === -1 ? null : index;
   if (Point.defaultApplies(model, "follow")) {
     const slot = defaultIndexOf(polar, model.defaultActive);
     if (slot !== null) return { slot, near, source: "default" };
@@ -132,8 +140,8 @@ const patched = (model: PolarCoreModel, polar: PolarModel, patch: Point.Patch | 
     ...model,
     active: patch.active === undefined ? model.active : patch.active,
     ...Point.derive(model, patch),
-    // A keyboard focus the new model dropped falls back to every series.
-    near: patch.near !== undefined ? patch.near : activePoint(model, polar).near,
+    // A series the new model dropped falls back to every series.
+    near: seriesKey(polar, patch.near !== undefined ? patch.near : activePoint(model, polar).near),
     pinned: patch.pinned ?? model.pinned,
   };
 };
@@ -150,12 +158,12 @@ const currentOption = (model: PolarCoreModel, polar: PolarModel): PolarOption =>
     return {
       n: 0,
       index: Math.min(point.slot ?? 0, last1),
-      focus: -1,
+      focus: null,
       order: "slot-first",
       entry: true,
     };
   const index = point.source === "default" && point.slot !== null ? point.slot : Math.min(last.index, last1);
-  const focus = last.focus < polar.series ? last.focus : -1;
+  const focus = seriesIndex(polar, last.focus) === -1 ? null : last.focus;
   return index === last.index && focus === last.focus ? last : { ...last, index, focus };
 };
 
@@ -216,7 +224,7 @@ const pressedKey = (model: PolarCoreModel, props: PolarCoreProps, key: string): 
     const moved = handedOff(model, current, (n): PolarOption => ({ ...current, ...change, n, entry: false }));
     const next = moved.options.at(-1) ?? current;
     return {
-      model: patched(moved, polar, Point.focus(next.index, next.focus)),
+      model: patched(moved, polar, Point.focus(next.index, seriesIndex(polar, next.focus))),
       events: [],
     };
   };
@@ -227,11 +235,14 @@ const pressedKey = (model: PolarCoreModel, props: PolarCoreProps, key: string): 
     return move({ index: polar.page(current.index, page), order: "slot-first" });
   const focusStep = polar.series > 0 ? (key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0) : 0;
   if (focusStep !== 0) {
-    const focus = Math.max(-1, Math.min(polar.series - 1, current.focus + focusStep));
-    if (polar.series > 1 && focus !== current.focus) return move({ focus, order: "series-first" });
+    const from = seriesIndex(polar, current.focus);
+    const index = Math.max(-1, Math.min(polar.series - 1, from + focusStep));
+    if (polar.series > 1 && index !== from)
+      return move({ focus: seriesKey(polar, index === -1 ? null : index), order: "series-first" });
     return { model, events: [] };
   }
-  if (key === "Enter" || key === " ") return pressed(model, props, current.index, current.focus, "keyboard");
+  if (key === "Enter" || key === " ")
+    return pressed(model, props, current.index, seriesIndex(polar, current.focus), "keyboard");
   return { model, events: [] };
 };
 
@@ -242,7 +253,7 @@ const focused = (model: PolarCoreModel, polar: PolarModel, within: boolean): Pol
   return patched(
     model.options.length === 0 ? { ...model, options: [current] } : model,
     polar,
-    Point.focus(current.index, current.focus)
+    Point.focus(current.index, seriesIndex(polar, current.focus))
   );
 };
 
@@ -411,7 +422,12 @@ export const PolarCore = Html.component({
             // The option takes Tab once the frame's mount has measured the cell, as React Fuse's
             // takes it once Root's draw gate opens.
             tabindex: option === current && model.measured ? "0" : "-1",
-            "aria-label": polar.optionName(option.index, option.focus, option.order, model.emphasis),
+            "aria-label": polar.optionName(
+              option.index,
+              seriesIndex(polar, option.focus),
+              option.order,
+              model.emphasis
+            ),
             "aria-posinset": String(option.index + 1),
             "aria-setsize": String(polar.count),
             "aria-describedby": option.entry ? interaction.describedBy : undefined,
@@ -516,7 +532,7 @@ export const PolarCore = Html.component({
               source: point.source,
               pinned: model.pinned,
               dismissed: model.dismissed,
-              focusSeries: current.focus,
+              focusSeries: seriesIndex(polar, current.focus),
               focus: stepped,
             })
           )
