@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 /**
@@ -1980,6 +1981,30 @@ describe("DataTable column resizing", () => {
     });
 
     expect(widthOf("Subject")).toBe(startWidth);
+    expect(sizings).toEqual([]);
+  });
+
+  // Oracle: Subject's committed 160px, which a drag that never released never changed.
+  it("ends a drag when an Activity hides the table during it", async () => {
+    const { sizings, onSizing } = recordSizings();
+    const table = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <ResizableTicketTable onSizing={onSizing} />
+      </Activity>
+    );
+    const { rerender } = renderInEnglish(table("visible"));
+    const subject = handle("Subject");
+
+    await dragHandle("Subject", -20, async () => {
+      await expect.element(subject).toHaveAttribute("aria-valuenow", "140");
+      rerender(table("hidden"));
+      await expect.element(subject).not.toBeVisible();
+      rerender(table("visible"));
+      await expect.element(subject).toBeVisible();
+    });
+
+    await expect.element(subject).toHaveAttribute("aria-valuenow", "160");
+    expect(subject.hasAttribute("data-resizing")).toBe(false);
     expect(sizings).toEqual([]);
   });
 

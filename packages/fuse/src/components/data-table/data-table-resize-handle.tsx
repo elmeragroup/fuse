@@ -179,7 +179,8 @@ function stopAtHandle(event: MouseEvent<HTMLDivElement>): void {
 
 /**
  * The handle of a column that can resize. It owns the drag, so a drag ends with it: a handle that
- * unmounts mid-drag, as when the column stops being resizable, removes its preview.
+ * unmounts mid-drag, as when the column stops being resizable, or that an Activity hides removes its
+ * preview.
  */
 function ResizeHandleControl({
   column,
@@ -242,6 +243,8 @@ function ResizeHandleControl({
       drag.current = undefined;
       if (session !== undefined) {
         clearPreview(session);
+        // An Activity that hides the table runs this and keeps the state for when it shows again.
+        setPreviewSize(undefined);
       }
     },
     []
