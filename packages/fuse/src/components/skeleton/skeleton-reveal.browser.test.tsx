@@ -22,6 +22,7 @@ import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, pollFrames, useFakeFrames, useFakeTimeouts } from "../../../test/animation-frames";
+import { heightAnimation } from "../../../test/height-animation";
 import { CROSS_ORIGIN, frameRoot, navigableFrame, reuseId } from "../../../test/navigable-frame";
 import { holdRequest } from "../../../test/request-hold";
 import {
@@ -39,7 +40,6 @@ import {
   renderSuspendingHost,
 } from "../../../test/skeleton-reveal-fixtures";
 import type { Invoice } from "../../../test/skeleton-reveal-fixtures";
-import { heightAnimation } from "../../../test/skeleton-reveal-fixtures";
 import { createSuspender } from "../../../test/suspender";
 import { effectiveOpacity, renderThemed, roleNamed, fkasPrivate } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
@@ -455,7 +455,7 @@ describe("lifecycle", () => {
         })
         .toBeNull();
       const root = slot("skeleton-reveal");
-      expect(root.style.overflow).toBe("");
+      expect(getComputedStyle(root).overflow).toBe("visible");
       expect(root.offsetHeight).toBe(currentPane("skeleton-reveal-content", root).offsetHeight);
       expect(roleNamed("button", "Pay Invoice 4711")).toBeInstanceOf(HTMLButtonElement);
       await nextFrames(3);
@@ -489,7 +489,7 @@ describe("lifecycle", () => {
           return querySlot("skeleton-reveal-skeleton");
         })
         .toBeNull();
-      expect(slot("skeleton-reveal").style.overflow).toBe("");
+      expect(getComputedStyle(slot("skeleton-reveal")).overflow).toBe("visible");
       await nextFrames(3);
       expect(revealed).toBe(1);
     });
@@ -665,7 +665,7 @@ describe("lifecycle", () => {
               seen.push({
                 root: root.offsetHeight,
                 content: currentPane("skeleton-reveal-content", root).offsetHeight,
-                overflow: root.style.overflow,
+                overflow: getComputedStyle(root).overflow,
                 easing: heightAnimation(root) !== undefined,
               });
             }}>
@@ -698,9 +698,36 @@ describe("lifecycle", () => {
             return seen.length;
           })
           .toBe(1);
-        expect(seen).toEqual([{ root: 400, content: 400, overflow: "", easing: false }]);
+        expect(seen).toEqual([{ root: 400, content: 400, overflow: "visible", easing: false }]);
       }
     );
+  });
+});
+
+describe("height ease", () => {
+  it("keeps an inline style the app changes while the root eases to its new height", async () => {
+    const view = (data: Invoice | null, overflow: "visible" | "auto") => (
+      <SkeletonReveal
+        data={data}
+        sample={SAMPLE}
+        reveal="together"
+        label="Henter faktura"
+        style={{ overflowX: overflow, overflowY: overflow }}>
+        {(invoice) => <InvoiceCard invoice={invoice} />}
+      </SkeletonReveal>
+    );
+    const { rerender } = renderThemed(view(null, "visible"));
+    rerender(view(LONG, "visible"));
+    const root = slot("skeleton-reveal");
+    const ease = heightAnimation(root);
+    if (ease === undefined) throw new Error("expected the swap to ease the root's height");
+    // Paused, the ease cannot end before the app's change.
+    ease.pause();
+    expect(getComputedStyle(root).overflowY, "while the root eases").toBe("clip");
+    rerender(view(LONG, "auto"));
+    ease.finish();
+    await expect.poll(() => heightAnimation(root)).toBeUndefined();
+    expect(getComputedStyle(root).overflowY, "after the ease").toBe("auto");
   });
 });
 
