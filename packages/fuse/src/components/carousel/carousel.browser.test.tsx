@@ -2,7 +2,7 @@ import { Suspense, use, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { afterEach, describe, expect, it, onTestFinished, vi, beforeEach } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { nextFrames, pollFrames, useFakeTimeouts } from "../../../test/animation-frames";
@@ -267,6 +267,27 @@ describe("Carousel held keys", () => {
       await settledOn(viewport, 3 * WIDTH);
     });
     // The parent keeps page 1, so once the key is up the carousel goes back to it.
+    await settledOn(viewport, 0);
+  });
+
+  it("returns a controlled carousel to its page after a Command shortcut whose letter sent no keyup", async () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Carousel.Root aria-label="Offers" style={{ width: WIDTH }} index={0}>
+          <Carousel.Viewport>{carouselSlides(4, 1)}</Carousel.Viewport>
+        </Carousel.Root>
+      )
+    );
+    const viewport = carouselViewport(roleNamed("region", "Offers"));
+    viewport.focus();
+    // macOS sends no `keyup` for a letter released while Command is down. Playwright sends every
+    // one, so the letter's own waits for the end of the test.
+    onTestFinished(() => commands.keyUp("j"));
+    await commands.keyDown("Meta");
+    await commands.keyDown("j");
+    await commands.keyUp("Meta");
+    viewport.scrollTo({ left: WIDTH, behavior: "instant" });
     await settledOn(viewport, 0);
   });
 });
