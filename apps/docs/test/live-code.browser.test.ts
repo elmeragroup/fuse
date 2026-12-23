@@ -785,6 +785,35 @@ describe("Live code", () => {
     await closeContext(context);
   });
 
+  // Next keeps a page the reader left mounted but hidden, so leaving takes the menu away without
+  // closing it. Oracle: the button's height on the stage before the preview.
+  it("drops the previewed value when the reader leaves the page with the menu open", async () => {
+    const context = await browser().newContext({ viewport: DESKTOP_VIEWPORT, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto(`${docsBaseUrl()}/components/badge`, { waitUntil: "load" });
+    await waitForDocsShellHydration(page);
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await nav.getByRole("link", { name: "Button", exact: true }).click();
+    const frame = page.locator("section[data-demo-frame]", { has: page.locator("h3#small") });
+    await waitForDemoHydration(frame);
+    const part = frame.locator("[data-demo-stage]").getByRole("button", { name: "Filter results" });
+    // The stage editor loads once the pointer enters its frame.
+    await part.hover();
+    const height = async (): Promise<number | undefined> => (await part.boundingBox())?.height;
+    const unedited = await height();
+    await frame.getByRole("button", { name: "Edit props" }).click();
+    await page.getByRole("menuitem", { name: /^size/u }).click();
+    await page.getByRole("menuitemradio", { name: "lg", exact: true }).hover();
+    await expect.poll(height).toBeGreaterThan(unedited ?? 0);
+
+    await page.goBack();
+    await page.getByRole("heading", { level: 1, name: "Badge" }).waitFor();
+    await page.goForward();
+    await page.getByRole("heading", { level: 1, name: "Button" }).waitFor();
+    await expect.poll(height).toBe(unedited);
+    await closeContext(context);
+  });
+
   // Unit under test: a component page whose tab outlives its build. Oracle: a redeploy removes the
   // old build's chunks, so code the tab has not loaded yet answers 404. The rest of the page stays.
   it("keeps the page when the stage editor's code is gone, and offers a reload where the Code view's is", async () => {

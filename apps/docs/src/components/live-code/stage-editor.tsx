@@ -107,6 +107,8 @@ export function StageEditor({ store, host, slot, sourceText }: StageEditorProps)
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // Leaving the page takes the editor away without closing its menu, and the store outlives it.
+  useEffect(() => () => store.preview(null), [store]);
   // The sites snapshot keeps each site's elements until a site changes, so the outline measures
   // again only then.
   const outlinedElements = sites.get(outlined ?? "")?.elements ?? NO_ELEMENTS;
