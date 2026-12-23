@@ -205,6 +205,9 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
     store.set({ ...state, focused, visible, focusRequest: heldFocus && (state.focusRequest || moved) });
   }, [store, bounds, visibleMonths, rootRef]);
 
+  // The day that took focus last. While a request names another day, that day has not taken it yet.
+  const reached = useRef<Temporal.PlainDate | null>(null);
+
   return useMemo((): CalendarNavigation => {
     /** Calls `onVisibleRangeChange`, reporting whether the change stands. */
     const reportVisible = (
@@ -251,6 +254,7 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
         return () => undefined;
       },
       focusDay(date) {
+        reached.current = date;
         const state = store.get();
         if (state.focused?.equals(date) === true && state.gridFocused) {
           return;
@@ -275,12 +279,21 @@ export function useCalendarNavigation<S extends CalendarSharedState>(
         // A blur with no related target is a click on blank space, the window losing focus, or the
         // focused day removed by a month remount, whose replacement takes focus in a layout effect.
         // On the next frame, focus that went to nothing with the day still in the page and its
-        // window still focused has left the calendar.
+        // window still focused has left the calendar. A Suspense boundary around the calendar hides
+        // the day in place of removing it when the month a key pages to suspends, so a hidden day
+        // keeps the request until the requested day renders and decides in `takeFocus`.
         const { ownerDocument } = left;
         ownerDocument.defaultView?.requestAnimationFrame(() => {
-          if (left.isConnected && ownerDocument.hasFocus()) {
-            leaveFor(focusedElement(ownerDocument));
+          if (!left.isConnected || !ownerDocument.hasFocus()) {
+            return;
           }
+          const { focused, focusRequest } = store.get();
+          const waiting =
+            focusRequest && reached.current !== null && focused?.equals(reached.current) !== true;
+          if (waiting && left.getClientRects().length === 0) {
+            return;
+          }
+          leaveFor(focusedElement(ownerDocument));
         });
       },
       move(move, event, trigger) {
