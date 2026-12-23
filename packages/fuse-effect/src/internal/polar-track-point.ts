@@ -237,7 +237,12 @@ export const TrackPolarPoint = Mount.makeStream(
         tap.pointerDown();
         if (event.pointerType === "mouse") return;
         gesture = { pinned: current.pinned, index: pickAt(event)?.slot ?? null };
-        if (current.dismissed !== null) send(PolarCoreMessage.ClearedDismissal());
+        if (current.dismissed !== null) {
+          send(PolarCoreMessage.ClearedDismissal());
+          // The core answers after this handler, and the pick below must not find the tap's own slot
+          // still dismissed.
+          current = { ...current, dismissed: null };
+        }
         hover(event);
       };
       const onPointerUp = (event: PointerEvent) => {
@@ -251,9 +256,9 @@ export const TrackPolarPoint = Mount.makeStream(
         send(PolarCoreMessage.Pressed({ slot: index, focus: near ?? -1, reason: "plot" }));
       };
       const onPointerCancel = () => {
-        // A touch that turns into a pinch ends here, with no lift and no leave. A pin stays, and so
-        // does `sent`, which names the slot a later tap opens again after a press closed it.
+        // A touch that turns into a pinch ends here, with no lift and no leave. A pin stays.
         gesture = null;
+        sent = null;
         send(PolarCoreMessage.PointerLeft());
       };
       const onPointerLeave = (event: PointerEvent) => {
