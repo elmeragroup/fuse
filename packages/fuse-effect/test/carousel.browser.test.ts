@@ -55,6 +55,8 @@ const FixtureProps = Schema.Struct({
   keyAfter: Schema.Boolean,
   /** Whether the consumer renames the viewport's `data-slot` and the first slide's. */
   renamed: Schema.Boolean,
+  /** Whether the consumer draws the viewport only after a press on "Show slides". */
+  lateViewport: Schema.Boolean,
 });
 type FixtureOptions = typeof FixtureProps.Type;
 
@@ -70,6 +72,7 @@ const DEFAULTS: FixtureOptions = {
   shadow: false,
   keyAfter: false,
   renamed: false,
+  lateViewport: false,
 };
 
 const Reason = Schema.Literals(["scroll", "previous", "next", "indicator", "autoplay"]);
@@ -80,6 +83,7 @@ const FixtureMessage = UiSchema.TaggedEnum({
   StartedAutoplay: {},
   ChangedNote: { open: Schema.Boolean },
   InsertedHiddenLead: {},
+  ShowedSlides: {},
 });
 
 /** A custom form control whose field lives in an open shadow root. */
@@ -114,6 +118,7 @@ const Fixture = Html.component({
     noteOpen: Schema.Boolean,
     /** Whether a hidden slide, keyed apart from the others, sits before the first. */
     hiddenLead: Schema.Boolean,
+    slidesShown: Schema.Boolean,
     reports: Schema.Array(Schema.Tuple([Schema.Finite, Reason])),
   }),
   message: FixtureMessage,
@@ -123,6 +128,7 @@ const Fixture = Html.component({
     autoplay: props.autoplay,
     noteOpen: false,
     hiddenLead: false,
+    slidesShown: !props.lateViewport,
     reports: [],
   }),
   update: {
@@ -135,6 +141,7 @@ const Fixture = Html.component({
     StartedAutoplay: ($) => $.evolve({ autoplay: true }),
     ChangedNote: ($, { open }) => $.evolve({ noteOpen: open }),
     InsertedHiddenLead: ($) => $.evolve({ hiddenLead: true }),
+    ShowedSlides: ($) => $.evolve({ slidesShown: true }),
   },
   view: (h, model) => {
     const p = h.props;
@@ -188,24 +195,26 @@ const Fixture = Html.component({
                 : parts.indicators(h.div),
               parts.next({ element: h.button })
             ),
-          parts.viewport(p.renamed ? h.div.attr("data-slot", "offers-viewport") : h.div).children(
-            model.hiddenLead
-              ? keyed(parts.slide, h.div.attr("style", "display:none"), "hidden-lead").children("Hidden")
-              : null,
-            Array.from({ length: p.count }, (_, place) =>
-              keyed(
-                parts.slide,
-                p.content === "named" && place === 0
-                  ? h.div.attr("aria-label", "Welcome")
-                  : p.lateSnap && place >= 2
-                    ? h.div.attr("style", "scroll-snap-align: var(--late-snap, start)")
-                    : h.div,
-                String(place)
-              )
-                .attrs(p.renamed && place === 0 ? { "data-slot": "offer-slide" } : {})
-                .children(slideContent(place))
-            )
-          ),
+          !model.slidesShown
+            ? null
+            : parts.viewport(p.renamed ? h.div.attr("data-slot", "offers-viewport") : h.div).children(
+                model.hiddenLead
+                  ? keyed(parts.slide, h.div.attr("style", "display:none"), "hidden-lead").children("Hidden")
+                  : null,
+                Array.from({ length: p.count }, (_, place) =>
+                  keyed(
+                    parts.slide,
+                    p.content === "named" && place === 0
+                      ? h.div.attr("aria-label", "Welcome")
+                      : p.lateSnap && place >= 2
+                        ? h.div.attr("style", "scroll-snap-align: var(--late-snap, start)")
+                        : h.div,
+                    String(place)
+                  )
+                    .attrs(p.renamed && place === 0 ? { "data-slot": "offer-slide" } : {})
+                    .children(slideContent(place))
+                )
+              ),
           p.thumbnails
             ? h.div.children(
                 parts.status(h.div),
@@ -225,6 +234,9 @@ const Fixture = Html.component({
             .attr("type", "button")
             .on("click", FixtureMessage.ChangedNote({ open: true }))
             .children("Open note")
+        : null,
+      p.lateViewport
+        ? h.button.attr("type", "button").on("click", FixtureMessage.ShowedSlides()).children("Show slides")
         : null,
       p.provider === null
         ? carousel
@@ -351,6 +363,44 @@ describe("Carousel roles and controls", () => {
     await userEvent.click(named("button", "Jump to last"));
     await settledOn(viewport, 3 * WIDTH);
     expect(currentIndicator()).toBe(3);
+  });
+
+  it("moves one page for each press when presses come faster than the viewport measures", async () => {
+    mount();
+    await pollFrames(() => indicators().length, 4);
+    const next = named("button", "Next slide");
+    // All four land before the viewport's measurement of the first, as clicks queued on a busy page do.
+    next.click();
+    next.click();
+    next.click();
+    named("button", "Previous slide").click();
+    await pollFrames(
+      reports,
+      JSON.stringify([
+        [1, "next"],
+        [2, "next"],
+        [3, "next"],
+        [2, "previous"],
+      ])
+    );
+    await pollFrames(currentIndicator, 2);
+  });
+
+  it("moves one page for each press made before the view draws the viewport, once it does", async () => {
+    mount({ lateViewport: true });
+    const next = named("button", "Next slide");
+    await userEvent.click(next);
+    await userEvent.click(next);
+    expect(reports()).toBe("[]");
+    await userEvent.click(named("button", "Show slides"));
+    await pollFrames(
+      reports,
+      JSON.stringify([
+        [1, "next"],
+        [2, "next"],
+      ])
+    );
+    await pollFrames(currentIndicator, 2);
   });
 
   it("resolves a press against the pages as they are after a layout change nothing reported", async () => {

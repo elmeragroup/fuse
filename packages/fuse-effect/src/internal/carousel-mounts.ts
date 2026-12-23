@@ -56,8 +56,9 @@ type Written = { inert: boolean; label: string | null };
  * equal to the slides in the viewport: a mutation observer created before the engine's refills it,
  * and runs first, so the engine's own reconciliation after a change already counts the new slides.
  * A new `index` or `settled` is the commit React Fuse's Root makes, and a new orientation makes a
- * new engine, as React Fuse's does. A new `pending` measures first, as React Fuse's Root does before
- * it resolves a press, and sends `Resolved` with the fresh page count.
+ * new engine, as React Fuse's does. A new `pending`, or one already waiting as the mount starts,
+ * measures first, as React Fuse's Root does before it resolves a press, and sends `Resolved` with the
+ * fresh page count.
  *
  * It writes each slide's state onto the slide's element, as React Fuse's Slide reads it for its own
  * element: `inert` while the slide is measured, out of view and holds no focus, and the place name,
@@ -166,6 +167,9 @@ export const TrackViewport = Mount.makeStream(
         refill();
         engine.commit({ index: current.index, settled: current.settled });
       };
+      /** Answers the waiting presses with a fresh page count. */
+      const resolve = (seq: number) =>
+        send(CarouselMessage.Resolved({ seq, pageCount: engine?.refresh() ?? 0 }));
       const follow = (next: typeof args) => {
         const reoriented = next.orientation !== current.orientation;
         const relabeled = next.locale !== current.locale;
@@ -182,9 +186,7 @@ export const TrackViewport = Mount.makeStream(
           refill();
           engine?.commit({ index: next.index, settled: next.settled });
         }
-        if (next.pending !== 0 && next.pending !== previous) {
-          send(CarouselMessage.Resolved({ seq: next.pending, pageCount: engine?.refresh() ?? 0 }));
-        }
+        if (next.pending !== 0 && next.pending !== previous) resolve(next.pending);
       };
       return Effect.acquireRelease(
         Effect.sync(() => {
@@ -197,6 +199,8 @@ export const TrackViewport = Mount.makeStream(
           viewport.addEventListener("focusin", onFocusIn);
           viewport.addEventListener("focusout", onFocusOut);
           start();
+          // Presses made before the view drew the viewport have waited for this mount.
+          if (current.pending !== 0) resolve(current.pending);
         }).pipe(
           Effect.tap(() =>
             Effect.forkScoped(Stream.runForEach(changes, (next) => Effect.sync(() => follow(next))))
