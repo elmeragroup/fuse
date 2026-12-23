@@ -477,7 +477,11 @@ export type DatePickerPresetsProps = Omit<useRender.ComponentProps<"div">, "defa
   children?: useRender.ComponentProps<"div">["children"];
   /**
    * The checked preset's value, when the parent owns it. `null` checks none. Clear it in the
-   * picker's `onValueChange` when the value changes any other way.
+   * picker's `onValueChange` when `details.reason` is not `"preset-press"`. A press on the checked
+   * preset, such as the second one of a double-click, commits its `dateValue` again and reports no
+   * new key, so clearing the key on that press leaves the preset unchecked. The `onChange` of
+   * `DatePickerField` and `DateRangePickerField` takes no details. In those, leave `value` out when
+   * the presets have a `dateValue`, and the pane clears its own key.
    */
   value?: string | null;
   /**
