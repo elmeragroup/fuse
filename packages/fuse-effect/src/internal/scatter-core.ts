@@ -3,6 +3,7 @@
 // carry the mounts and the attributes React Fuse's Root writes, and `scatter-chart.ts` draws the
 // consumer's parts around them.
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import {
@@ -42,6 +43,7 @@ import {
 } from "./chart-core-steps";
 import { FocusTable } from "./chart-measure";
 import { plotInteraction } from "./chart-spoken";
+import { TrackTooltipOutsidePress } from "./chart-tooltip-dismissal";
 import { DrawScatter } from "./scatter-draw";
 import { ScatterCoreMessage, ScatterCoreModel, ScatterCoreProps } from "./scatter-model";
 import type { ScatterOption } from "./scatter-model";
@@ -222,6 +224,7 @@ export const ScatterCore = Html.component({
     };
     // The point the popup shows: the active one, or the one a closing popup holds in this model.
     const held = model.tooltip.held?.model === scatter ? model.tooltip.held.id : null;
+    const open = active !== null && model.measured;
     return {
       id,
       text,
@@ -231,7 +234,7 @@ export const ScatterCore = Html.component({
       /** The point the readout parts print, or null. */
       shown: active ?? held,
       /** Whether the popup is open: a point is active and the plot is measured. */
-      open: active !== null && model.measured,
+      open,
       optionViews,
       description: `${id}-description`,
       descriptionText: props.description ?? scatterDescription(text),
@@ -298,6 +301,10 @@ export const ScatterCore = Html.component({
       /** A table page button: a press shows the page with this key and announces its status. */
       tablePage: p.part("button", (b, key: number, status: string) =>
         b.on("click", ScatterCoreMessage.ShowedPage({ key, status }))
+      ),
+      /** The tooltip's popup: a press outside the figure while it is open dismisses the tooltip. */
+      tooltipPopup: p.part("div", (b) =>
+        b.onMount(TrackTooltipOutsidePress({ open }).pipe(Mount.map(() => ScatterCoreMessage.Dismissed())))
       ),
       /** The table, which takes focus when the table is shown. */
       tableContent: p.part("table", (b) => b.onMount(FocusTable({ shown: model.table.shown }))),
