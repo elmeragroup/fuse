@@ -39,10 +39,11 @@
  *   its `name` and value belong to the consumer's form.
  * - Shortcut: ⌘B on Apple platforms and Ctrl+B elsewhere, unless another handler canceled it,
  *   an input method is composing, or the press is typed into a text field, as core's
- *   `isSidebarShortcut` reads them for both renderers, so a press in a `<select>` toggles. A page
- *   Sidebar hears it on the window, and a `bounds: "container"` one on its wrapper only, so a page
- *   Sidebar around it keeps the shortcut everywhere else. Both listen to the native keydown, because
- *   the kit's key payload counts a `<select>` as typed. The trigger names both in `aria-keyshortcuts`.
+ *   `isSidebarShortcut` reads them for both renderers, so a press in a `<select>` toggles. Holding
+ *   the keys toggles once. A page Sidebar hears it on the window, and a `bounds: "container"` one on
+ *   its wrapper only, so a page Sidebar around it keeps the shortcut everywhere else. Both listen to
+ *   the native keydown, because the kit's key payload counts a `<select>` as typed. The trigger names
+ *   both in `aria-keyshortcuts`.
  * - Cookie: a page Sidebar writes `sidebar:state` with a seven-day `max-age` on each change of
  *   `open`. A contained one writes none.
  * - Collapsed-rail tooltip: `tooltip` draws Fuse's Tooltip on a row's trigger, to the right, and
