@@ -401,6 +401,14 @@ export function DensityOverlays(): ReactElement | null {
     };
   }, [measuring, xray, setMeasure, setXray]);
 
+  // Alt let go after the visitor left the page, as with Alt+Left, is not heard here.
+  useEffect(
+    () => () => {
+      setAltHeld(false);
+    },
+    []
+  );
+
   // A draw re-reads the boxes and React re-renders only when what the overlays draw changes.
   useEffect(() => {
     if (host === null) {

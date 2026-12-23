@@ -486,4 +486,31 @@ describe("theme studio", () => {
     await expect.poll(async () => baseTheme.textContent()).toContain("Neutral · Company");
     await expect.poll(() => page.url()).toBe(edited);
   });
+
+  it("stops measuring on the Density page when Alt is let go after Back has left it", async () => {
+    const { context, page } = await openStudio();
+    onTestFinished(async () => {
+      await closeContext(context);
+    });
+    const density = layers(page).getByRole("link", { name: "Density", exact: true });
+    const part = canvas(page)
+      .locator("[data-demo-stage] [data-slot=button]")
+      .filter({ visible: true })
+      .first();
+    const labels = page.locator("[data-measure]").filter({ visible: true });
+    await density.click();
+    await artboard(page, "Twin · Dense").waitFor({ state: "visible" });
+    await part.hover();
+    await page.keyboard.down("Alt");
+    await expect.poll(async () => labels.count()).toBeGreaterThan(0);
+
+    await page.goBack();
+    await artboard(page, ARTBOARDS[0]).waitFor({ state: "visible" });
+    await page.keyboard.up("Alt");
+    await page.mouse.move(0, 0);
+    await density.click();
+    await artboard(page, "Twin · Dense").waitFor({ state: "visible" });
+    await part.hover();
+    await expect.poll(async () => labels.count()).toBe(0);
+  });
 });
