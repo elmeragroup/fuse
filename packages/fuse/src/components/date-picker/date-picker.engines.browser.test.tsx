@@ -1,14 +1,16 @@
 /*
- * DatePicker text in every engine: the zone name its popup time writes before any day is picked,
- * read back from a paste. Expectations are literals: Oslo's zone names and ISO values.
+ * DatePicker in every engine: the zone name its popup time writes before any day is picked, read
+ * back from a paste, and focus on a day the picker disables, which only WebKit blurs at once.
+ * Expectations are literals: Oslo's zone names, ISO values and the day that had focus.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
+import { nextFrames } from "../../../test/animation-frames";
 import { withLocale } from "../../../test/locale-matrix";
 import { waitForPopupSettled } from "../../../test/popup-settled";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
@@ -90,4 +92,41 @@ describe("DatePicker popup time zone name in every engine", () => {
       await expect.element(page.getByRole("log", { name: "Changes" })).toHaveTextContent(committed);
     }
   );
+});
+
+describe("DatePicker disabled while its popup is open, in every engine", () => {
+  it("returns focus to the day once the picker is enabled again", async () => {
+    let finishSaving: (() => void) | undefined;
+
+    /** A picker its host disables from a pick until the day is saved. */
+    function SavingPicker(): ReactElement {
+      const [saving, setSaving] = useState(false);
+      useEffect(() => {
+        finishSaving = () => setSaving(false);
+      }, []);
+      return (
+        <DatePickerField
+          label="Starts"
+          defaultValue={Temporal.PlainDate.from("2026-10-05")}
+          shouldCloseOnSelect={false}
+          isDisabled={saving}
+          onChange={() => setSaving(true)}
+        />
+      );
+    }
+    renderThemed(withLocale("en-US", <SavingPicker />));
+    await userEvent.click(roleNamed("button", "Calendar Starts"));
+    await waitForPopupSettled();
+    // Named "selected" too while it is enabled.
+    const day = page.getByRole("button", { name: /^Tuesday, October 20, 2026/ });
+    await userEvent.click(day);
+    await expect.element(day).toBeDisabled();
+    await expect.element(document.body).toHaveFocus();
+    // The calendar decides on the frame after the blur whether focus left it.
+    await nextFrames(2);
+
+    finishSaving?.();
+
+    await expect.element(day).toHaveFocus();
+  });
 });

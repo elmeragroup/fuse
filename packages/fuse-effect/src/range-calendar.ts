@@ -51,7 +51,8 @@
  *   Validate a span in the consumer's `update`.
  * - A press outside the calendar, or focus leaving it, leaves a range in progress open. React
  *   Fuse's completes it, or drops it with `commitBehavior="reset"`. No `commitBehavior`.
- * - Each of `Calendar`'s decided differences: Home and End go to the week's edges; no
+ * - Each of `Calendar`'s decided differences: Home and End go to the week's edges; a day does
+ *   not take focus back when a disabled calendar is enabled again; no
  *   `PlainDateTime` or `ZonedDateTime` value kinds and no `pageBehavior`; no `defaultValue` or
  *   change details; the live region is each month heading; native `disabled` on days out of
  *   bounds; a neighboring month's day stays enabled and invisible; the kit's own
