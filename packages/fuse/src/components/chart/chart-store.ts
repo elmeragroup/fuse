@@ -219,10 +219,17 @@ export function applyDefault(
  * @param store - The Root's store.
  * @param painted - The Root's last painted step.
  * @param slot - The active slot in the new model, or null when the model has no slot.
+ * @param series - The place in the new model of the series the point names, or null when it names
+ *   none. Left out, the point keeps its index.
  */
-export function carryActive(store: ChartStore, painted: { current: PaintedStep }, slot: number | null): void {
+export function carryActive(
+  store: ChartStore,
+  painted: { current: PaintedStep },
+  slot: number | null,
+  series: number | null = store.get().near
+): void {
   const state = store.get();
-  const patch = slot === null ? Point.empty(state) : { active: slot };
+  const patch = slot === null ? Point.empty(state) : { active: slot, near: series };
   if (patch === null) return;
   const { active, near, source } = { ...state, ...patch };
   painted.current = [active, near, source];

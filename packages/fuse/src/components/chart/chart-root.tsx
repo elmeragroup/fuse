@@ -294,6 +294,12 @@ function windowSlot(model: CartesianModel, x: ChartScalar): number | null {
   return slot >= window.first && slot <= window.last ? slot : null;
 }
 
+/** The place of the series with a key in the model, or null while the model holds none. */
+function placeOf(model: CartesianModel, key: string | undefined): number | null {
+  const index = model.series.findIndex((series) => series.key === key);
+  return index === -1 ? null : index;
+}
+
 /**
  * Writes the active state onto Root, where the dim rules read it. Only these attributes change on
  * enter and leave, so a pointer move restyles no mark.
@@ -569,12 +575,16 @@ export function ChartRoot<
   useLayoutEffect(() => {
     const previous = modelRef.current;
     modelRef.current = model;
-    const { active } = store.get();
+    const { active, near, source } = store.get();
     if (previous !== model && active !== null && store.activeWrites() === writesAtModel.current) {
       // The active slot keeps its x across new data, or gives way to the window's first slot.
       const window = model.window;
       const kept = window === null ? null : keepSlot(model.domain, window, slotX(previous.domain, active));
-      carryActive(store, paintedRef, kept);
+      // The pointer's series keeps its key, as the legend's highlight does. The surface has already
+      // carried the keyboard's series with its option.
+      const series =
+        near === null || source === "keyboard" ? near : placeOf(model, previous.series[near]?.key);
+      carryActive(store, paintedRef, kept, series);
     }
     applyDefault(store, paintedRef, defaultSlot, "pending");
     const slot = activeSlot(store.get(), model);

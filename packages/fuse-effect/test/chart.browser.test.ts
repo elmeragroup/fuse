@@ -5,7 +5,7 @@ import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import year from "../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
 import { nextFrames, nextTaskAfterFrame, pollFrames, useFakeFrames } from "../../fuse/test/animation-frames";
@@ -215,6 +215,29 @@ describe("BarChart", () => {
       ],
       ["pointer", "1", "a", "1"]
     );
+  });
+
+  it("clears the series a press selected when it comes again in place, after the config order changed", async () => {
+    // Oracle: a press on the selected series clears the selection, and the pointer never left it.
+    await mountChart([1, 3], "none", "bar", true);
+    const selected = () => document.querySelector("#selected-series")?.textContent;
+    const toggles = () =>
+      page
+        .getByRole("group")
+        .getByRole("button")
+        .elements()
+        .map((toggle) => toggle.textContent);
+    // The top of the second slot, where a's 3 lies and b's 1.5 does not.
+    const surface = page.getByRole("listbox");
+    const box = surface.element().getBoundingClientRect();
+    await userEvent.click(surface, { position: { x: box.width * 0.75, y: 4 } });
+    await pollFrames(() => [selected(), toggles()], ["a", ["A", "B"]]);
+    document.querySelector<HTMLButtonElement>("#reorder")?.click();
+    await pollFrames(toggles, ["B", "A"]);
+    // The mouse stays where it is, so no move picks again.
+    await commands.pointerDown();
+    await commands.pointerUp();
+    await pollFrames(selected, "none");
   });
 
   it("keeps all-series focus after the focused series leaves the config and returns", async () => {
