@@ -136,7 +136,8 @@ export function CommandMenu(): ReactElement {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey) {
         event.preventDefault();
-        setOpen((current) => !current);
+        // Holding the keys repeats the event.
+        if (!event.repeat) setOpen((current) => !current);
       }
     };
     window.addEventListener("keydown", onKeyDown);
