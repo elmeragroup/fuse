@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useId, useRef, useState, useTransition } from "react";
+import { Suspense, use, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Command } from "@elmeragroup/fuse/command";
@@ -168,13 +168,13 @@ export function CommandServerSearch() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<readonly Order[]>([]);
   const [failed, setFailed] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
   const [opened, setOpened] = useState<OpenedOrder | null>(null);
   const [lastRun, setLastRun] = useState("");
   const summaryId = useId();
 
-  function search(next: string) {
+  async function search(next: string) {
     setQuery(next);
     // Abort the request before, so its results can't replace this one's.
     request.current?.abort();
@@ -182,27 +182,24 @@ export function CommandServerSearch() {
     if (next.trim() === "") {
       setResults([]);
       setFailed(false);
+      setPending(false);
       return;
     }
     const controller = new AbortController();
     request.current = controller;
-    startTransition(async () => {
-      try {
-        const found = await searchOrders(next, controller.signal);
-        // React joins state set after an await to the transition only inside startTransition.
-        startTransition(() => {
-          setResults(found);
-          setFailed(false);
-        });
-      } catch {
-        if (!controller.signal.aborted) {
-          startTransition(() => {
-            setResults([]);
-            setFailed(true);
-          });
-        }
+    setPending(true);
+    try {
+      setResults(await searchOrders(next, controller.signal));
+      setFailed(false);
+    } catch {
+      // A newer query has replaced this one.
+      if (controller.signal.aborted) {
+        return;
       }
-    });
+      setResults([]);
+      setFailed(true);
+    }
+    setPending(false);
   }
 
   return (
@@ -216,7 +213,7 @@ export function CommandServerSearch() {
             items={pending ? [] : results}
             filter={null}
             value={query}
-            onValueChange={search}
+            onValueChange={(next) => void search(next)}
             itemToStringValue={(order) => `${order.number} ${order.customer}`}>
             <Command.Input placeholder="Order number or customer…" />
             <Command.Status>{searchStatus(query, pending, failed, results.length)}</Command.Status>
