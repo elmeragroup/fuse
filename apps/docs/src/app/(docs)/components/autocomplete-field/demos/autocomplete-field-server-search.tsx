@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { Autocomplete } from "@elmeragroup/fuse/autocomplete";
@@ -66,11 +66,11 @@ export function AutocompleteFieldServerSearch() {
   const [typedNumber, setTypedNumber] = useState("");
   const [results, setResults] = useState<readonly Company[]>([]);
   const [failed, setFailed] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
   const [submitted, setSubmitted] = useState("");
 
-  function search(next: string) {
+  async function search(next: string) {
     setName(next);
     // The picked company's number belongs to its name, so it goes when the name is edited.
     setPicked(null);
@@ -80,27 +80,24 @@ export function AutocompleteFieldServerSearch() {
     if (next.trim() === "") {
       setResults([]);
       setFailed(false);
+      setPending(false);
       return;
     }
     const controller = new AbortController();
     request.current = controller;
-    startTransition(async () => {
-      try {
-        const found = await searchRegister(next, controller.signal);
-        // React joins state set after an await to the transition only inside startTransition.
-        startTransition(() => {
-          setResults(found);
-          setFailed(false);
-        });
-      } catch {
-        if (!controller.signal.aborted) {
-          startTransition(() => {
-            setResults([]);
-            setFailed(true);
-          });
-        }
+    setPending(true);
+    try {
+      setResults(await searchRegister(next, controller.signal));
+      setFailed(false);
+    } catch {
+      // A newer query has replaced this one.
+      if (controller.signal.aborted) {
+        return;
       }
-    });
+      setResults([]);
+      setFailed(true);
+    }
+    setPending(false);
   }
 
   /**
@@ -138,7 +135,7 @@ export function AutocompleteFieldServerSearch() {
           if (reason === "item-press") {
             setName(next);
           } else {
-            search(next);
+            void search(next);
           }
         }}
         itemToStringValue={(company) => company.name}
