@@ -1,5 +1,5 @@
 import { Activity } from "react";
-import { startTransition, useState } from "react";
+import { startTransition, useLayoutEffect, useState } from "react";
 import type { ReactElement } from "react";
 
 import type { ColumnFiltersState, Updater } from "@tanstack/react-table";
@@ -277,7 +277,7 @@ describe("DataTableFilter removal and focus", () => {
     expect(visibleOrders()).toBe("1 2 3 4 5 6");
   });
 
-  it("opens an editor and moves focus to the Trigger in the bar that stays once a second bar unmounts", async () => {
+  it("keeps focus in the open editor when another bar is pressed, and in the bar that stays once one unmounts", async () => {
     const { Capture, act } = captureActions();
     function Bars(): ReactElement {
       const [sticky, setSticky] = useState(true);
@@ -300,11 +300,22 @@ describe("DataTableFilter removal and focus", () => {
       children: (
         <>
           <Bars />
+          <DataTableFilter.Content />
           <DataTableFilter.ValueContent />
           <Capture />
         </>
       ),
     });
+    const triggers = page.getByRole("button", { name: "Filter", exact: true });
+    const minimum = page.getByRole("textbox", { name: "Minimum" });
+    await userEvent.click(triggers.last());
+    await userEvent.click(page.getByRole("menuitem", { name: "Amount" }));
+    await expect.element(minimum).toHaveFocus();
+    await userEvent.click(triggers.first());
+    await expect.element(minimum).toHaveFocus();
+    // The first Escape goes back to the fields, the second closes the menu.
+    await userEvent.keyboard("{Escape}{Escape}");
+    await expect.poll(active).toBe(triggers.first().element());
     await userEvent.click(roleNamed("button", "Scroll to top"));
     await expect.element(page.getByRole("toolbar", { name: "Sticky filters" })).not.toBeInTheDocument();
     act().edit("status");
@@ -339,6 +350,41 @@ describe("DataTableFilter value popover", () => {
     };
     await expect.poll(openBelow).toBe("the first bar's chip");
   });
+
+  it.each([
+    ["Value", "Paid, Pending +1", "Status"],
+    ["Trigger", "Filter", "Add filter"],
+  ])(
+    "returns focus to the %s of the bar that replaced the one it opened from",
+    async (_part, opener, overlay) => {
+      let rotate = (): void => undefined;
+      function ResponsiveBar(): ReactElement {
+        const [layout, setLayout] = useState("Desktop filters");
+        useLayoutEffect(() => {
+          rotate = () => {
+            setLayout("Phone filters");
+          };
+        }, []);
+        return <DataTableFilter.Bar key={layout} aria-label={layout} />;
+      }
+      renderOrders({
+        initial: STATUS_THREE,
+        children: (
+          <>
+            <ResponsiveBar />
+            <DataTableFilter.Content />
+            <DataTableFilter.ValueContent />
+          </>
+        ),
+      });
+      await userEvent.click(roleNamed("button", opener));
+      await expect.poll(() => popoverOpen(overlay)).toBe(true);
+      rotate();
+      await expect.element(page.getByRole("toolbar", { name: "Phone filters" })).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(active).toBe(roleNamed("button", opener));
+    }
+  );
 
   it("returns focus to the chip's Value when the editor closes", async () => {
     renderOrders({ initial: STATUS_THREE });

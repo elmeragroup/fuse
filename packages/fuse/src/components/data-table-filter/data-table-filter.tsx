@@ -41,9 +41,10 @@ import { viewColumnFilters } from "@elmeragroup/fuse-core/components/data-table-
 import { dataTableFilterStrings } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
 import { operatorKey } from "@elmeragroup/fuse-core/components/data-table-filter/operator-keys";
 import { isListField } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
 import { focusEdge } from "@elmeragroup/fuse-core/dom/data-table-filter/filter-focus";
 import type { StripPress } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-press";
-import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
+import { containsAcrossShadowRoots, isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useRenderAdjustedState } from "../../hooks/use-render-adjusted-state";
@@ -138,6 +139,26 @@ function withId<T extends { readonly id: string }>(
   id: string | undefined
 ): T | undefined {
   return [...mounted].find((entry) => entry.id === id);
+}
+
+/**
+ * Registers a part an overlay opens from. When the part unmounts under its open overlay, `follow`
+ * runs in a microtask, once a Bar mounted in the same commit has registered its own parts. A ref that
+ * detaches and attaches again leaves the part mounted, so nothing runs.
+ */
+function registerOpener<T extends { readonly id: string; readonly element: HTMLElement }>(
+  mounted: Set<T>,
+  entry: T,
+  follow: () => void
+): () => void {
+  const unregister = register(mounted, entry);
+  return () => {
+    unregister();
+    if (entry.element.getAttribute("aria-expanded") !== "true") return;
+    queueMicrotask(() => {
+      if (withId(mounted, entry.id) === undefined) follow();
+    });
+  };
 }
 
 /**
@@ -379,12 +400,17 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   const triggers = useRef(new Set<RegisteredTrigger>());
   const chipElements = useRef(new Set<RegisteredChip>());
   const values = useRef(new Set<RegisteredValue>());
+  const followOpener = useRef<Record<OverlayKind, () => void> | null>(null);
   const registerTrigger = useCallback(
-    (trigger: RegisteredTrigger) => register(triggers.current, trigger),
+    (trigger: RegisteredTrigger) =>
+      registerOpener(triggers.current, trigger, () => followOpener.current?.menu()),
     []
   );
   const registerChip = useCallback((chip: RegisteredChip) => register(chipElements.current, chip), []);
-  const registerValue = useCallback((entry: RegisteredValue) => register(values.current, entry), []);
+  const registerValue = useCallback(
+    (entry: RegisteredValue) => registerOpener(values.current, entry, () => followOpener.current?.value()),
+    []
+  );
   // Each overlay's popups, from their refs, so focus return counts only this Root's own.
   const overlays = useRef({ menu: new Set<HTMLElement>(), value: new Set<HTMLElement>() });
   const registerOverlay = useCallback((kind: OverlayKind, element: HTMLElement) => {
@@ -560,6 +586,28 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       valueHandle.open(valueId);
     }
   };
+
+  // Base UI anchors an overlay to the part it opened from and returns focus there. When that part's Bar
+  // unmounts, the open overlay moves to the same part in another Bar.
+  useLayoutEffect(() => {
+    followOpener.current = {
+      menu: () => {
+        const trigger = latestTrigger();
+        if (menuHandle.isOpen && trigger !== undefined) menuHandle.open(trigger.id);
+      },
+      value: () => {
+        if (!valueHandle.isOpen || editing === null) return;
+        if (latestOf(values.current, editing) === undefined) return;
+        // The popover's Viewport mounts the editor again for a new trigger. A number or date field
+        // writes what was typed on blur, as it does when a press moves the popover to another chip.
+        for (const popup of overlays.current.value) {
+          const active = activeElementFrom(popup);
+          if (isHTMLElement(active) && popup.contains(active)) active.blur();
+        }
+        enterEditor(editing, "code");
+      },
+    };
+  });
 
   // The popover anchors to the edited chip, and the bar's strip may hide it, so the chip scrolls
   // into view once the commit that anchors the popover to it lands. A scroll before that commit
