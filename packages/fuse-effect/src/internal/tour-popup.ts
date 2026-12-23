@@ -179,7 +179,9 @@ const sameRoom = (a: typeof RoomArgs.Type, b: typeof RoomArgs.Type): boolean =>
 // leaves the popup room on any side, while `room` names the element. While `anchor`, the popup's
 // element, is off the page or hidden, the popup holds its last box, since the kit's `Positioning`
 // places a popup whose anchor has no box in the viewport's corner. Meanwhile it looks for a visible
-// element the page put in its place.
+// element the page put in its place. `Positioning` watches the element it found when its anchor last
+// changed, so a new element with the same `id` is held for a frame too, and the anchor changes back
+// to the `id` after it.
 const PopupBehavior = Mount.makeStream(
   "FuseTourPopup",
   {
@@ -226,20 +228,24 @@ const PopupBehavior = Mount.makeStream(
         stopHolding?.();
         stopHolding = undefined;
         if (anchor === null) return;
+        const anchored = () => treeOf(node).getElementById(anchor);
         let last: DOMRect | null = null;
+        let watched = anchored();
         // Unset at first, so the first frame clears a box held from before the popup closed.
         let held: boolean | undefined;
-        stopHolding = followTourElement(
-          () => treeOf(node).getElementById(anchor),
-          (box) => {
-            last = box ?? last;
-            if (box === null) findReplacement(anchor);
-            const holds = box === null && last !== null;
-            if (holds === held) return;
-            held = holds;
-            Queue.offerUnsafe(queue, TourPopupMessage.HeldAnchor({ anchor, box: holds ? last : null }));
-          }
-        );
+        stopHolding = followTourElement(anchored, (box) => {
+          last = box ?? last;
+          if (box === null) findReplacement(anchor);
+          // Remove `watched` and `swapped` when `Positioning` looks its anchor up again after the
+          // element leaves. See #1724.
+          const element = anchored();
+          const swapped = element !== watched;
+          watched = element;
+          const holds = (box === null || swapped) && last !== null;
+          if (holds === held) return;
+          held = holds;
+          Queue.offerUnsafe(queue, TourPopupMessage.HeldAnchor({ anchor, box: holds ? last : null }));
+        });
       };
       holdAnchor(args.anchor);
       const onKeyDown = (event: KeyboardEvent): void => {
@@ -357,7 +363,10 @@ export const TourPopupReader = Html.component({
      * popup stays at it after another tour's step takes the shared target.
      */
     anchor: Schema.NullOr(Schema.String),
-    /** The last box of `anchor`'s element, while that element is off the page or hidden. */
+    /**
+     * The last box of `anchor`'s element, while that element is off the page or hidden. Also the box
+     * of a new element with the same `id`, for the frame after the page swaps it in.
+     */
     held: Schema.NullOr(Positioning.Rect),
     failed: Schema.Boolean,
     failures: Schema.Finite,

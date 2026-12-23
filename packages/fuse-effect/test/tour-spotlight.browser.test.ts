@@ -401,6 +401,28 @@ describe("Tour whose shown element goes away", () => {
       expect(ring?.top).toBeCloseTo(element.top - 4, 0);
     });
   });
+
+  it("keeps the popup below an element the page draws again twice under the same id", async () => {
+    const { target, dialog } = await mountCard();
+    let shown = target;
+    // Unit under test: which element the popup follows. Oracle: the new element's box with the
+    // default 12px gap below it. A `TourTarget` drawn under a new key comes back with its old id.
+    for (const top of [340, 380]) {
+      const again = document.createElement("div");
+      again.id = shown.id;
+      again.setAttribute("data-tour-step", "usage.card");
+      again.style.cssText = `margin-block: ${String(top)}px 0; inline-size: 160px`;
+      again.textContent = "Usage card, drawn again";
+      shown.replaceWith(again);
+      shown = again;
+      await vi.waitFor(() => {
+        expect(dialog.getBoundingClientRect().top, `at ${String(top)}px`).toBeCloseTo(
+          again.getBoundingClientRect().bottom + 12,
+          0
+        );
+      });
+    }
+  });
 });
 
 const tip = defineTour({
