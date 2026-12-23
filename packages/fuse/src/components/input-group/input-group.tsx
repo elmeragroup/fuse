@@ -263,13 +263,15 @@ export function InputGroupPlainInput({ className, ref, ...props }: ComponentProp
 /**
  * A textarea with Textarea's look and no field size of its own, so it reads the group's size.
  */
-export function InputGroupTextarea({ className, ...props }: InputGroupTextareaProps): ReactElement {
+export function InputGroupTextarea({ className, ref, ...props }: InputGroupTextareaProps): ReactElement {
+  const textareaRef = useEarlyInputRef(ref);
   return (
     <textarea
       data-slot="input-group-control"
       className={cn(textareaClass, inputGroupControlClass, "resize-none py-2", className)}
       {...props}
       {...INPUT_GROUP_CONTROL_ATTRIBUTES}
+      ref={textareaRef}
     />
   );
 }

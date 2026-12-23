@@ -7,6 +7,7 @@ import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 import { toolbarVariants } from "@elmeragroup/fuse-core/components/toolbar/toolbar-variants";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
+import { useEarlyInputRef } from "../../hooks/use-early-input-ref";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 
 const slots = toolbarVariants();
@@ -171,7 +172,15 @@ export function ToolbarLink(props: ToolbarLinkProps): ReactElement {
  * the floor that `render` describes.
  */
 export function ToolbarInput(props: ToolbarInputProps): ReactElement {
-  return <ToolbarPrimitive.Input data-slot="toolbar-input" {...props} />;
+  const inputRef = useEarlyInputRef(props.ref);
+  // A ref on the `render` element runs before this one, so a value it writes would be reported as typed.
+  return (
+    <ToolbarPrimitive.Input
+      data-slot="toolbar-input"
+      {...props}
+      ref={props.render === undefined ? inputRef : props.ref}
+    />
+  );
 }
 
 /** Items that belong together, in a row with a small gap, or a column in a vertical toolbar. */

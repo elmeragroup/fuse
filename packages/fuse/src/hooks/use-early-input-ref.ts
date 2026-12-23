@@ -72,12 +72,15 @@ function createEarlyInput(): EarlyInput {
       }
       isEntered = true;
       const early = earlyTextareas.get(element) ?? readShown(element);
+      // `Field.Control` and the `Textarea` it renders both attach the ref. Only the first enters it.
+      earlyTextareas.delete(element);
       if (
         // A consumer's ref wrote a value of its own.
         element.value !== hydrated ||
         early.text === element.defaultValue ||
         element.readOnly ||
-        element.matches(":disabled")
+        // A disabled `Toolbar.Input` stays focusable, so it is not natively disabled.
+        element.matches(":disabled, [data-disabled]")
       ) {
         return;
       }
@@ -111,7 +114,8 @@ function createEarlyInput(): EarlyInput {
  * Only a hydrating control is read. On a client mount the hook leaves the element alone, whatever a
  * consumer's ref writes into it, as a form library does with a saved value. While hydrating, the
  * consumer's ref runs between the read and the write. It sees the early text, and a value it writes
- * wins.
+ * wins. A textarea with a non-empty initial value also needs {@link useEarlyTextareaValue}, because
+ * React has written over its text by then.
  *
  * @param ref - The consumer's ref.
  * @returns The ref to attach.

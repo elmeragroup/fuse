@@ -16,9 +16,12 @@ import { withLocale } from "../../test/locale-matrix";
 import { formNamed } from "../../test/themed-browser-render";
 import { Autocomplete } from "../components/autocomplete/index";
 import { Combobox } from "../components/combobox/index";
+import { InputGroup } from "../components/input-group/index";
 import { NumberField } from "../components/number-field/number-field";
 import { TextField } from "../components/text-field/text-field";
 import { TextareaField } from "../components/textarea-field/textarea-field";
+import { Textarea } from "../components/textarea/textarea";
+import { Toolbar } from "../components/toolbar/index";
 
 const CITIES = ["Bergen", "Oslo"];
 
@@ -28,7 +31,7 @@ type OrderProps = {
   onHydrated: () => void;
 };
 
-/** A form whose controls keep their value in the parent, but for the textarea and the tags. */
+/** A form whose controls keep their value in the parent, but for the textareas, the tags and the search. */
 function Order({ onChange, onHydrated }: OrderProps): ReactElement {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("ola@example.com");
@@ -85,6 +88,24 @@ function Order({ onChange, onHydrated }: OrderProps): ReactElement {
           <Combobox.ChipsInput aria-label="Tags" />
         </Combobox.Chips>
       </Combobox.Root>
+      <Textarea
+        aria-label="Address"
+        name="address"
+        onChange={(event) => onChange("Address", event.currentTarget.value)}
+      />
+      <InputGroup.Root>
+        <InputGroup.Textarea
+          aria-label="Note"
+          name="note"
+          onChange={(event) => onChange("Note", event.currentTarget.value)}
+        />
+      </InputGroup.Root>
+      <Toolbar.Root aria-label="Orders">
+        <Toolbar.Input
+          aria-label="Search"
+          onChange={(event) => onChange("Search", event.currentTarget.value)}
+        />
+      </Toolbar.Root>
     </form>
   );
 }
@@ -113,7 +134,16 @@ it("keeps text typed into server-rendered controls before hydration, and reports
   document.body.append(host);
   onTestFinished(() => host.remove());
 
-  const typed = { Name: "Kari", Message: "Hi Kari", Quantity: "12", City: "Os", Tags: "Be" };
+  const typed = {
+    Name: "Kari",
+    Message: "Hi Kari",
+    Quantity: "12",
+    City: "Os",
+    Tags: "Be",
+    Address: "Gate 4",
+    Note: "Ring twice",
+    Search: "gas",
+  };
   for (const [label, text] of Object.entries(typed)) {
     // What typing does before the client scripts attach their listeners.
     controlNamed(label).value = text;
@@ -123,7 +153,7 @@ it("keeps text typed into server-rendered controls before hydration, and reports
   await expect.poll(() => onHydrated.mock.calls.length).toBeGreaterThan(0);
 
   await expect.poll(() => Object.fromEntries(onChange.mock.calls)).toEqual({ ...typed, Quantity: 12 });
-  expect(onChange).toHaveBeenCalledTimes(5);
+  expect(onChange).toHaveBeenCalledTimes(8);
   expect(Object.fromEntries(Object.keys(typed).map((label) => [label, controlNamed(label).value]))).toEqual(
     typed
   );
@@ -133,6 +163,8 @@ it("keeps text typed into server-rendered controls before hydration, and reports
     message: "Hi Kari",
     quantity: "12",
     city: "Os",
+    address: "Gate 4",
+    note: "Ring twice",
   });
   expect(onRecoverableError).not.toHaveBeenCalled();
 });
