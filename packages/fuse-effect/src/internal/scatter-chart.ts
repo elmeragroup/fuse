@@ -20,6 +20,7 @@
  *   marks draw once the browser measures the plot, as React Fuse's Root does.
  * - Tab stop: the current option enters the tab order once the browser measures and draws the
  *   plot, as in React Fuse.
+ * - Dismissal: a press outside the chart closes the tooltip, a pinned one too, as in React Fuse.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox
  *   with one option per keyboard step, named as React Fuse names them.
  *
@@ -36,8 +37,6 @@
  *   React Fuse portals it on the first open. The figure's own listeners pick the points under a
  *   pointer that scrubs across the popup, because the kit's event payloads carry no
  *   `relatedTarget`.
- * - A press outside the chart leaves a pinned tooltip open, as the cartesian chart's does, where
- *   React Fuse's Base UI tooltip dismisses it.
  * - A thrown `ChartCompositionError` fails the chart's core, which Effect UI logs, and the chart
  *   shows the fallback its caller gives, where React Fuse's reaches the nearest error boundary.
  *
@@ -875,7 +874,7 @@ export const ScatterChart = <Msg, Row extends ChartRowOf<Row>, const C extends C
               tooltipShell(
                 h,
                 {
-                  popup: options.element ?? h.div,
+                  popup: core.tooltipPopup(options.element ?? h.div),
                   variant: options.variant ?? "default",
                   open: core.open,
                   held: core.model.tooltip.held !== null,

@@ -327,6 +327,15 @@ describe("the pointer", () => {
     await expect.poll(tooltipText).toBeNull();
   });
 
+  it("closes a pinned point's tooltip on a press outside the chart", async () => {
+    // Oracle: React Fuse, which closes the pinned tooltip.
+    mountScatter();
+    await userEvent.click(page.getByRole("listbox"), { position: { x: 40, y: 59 } });
+    await expect.poll(tooltipText).toBe(`Forbruk 2025Temperatur2Forbruk100${NBSP}000`);
+    await userEvent.click(page.getByRole("button", { name: "før" }));
+    await expect.poll(tooltipText).toBeNull();
+  });
+
   it("keeps a dismissed point closed under the pointer until the pointer moves to another point", async () => {
     mountScatter({ data: "three" });
     await enterChart();
