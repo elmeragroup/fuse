@@ -46,7 +46,9 @@
  *   slides in view. Notifying the Root that the user acted, which stops rotation, is separate:
  *   any user input does it, scroll or not.
  * - Ends. A scroll ends at `scrollend`, or, without it, after a quiet spell with no scroll event.
- *   What a scroll is owed, its settle, is kept apart from the one timer that counts out its spell.
+ *   A spell is a timer and then two frames, which deliver the scroll events a busy page has yet to
+ *   hear. What a scroll is owed, its settle, is kept apart from the one timer that counts out its
+ *   spell.
  *   Nothing ends while input is held, as a finger at rest mid-drag sends no scroll events: new
  *   input stops the timer but keeps what is owed, and when the last input is released a fresh
  *   spell starts for it, or for a live session still under way. Only the engine's own page change,
@@ -182,8 +184,8 @@ const IDLE: ScrollSession = { kind: "idle" };
 type Layout = Omit<CarouselReading, "sizes"> & { readonly pages: Pages };
 
 /**
- * The quiet spell, in milliseconds. A scroll counts as ended once no `scroll` event has fired for
- * this long. It ends
+ * The quiet spell's timer, in milliseconds. A scroll counts as ended once no `scroll` event has
+ * fired for this long and for two frames after it. It ends
  * every scroll in a browser without `scrollend`, and a scroll end that arrived short of the
  * engine's own page in one with it. It outlasts the gap between the frames of a momentum scroll.
  */
@@ -293,9 +295,13 @@ export function createCarouselEngine(
   let frame: number | null = null;
   // The end a scroll is still owed, kept until it runs or the engine's own page change replaces
   // it: `settle` for a scroll no `scrollend` will end, `ended` for one whose end came while input
-  // was held or short of the engine's page. Apart from it, the one timer counting out its spell.
+  // was held or short of the engine's page. Apart from it, the one timer counting out its spell,
+  // and the frame the spell waits for after it.
   let owed: (() => void) | null = null;
   let quietTimer: ReturnType<typeof setTimeout> | null = null;
+  let quietFrame: number | null = null;
+  // The frame that checks the viewport is still where a press back put it; see `move`.
+  let returnFrame: number | null = null;
   const hasScrollEnd = "onscrollend" in viewport;
 
   function readsRtl(): boolean {
@@ -463,7 +469,29 @@ export function createCarouselEngine(
     const destination = positions[next] ?? 0;
     page = next;
     if (Math.abs(position() - destination) < ARRIVED) {
-      target = null;
+      const passed = target === null || target === next ? undefined : positions[target];
+      if (passed === undefined) {
+        target = null;
+        return;
+      }
+      // The engine's own scroll to another page is under way, and the browser would carry it on. On
+      // a busy page it may even have arrived, with the position yet to follow. WebKit takes a scroll
+      // to the position it already reads as no scroll, and can then lose the next one. So that
+      // scroll ends at its page first, and this one comes back from there. Both are instant and
+      // in one task, so no frame paints the page between them.
+      scrollToPosition(passed, "instant");
+      place(positions);
+      // Where Chromium had already scrolled on screen, it can still add that distance to the
+      // position after both, so the next frame puts the page back. A later scroll of the engine's
+      // own cancels this check, and user input clears `target`, which leaves nothing short.
+      returnFrame =
+        windowShowing(ownerDocument)?.requestAnimationFrame(() => {
+          returnFrame = null;
+          const current = usable();
+          if (current !== null && short()) {
+            place(current.pages.positions);
+          }
+        }) ?? null;
       return;
     }
     target = next;
@@ -637,11 +665,21 @@ export function createCarouselEngine(
     }
     quietTimer = setTimeout(() => {
       quietTimer = null;
-      const then = owed;
-      if (then !== null && !input.held()) {
-        owed = null;
-        then();
-      }
+      // A busy page runs this late, before the scroll events that came meanwhile. The next two
+      // frames deliver them, since the compositor can be a frame behind, and each starts the spell
+      // over.
+      const shown = windowShowing(ownerDocument);
+      quietFrame =
+        shown?.requestAnimationFrame(() => {
+          quietFrame = shown.requestAnimationFrame(() => {
+            quietFrame = null;
+            const then = owed;
+            if (then !== null && !input.held()) {
+              owed = null;
+              then();
+            }
+          });
+        }) ?? null;
     }, SETTLE_FALLBACK_MS);
   }
 
@@ -651,12 +689,23 @@ export function createCarouselEngine(
       clearTimeout(quietTimer);
       quietTimer = null;
     }
+    if (quietFrame !== null) {
+      windowShowing(ownerDocument)?.cancelAnimationFrame(quietFrame);
+      quietFrame = null;
+    }
   }
 
-  /** Clears what is owed, once the scroll has settled or the engine's own scroll replaces it. */
+  /**
+   * Clears what is owed and any check of a press back, once the scroll has settled or the engine's
+   * own scroll replaces it.
+   */
   function forgive(): void {
     stopTimer();
     owed = null;
+    if (returnFrame !== null) {
+      windowShowing(ownerDocument)?.cancelAnimationFrame(returnFrame);
+      returnFrame = null;
+    }
   }
 
   /** Handles a scroll's end, by `scrollend` or by a quiet spell without it. */
