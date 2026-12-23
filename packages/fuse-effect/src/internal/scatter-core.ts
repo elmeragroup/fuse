@@ -43,7 +43,7 @@ import {
 } from "./chart-core-steps";
 import { FocusTable } from "./chart-measure";
 import { plotInteraction } from "./chart-spoken";
-import { TrackTooltipOutsidePress } from "./chart-tooltip-dismissal";
+import { TrackTooltipDismissal } from "./chart-tooltip-dismissal";
 import { DrawScatter } from "./scatter-draw";
 import { ScatterCoreMessage, ScatterCoreModel, ScatterCoreProps } from "./scatter-model";
 import type { ScatterOption } from "./scatter-model";
@@ -302,9 +302,9 @@ export const ScatterCore = Html.component({
       tablePage: p.part("button", (b, key: number, status: string) =>
         b.on("click", ScatterCoreMessage.ShowedPage({ key, status }))
       ),
-      /** The tooltip's popup: a press outside the figure while it is open dismisses the tooltip. */
+      /** The tooltip's popup: Escape and a press outside the figure dismiss it while it is open. */
       tooltipPopup: p.part("div", (b) =>
-        b.onMount(TrackTooltipOutsidePress({ open }).pipe(Mount.map(() => ScatterCoreMessage.Dismissed())))
+        b.onMount(TrackTooltipDismissal({ open }).pipe(Mount.map(() => ScatterCoreMessage.Dismissed())))
       ),
       /** The table, which takes focus when the table is shown. */
       tableContent: p.part("table", (b) => b.onMount(FocusTable({ shown: model.table.shown }))),

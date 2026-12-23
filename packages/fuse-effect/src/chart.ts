@@ -41,6 +41,9 @@
  *   chart while it has Panels throws `part-outside-panel` when it is built.
  * - `series-drawn-twice` throws when the second mark is built, where React Fuse throws once it
  *   mounts. A part built twice and dropped once throws too.
+ * - Escape closes the topmost open layer, so a tooltip in a dialog closes before the dialog does,
+ *   and two open tooltips close one by one. In React Fuse, one Escape closes them all while focus is
+ *   outside the plot.
  * - A thrown `ChartCompositionError` fails the chart's core, which Effect UI logs, and the chart
  *   shows the fallback its caller gives, where React Fuse's reaches the nearest error boundary.
  * - `intro` and `fade` are props, where React Fuse reads `data-intro` and `data-fade` off the figure.

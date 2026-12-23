@@ -456,6 +456,17 @@ describe("the popup's hover and close", () => {
     expect(label()).toBe("");
   });
 
+  it("closes on Escape while the pointer rests on a bar and focus is outside the chart", async () => {
+    // Oracle: React Fuse, whose bar chart closes its tooltip on Escape wherever focus is.
+    await mountRest();
+    await pointerTo(...slotPoint(0));
+    await pollFrames(() => popup()?.hasAttribute("data-open"), true);
+    // The fixture's precondition: the key goes to the page, so the plot's own handler never sees it.
+    expect(document.activeElement).toBe(document.body);
+    await userEvent.keyboard("{Escape}");
+    await pollFrames(() => popup()?.hasAttribute("data-open"), false);
+  });
+
   it("lets an open Popover close on a press on the chart while the popup shows", async () => {
     // Oracle: the kit's Popover, which closes on a primary press outside it. A chart tooltip is
     // no modal layer, so it takes no press from the Popover.

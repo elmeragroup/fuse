@@ -41,6 +41,9 @@
  *   its lane's corner with the kit's `Positioning.place`, where React Fuse hands the corner to Base
  *   UI as a virtual anchor. The positioner lands there at once, so the popup's placement hold waits
  *   only for its content to be measured.
+ * - Escape closes the topmost open layer, so a tooltip in a dialog closes before the dialog does,
+ *   and two open tooltips close one by one. In React Fuse, one Escape closes them all while focus is
+ *   outside the plot.
  * - A thrown `ChartCompositionError` fails the chart's core, which Effect UI logs, and the chart
  *   shows the fallback its caller gives, where React Fuse's reaches the nearest error boundary.
  *

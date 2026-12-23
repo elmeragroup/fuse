@@ -20,7 +20,8 @@
  *   marks draw once the browser measures the plot, as React Fuse's Root does.
  * - Tab stop: the current option enters the tab order once the browser measures and draws the
  *   plot, as in React Fuse.
- * - Dismissal: a press outside the chart closes the tooltip, a pinned one too, as in React Fuse.
+ * - Dismissal: a press outside the chart and Escape close the tooltip, a pinned one too, as in React
+ *   Fuse. Escape does so wherever focus is.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox
  *   with one option per keyboard step, named as React Fuse names them.
  *
@@ -37,6 +38,9 @@
  *   React Fuse portals it on the first open. The figure's own listeners pick the points under a
  *   pointer that scrubs across the popup, because the kit's event payloads carry no
  *   `relatedTarget`.
+ * - Escape closes the topmost open layer, so a tooltip in a dialog closes before the dialog does,
+ *   and two open tooltips close one by one. In React Fuse, one Escape closes them all while focus is
+ *   outside the plot.
  * - A thrown `ChartCompositionError` fails the chart's core, which Effect UI logs, and the chart
  *   shows the fallback its caller gives, where React Fuse's reaches the nearest error boundary.
  *
