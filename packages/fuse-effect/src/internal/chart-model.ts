@@ -113,8 +113,11 @@ export const ChartCoreModel = Schema.Struct({
    * Fuse's Root carries its active slot over.
    */
   active: Schema.NullOr(ChartXSchema),
-  /** The nearest or focused series, by index, or null for every series. */
-  near: Schema.NullOr(Schema.Finite),
+  /**
+   * The nearest or focused series, or null for every series. It is kept by key, so a new config order
+   * keeps the series.
+   */
+  near: Schema.NullOr(Schema.String),
   source: Schema.NullOr(ActiveSource),
   /**
    * Root's `defaultActiveX` as the chart mounted with it, which each new model resolves while

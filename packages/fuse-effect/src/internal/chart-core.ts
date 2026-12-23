@@ -103,19 +103,23 @@ const settledDefault = (model: ChartCoreModel, derived: Derived): ChartCoreModel
   return { ...model, active: slotX(derived.model.domain, slot), source: "default", defaultPending: false };
 };
 
+/** The key of the series at an index, or null for every series. */
+const seriesKey = (derived: Derived, index: number | null): string | null =>
+  index === null ? null : (derived.model.series[index]?.key ?? null);
+
 /** The focused series' index, or -1 for every series. */
 const focusIndex = (derived: Derived, focus: string | null): number =>
   focus === null ? -1 : derived.model.series.findIndex(({ key }) => key === focus);
 
 /**
  * The series the active point names: the current option's focused series while the keyboard drives
- * it, found by key in the current model, or the model's nearest series. A focused series that left
+ * it, or the model's nearest series. Both are found by key in the current model. A series that left
  * the config gives way to every series, as React Fuse's surface revises its option.
  */
 const nearOf = (model: ChartCoreModel, derived: Derived): number | null => {
   const option = model.options.at(-1);
-  if (model.source !== "keyboard" || option === undefined) return model.near;
-  const index = focusIndex(derived, option.focus);
+  const key = model.source !== "keyboard" || option === undefined ? model.near : option.focus;
+  const index = focusIndex(derived, key);
   return index === -1 ? null : index;
 };
 
@@ -173,11 +177,12 @@ const patched = (model: ChartCoreModel, derived: Derived, patch: Point.Patch | n
       : patch.active === null
         ? null
         : slotX(derived.model.domain, patch.active);
+  const near = patch.near === undefined ? model.near : seriesKey(derived, patch.near);
   return {
     ...model,
     active,
     ...Point.derive(model, patch),
-    near: patch.near !== undefined ? patch.near : model.near,
+    near,
     pinned: patch.pinned ?? model.pinned,
   };
 };
@@ -234,7 +239,7 @@ const pressed = (model: ChartCoreModel, props: ChartCoreProps, slot: number, sho
   const pin = { active, pinned: model.pinned };
   if (shown) return { model: patched(model, derived, Point.dismiss(pin)), events: [] };
   if (model.parts.toggleGroups > 0) {
-    const key = near === null ? null : (derived.model.series[near]?.key ?? null);
+    const key = seriesKey(derived, near);
     return select(model, props, key === props.selectedKey ? null : key, "plot");
   }
   const patch = Point.press(pin, slot, "plot");
@@ -268,7 +273,7 @@ const pressedKey = (model: ChartCoreModel, props: ChartCoreProps, key: string): 
     const index = Math.max(-1, Math.min(count - 1, from + seriesStep));
     if (count <= 1 || index === from) return { model, events: [] };
     return move({
-      focus: index === -1 ? null : (derived.model.series[index]?.key ?? null),
+      focus: seriesKey(derived, index === -1 ? null : index),
       order: "series-first",
     });
   }
@@ -310,8 +315,8 @@ const blurred = (model: ChartCoreModel, derived: Derived, tapped: boolean): Char
  * window still holds stays. Any other takes the slot the window falls back to, so a wider window
  * later keeps that slot. Data with no window clears the active point and the pin, and rows that
  * come back show none until a reader moves. The current option keeps its x, and a pending default
- * stays pending. A focused series that left the config leaves the option on every series. The
- * keyboard's point takes the index that its option's series has in the new config.
+ * stays pending. A focused series that left the config leaves the option on every series, and the
+ * active point names every series once its own has left.
  */
 const rederived = (model: ChartCoreModel, derived: Derived): ChartCoreModel => {
   const { domain, window } = derived.model;
@@ -327,8 +332,8 @@ const rederived = (model: ChartCoreModel, derived: Derived): ChartCoreModel => {
     last === undefined ? undefined : { ...last, x: kept(last.x), focus: focus === -1 ? null : last.focus };
   const revised =
     last !== undefined && option !== undefined && (option.x !== last.x || option.focus !== last.focus);
-  const near =
-    model.source === "keyboard" && option !== undefined ? (focus === -1 ? null : focus) : model.near;
+  const named = model.source === "keyboard" && option !== undefined ? option.focus : model.near;
+  const near = focusIndex(derived, named) === -1 ? null : named;
   const carried =
     active === model.active && !revised && near === model.near
       ? model
@@ -345,7 +350,7 @@ const rederived = (model: ChartCoreModel, derived: Derived): ChartCoreModel => {
 const pointOf = (model: ChartCoreModel, derived: Derived) => {
   const { slot, near } = activePoint(model, derived);
   if (slot === null) return null;
-  return { index: slot, key: near === null ? null : (derived.model.series[near]?.key ?? null) };
+  return { index: slot, key: seriesKey(derived, near) };
 };
 
 /**

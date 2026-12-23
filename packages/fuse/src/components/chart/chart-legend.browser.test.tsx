@@ -1,7 +1,9 @@
 // The legend toggles' target size, name and pressed cue, in Chromium. The
 // target size expectations come from AGENTS.md's 24 px floor.
+import { useState } from "react";
+
 import { afterEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -198,5 +200,47 @@ describe("a LegendValue that falls back to now", () => {
   it("prints nothing when now falls after the window", () => {
     // 8 October is in the data but outside the 1 to 5 October window.
     expect(valueAt(new Date(Date.UTC(2026, 9, 8, 10)))).toBe("");
+  });
+});
+
+describe("a press on the plot", () => {
+  const SERIES = {
+    day: { label: "Dag", color: "chart-1" },
+    night: { label: "Natt", color: "chart-2" },
+  } as const;
+
+  /** A chart that draws the selected series last, over the other. */
+  function SelectedLast() {
+    const [selected, setSelected] = useState<keyof typeof SERIES | null>(null);
+    const { day, night } = SERIES;
+    return (
+      <LocaleProvider locale="nb-NO">
+        <Chart.Root
+          data={[{ month: "jan", day: 2, night: 1 }]}
+          config={selected === "day" ? { night, day } : { day, night }}
+          xKey="month"
+          selectedKey={selected}
+          onSelectedKeyChange={setSelected}
+          aria-label="Forbruk">
+          <Chart.LegendToggleGroup />
+        </Chart.Root>
+      </LocaleProvider>
+    );
+  }
+
+  it("clears the series it selected when it comes again in place, after the selection changed the order", async () => {
+    renderThemed(<SelectedLast />);
+    const pressed = () =>
+      page
+        .getByRole("button", { pressed: true })
+        .elements()
+        .map((toggle) => toggle.textContent);
+    // The top of the plot, where the day's 2 lies and the night's 1 does not.
+    await userEvent.click(page.getByRole("listbox"), { position: { x: 100, y: 10 } });
+    await expect.poll(pressed).toEqual(["Dag"]);
+    // The mouse stays where it is, so no move picks again.
+    await commands.pointerDown();
+    await commands.pointerUp();
+    await expect.poll(pressed).toEqual([]);
   });
 });
