@@ -1,3 +1,4 @@
+import { Suspense, use, useState } from "react";
 import type { ReactNode } from "react";
 
 import { createPortal } from "react-dom";
@@ -337,6 +338,44 @@ describe("the tooltip's placement hold", () => {
     const left = lane();
     expect(positioner.getBoundingClientRect().right).toBeLessThan(center);
     expect(frames.find((frame) => Math.abs(frame.left - left) < 1)?.opacity).toBe(0);
+  });
+
+  it("shows a popup whose content suspends while it opens, once the content has loaded", async () => {
+    let suspendOn: (loading: Promise<string>) => void = () => undefined;
+    const loading = Promise.withResolvers<string>();
+    function Details() {
+      const [details, setDetails] = useState<Promise<string> | null>(null);
+      suspendOn = setDetails;
+      return <p>{details === null ? "Fast del" : use(details)}</p>;
+    }
+    const { host } = renderThemed(
+      <Pie>
+        <Suspense fallback={null}>
+          <PieChart.Tooltip>
+            <Details />
+          </PieChart.Tooltip>
+        </Suspense>
+      </Pie>
+    );
+    // The hold makes the opening popup transparent, and the content suspends right then, before the
+    // hold's first frame check.
+    const suspended = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (popup()?.style.opacity !== "0") return;
+        observer.disconnect();
+        suspendOn(loading.promise);
+        resolve();
+      });
+      observer.observe(document.body, { subtree: true, childList: true, attributeFilter: ["style"] });
+      onTestFinished(() => observer.disconnect());
+    });
+    await hover(...pointAt(host, 90, 0.5));
+    await suspended;
+    // The boundary hides the popup until the content loads.
+    await expect.poll(() => popup()?.checkVisibility() ?? false).toBe(false);
+    loading.resolve("62 kr av 100 kr");
+    await expect.poll(() => popup()?.textContent).toContain("62 kr av 100 kr");
+    await expect.poll(opacity).toBe(1);
   });
 });
 
