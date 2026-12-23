@@ -107,19 +107,38 @@ function toastUnreadableLink(outcome: string): void {
   });
 }
 
+/** Tells the visitor that a share link's edits took the place of theirs, and how to get those back. */
+function toastReplacedEdits(): void {
+  studioToasts.add({
+    title: "The link's edits are open",
+    description: "Undo brings back the edits they replaced.",
+  });
+}
+
+/**
+ * Whether the visitor opened this address, rather than reloaded it or came back to it. The share
+ * hash of a page that loads again is the tab's own session, not a link someone sent.
+ */
+function isOpenedAddress(): boolean {
+  return performance
+    .getEntriesByType("navigation")
+    .some((entry) => entry instanceof PerformanceNavigationTiming && entry.type === "navigate");
+}
+
 function isPristine(document: StudioDocument, opening: StudioDocument): boolean {
   return themeSlug(document.theme) === themeSlug(opening.theme) && !hasEdits(document.overrides);
 }
 
 /**
  * Restores the edit session once on mount and keeps it saved. A share hash wins over the
- * autosave. Share text in either that the share codec cannot read is ignored with a toast, never a
- * crash. A hash that is not share text, such as the `#overview` a docs search hit carries, is a
- * section anchor and is dropped without a toast. Each settled change rewrites the hash with
- * `history.replaceState`, so the share link is always the address, and the autosave with the
- * same text. A pristine session clears both. A
- * session the share codec refuses, such as one too large to share, writes neither: both keep the
- * last good text, and a toast says so once until the session fits again.
+ * autosave. A share link the visitor opened over other saved edits is one undo step from them,
+ * and a toast says so. Share text in either that the share codec cannot read is ignored with a
+ * toast, never a crash. A hash that is not share text, such as the `#overview` a docs search hit
+ * carries, is a section anchor and is dropped without a toast. Each settled change rewrites the
+ * hash with `history.replaceState`, so the share link is always the address, and the autosave
+ * with the same text. A pristine session clears both. A session the share codec refuses, such as
+ * one too large to share, writes neither: both keep the last good text, and a toast says so once
+ * until the session fits again.
  *
  * A share link that arrives in the open tab, pasted into the address bar or picked from the
  * bookmarks, opens over the session as one undo step. A toast says so when it replaces edits. The
@@ -154,30 +173,28 @@ export function useStudioPersistence(
   useEffect(() => {
     const fragment = window.location.hash.slice(1);
     const hash = isShareFragment(fragment) ? fragment : "";
-    let loaded: StudioDocument | undefined;
-    if (hash !== "") {
-      loaded = decodeShare(hash);
-      if (loaded === undefined) {
-        toastUnreadableLink("The studio opened without them.");
-      }
+    const linked = hash === "" ? undefined : decodeShare(hash);
+    if (hash !== "" && linked === undefined) {
+      toastUnreadableLink("The studio opened without them.");
     }
-    if (loaded === undefined) {
-      const saved = readAutosave();
-      if (saved !== null) {
-        loaded = decodeShare(saved);
-        if (loaded === undefined) {
-          studioToasts.add({
-            type: "warning",
-            title: "Your saved edits could not be read",
-            description: "They may be from an older studio. The studio opened without them.",
-          });
-        }
-      }
+    const autosave = readAutosave();
+    const saved = autosave === null ? undefined : decodeShare(autosave);
+    if (linked === undefined && autosave !== null && saved === undefined) {
+      studioToasts.add({
+        type: "warning",
+        title: "Your saved edits could not be read",
+        description: "They may be from an older studio. The studio opened without them.",
+      });
     }
-    if (loaded !== undefined) {
+    const loaded = linked ?? saved;
+    if (linked !== undefined && saved !== undefined && autosave !== hash && isOpenedAddress()) {
+      dispatch({ type: "replace", document: saved });
+      dispatch({ type: "open", document: linked });
+      toastReplacedEdits();
+    } else if (loaded !== undefined) {
       dispatch({ type: "replace", document: loaded });
-      restoring.current = true;
     }
+    restoring.current = loaded !== undefined;
     // An opening share hash stays on the address until the first write; any other hash goes.
     shared.current = hash !== "" && loaded !== undefined ? hash : undefined;
     restored.current = true;
@@ -232,10 +249,7 @@ export function useStudioPersistence(
       return;
     }
     if (!isPristine(document, opening)) {
-      studioToasts.add({
-        title: "The link's edits are open",
-        description: "Undo brings back the edits they replaced.",
-      });
+      toastReplacedEdits();
     }
     dispatch({ type: "open", document: linked });
   });

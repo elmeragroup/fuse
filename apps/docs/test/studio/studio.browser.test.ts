@@ -37,6 +37,16 @@ function themeBar(page: Page): Locator {
   return page.getByRole("group", { name: "Theme toolbar", exact: true });
 }
 
+/** Picks a base theme by name, and returns the address once its share link is written. */
+async function pickBaseTheme(page: Page, name: string): Promise<string> {
+  const before = new URL(page.url()).hash;
+  await page.getByRole("button", { name: /^Base theme:/u }).click();
+  await page.getByRole("menu").getByRole("menuitemradio", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.waitForFunction((hash) => window.location.hash !== hash, before);
+  return page.url();
+}
+
 /** Whether `control`'s top sits at or below `bar`'s bottom edge. */
 function clearBelow(control: Box, bar: Box): boolean {
   return control.y >= bar.y + bar.height - 0.5;
@@ -460,16 +470,8 @@ describe("theme studio", () => {
       await closeContext(context);
     });
     const baseTheme = page.getByRole("button", { name: /^Base theme:/u });
-    const pick = async (name: string): Promise<string> => {
-      const before = new URL(page.url()).hash;
-      await baseTheme.click();
-      await page.getByRole("menu").getByRole("menuitemradio", { name, exact: true }).click();
-      await page.keyboard.press("Escape");
-      await page.waitForFunction((hash) => window.location.hash !== hash, before);
-      return page.url();
-    };
-    const link = await pick("Neutral");
-    const edited = await pick("Company");
+    const link = await pickBaseTheme(page, "Neutral");
+    const edited = await pickBaseTheme(page, "Company");
     expect(await baseTheme.textContent()).toContain("Neutral · Company");
 
     // An address that differs only by its fragment stays in the document, as a pasted one does.
@@ -512,5 +514,24 @@ describe("theme studio", () => {
     await artboard(page, "Twin · Dense").waitFor({ state: "visible" });
     await part.hover();
     await expect.poll(async () => labels.count()).toBe(0);
+  });
+
+  it("opens a share link in a new tab, one Undo from the saved edits it replaced", async () => {
+    const { context, page: first } = await openStudio();
+    onTestFinished(async () => {
+      await closeContext(context);
+    });
+    const link = await pickBaseTheme(first, "Neutral");
+    const edited = await pickBaseTheme(first, "Company");
+
+    const page = await context.newPage();
+    await page.goto(link, { waitUntil: "load" });
+    await artboard(page, ARTBOARDS[0]).waitFor({ state: "visible" });
+    const baseTheme = page.getByRole("button", { name: /^Base theme:/u });
+    await expect.poll(async () => baseTheme.textContent()).toContain("Neutral · Private");
+    await page.getByText("The link's edits are open", { exact: true }).waitFor();
+    await canvas(page).getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(async () => baseTheme.textContent()).toContain("Neutral · Company");
+    await expect.poll(() => page.url()).toBe(edited);
   });
 });
