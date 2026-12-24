@@ -264,6 +264,28 @@ const blurred = (model: PolarCoreModel, polar: PolarModel, tapped: boolean): Pol
   return reentered(next, (n) => ({ ...current, n, order: "slot-first", entry: true }));
 };
 
+/**
+ * Forgets a series that new data dropped from the config, as the cartesian core does: the active
+ * point and the current option go to every series, and stay there when the series comes back. Data
+ * that empties also clears the active option and the pin.
+ */
+const rederived = (model: PolarCoreModel, polar: PolarModel): PolarCoreModel => {
+  const kept = (key: string | null): string | null => (seriesIndex(polar, key) === -1 ? null : key);
+  const near = kept(model.near);
+  const last = model.options.at(-1);
+  const focus = last === undefined ? null : kept(last.focus);
+  const revised = last !== undefined && focus !== last.focus;
+  const carried =
+    near === model.near && !revised
+      ? model
+      : {
+          ...model,
+          near,
+          options: revised ? [...model.options.slice(0, -1), { ...last, focus }] : model.options,
+        };
+  return polar.empty ? patched(carried, polar, Point.empty(carried)) : carried;
+};
+
 /** The step for one message. */
 const stepOfMessage = (model: PolarCoreModel, props: PolarCoreProps, message: PolarCoreMessage): Stepped => {
   const { polar } = props;
@@ -338,7 +360,7 @@ const stepOfMessage = (model: PolarCoreModel, props: PolarCoreProps, message: Po
           : { ...model, tooltip: { ...model.tooltip, seen: message.seen } }
       );
     case "Rederived":
-      return plain(message.polar.empty ? patched(model, polar, Point.empty(model)) : model);
+      return plain(rederived(model, message.polar));
   }
 };
 
