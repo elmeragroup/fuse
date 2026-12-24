@@ -26,6 +26,8 @@ import type { TrackedPointer } from "@elmeragroup/fuse-core/components/chart/lay
 import { subscribeNever } from "../../hooks/use-client-mount";
 import { createDrawGate } from "./chart-draw-gate";
 import type { DrawGate } from "./chart-draw-gate";
+import { createTapLift } from "./chart-tap-lift";
+import type { TapLift } from "./chart-tap-lift";
 
 /** The pointer and key rate state. */
 export type ChartSnapshot = {
@@ -103,6 +105,8 @@ export type ChartStore = {
   readonly track: (x: number, y: number, type: string, time: number) => void;
   /** Whether the plot's parts may draw, which `openDrawing` sets once. */
   readonly drawing: DrawGate;
+  /** The touch or pen lift that just acted, and whether a press on the plot or the popup moves focus. */
+  readonly lift: TapLift;
 };
 
 const INITIAL: ChartSnapshot = {
@@ -141,6 +145,7 @@ export function createChartStore(defaultActive: number | null = null): ChartStor
     initial,
     activeWrites: () => activeWrites,
     drawing: createDrawGate(),
+    lift: createTapLift(),
     pointer: () => last,
     track(x, y, type, time) {
       last = trackPointer(last, x, y, type, time);

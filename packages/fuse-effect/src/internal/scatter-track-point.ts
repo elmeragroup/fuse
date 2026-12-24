@@ -21,6 +21,7 @@ import {
   focusOption,
   listenFocus,
   listenPopupOut,
+  listenPopupPress,
   optionKey,
 } from "./chart-surface-input";
 import { scatterDomainsOf } from "./scatter-draw";
@@ -226,6 +227,7 @@ export const TrackScatterPoint = Mount.makeStream(
           figure?.addEventListener("pointerover", onPopupOver, options);
           figure?.addEventListener("pointermove", onPopupMove, options);
           listenPopupOut(figure, surface, popupOf, onPopupOut, listening.signal);
+          listenPopupPress(figure, popupOf, () => current.pinned, tap, listening.signal);
           figure?.addEventListener("pointerdown", onPopupDown, options);
           figure?.addEventListener("pointerup", onPopupUp, options);
         }).pipe(

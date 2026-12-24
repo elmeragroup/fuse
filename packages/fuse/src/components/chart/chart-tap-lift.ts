@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import type { MouseEvent } from "react";
 
 /**
@@ -11,14 +10,17 @@ import type { MouseEvent } from "react";
  * its mousedown, before its click picks or pins, so the focus activates nothing and the click
  * reads the pin as it was. The guard starts at the mousedown and ends with that task. A scrub
  * sends no mousedown and no click, so a later Tab or Shift+Tab behaves as a keyboard's does whether
- * or not a click came. Chart's and ScatterChart's surfaces both keep one.
+ * or not a click came. Chart's and ScatterChart's stores both keep one.
  */
 export type TapLift = {
   /** A press landed, or the surface went away mid-press, which ends the record. */
   readonly press: () => void;
   /** A touch or pen lift acted. */
   readonly lift: () => void;
-  /** A mousedown reached the surface, a mouse press's or a tap's, which moves focus in its task. */
+  /**
+   * A mousedown reached the surface, a mouse press's or a tap's, or its Root's pinned popup, which
+   * moves focus in its task.
+   */
   readonly mouseDown: () => void;
   /** Whether focus that moves now is a press's own, in the task of its mousedown. */
   readonly tapFocus: () => boolean;
@@ -37,7 +39,7 @@ export type TapLift = {
  *
  * @returns The record, with no lift.
  */
-function createTapLift(): TapLift {
+export function createTapLift(): TapLift {
   let lifted = false;
   let focusing = false;
   return {
@@ -64,14 +66,4 @@ function createTapLift(): TapLift {
       return !compatibility;
     },
   };
-}
-
-/**
- * A surface's lift record for its life.
- *
- * @returns The record.
- */
-export function useTapLift(): TapLift {
-  const [lift] = useState(createTapLift);
-  return lift;
 }

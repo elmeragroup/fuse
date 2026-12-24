@@ -760,6 +760,26 @@ describe("the pinned popup", () => {
     await pollFrames(() => [clicks.length, open()], [2, false]);
   });
 
+  it("stays pinned on a press on the popup, which takes focus off the option", async () => {
+    // Oracle: React Fuse's Tooltip documentation, where the popup stays while the pointer is in it.
+    await mountRest();
+    const surface = page.getByRole("listbox");
+    const shown = () => [popup()?.hasAttribute("data-open"), surface.element().hasAttribute("data-pinned")];
+    await userEvent.click(surface, {
+      position: { x: slotPoint(0)[0] - surfaceBox().left, y: slotPoint(0)[1] - surfaceBox().top },
+    });
+    await pollFrames(shown, [true, true]);
+    // The fixture's precondition: the option has focus, so the press below blurs it.
+    await pollFrames(() => document.activeElement?.role, "option");
+    await settled();
+    const box = popup();
+    if (box === null) throw new Error("no popup");
+    await userEvent.click(box);
+    await pollFrames(() => document.activeElement === document.body, true);
+    await nextFrames(2);
+    expect(shown()).toEqual([true, true]);
+  });
+
   it("closes, and lets go of its slot, on a press outside the chart", async () => {
     // Oracle: React Fuse's dismissal suite, which closes a pinned popup on a press outside the chart.
     await mountRest();

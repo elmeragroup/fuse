@@ -20,7 +20,6 @@ import {
 import type { ScatterPointer } from "@elmeragroup/fuse-core/dom/chart/chart-scatter-pick";
 
 import { listboxProps, StatusRegion, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
-import { useTapLift } from "./chart-tap-lift";
 import { useScatterFrame, useScatterRoot, useWalkPlace, walkOf } from "./scatter-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";
 import { useScatterStore } from "./scatter-chart-store";
@@ -99,7 +98,7 @@ export function ScatterSurface({
    * between the press and its lift.
    */
   const pressing = useRef(false);
-  const lift = useTapLift();
+  const { lift } = store;
   const frame = useScatterFrame(context);
   const pinned = useScatterStore(store, (snapshot) => snapshot.pinned);
   const { place, focus } = useWalkPlace(context);

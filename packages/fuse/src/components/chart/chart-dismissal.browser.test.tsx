@@ -148,6 +148,24 @@ describe("the one dismissal", () => {
     await expect.poll(popupOpen).toBe(false);
     expect(active(host)).toBe(false);
   });
+
+  it("stays pinned on a press on the popup, which takes focus off the option", async () => {
+    // Oracle: the Tooltip's documentation, where the popup stays while the pointer is inside it.
+    const { host } = renderThemed(<Plot data={ROWS} />);
+    const [first] = bars(host);
+    if (first === undefined) throw new Error("no bar");
+    const listbox = host.querySelector('[role="listbox"]');
+    await userEvent.click(...over(host, first));
+    await expect.poll(() => [popupOpen(), listbox?.hasAttribute("data-pinned")]).toEqual([true, true]);
+    // The fixture's precondition: the option has focus, so the press below blurs it.
+    await expect.poll(() => document.activeElement?.role).toBe("option");
+    const box = document.querySelector('[data-slot="chart-tooltip"]');
+    if (box === null) throw new Error("no popup");
+    await userEvent.click(box);
+    await expect.poll(() => listbox?.contains(document.activeElement)).toBe(false);
+    await nextFrames(2);
+    expect([popupOpen(), listbox?.hasAttribute("data-pinned")]).toEqual([true, true]);
+  });
 });
 
 describe("a pin on data that empties", () => {
