@@ -75,9 +75,10 @@ import { firstOperator } from "./filter-fields";
  * The field the user works with and the overlay that holds it, or will: the add menu for a drill
  * or a value submenu, the value popover for a chip's editor. An editor asked for while the add menu
  * is open is `queued`. It opens once the menu has closed and returned focus, since opened earlier,
- * focus-out would close it again. Every request replaces the record, so a newer one wins and
- * `close()` cancels a queued one. An overlay that finishes its exit clears the record only while it
- * still holds it, so a field opened during that exit stays active.
+ * focus-out would close it again. A drill is `queued` when Base UI ignored the menu's open. The Root
+ * then opens the menu once the `close()` before it has rendered. Every request replaces the record,
+ * so a newer one wins and `close()` cancels a queued one. An overlay that finishes its exit clears
+ * the record only while it still holds it, so a field opened during that exit stays active.
  */
 type Intent = { readonly field: string; readonly owner: "menu" | "value"; readonly queued: boolean } | null;
 
@@ -581,7 +582,11 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     }
     setIntent({ field: fieldId, owner: "value", queued: false });
     setGhost((current) => (current?.id === fieldId ? current : null));
-    setFocusRequest(valueHandle.isOpen ? editKey(fieldId) : null);
+    // When `close()` ran earlier in the same tick, the popover never renders closed, and Base UI runs
+    // no initial focus then either. The DOM says whether it still shows, since `editing` is stale in a
+    // callback an earlier render made.
+    const shown = [...overlays.current.value].some((popup) => popup.hasAttribute("data-open"));
+    setFocusRequest(valueHandle.isOpen || shown ? editKey(fieldId) : null);
     if (via === "code") {
       valueHandle.open(valueId);
     }
@@ -662,6 +667,28 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     setIntent({ field: fieldId, owner: "menu", queued: false });
     setFocusRequest(drillKey(fieldId));
   };
+
+  /** Opens the add menu on a drilled field, or queues the drill when Base UI ignores the open. */
+  const openMenuOn = (fieldId: string) => {
+    // Without a mounted Trigger the menu has no anchor, and Base UI throws for the unknown id.
+    menuHandle.open(latestTrigger()?.id ?? "data-table-filter-trigger");
+    if (!menuHandle.isOpen && contentRegistered.current) {
+      setIntent({ field: fieldId, owner: "menu", queued: true });
+    }
+  };
+
+  // Base UI's Menu checks a request to open against its last render. When code opened the menu, it
+  // ignores another open from code in the same tick as a `close()`, since it last rendered open. This
+  // effect runs once the close has rendered.
+  useLayoutEffect(() => {
+    if (intent?.owner !== "menu" || !intent.queued) {
+      return;
+    }
+    const trigger = latestTrigger();
+    if (trigger !== undefined) {
+      menuHandle.open(trigger.id);
+    }
+  });
 
   const value: DataTableFilterContextValue = {
     state: { filters, chips, editing, drilled },
@@ -757,8 +784,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         }
         drill(fieldId, "edit");
         if (!menuHandle.isOpen) {
-          // Without a mounted Trigger the menu has no anchor, and Base UI throws for the unknown id.
-          menuHandle.open(latestTrigger()?.id ?? "data-table-filter-trigger");
+          openMenuOn(fieldId);
         }
       },
       close: () => {
@@ -830,7 +856,7 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         // The menu's own field goes. A queued editor opens now that the menu returned focus, and
         // writes its own record.
         setIntent((current) => (current?.owner === "menu" || current?.queued === true ? null : current));
-        if (intent?.queued === true) {
+        if (intent?.owner === "value" && intent.queued) {
           enterEditor(intent.field, "code");
         }
       },
