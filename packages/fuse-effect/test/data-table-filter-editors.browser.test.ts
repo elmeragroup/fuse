@@ -576,6 +576,33 @@ describe("DataTableFilter value popover", () => {
     await expect.poll(() => popoverOpen("Customer")).toBe(true);
     await expect.poll(() => focusIs("textbox", "Customer")).toBe(true);
   });
+
+  it("opens in the same place from a closed bar and on the press that closes the add menu", async () => {
+    mountSuiteOrders({ initial: STATUS_THREE });
+    const openPopover = async () => {
+      await userEvent.click(roleNamed("button", "Paid, Pending +1"));
+      await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
+      await settleOpen();
+      const { left, top } = roleNamed("dialog", "Status").getBoundingClientRect();
+      return { left, top };
+    };
+    const fromClosed = await openPopover();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => popoverOpen("Status")).toBe(false);
+    await openMenu();
+    expect(await openPopover()).toEqual(fromClosed);
+    await expect.poll(menuOpen).toBe(false);
+  });
+
+  it("gives way to the add menu on a press on the Trigger, with focus in the menu's search", async () => {
+    mountSuiteOrders({ initial: STATUS_THREE });
+    await userEvent.click(roleNamed("button", "Paid, Pending +1"));
+    await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
+    await settleOpen();
+    await openMenu();
+    await expect.poll(() => popoverOpen("Status")).toBe(false);
+    expect(menuOpen()).toBe(true);
+  });
 });
 
 describe("DataTableFilter date editor slot", () => {
