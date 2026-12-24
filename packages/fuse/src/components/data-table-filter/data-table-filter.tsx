@@ -74,11 +74,11 @@ import { firstOperator } from "./filter-fields";
 /**
  * The field the user works with and the overlay that holds it, or will: the add menu for a drill
  * or a value submenu, the value popover for a chip's editor. An editor asked for while the add menu
- * is open is `queued`. It opens once the menu has closed and returned focus, since opened earlier,
- * focus-out would close it again. A drill is `queued` when Base UI ignored the menu's open. The Root
- * then opens the menu once the `close()` before it has rendered. Every request replaces the record,
- * so a newer one wins and `close()` cancels a queued one. An overlay that finishes its exit clears
- * the record only while it still holds it, so a field opened during that exit stays active.
+ * is on the page is `queued`. It opens once the menu has closed and returned focus, since opened
+ * earlier, focus-out would close it again. A drill is `queued` when Base UI ignored the menu's open.
+ * The Root then opens the menu once the `close()` before it has rendered. Every request replaces the
+ * record, so a newer one wins and `close()` cancels a queued one. An overlay that finishes its exit
+ * clears the record only while it still holds it, so a field opened during that exit stays active.
  */
 type Intent = { readonly field: string; readonly owner: "menu" | "value"; readonly queued: boolean } | null;
 
@@ -690,6 +690,25 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     }
   });
 
+  /**
+   * Closes one overlay. An overlay on the page plays an exit, which settles it. One that this tick
+   * opened, or whose Content has gone, plays none, so this drops the field it would have shown.
+   *
+   * @returns Whether an exit follows.
+   */
+  const closeOverlay = (kind: OverlayKind): boolean => {
+    (kind === "menu" ? menuHandle : valueHandle).close();
+    if (overlays.current[kind].size > 0) {
+      return true;
+    }
+    if (kind === "menu") {
+      setDrilled(null);
+    } else {
+      setEditRequest(null);
+    }
+    return false;
+  };
+
   const value: DataTableFilterContextValue = {
     state: { filters, chips, editing, drilled },
     actions: {
@@ -753,8 +772,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         pendingFocus.current = { trigger: true };
         discardDrafts(null);
         setIntent(null);
-        menuHandle.close();
-        valueHandle.close();
+        closeOverlay("menu");
+        closeOverlay("value");
         commit(() => []);
       },
       edit: (fieldId) => {
@@ -770,10 +789,10 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         // The table can hold a filter whose chip has not rendered yet, as when one handler applies it and
         // edits it. That chip has no Value to open on, so a field without a list opens in the add menu.
         if (shows(chipsOf(current)) && (shows(chips) || latestOf(values.current, fieldId) !== undefined)) {
-          // With the menu open or still settling a queued edit, this one replaces any queued edit.
-          if (menuHandle.isOpen || intent?.queued === true) {
+          // A menu on the page returns focus as its exit ends, so the editor waits for that. A newer
+          // edit replaces a waiting one.
+          if (closeOverlay("menu")) {
             setIntent({ field: fieldId, owner: "value", queued: true });
-            menuHandle.close();
             return;
           }
           enterEditor(fieldId, "code");
@@ -782,6 +801,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
         if (isListField(field)) {
           return;
         }
+        // The menu can open at once. Its editor takes focus, which the closing popover then leaves there.
+        closeOverlay("value");
         drill(fieldId, "edit");
         if (!menuHandle.isOpen) {
           openMenuOn(fieldId);
@@ -790,8 +811,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       close: () => {
         applyDrafts();
         setIntent(null);
-        menuHandle.close();
-        valueHandle.close();
+        closeOverlay("menu");
+        closeOverlay("value");
       },
     },
     meta: {

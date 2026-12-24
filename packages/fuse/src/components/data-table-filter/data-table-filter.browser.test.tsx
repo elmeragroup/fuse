@@ -1042,6 +1042,65 @@ describe("DataTableFilter value popover", () => {
     }
   );
 
+  it.each([
+    ["status", "amount", "once the first is open", "textbox", "Minimum"],
+    ["status", "amount", "in one tick", "textbox", "Minimum"],
+    ["amount", "status", "in one tick", "combobox", "Search Status"],
+  ] as const)(
+    "shows only the last editor for edit() on %s, then %s, %s",
+    async (first, last, when, role, name) => {
+      const { Capture, act } = captureActions();
+      renderOrders({
+        initial: STATUS_THREE,
+        children: (
+          <>
+            <DataTableFilter.Bar />
+            <DataTableFilter.Content />
+            <DataTableFilter.ValueContent />
+            <Capture />
+          </>
+        ),
+      });
+      act().edit(first);
+      if (when === "once the first is open") {
+        await expect.poll(() => focusIs("combobox", "Search Status")).toBe(true);
+        await finishMotion();
+      }
+      act().edit(last);
+      await expect.poll(() => focusIs(role, name)).toBe(true);
+      await expect.poll(() => page.getByRole("dialog").elements().length).toBe(1);
+    }
+  );
+
+  it.each([
+    [
+      "status",
+      "Remove Status filter",
+      () => page.getByRole("group", { name: "Status filter" }).query() === null,
+    ],
+    ["amount", "Filter", () => focusIs("searchbox", "Search fields")],
+  ] as const)(
+    "leaves nothing of edit() on %s behind when close() follows in one tick, so a press on %s works",
+    async (field, button, works) => {
+      const { Capture, act } = captureActions();
+      renderOrders({
+        initial: STATUS_THREE,
+        children: (
+          <>
+            <DataTableFilter.Bar />
+            <DataTableFilter.Content />
+            <DataTableFilter.ValueContent />
+            <Capture />
+          </>
+        ),
+      });
+      act().edit(field);
+      act().close();
+      await userEvent.click(page.getByRole("button", { name: button, exact: true }));
+      await expect.poll(works).toBe(true);
+    }
+  );
+
   it("reveals the pressed Value of a chip wider than the strip", async () => {
     renderOrders({
       initial: [

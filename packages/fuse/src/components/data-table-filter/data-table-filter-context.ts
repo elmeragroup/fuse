@@ -87,11 +87,11 @@ export type DataTableFilterContextValue = {
     /** Removes every filter and moves focus to the Trigger. */
     readonly clear: () => void;
     /**
-     * Opens a field's editor. A field with a chip opens in the value popover, after the add menu
-     * has closed if it is open. A text, number or date field with no chip opens in place in the
-     * add menu, which opens if it is closed. An option or boolean field with no chip does nothing,
-     * since its values open from the menu's own row, and so does a toggle that is on, which has no
-     * editor.
+     * Opens a field's editor, and the last call wins. A field with a chip opens in the value
+     * popover, after the add menu has closed if it is open. A text, number or date field with no
+     * chip opens in place in the add menu, which opens if it is closed, and the value popover closes
+     * if it is open. An option or boolean field with no chip does nothing, since its values open from
+     * the menu's own row, and so does a toggle that is on, which has no editor.
      */
     readonly edit: (fieldId: string) => void;
     /** Closes the add menu and the value popover. */
