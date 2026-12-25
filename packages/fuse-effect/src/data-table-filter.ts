@@ -152,7 +152,12 @@
  * - `parseColumnFilters` takes the map `fields` returns and returns `FilterEntry` values, where
  *   React Fuse's entry passes core's parser through, typed with `FilterFieldMap` and
  *   `DataTableFilterEntry`. So a map whose icons are not view functions fails to compile here.
- * - Give two filters in one view their own `key`, as two kit components need.
+ * - Two bars over one state, such as one for phones and one for desktop, are two `view`s, where
+ *   React Fuse draws two `Bar`s in one Root. Each needs its own `key`, as two kit components do.
+ *   `State.open` names the view that draws the overlay in its `view` key, so an overlay opens only
+ *   in the bar it was opened from, as in React Fuse. An overlay whose view leaves the page moves to
+ *   a view that is left, with its draft. One whose view is hidden with `display: none` moves to the
+ *   first view that shows.
  * - A press outside the value popover reaches the filter through the kit's dialog, which can
  *   deliver its close after a later press on another chip's Value. A script `click()` on the strip
  *   in a tap's `pointerup` handler can then close the popover the tap opened. React Fuse's popover
@@ -307,7 +312,13 @@ export type Parts<Row, Msg> = {
  * @template Msg - The message the view sends.
  */
 export type ViewOptions<Row, Msg> = {
-  /** Names the filter's reader and the components inside it. Give two filters in one view their own. */
+  /**
+   * Names the filter's reader and the components inside it. Give two filters in one view their own.
+   *
+   * It also names the view in the state. Give each of two views over one state its own, such as
+   * `"phone"` and `"desktop"`, so an overlay opens only in the bar the user pressed. Views that share
+   * a name, or have none, each draw the open overlay.
+   */
   readonly key?: string | undefined;
   readonly fields: Fields<Row>;
   readonly state: State;

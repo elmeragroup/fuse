@@ -30,7 +30,8 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 
 import { fieldOf } from "./filter-fields";
 import type { DateField, Field, Fields } from "./filter-fields";
-import type { Intent, State } from "./filter-state";
+import { Intent, isDrawnBy, movedTo } from "./filter-state";
+import type { Open, State } from "./filter-state";
 
 /**
  * One chip: a filter, or the ghost of one whose editor emptied it while its value popover stays
@@ -114,7 +115,20 @@ export type ValuesFooterOptions = {
 export type FilterContext<Row, Msg> = {
   readonly h: Html.H<Msg>;
   readonly map: Fields<Row>;
+  /** The state, with `open` only while this view draws the overlay. */
   readonly state: State;
+  /**
+   * What the views of one state read to keep its open overlay in one of them, or `null` when there is
+   * nothing to decide: none is open, or it names no view and this view has no `key`.
+   */
+  readonly placement: {
+    /** This view's `key`. */
+    readonly view: string | undefined;
+    /** The open overlay, whether or not this view draws it. */
+    readonly open: NonNullable<Open>;
+    /** The message that moves the overlay, as it is, to the view with this `key`. */
+    readonly moveTo: (view: string | undefined) => Msg;
+  } | null;
   /** The filters the fields admit, in chip order. */
   readonly filters: ReadonlyArray<DataTableFilterEntry>;
   /** The chips, the ghost in its place. */
@@ -122,6 +136,7 @@ export type FilterContext<Row, Msg> = {
   /** The id of the chip whose value popover is open, or `null`. */
   readonly editing: string | null;
   readonly facets: FacetReader;
+  /** Wraps an intent in the consumer's message. An overlay it opens names this view. */
   readonly toMsg: (intent: Intent) => Msg;
   readonly locale: SupportedLocale;
   readonly format: (key: DataTableFilterStringKey, vars?: Record<string, string | number>) => string;
@@ -148,6 +163,7 @@ export type FilterContext<Row, Msg> = {
 
 /** What `contextOf` reads from the view's options. */
 export type ContextInput<Row, Msg> = {
+  readonly key?: string | undefined;
   readonly fields: Fields<Row>;
   readonly state: State;
   readonly facets?: AnyFilterFacets | undefined;
@@ -169,6 +185,12 @@ const clientOf = (facets: AnyFilterFacets | undefined): ClientFacets | undefined
         range: (fieldId) => (Object.hasOwn(facets, fieldId) ? facets[fieldId]?.range : undefined),
       };
 
+/** An intent from the view with this `key`: a request to open an overlay names the view. */
+const sentFrom = (view: string | undefined, intent: Intent): Intent =>
+  view !== undefined && intent._tag === "OpenChanged" && intent.open !== null
+    ? Intent.OpenChanged({ open: { ...intent.open, view } })
+    : intent;
+
 /**
  * Resolves one render's context.
  *
@@ -186,7 +208,11 @@ export const contextOf = <Row, Msg>(
   locale: SupportedLocale,
   id: (name: string) => string
 ): FilterContext<Row, Msg> => {
-  const { fields: map, state } = input;
+  const { fields: map, key: view } = input;
+  const anywhere = input.state.open;
+  // Every part reads the overlay from here, so a view the overlay does not name draws it nowhere.
+  const state: State =
+    anywhere === null || isDrawnBy(anywhere, view) ? input.state : { ...input.state, open: null };
   const strings = new LocalizedStringFormatter(locale, dataTableFilterStrings);
   const filters = parseColumnFilters(state.filters, map);
   const open = state.open;
@@ -206,11 +232,19 @@ export const contextOf = <Row, Msg>(
     h,
     map,
     state,
+    placement:
+      anywhere === null || (view === undefined && anywhere.view === null)
+        ? null
+        : {
+            view,
+            open: anywhere,
+            moveTo: (next) => input.toMsg(Intent.OpenChanged({ open: movedTo(anywhere, next) })),
+          },
     filters,
     chips,
     editing,
     facets: createFacetReader(map, input.serverFacets, clientOf(input.facets)),
-    toMsg: input.toMsg,
+    toMsg: (intent) => input.toMsg(sentFrom(view, intent)),
     locale,
     format,
     formatOperator: (operator, kind, fieldId) => {

@@ -686,6 +686,11 @@ const drawNumberEditor = <Row, Msg>(
           names.map((name, index) => {
             const value = [low, high][index] ?? "";
             const marked = invalid && index === lastEdited;
+            const edited = session.draft?.edited === true && index === lastEdited;
+            const input = (index === 0 ? h.input.attrs(FIRST) : h.input).attr(
+              "data-last-edited",
+              edited ? "" : undefined
+            );
             return NumberField(h, {
               // By place, not by the localized label, so a locale change keeps the focused input.
               key: `number:${session.fieldId}:${target}:${String(index)}`,
@@ -710,7 +715,7 @@ const drawNumberEditor = <Row, Msg>(
                       .group(h.div)
                       .children(
                         parts.input(
-                          (index === 0 ? h.input.attrs(FIRST) : h.input).on(
+                          input.on(
                             "keydown",
                             ({ key, composing }) =>
                               key === "Enter" && !composing

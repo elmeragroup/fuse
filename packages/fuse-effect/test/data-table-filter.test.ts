@@ -421,6 +421,7 @@ describe("DataTableFilter overlays", () => {
     expect(results[2]?.state.open).toMatchObject({ kind: "field", fieldId: "customer", query: "cu" });
     expect(last(results).state.open).toEqual({
       kind: "add",
+      view: null,
       query: "cu",
       fromEditor: true,
       selectQuery: false,
@@ -441,6 +442,7 @@ describe("DataTableFilter overlays", () => {
       DataTableFilter.update(FIELDS, drilled, Intent.OpenChanged({ open: { kind: "add" } })).state.open
     ).toEqual({
       kind: "add",
+      view: null,
       query: "Amount",
       fromEditor: true,
       selectQuery: true,
@@ -449,6 +451,20 @@ describe("DataTableFilter overlays", () => {
     expect(DataTableFilter.update(FIELDS, start, Intent.EditRequested({ fieldId: "tags" })).state).toBe(
       start
     );
+  });
+
+  it("keeps an editor code asks for in the view whose overlay is open, unless the request names another", () => {
+    const phone = Intent.OpenChanged({ open: { kind: "add", view: "phone" } });
+    const start = DataTableFilter.makeState(FIELDS, [PAID]);
+    const openAfter = (intent: DataTableFilter.Intent) => last(run(start, phone, intent)).state.open;
+    expect(openAfter(Intent.EditRequested({ fieldId: "status" }))).toMatchObject({
+      kind: "chip",
+      view: "phone",
+    });
+    expect(openAfter(Intent.EditRequested({ fieldId: "amount", view: "desktop" }))).toMatchObject({
+      kind: "field",
+      view: "desktop",
+    });
   });
 
   it("pins the values picked as a list opens", () => {
@@ -599,7 +615,7 @@ describe("DataTableFilter overlays", () => {
   it("decodes a state saved before the overlays held sessions", () => {
     expect(Schema.decodeSync(DataTableFilter.State)({ filters: [], open: { kind: "add" } })).toEqual({
       filters: [],
-      open: { kind: "add", query: "", fromEditor: false, selectQuery: false },
+      open: { kind: "add", view: null, query: "", fromEditor: false, selectQuery: false },
     });
   });
 });
@@ -615,6 +631,7 @@ const SavedChip = {
 describe("DataTableFilter saved drafts", () => {
   it("decodes a session saved before drafts recorded their filter and lists their order and operator", () => {
     expect(Schema.decodeSync(DataTableFilter.State)({ filters: [], open: SavedChip }).open).toMatchObject({
+      view: null,
       order: null,
       held: null,
       draft: { operator: "contains", values: ["nord"], seen: null },
@@ -774,7 +791,13 @@ describe("DataTableFilter toggle picks", () => {
       DataTableFilter.Intent.OpenChanged({ open: { kind: "add" } })
     );
     expect(result.applied).toBe(false);
-    expect(result.state.open).toEqual({ kind: "add", query: "", fromEditor: false, selectQuery: false });
+    expect(result.state.open).toEqual({
+      kind: "add",
+      view: null,
+      query: "",
+      fromEditor: false,
+      selectQuery: false,
+    });
   });
 });
 

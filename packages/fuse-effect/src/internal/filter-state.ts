@@ -94,12 +94,19 @@ export const Ghost = Schema.Struct({ value: FilterValueSchema, index: Schema.Nat
 export type Ghost = typeof Ghost.Type;
 
 /**
+ * The view that draws an open overlay, by the `key` it has in `DataTableFilter.view`, or `null` for
+ * an overlay no view is named for, such as one a view without a `key` opened.
+ */
+const OverlayView = withDecodingDefault(Schema.NullOr(Schema.String), null);
+
+/**
  * The add menu, with its field search, whether it came back from a field's editor, whose Back puts
  * focus in the search again, and whether the search's text is then selected, after Back from a
  * drill `EditRequested` opened.
  */
 const AddOpen = Schema.Struct({
   kind: Schema.Literal("add"),
+  view: OverlayView,
   query: withDecodingDefault(Schema.String, ""),
   fromEditor: withDecodingDefault(Schema.Boolean, false),
   selectQuery: withDecodingDefault(Schema.Boolean, false),
@@ -130,6 +137,7 @@ const Held = withDecodingDefault(Schema.NullOr(Operator), null);
 const FieldOpen = Schema.Struct({
   kind: Schema.Literal("field"),
   fieldId: Schema.String,
+  view: OverlayView,
   operatorOpen: Schema.Boolean,
   query: withDecodingDefault(Schema.String, ""),
   origin: withDecodingDefault(Schema.Literals(["list", "edit"]), "list"),
@@ -149,6 +157,7 @@ const FieldOpen = Schema.Struct({
 const ChipOpen = Schema.Struct({
   kind: Schema.Literal("chip"),
   fieldId: Schema.String,
+  view: OverlayView,
   operatorOpen: Schema.Boolean,
   pinned: withDecodingDefault(Schema.Array(Schema.String), []),
   order: ListOrder,
@@ -160,12 +169,19 @@ const ChipOpen = Schema.Struct({
 });
 
 /** A chip's operator list. */
-const ChipOperatorOpen = Schema.Struct({ kind: Schema.Literal("chipOperator"), fieldId: Schema.String });
+const ChipOperatorOpen = Schema.Struct({
+  kind: Schema.Literal("chipOperator"),
+  fieldId: Schema.String,
+  view: OverlayView,
+});
 
 /**
  * Which overlay of the filter is open, with what the user is doing in it: the add menu, the add
  * menu at a field, a chip's value popover, a chip's operator list, or none. Every key but `kind`,
  * `fieldId` and `operatorOpen` decodes to its default when left out.
+ *
+ * `view` is the `key` of the view that draws the overlay, for two views over one state. A view draws
+ * it only when `view` is its own `key` or `null`. It decodes to `null` when left out.
  */
 export const Open = Schema.NullOr(Schema.Union([AddOpen, FieldOpen, ChipOpen, ChipOperatorOpen]));
 
@@ -175,16 +191,30 @@ export type Open = typeof Open.Type;
 /** An open editor's session: the add menu at a field, or a chip's value popover. */
 type Session = Extract<NonNullable<Open>, { readonly kind: "field" | "chip" }>;
 
+/** The `key` of the view an overlay is asked to open in. Left out, no view is named. */
+const RequestedView = Schema.optional(Schema.String);
+
 /**
  * The overlay a view asks to open, by kind and field, or `null` to close every one. `update` keeps
- * what the user does in an overlay that stays open, and starts afresh in one that opens.
+ * what the user does in an overlay that stays open, and starts afresh in one that opens. `view` is
+ * the `key` of the view that asks, which a view with no `key` leaves out.
  */
 export const OpenRequest = Schema.NullOr(
   Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("add") }),
-    Schema.Struct({ kind: Schema.Literal("field"), fieldId: Schema.String, operatorOpen: Schema.Boolean }),
-    Schema.Struct({ kind: Schema.Literal("chip"), fieldId: Schema.String, operatorOpen: Schema.Boolean }),
-    Schema.Struct({ kind: Schema.Literal("chipOperator"), fieldId: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("add"), view: RequestedView }),
+    Schema.Struct({
+      kind: Schema.Literal("field"),
+      fieldId: Schema.String,
+      operatorOpen: Schema.Boolean,
+      view: RequestedView,
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("chip"),
+      fieldId: Schema.String,
+      operatorOpen: Schema.Boolean,
+      view: RequestedView,
+    }),
+    Schema.Struct({ kind: Schema.Literal("chipOperator"), fieldId: Schema.String, view: RequestedView }),
   ])
 );
 
@@ -249,7 +279,10 @@ const Commit = Schema.Literals(["none", "settle", "close"]);
  *   operator list, such as one whose filter a host dropped, so the filter coming back does not
  *   reopen it.
  * - `Cleared`: Clear, which ends every editor without applying its draft.
- * - `OpenChanged`: an overlay opens or closes. Leaving an editor applies its draft.
+ * - `OpenChanged`: an overlay opens or closes. Leaving an editor applies its draft. A request for the
+ *   open editor with another `view` moves it there, with its draft. A view sends one when the view
+ *   that `open` names has left the page or is hidden, and when several views would draw an overlay
+ *   that names none.
  * - `QueryChanged`: the add menu's field search.
  * - `ValueQueryChanged`: a value list's search.
  * - `FilterShown`: the applied filter an open editor drew, `null` for none, which its view sends
@@ -264,6 +297,10 @@ const Commit = Schema.Literals(["none", "settle", "close"]);
  *   first one for the open list counts.
  * - `EditRequested`: opens a field's editor from code, as React Fuse's `actions.edit`: the chip's
  *   value popover when the field has a chip, else the add menu at a text, number or date field.
+ *   `view` is the `key` of the view it opens in. Left out, it opens in the view whose overlay is
+ *   open, else in the first of the state's views in the page that is not hidden with
+ *   `display: none`. A press on a button outside the filter can close the open overlay before the
+ *   button's message arrives, and the editor then opens in that first view.
  */
 export const Intent = UiSchema.TaggedEnum({
   BooleanPicked: { fieldId: Schema.String, picked: Schema.Boolean },
@@ -292,7 +329,7 @@ export const Intent = UiSchema.TaggedEnum({
     pinned: Schema.Array(Schema.String),
     rest: Schema.Array(Schema.String),
   },
-  EditRequested: { fieldId: Schema.String },
+  EditRequested: { fieldId: Schema.String, view: RequestedView },
 });
 
 /** One of the filter's intents. */
@@ -306,6 +343,35 @@ export type Updated = {
    * typing a draft or a pick that changes nothing leaves it `false`, so the page stays.
    */
   readonly applied: boolean;
+};
+
+/**
+ * Whether the view with this `key` draws the open overlay.
+ *
+ * @param open - The open overlay.
+ * @param view - The view's `key`, if it has one.
+ * @returns Whether the overlay names the view, or names none.
+ */
+export const isDrawnBy = (open: NonNullable<Open>, view: string | undefined): boolean =>
+  open.view === null || open.view === view;
+
+/**
+ * The request that moves an open overlay to a view as it is.
+ *
+ * @param open - The open overlay.
+ * @param view - The `key` of the view it moves to, or `undefined` for one without a `key`.
+ * @returns The request.
+ */
+export const movedTo = (open: NonNullable<Open>, view: string | undefined): OpenRequest => {
+  switch (open.kind) {
+    case "add":
+      return { kind: open.kind, view };
+    case "chipOperator":
+      return { kind: open.kind, fieldId: open.fieldId, view };
+    case "field":
+    case "chip":
+      return { kind: open.kind, fieldId: open.fieldId, operatorOpen: open.operatorOpen, view };
+  }
 };
 
 /** Whether an open overlay is an editor's session. */
@@ -421,7 +487,10 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
       "fieldId" in request &&
       request.fieldId === open.fieldId;
     if (stays) {
-      return { ...from, open: { ...open, operatorOpen: request.operatorOpen } };
+      return {
+        ...from,
+        open: { ...open, operatorOpen: request.operatorOpen, view: request.view ?? null },
+      };
     }
     const settled = settle(from);
     return { ...settled, open: opened(settled, request, "list") };
@@ -431,19 +500,21 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
   const opened = (from: State, request: OpenRequest, origin: "list" | "edit"): Open => {
     if (request === null) return null;
     const previous = from.open;
+    const view = request.view ?? null;
     const menuQuery = previous?.kind === "add" || previous?.kind === "field" ? previous.query : "";
     switch (request.kind) {
       case "add": {
         const left = previous?.kind === "field" ? fieldOf(map, previous.fieldId) : undefined;
         return {
           kind: "add",
+          view,
           query: backQuery(previous, menuQuery),
           fromEditor: left !== undefined && !isListField(left),
           selectQuery: previous?.kind === "field" && previous.origin === "edit",
         };
       }
       case "chipOperator":
-        return { kind: "chipOperator", fieldId: request.fieldId };
+        return { kind: "chipOperator", fieldId: request.fieldId, view };
       case "field":
       case "chip": {
         const field = fieldOf(map, request.fieldId);
@@ -455,6 +526,7 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
           ? {
               kind: "field",
               fieldId: request.fieldId,
+              view,
               operatorOpen: request.operatorOpen,
               query: menuQuery,
               origin,
@@ -467,6 +539,7 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
           : {
               kind: "chip",
               fieldId: request.fieldId,
+              view,
               operatorOpen: request.operatorOpen,
               pinned,
               order: null,
@@ -655,21 +728,25 @@ export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Upd
       // Leaving an editor applies its draft, as React Fuse's `edit` applies every draft first.
       const settled = settle(start);
       const shown = settled.open;
+      const view = intent.view ?? open?.view ?? undefined;
       // A request for the chip already open, or for its ghost, keeps the session and the ghost's
       // place, and reveals the chip again, as each `actions.edit` does.
       if (shown?.kind === "chip" && shown.fieldId === intent.fieldId) {
-        return result({ ...settled, open: { ...shown, operatorOpen: false, reveal: shown.reveal + 1 } });
+        return result({
+          ...settled,
+          open: { ...shown, operatorOpen: false, view: view ?? null, reveal: shown.reveal + 1 },
+        });
       }
       if (findFilter(settled.filters, intent.fieldId) !== undefined) {
         return result({
           ...settled,
-          open: opened(settled, { kind: "chip", fieldId: intent.fieldId, operatorOpen: false }, "list"),
+          open: opened(settled, { kind: "chip", fieldId: intent.fieldId, operatorOpen: false, view }, "list"),
         });
       }
       if (isListField(field)) return result(settled);
       return result({
         ...settled,
-        open: opened(settled, { kind: "field", fieldId: intent.fieldId, operatorOpen: false }, "edit"),
+        open: opened(settled, { kind: "field", fieldId: intent.fieldId, operatorOpen: false, view }, "edit"),
       });
     }
   }
