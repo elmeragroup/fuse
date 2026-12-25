@@ -1012,6 +1012,36 @@ describe("DataTableFilter value popover", () => {
     expect(popoverOpen("Amount")).toBe(true);
   });
 
+  it.each([
+    ["add menu", "amount", "textbox", "Minimum"],
+    ["value popover", "status", "combobox", "Search Status"],
+  ] as const)(
+    "opens the %s with focus in its editor when edit() follows close() in one tick",
+    async (_overlay, field, role, name) => {
+      const { Capture, act } = captureActions();
+      renderOrders({
+        initial: STATUS_THREE,
+        children: (
+          <>
+            <DataTableFilter.Bar />
+            <DataTableFilter.Content />
+            <DataTableFilter.ValueContent />
+            <Capture />
+          </>
+        ),
+      });
+      act().edit(field);
+      await expect.poll(() => focusIs(role, name)).toBe(true);
+      await finishMotion();
+      const closed = active();
+
+      act().close();
+      act().edit(field);
+      // Each opening mounts its editor anew, so the old control's focus does not count.
+      await expect.poll(() => active() !== closed && focusIs(role, name)).toBe(true);
+    }
+  );
+
   it("reveals the pressed Value of a chip wider than the strip", async () => {
     renderOrders({
       initial: [
