@@ -780,8 +780,9 @@ describe("the pinned popup", () => {
     expect(shown()).toEqual([true, true]);
   });
 
-  it("closes, and lets go of its slot, on a press outside the chart", async () => {
-    // Oracle: React Fuse's dismissal suite, which closes a pinned popup on a press outside the chart.
+  it("closes, and lets go of its slot, on a press outside the chart, and opens on the return", async () => {
+    // Oracle: React Fuse's dismissal suite, which closes a pinned popup on a press outside the chart
+    // and opens it when the pointer comes back.
     await mountRest();
     await pointerTo(...slotPoint(0));
     const surface = () => document.querySelector('[data-slot="chart-surface"]');
@@ -801,6 +802,8 @@ describe("the pinned popup", () => {
       () => [positioner().matches(":popover-open"), surface()?.hasAttribute("data-pinned")],
       [false, false]
     );
+    await pointerTo(...slotPoint(0));
+    await pollFrames(() => popup()?.hasAttribute("data-open"), true);
   });
 });
 

@@ -124,8 +124,10 @@ const stepOfMessage = (
       return scatterReopen(tracked(message.type));
     case "Tracked":
       return tracked(message.type);
-    case "Dismissed":
-      return scatterDismiss(model, to);
+    case "Dismissed": {
+      const next = scatterDismiss(model, to);
+      return message.outside ? scatterReopen(next) : next;
+    }
     case "ChangedMotion":
       return model.reduced === message.reduced ? model : { ...model, reduced: message.reduced };
     case "ToggledTable":
@@ -304,7 +306,11 @@ export const ScatterCore = Html.component({
       ),
       /** The tooltip's popup: Escape and a press outside the figure dismiss it while it is open. */
       tooltipPopup: p.part("div", (b) =>
-        b.onMount(TrackTooltipDismissal({ open }).pipe(Mount.map(() => ScatterCoreMessage.Dismissed())))
+        b.onMount(
+          TrackTooltipDismissal({ open }).pipe(
+            Mount.map((outside) => ScatterCoreMessage.Dismissed({ outside }))
+          )
+        )
       ),
       /** The table, which takes focus when the table is shown. */
       tableContent: p.part("table", (b) => b.onMount(FocusTable({ shown: model.table.shown }))),

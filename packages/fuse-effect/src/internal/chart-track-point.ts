@@ -129,7 +129,7 @@ export const TrackPoint = Mount.makeStream(
         const key = optionKey(event);
         if (key === null) return;
         const holds = current.active !== null || current.pinned;
-        if (escapeDismisses(event, holds, () => send(ChartCoreMessage.Dismissed()))) return;
+        if (escapeDismisses(event, holds, () => send(ChartCoreMessage.Dismissed({ outside: false })))) return;
         if (!handlesKey(current.derived.orientation, key)) return;
         event.preventDefault();
         send(ChartCoreMessage.PressedKey({ key }));

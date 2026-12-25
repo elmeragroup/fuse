@@ -154,7 +154,7 @@ export function scatterRelease<S extends ScatterWalk>(state: S): S {
     : state;
 }
 
-/** A new touch ends a dismissal, so a third tap on a point opens it again. */
+/** A new touch ends a dismissal, so a third tap on a point opens it again. So does a press outside. */
 export function scatterReopen<S extends ScatterWalk>(state: S): S {
   return { ...state, dismissed: null };
 }

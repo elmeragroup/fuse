@@ -411,6 +411,18 @@ describe("interaction", () => {
       await userEvent.click(surface, { position: { x: 40, y: 59 } });
       await expect.poll(tooltipText).toBeNull();
     });
+
+    it("opens a clicked point again on the pointer's return from a press outside the chart", async () => {
+      renderThemed(<InteractiveScatter />);
+      const surface = page.getByRole("listbox");
+      const text = "Forbruk 2025Temperatur2Forbruk100\u00a0000";
+      await userEvent.click(surface, { position: { x: 40, y: 59 } });
+      await expect.poll(tooltipText).toBe(text);
+      await userEvent.click(page.getByRole("button", { name: "før" }));
+      await expect.poll(tooltipText).toBeNull();
+      await userEvent.hover(surface, { position: { x: 40, y: 59 }, force: true });
+      await expect.poll(tooltipText).toBe(text);
+    });
   });
 
   describe("the tooltip's entrance", () => {

@@ -137,16 +137,20 @@ describe("the one dismissal", () => {
     await expect.poll(popupOpen).toBe(true);
   });
 
-  it("closes a pinned popup and the crosshair on a press outside the chart", async () => {
+  it("closes a pinned popup and the crosshair on a press outside the chart, and opens on the return", async () => {
     const { host } = renderThemed(<Plot data={ROWS} />);
-    const [first] = bars(host);
-    if (first === undefined) throw new Error("no bars");
-    await userEvent.hover(...over(host, first));
-    await userEvent.click(...over(host, first));
+    // The option lies over the first bar, so a click on the second moves no focus, whose loss on the
+    // press outside would end a dismissal too.
+    const [, second] = bars(host);
+    if (second === undefined) throw new Error("no bars");
+    await userEvent.hover(...over(host, second));
+    await userEvent.click(...over(host, second));
     await expect.poll(popupOpen).toBe(true);
     await userEvent.click(document.body, { position: { x: 5, y: 5 } });
     await expect.poll(popupOpen).toBe(false);
     expect(active(host)).toBe(false);
+    await userEvent.hover(...over(host, second));
+    await expect.poll(popupOpen).toBe(true);
   });
 
   it("stays pinned on a press on the popup, which takes focus off the option", async () => {

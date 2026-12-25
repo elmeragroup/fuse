@@ -327,13 +327,16 @@ describe("the pointer", () => {
     await expect.poll(tooltipText).toBeNull();
   });
 
-  it("closes a pinned point's tooltip on a press outside the chart", async () => {
-    // Oracle: React Fuse, which closes the pinned tooltip.
+  it("closes a pinned point's tooltip on a press outside the chart, and opens it on the return", async () => {
+    // Oracle: React Fuse, which closes the pinned tooltip and opens it when the pointer comes back.
     mountScatter();
-    await userEvent.click(page.getByRole("listbox"), { position: { x: 40, y: 59 } });
+    const surface = page.getByRole("listbox");
+    await userEvent.click(surface, { position: { x: 40, y: 59 } });
     await expect.poll(tooltipText).toBe(`Forbruk 2025Temperatur2Forbruk100${NBSP}000`);
     await userEvent.click(page.getByRole("button", { name: "før" }));
     await expect.poll(tooltipText).toBeNull();
+    await userEvent.hover(surface, { position: { x: 40, y: 59 }, force: true });
+    await expect.poll(tooltipText).toBe(`Forbruk 2025Temperatur2Forbruk100${NBSP}000`);
   });
 
   it("keeps a dismissed point closed under the pointer until the pointer moves to another point", async () => {

@@ -70,7 +70,7 @@ export function focus(slot: number, series: number): Patch {
   return { active: slot, source: "keyboard", near: series === -1 ? null : series };
 }
 
-/** A new tap or a reader leaving the plot ends a dismissal. */
+/** A new tap, a press outside the chart or a reader leaving the plot ends a dismissal. */
 export function reopen(state: Pick<Point, "dismissed">): Patch | null {
   return state.dismissed === null ? null : { dismissed: null };
 }

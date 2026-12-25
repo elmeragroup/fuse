@@ -107,7 +107,8 @@ export const TrackScatterPoint = Mount.makeStream(
         if (key === null) return;
         // The one dismissal, which a pointer that stays on the point does not undo.
         const holds = current.active !== null || current.pinned;
-        if (escapeDismisses(event, holds, () => send(ScatterCoreMessage.Dismissed()))) return;
+        if (escapeDismisses(event, holds, () => send(ScatterCoreMessage.Dismissed({ outside: false }))))
+          return;
         if (!handlesScatterKey(key)) return;
         event.preventDefault();
         send(ScatterCoreMessage.PressedKey({ key }));
@@ -199,7 +200,7 @@ export const TrackScatterPoint = Mount.makeStream(
         if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP) return;
         // A popup that scrolls keeps touch, so a tap on it takes the one dismissal a tap beside the
         // chart would. Otherwise the tap acts on the plot under it, as one there does.
-        if (popup.hasAttribute("data-scrolls")) send(ScatterCoreMessage.Dismissed());
+        if (popup.hasAttribute("data-scrolls")) send(ScatterCoreMessage.Dismissed({ outside: false }));
         else send(ScatterCoreMessage.Pressed({ point: pick(event), model: current.scatter }));
       };
       const listening = new AbortController();

@@ -11,6 +11,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { flushSync } from "react-dom";
 
+import * as Point from "@elmeragroup/fuse-core/components/chart/active-point";
 import {
   TOOLTIP_POSITIONER,
   tooltipInput,
@@ -210,6 +211,8 @@ export function ChartTooltipBody({
       onOpenChange={(next, details) => {
         if (next || chartTakesPress(details, rootOf())) return;
         store.dismiss();
+        // The pointer of a press outside has left the slot, so its return opens it.
+        if (details.reason === "outside-press") store.set(Point.reopen(store.get()));
       }}
       // Once the fade has run, the shut popup holds no point, so its parts read null again.
       onOpenChangeComplete={(isOpen) => {

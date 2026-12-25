@@ -175,6 +175,8 @@ export function ScatterChartTooltip({
       onOpenChange={(next, details) => {
         if (next || chartTakesPress(details, context.root())) return;
         store.dismiss(model);
+        // The pointer of a press outside has left the point, so its return opens it.
+        if (details.reason === "outside-press") store.reopen();
       }}>
       <OverlayPortal portal={TooltipPrimitive.Portal} keepMounted={kept}>
         <TooltipPrimitive.Positioner {...TOOLTIP_POSITIONER} anchor={anchor}>
