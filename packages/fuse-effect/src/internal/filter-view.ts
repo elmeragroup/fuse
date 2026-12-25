@@ -109,6 +109,11 @@ const drawOverlayEnd = <Row, Msg>(ctx: FilterContext<Row, Msg>) => {
 /**
  * The value popover's content for the chip whose value popover is open: the editor, anchored below
  * the whole chip.
+ *
+ * The key keeps the renderer from reusing the add menu's positioner for this portal, or this portal
+ * for the positioner, when one opens while the other plays its exit. A reused positioner keeps the
+ * menu's offset, which moves the popover off its chip. A reused portal ends the popover while the kit
+ * still has it open, so focus goes back to the chip and the menu closes.
  */
 const drawValueContent = <Row, Msg>(ctx: FilterContext<Row, Msg>, popover: PopoverParts) => {
   const { h } = ctx;
@@ -119,7 +124,7 @@ const drawValueContent = <Row, Msg>(ctx: FilterContext<Row, Msg>, popover: Popov
       ? drawEditor(ctx, { place: "popover", popover, session: open, field })
       : null;
   return popover
-    .portal(h.div)
+    .portal(h.div.key("value-popover"))
     ?.children(
       popover
         .positioner(
