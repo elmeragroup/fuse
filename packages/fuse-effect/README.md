@@ -187,6 +187,61 @@ if (container !== null) {
 
 Icons, illustrations, emoji, flags, the DataTable entries, the chart entry and the color-scheme entry are subpath-only.
 
+## Two filter bars over one state
+
+A page can draw one filter bar for phones and one for desktop over the same `DataTableFilter.State`, and show one of them with CSS. Give each `DataTableFilter.view` its own `key`. The key names the view in the state, so an overlay opens only in the bar the user pressed. In this example, `phone-only` and `desktop-only` are the app's own classes, and each hides its bar with `display: none` on the other screen size.
+
+```ts
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+
+import { Button } from "@elmeragroup/fuse-effect/button";
+import * as DataTableFilter from "@elmeragroup/fuse-effect/data-table-filter";
+
+type Order = { readonly customer: string; readonly amount: number };
+
+const fields = DataTableFilter.fields<Order>()({
+  customer: { kind: "text", label: "Customer" },
+  amount: { kind: "number", label: "Amount" },
+});
+
+const Message = UiSchema.TaggedEnum({ Filter: { intent: DataTableFilter.Intent } });
+
+const OrderFilters = Html.component({
+  name: "OrderFilters",
+  model: Schema.Struct({ filter: DataTableFilter.State }),
+  message: Message,
+}).make({
+  init: () => ({ filter: DataTableFilter.makeState(fields) }),
+  update: {
+    Filter: ($, { intent }) =>
+      $.evolve({ filter: DataTableFilter.update(fields, $.model.filter, intent).state }),
+  },
+  view: (h, { filter }) => {
+    const bar = (key: "phone" | "desktop") =>
+      DataTableFilter.view(
+        h,
+        { key, fields, state: filter, toMsg: (intent) => Message.Filter({ intent }) },
+        (parts) => parts.bar()
+      );
+    return h.div.children(
+      h.div.class("phone-only").children(bar("phone")),
+      h.div.class("desktop-only").children(bar("desktop")),
+      Button(h, {
+        onPress: Message.Filter({ intent: DataTableFilter.Intent.EditRequested({ fieldId: "amount" }) }),
+      }).children("Filter by amount")
+    );
+  },
+});
+```
+
+`EditRequested` opens the editor in the bar whose overlay is open, else in the first bar that is not hidden with `display: none`. A press on a button, as here, can close the open overlay before the message arrives, and the editor then opens in that first bar. Pass `view: "desktop"` to choose one.
+
+When the bar with the open overlay is hidden or leaves the page, the overlay moves to the bar that shows and keeps what the user typed.
+
+A state saved with an open overlay before this key existed decodes with `view: null`. The overlay then opens in the first bar that shows.
+
 ## License
 
 MIT. The package also ships the third-party notices for the Phosphor icon paths and the Twemoji artwork.

@@ -27,6 +27,7 @@ import { fieldOf } from "./filter-fields";
 import { AddMenu, MenuFocus } from "./filter-menu";
 import { FilterPopover } from "./filter-overlay-frame";
 import type { PopoverParts } from "./filter-overlay-frame";
+import { drawPlacement } from "./filter-placement";
 import { Intent } from "./filter-state";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
@@ -220,7 +221,8 @@ export const drawBar = <Row, Msg, R>(ctx: FilterContext<Row, Msg>, options: BarO
             }),
             menuContent,
             drawValueContent(ctx, popover),
-            drawOverlayEnd(ctx)
+            drawOverlayEnd(ctx),
+            drawPlacement(ctx)
           ),
     })
   );
