@@ -1,6 +1,0 @@
----
-"@elmeragroup/fuse": patch
-"@elmeragroup/fuse-effect": patch
----
-
-An `Item` keeps more long words inside the row. A word wider than the row, such as an email address or a URL, breaks inside `Item.Content`, a second `Item.Content`, a title of text alone, and an `Item.Header` of text alone, instead of running past the row's border. `Item.Content` must be a direct child of `Item.Root` for this, so a long word behind a `display: contents` wrapper still runs past the row. When the longest word of `Item.Content` does not fit beside the media, the column still moves below the media. A long word beside an element in `Item.Title` or `Item.Header`, such as an email address beside a Badge, still runs past a narrow row. A title of text alone now lays out as a block, so a block `::before` on it sits above its text; draw a decoration that must sit beside the text as an element child. `Alert.Title` and `Alert.Description` follow the same rules. In a `1fr` grid track or a flex row, an `Alert` is still at least as wide as its longest word, so a long word can widen the track past its grid or make the row overflow. Add `min-w-0` to the `Alert` there to let it shrink, and a title of text alone then breaks the word inside it.
