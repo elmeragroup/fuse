@@ -186,6 +186,10 @@ export function ScatterChartTooltip({
             ref={watchOverflow}
             className={tooltipPopupClass(variant, openedBy === "keyboard" ? "none" : "overlay", className)}
             style={style}
+            onMouseDownCapture={() => {
+              // The press moves focus off the option, and the pin it holds stays.
+              if (store.get().pinned) store.lift.mouseDown();
+            }}
             onPointerDown={(event) => {
               if (event.pointerType === "mouse") return;
               // A touch that lands on the popup while it still takes the pointer, as after mouse

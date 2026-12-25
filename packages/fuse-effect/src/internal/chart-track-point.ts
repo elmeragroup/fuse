@@ -25,6 +25,7 @@ import {
   focusOption,
   listenFocus,
   listenPopupOut,
+  listenPopupPress,
   optionKey,
 } from "./chart-surface-input";
 
@@ -227,6 +228,7 @@ export const TrackPoint = Mount.makeStream(
           surface.addEventListener("click", onClick, options);
           figure?.addEventListener("pointerover", onPopupOver, options);
           figure?.addEventListener("pointermove", onPopupMove, options);
+          listenPopupPress(figure, popupOf, () => current.pinned, tap, listening.signal);
           // A pointer that leaves the popup for the page gives up the point, and `frozen` stays, as
           // React Fuse's tooltip body keeps it.
           listenPopupOut(

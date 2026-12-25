@@ -25,7 +25,6 @@ import { listboxProps, StatusRegion, SurfaceName, useGestureEnd, useOptionHandof
 import { useRootFrame } from "./chart-plot";
 import { ChartSelectionContext } from "./chart-readout-port";
 import { useChartStore } from "./chart-store";
-import { useTapLift } from "./chart-tap-lift";
 import type { ChartX } from "./chart-types";
 
 /**
@@ -89,7 +88,7 @@ export function ChartSurface({
   /** Whether the current press started while a tooltip was pinned, which a touch lift reads. */
   const gesture = useRef<Gesture | null>(null);
   /** The touch or pen lift that just acted, so the focus that follows a tap keeps its slot. */
-  const lift = useTapLift();
+  const { lift } = store;
   const drawn = useRootFrame("Chart.Root");
   const pinned = useChartStore(store, (snapshot) => snapshot.pinned);
   const emphasis = useChartStore(store, (snapshot) => snapshot.emphasis);

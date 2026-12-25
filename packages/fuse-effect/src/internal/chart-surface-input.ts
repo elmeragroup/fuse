@@ -1,8 +1,7 @@
 // What every chart surface's mount does alike with its keys, focus and presses, as React Fuse's
 // chart surfaces share them: the option keys it reads, Escape's dismissal, the tap lift, focus
-// entering and leaving, the pointer leaving the popup, and the focus move to the option a keyboard
-// step mounts. Each family's
-// mount adds its own pick and press on top.
+// entering and leaving, the pointer leaving the popup, a press on the pinned popup, and the focus
+// move to the option a keyboard step mounts. Each family's mount adds its own pick and press on top.
 import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import { isElement, isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 
@@ -40,7 +39,10 @@ export const escapeDismisses = (event: KeyboardEvent, holds: boolean, dismiss: (
 
 /** React Fuse's tap lift on one surface: a tap's focus and its compatibility click act once. */
 export type TapLift = {
-  /** A mousedown, whose focus lands in its own task, so the guard ends once that task does. */
+  /**
+   * A mousedown on the surface or its pinned popup, whose focus lands in its own task, so the guard
+   * ends once that task does.
+   */
   readonly mouseDown: () => void;
   /** A pointerdown, which starts a new press. */
   readonly pointerDown: () => void;
@@ -159,6 +161,32 @@ export const listenPopupOut = (
       onLeave(isNode(event.relatedTarget) && surface.contains(event.relatedTarget) ? "surface" : "page");
     },
     { signal }
+  );
+};
+
+/**
+ * Listens to a press on the figure's own pinned popup, which counts as the chart's own: it moves
+ * focus off the option and must not let go of the pin.
+ *
+ * @param figure - The chart's figure, whose popup draws inside it.
+ * @param popupOf - The figure's own popup an event target sits in, or null.
+ * @param pinned - Whether the tooltip is pinned.
+ * @param tap - The surface's tap lift.
+ * @param signal - Ends the listening.
+ */
+export const listenPopupPress = (
+  figure: HTMLElement | null,
+  popupOf: (target: EventTarget | null) => Element | null,
+  pinned: () => boolean,
+  tap: Pick<TapLift, "mouseDown">,
+  signal: AbortSignal
+): void => {
+  figure?.addEventListener(
+    "mousedown",
+    (event) => {
+      if (pinned() && popupOf(event.target) !== null) tap.mouseDown();
+    },
+    { capture: true, signal }
   );
 };
 

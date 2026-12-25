@@ -236,6 +236,10 @@ export function ChartTooltipBody({
             ref={watchOverflow}
             className={tooltipPopupClass(variant, motion, className)}
             style={style}
+            onMouseDownCapture={() => {
+              // The press moves focus off the option, and the pin it holds stays.
+              if (store.get().pinned) store.lift.mouseDown();
+            }}
             onClick={(event) => {
               // A popup that scrolls takes touch events, so a tap on it that did not scroll
               // dismisses the tooltip, as a tap beside the chart would.

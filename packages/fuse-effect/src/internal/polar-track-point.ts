@@ -24,6 +24,7 @@ import {
   focusOption,
   listenFocus,
   listenPopupOut,
+  listenPopupPress,
   optionKey,
 } from "./chart-surface-input";
 import { polarMotionOf } from "./polar-draw";
@@ -327,6 +328,7 @@ export const TrackPolarPoint = Mount.makeStream(
           surface.addEventListener("pointerleave", onPointerLeave, options);
           surface.addEventListener("click", onClick, options);
           listenPopupOut(figure, surface, popupOf, onPopupOut, listening.signal);
+          listenPopupPress(figure, popupOf, () => current.pinned, tap, listening.signal);
         }).pipe(
           // The reader starts at once, so a keyboard step that mounts its option in the next render
           // finds the reader waiting and moves focus in that flush.

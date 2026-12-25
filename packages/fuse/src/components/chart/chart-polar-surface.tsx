@@ -24,7 +24,6 @@ import { listboxProps, SurfaceName, useGestureEnd, useOptionHandoff } from "./ch
 import { carrySeries, PolarContext } from "./chart-polar-context";
 import { ChartSelectionContext } from "./chart-readout-port";
 import { useChartStore } from "./chart-store";
-import { useTapLift } from "./chart-tap-lift";
 import { corridorOf } from "./chart-tooltip-corridor";
 
 /** What one option names: the active option and the series focus. */
@@ -64,7 +63,7 @@ export function PolarSurface(): ReactElement | null {
     order: "slot-first",
   }));
   const gesture = useRef<Gesture | null>(null);
-  const lift = useTapLift();
+  const { lift } = store;
   const pinned = useChartStore(store, (snapshot) => snapshot.pinned);
   const drawn = useDrawGateOpen(store.drawing);
   // The slots a clock's Columns emphasize, whose options append the emphasis word.

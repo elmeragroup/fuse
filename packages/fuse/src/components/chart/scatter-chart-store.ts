@@ -27,6 +27,8 @@ import type { ScatterWalk } from "@elmeragroup/fuse-core/components/chart/scatte
 
 import type { DrawGate } from "./chart-draw-gate";
 import { createDrawGate } from "./chart-draw-gate";
+import { createTapLift } from "./chart-tap-lift";
+import type { TapLift } from "./chart-tap-lift";
 
 /**
  * The pointer and key rate state. Every point is an id in `model`, the model the store last
@@ -61,6 +63,8 @@ export type ScatterStore = {
   readonly subscribe: (listener: () => void) => () => void;
   /** Whether the plot's parts may draw. */
   readonly drawing: DrawGate;
+  /** The touch or pen lift that just acted, and whether a press on the plot or the popup moves focus. */
+  readonly lift: TapLift;
   /** The pointer's last position over the plot and its type. It is no state and notifies no one. */
   readonly pointer: () => TrackedPointer | null;
   /** The entrance's transition, which `chart-entrance.ts` runs. It owns `phase`. */
@@ -134,6 +138,7 @@ export function createScatterStore(model: ScatterModel): ScatterStore {
   const store: ScatterStore = {
     initial,
     drawing: createDrawGate(),
+    lift: createTapLift(),
     pointer: () => last,
     get: () => state,
     subscribe(listener) {
