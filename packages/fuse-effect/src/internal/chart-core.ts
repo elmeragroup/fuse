@@ -401,7 +401,8 @@ const stepOf = (model: ChartCoreModel, props: ChartCoreProps, message: ChartCore
       return plain(blurred(model, derived, message.tapped));
     case "Dismissed": {
       const active = activePoint(model, derived).slot;
-      return plain(patched(model, derived, Point.dismiss({ active, pinned: model.pinned })));
+      const next = patched(model, derived, Point.dismiss({ active, pinned: model.pinned }));
+      return plain(message.outside ? patched(next, derived, Point.reopen(next)) : next);
     }
     case "ClearedDismissal":
       return plain(patched(model, derived, Point.reopen(model)));
@@ -658,12 +659,12 @@ export const ChartCore = Html.component({
         b
           .on("click", () =>
             model.pointer?.type === "touch" || model.pointer?.type === "pen"
-              ? ChartCoreMessage.Dismissed()
+              ? ChartCoreMessage.Dismissed({ outside: false })
               : undefined
           )
           .onMount(
             TrackTooltipDismissal({ open: shown.slot !== null }).pipe(
-              Mount.map(() => ChartCoreMessage.Dismissed())
+              Mount.map((outside) => ChartCoreMessage.Dismissed({ outside }))
             )
           )
       ),

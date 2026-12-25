@@ -104,7 +104,7 @@ export type ScatterStore = {
   readonly dismiss: (model: ScatterModel) => void;
   /** The transition for focus that leaves the plot. A keyboard or pinned point clears. */
   readonly release: () => void;
-  /** A new touch ends a dismissal, so a third tap on a point opens it again. */
+  /** A new touch ends a dismissal, so a third tap on a point opens it again. So does a press outside. */
   readonly reopen: () => void;
   /** Records the pointer's position and type. It owns `input`, which it writes when the type changes. */
   readonly track: (x: number, y: number, type: string) => void;

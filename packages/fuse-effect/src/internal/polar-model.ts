@@ -149,7 +149,8 @@ export const PolarCoreMessage = UiSchema.TaggedEnum({
   PressedKey: { key: Schema.String },
   Focused: { within: Schema.Boolean },
   Blurred: { tapped: Schema.Boolean },
-  Dismissed: {},
+  /** `outside` is a press outside the figure, after which the pointer's return opens the popup again. */
+  Dismissed: { outside: Schema.Boolean },
   ClearedDismissal: {},
   PressedToggle: { key: Schema.String },
   ChangedMotion: { reduced: Schema.Boolean },

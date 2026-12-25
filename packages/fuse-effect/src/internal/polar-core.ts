@@ -341,7 +341,8 @@ const stepOfMessage = (model: PolarCoreModel, props: PolarCoreProps, message: Po
       return plain(blurred(model, polar, message.tapped));
     case "Dismissed": {
       const active = activePoint(model, polar).slot;
-      return plain(patched(model, polar, Point.dismiss({ active, pinned: model.pinned })));
+      const next = patched(model, polar, Point.dismiss({ active, pinned: model.pinned }));
+      return plain(message.outside ? patched(next, polar, Point.reopen(next)) : next);
     }
     case "ClearedDismissal":
       return plain(patched(model, polar, Point.reopen(model)));
@@ -591,12 +592,12 @@ export const PolarCore = Html.component({
         b
           .on("click", () =>
             model.pointer?.type === "touch" || model.pointer?.type === "pen"
-              ? PolarCoreMessage.Dismissed()
+              ? PolarCoreMessage.Dismissed({ outside: false })
               : undefined
           )
           .onMount(
             TrackTooltipDismissal({ open: shown.slot !== null }).pipe(
-              Mount.map(() => PolarCoreMessage.Dismissed())
+              Mount.map((outside) => PolarCoreMessage.Dismissed({ outside }))
             )
           )
       ),

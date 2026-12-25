@@ -51,7 +51,8 @@ const DismissalArgs = Schema.Struct({
 
 /**
  * Asks to dismiss the active point on Escape, and on a primary press outside the chart's figure,
- * while the popup is open.
+ * while the popup is open. It emits whether a press outside asked, because the point may open again
+ * on the pointer's return only then.
  *
  * The plot handles Escape itself only while one of its options has focus, which a hover never moves
  * there and a tap does not always. For the rest, the open popup joins the kit's `Dismissal` stack for
@@ -75,7 +76,7 @@ export const TrackTooltipDismissal = Mount.makeStream(
     // The pointer of the touch press outside that waits for its click.
     let touch: number | null = null;
     const document = popup.ownerDocument;
-    const presses = Stream.callback<void>((queue) =>
+    const presses = Stream.callback<boolean>((queue) =>
       Effect.acquireRelease(
         Effect.sync(() => {
           const controller = new AbortController();
@@ -92,7 +93,7 @@ export const TrackTooltipDismissal = Mount.makeStream(
               touch = null;
               if (event.button !== 0 || !event.isPrimary || !away(event) || onScrollbar(event)) return;
               if (event.pointerType === "touch") touch = event.pointerId;
-              else Queue.offerUnsafe(queue, undefined);
+              else Queue.offerUnsafe(queue, true);
             },
             capture
           );
@@ -109,7 +110,7 @@ export const TrackTooltipDismissal = Mount.makeStream(
               // A keyboard click has no detail.
               if (touch === null || event.detail === 0) return;
               touch = null;
-              if (away(event)) Queue.offerUnsafe(queue, undefined);
+              if (away(event)) Queue.offerUnsafe(queue, true);
             },
             capture
           );
@@ -132,7 +133,7 @@ export const TrackTooltipDismissal = Mount.makeStream(
       Stream.switchMap((shows) =>
         shows ? Dismissal.trackDismissal(popup, { reasons: ["escape-key"] }) : Stream.empty
       ),
-      Stream.map(() => undefined)
+      Stream.map(() => false)
     );
     return Stream.mergeAll([presses, escapes, Stream.drain(settings)], { concurrency: "unbounded" });
   }

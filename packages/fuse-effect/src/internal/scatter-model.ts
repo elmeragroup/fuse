@@ -143,7 +143,8 @@ export const ScatterCoreMessage = UiSchema.TaggedEnum({
   Touched: { type: Schema.String },
   /** The pointer type over the popup changed. */
   Tracked: { type: Schema.String },
-  Dismissed: {},
+  /** `outside` is a press outside the figure, after which the pointer's return opens the popup again. */
+  Dismissed: { outside: Schema.Boolean },
   ChangedMotion: { reduced: Schema.Boolean },
   ToggledTable: {},
   ShowedPage: { key: Schema.Finite, status: Schema.String },
