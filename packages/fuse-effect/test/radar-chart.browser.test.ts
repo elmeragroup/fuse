@@ -132,13 +132,14 @@ const body = <Msg>(radar: RadarChartParts<Msg>, parts: Body) => {
   }
 };
 
-const Scene = UiSchema.TaggedEnum({ SetData: { data: Data } });
+const Scene = UiSchema.TaggedEnum({ SetData: { data: Data }, SetConfig: { config: Config } });
 
 const SceneProps = Schema.Struct({
   body: Body,
   config: Config,
   data: Data,
   swaps: Schema.Array(Data),
+  configs: Schema.Array(Config),
   max: Schema.UndefinedOr(Schema.Finite),
   /** The chart's width in CSS pixels. */
   width: Schema.Finite,
@@ -146,15 +147,18 @@ const SceneProps = Schema.Struct({
 });
 type SceneProps = typeof SceneProps.Type;
 
-/** A radar in a 320 px box, in Bokmål, with the buttons that change its rows after it. */
+/** A radar in a 320 px box, in Bokmål, with the buttons that change its rows and its config after it. */
 const RadarScene = Html.component({
   name: "RadarScene",
   props: SceneProps,
-  model: Schema.Struct({ data: Data }),
+  model: Schema.Struct({ data: Data, config: Config }),
   message: Scene,
 }).make({
-  init: ({ props }) => ({ data: props.data }),
-  update: { SetData: ($, { data }) => $.evolve({ data }) },
+  init: ({ props }) => ({ data: props.data, config: props.config }),
+  update: {
+    SetData: ($, { data }) => $.evolve({ data }),
+    SetConfig: ($, { config }) => $.evolve({ config }),
+  },
   view: (h, model) =>
     h.div.children(
       h.button.attrs({ type: "button", id: "before" }).children("før"),
@@ -166,7 +170,7 @@ const RadarScene = Html.component({
               label: "Radar",
               props: {
                 data: DATA[model.data],
-                config: CONFIGS[h.props.config],
+                config: CONFIGS[model.config],
                 nameKey: "spoke",
                 max: h.props.max,
                 defaultActiveName: h.props.defaultActiveName,
@@ -182,6 +186,13 @@ const RadarScene = Html.component({
           .attrs({ type: "button", id: `data-${data}` })
           .on("click", Scene.SetData({ data }))
           .children(data)
+      ),
+      ...h.props.configs.map((config) =>
+        h.button
+          .key(`config-${config}`)
+          .attrs({ type: "button", id: `config-${config}` })
+          .on("click", Scene.SetConfig({ config }))
+          .children(config)
       )
     ),
 });
@@ -192,6 +203,7 @@ const mountRadar = (scene: Partial<SceneProps> = {}) => {
     config: "one",
     data: "ramp",
     swaps: [],
+    configs: [],
     max: undefined,
     width: 320,
     defaultActiveName: undefined,
@@ -466,6 +478,27 @@ describe("a selection that changes the config order", () => {
     await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("A 4, s0");
     await userEvent.keyboard("{Enter}");
     await expect.poll(selected).toEqual([]);
+  });
+});
+
+describe("a focused series that leaves the config", () => {
+  it("gives way to every series, and stays there when it comes back", async () => {
+    // Oracle: s0 holds A 3 and B 1, and "Alle serier" is the Bokmål text for a focus on every series.
+    const host = mountRadar({ data: "pick", config: "two", configs: ["one", "two"] });
+    const reload = (config: "one" | "two") =>
+      host.querySelector<HTMLButtonElement>(`#config-${config}`)?.click();
+    const reader = () => [
+      document.activeElement?.getAttribute("aria-label"),
+      figureOf(host).getAttribute("data-near"),
+    ];
+    host.querySelector<HTMLElement>("#before")?.focus();
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await expect.poll(reader).toEqual(["B 1, s0", "1"]);
+    reload("one");
+    await expect.poll(reader).toEqual(["Alle serier, s0: A 3", null]);
+    reload("two");
+    await expect.poll(reader).toEqual(["Alle serier, s0: A 3, B 1", null]);
   });
 });
 
